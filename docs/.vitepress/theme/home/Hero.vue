@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
 import { ref } from 'vue'
+import compiler from '../../../../packages/compiler/package.json'
 import { useMotion } from '../motion'
+
+const npm = `https://www.npmjs.com/package/${compiler.name}`
 
 const root = ref<HTMLElement>()
 
@@ -50,7 +53,8 @@ useMotion((motion) => {
     <span class="hero-glow amber" aria-hidden="true"></span>
     <span class="hero-glow blue" aria-hidden="true"></span>
     <p class="hero-chip">
-      <span class="chip-dot"></span>Experimental · NativeScript-Vue to SwiftUI
+      <span class="chip-dot"></span>Experimental ·
+      <a :href="npm">{{ compiler.version }} on npm</a>
     </p>
     <h1>
       <span>TypeScript in.</span>

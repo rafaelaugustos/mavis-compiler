@@ -17,6 +17,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/status-experimental-e8604c" alt="Status: experimental">
+  <a href="https://www.npmjs.com/package/@rafaelaugusto/typewing"><img src="https://img.shields.io/npm/v/@rafaelaugusto/typewing?color=cb3837" alt="npm version"></a>
   <img src="https://img.shields.io/badge/source-NativeScript--Vue-3b6fd4" alt="Source: NativeScript-Vue">
   <img src="https://img.shields.io/badge/target-SwiftUI-2f9e6b" alt="Target: SwiftUI">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-f2b84b" alt="MIT license"></a>
