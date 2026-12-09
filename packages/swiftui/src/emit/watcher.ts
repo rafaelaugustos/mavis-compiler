@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import * as ir from '@typewing/ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { local } from '../swift.js'
 import type { Writer } from '../writer.js'
@@ -66,13 +66,9 @@ export function together(sources: ir.Expression[], site: Site): string {
 function identified(source: ir.Expression, site: Site): string {
   const { type } = source
   if (type.kind === 'object') return `ObjectIdentifier(${expression(source, site)})`
-  if (type.kind !== 'array' || !holdsObjects(type)) return expression(source, site)
+  if (type.kind !== 'array' || !ir.holdsObjects(type)) return expression(source, site)
   if (type.element.kind !== 'object') {
     refuse(site, 'unsupported-watch', 'Arrays of arrays of objects cannot be watched yet')
   }
   return `${primary(source, site)}.map { ObjectIdentifier($0) }`
-}
-
-function holdsObjects(type: ir.Type): boolean {
-  return type.kind === 'array' ? holdsObjects(type.element) : type.kind === 'object'
 }

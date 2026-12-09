@@ -4,15 +4,18 @@ import type { Statement } from './statement.js'
 import type { Type } from './type.js'
 import type { View } from './view.js'
 
-export const IR_VERSION = 4
+export const IR_VERSION = 5
 
 export interface Module {
   version: typeof IR_VERSION
+  /** Each under a name of its own, which is how one names another that it shows. */
   components: Component[]
 }
 
 export interface Component {
   name: string
+  props: Prop[]
+  events: Event[]
   models: Model[]
   state: State[]
   computed: Computed[]
@@ -20,6 +23,20 @@ export interface Component {
   watchers: Watcher[]
   effects: Effect[]
   view: View
+  span: Span
+}
+
+/** A value that whoever shows the component gives it, and that the component only reads. */
+export interface Prop {
+  name: string
+  type: Type
+  span: Span
+}
+
+/** What a component tells whoever shows it, with the values that it hands over. */
+export interface Event {
+  name: string
+  parameters: Parameter[]
   span: Span
 }
 

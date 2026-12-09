@@ -46,6 +46,7 @@ export function lower(source: string): Lowered {
     bindings: {
       read: (node) => states.get(symbol(node)),
       function: (node) => functions.get(symbol(node)),
+      emission: () => undefined,
     },
     models,
     locals: new Map(),

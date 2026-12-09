@@ -1,8 +1,10 @@
 {
-  "version": 4,
+  "version": 5,
   "components": [
     {
       "name": "Guests",
+      "props": [],
+      "events": [],
       "models": [],
       "state": [
         {

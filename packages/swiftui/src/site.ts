@@ -1,9 +1,11 @@
-import type { Diagnostic, Span } from '@typewing/ir'
+import type { Component, Diagnostic, Span } from '@typewing/ir'
 
 /** Where emitted code comes from, for what the backend refuses there, and the names in reach. */
 export interface Site {
   span: Span
   diagnostics: Diagnostic[]
+  /** The components of the module, each of which is a view that another can show. */
+  components: ReadonlyMap<string, Component>
   locals: ReadonlySet<string>
   /** The functions that give a result, which Swift wants used or dropped in so many words. */
   results: ReadonlySet<string>

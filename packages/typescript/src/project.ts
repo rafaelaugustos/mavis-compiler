@@ -33,21 +33,30 @@ export function createProject(files: VirtualFile[]): Project {
   return { program, checker: program.getTypeChecker() }
 }
 
+/** Whether a module can be imported from a file, as the project would resolve it. */
+export function isInstalled(module: string, from: string): boolean {
+  return ts.resolveModuleName(module, from, options, ts.sys).resolvedModule !== undefined
+}
+
+/** An error in text that a generated module holds more than once is reported once. */
 export function typeErrors(
   project: Project,
   file: ts.SourceFile,
   span: (range: Range) => Span,
 ): Diagnostic[] {
-  const found = [
+  const found = new Map<string, Diagnostic>()
+  for (const diagnostic of [
     ...project.program.getSyntacticDiagnostics(file),
     ...project.program.getSemanticDiagnostics(file),
-  ]
-  return found.map((diagnostic) => {
+  ]) {
     const start = diagnostic.start ?? 0
-    return {
+    const at = span({ start, end: start + (diagnostic.length ?? 0) })
+    const message = `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`
+    found.set(`${at.start.line}:${at.start.column} ${message}`, {
       code: 'typescript',
-      message: `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`,
-      span: span({ start, end: start + (diagnostic.length ?? 0) }),
-    }
-  })
+      message,
+      span: at,
+    })
+  }
+  return [...found.values()]
 }

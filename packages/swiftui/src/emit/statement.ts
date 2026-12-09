@@ -1,6 +1,6 @@
 import type * as ir from '@typewing/ir'
 import { at, binding, refuse, type Site } from '../site.js'
-import { local, typeName } from '../swift.js'
+import { handlerName, local, owned, typeName } from '../swift.js'
 import type { Writer } from '../writer.js'
 import { branches } from './branch.js'
 import { expression, invocation } from './expression.js'
@@ -47,6 +47,11 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
     case 'call': {
       const call = invocation(node.function, node.arguments, site)
       out.line(site.results.has(node.function) ? `_ = ${call}` : call)
+      break
+    }
+    case 'emit': {
+      const values = node.arguments.map((value) => expression(value, site))
+      out.line(`${owned(handlerName(node.event), site)}(${values.join(', ')})`)
       break
     }
     case 'if':

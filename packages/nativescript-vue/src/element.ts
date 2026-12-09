@@ -1,7 +1,10 @@
 import type * as ir from '@typewing/ir'
 
-/** What a template says, before any of its tags is given a meaning. */
-export type Node = Element | When | Each
+/**
+ * What a template says, before any of its tags is given a meaning. A tag that names another
+ * component already has one.
+ */
+export type Node = Element | ir.Instance | When | Each
 
 export interface Element {
   kind: 'element'

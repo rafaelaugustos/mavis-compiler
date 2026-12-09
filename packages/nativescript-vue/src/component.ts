@@ -1,40 +1,26 @@
 import type * as ir from '@typewing/ir'
-import {
-  changingReads,
-  narrowIntegers,
-  Refusal,
-  sharedArrays,
-  type AuthoredFile,
-} from '@typewing/typescript'
+import { Refusal, type AuthoredFile, type Project } from '@typewing/typescript'
 import { resolveView } from './elements/index.js'
-import { lowerSfc } from './vue/component.js'
+import { lowerSource } from './vue/component.js'
+import type { Source } from './vue/source.js'
+import type { Imported } from './vue/template.js'
 
 export function lowerComponent(
-  file: AuthoredFile,
-  path: string,
+  name: string,
+  source: Source,
+  project: Project,
+  imported: Imported,
   diagnostics: ir.Diagnostic[],
 ): ir.Component | undefined {
-  const name = componentName(file)
-  const lowered = lowerSfc(file, path, diagnostics)
+  const lowered = lowerSource(source, project, imported, diagnostics)
   if (!lowered) return undefined
-  const view = resolveView(lowered.root, diagnostics)
-  if (!view) return undefined
-  const component: ir.Component = {
-    name,
-    models: lowered.models,
-    state: lowered.state,
-    computed: lowered.computed,
-    functions: lowered.functions,
-    watchers: lowered.watchers,
-    effects: lowered.effects,
-    view,
-    span: file.span(0, file.text.length),
-  }
-  diagnostics.push(...sharedArrays(component), ...changingReads(component))
-  return narrowIntegers(component)
+  const { root, ...script } = lowered
+  const view = resolveView(root, diagnostics)
+  const { file } = source
+  return view && { name, ...script, view, span: file.span(0, file.text.length) }
 }
 
-function componentName(file: AuthoredFile): string {
+export function componentName(file: AuthoredFile): string {
   const base = file.path.slice(file.path.lastIndexOf('/') + 1).replace(/\.vue$/, '')
   const name = base
     .split(/[^A-Za-z0-9]+/)

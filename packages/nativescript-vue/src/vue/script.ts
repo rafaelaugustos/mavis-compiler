@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import * as ir from '@typewing/ir'
 import {
   conform,
   declareLocal,
@@ -16,9 +16,12 @@ import {
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
 import { importedFromVue, isVueModule } from './imports.js'
+import { macros } from './macros.js'
 import { lowerWatchEffect, lowerWatcher } from './watch.js'
 
 export interface Script {
+  props: ir.Prop[]
+  events: ir.Event[]
   models: ir.Model[]
   state: ir.State[]
   computed: ir.Computed[]
@@ -53,7 +56,8 @@ interface PendingFunction {
 }
 
 const TOP_LEVEL =
-  'Only imports from vue, types, refs, computed values, watchers and functions are supported at the top of a script'
+  'Only imports, types, props, events, refs, computed values, watchers and functions are supported at the top of a script'
+const SHARED = 'its kind would have to be one that both components know'
 
 export function lowerScript(
   statements: readonly ts.Statement[],
@@ -67,6 +71,9 @@ export function lowerScript(
   const functions: PendingFunction[] = []
   const watchers: ts.CallExpression[] = []
   const effects: ts.CallExpression[] = []
+  const props: ir.Prop[] = []
+  const events: ir.Event[] = []
+  const declaring = statements.flatMap(macros)
 
   const declareModel = (name: string, owner: ts.Node, type: ts.Type, declaration: ts.Node) => {
     if (context.models.named(name)) {
@@ -152,8 +159,78 @@ export function lowerScript(
     functions.push({ signature, node, body: node.body, declaration })
   }
 
+  /** What a component is given, one prop for each property of the type `defineProps` names. */
+  const declareProps = (call: ts.CallExpression, name: ts.Identifier | undefined) => {
+    const [written] = call.typeArguments ?? []
+    if (!written) return
+    for (const property of checker.getPropertiesOfType(checker.getTypeFromTypeNode(written))) {
+      const declaration = property.declarations?.[0] ?? written
+      const unsupported = (message: string) =>
+        refuse(context, declaration, 'unsupported-props', message)
+      recover(context.diagnostics, () => {
+        if (property.flags & ts.SymbolFlags.Optional) {
+          throw unsupported('A prop that may be missing is not supported yet')
+        }
+        const type = lowerType(checker.getTypeOfSymbol(property), declaration, context)
+        if (ir.holdsObjects(type)) {
+          throw unsupported(`An object as a prop is not supported yet: ${SHARED}`)
+        }
+        props.push({ name: property.name, type, span: context.span(declaration) })
+      })
+    }
+    bindings.declareProps(name, props)
+  }
+
+  /** `change: [value: number]` is an event that hands over one value, a number. */
+  const declareEvents = (call: ts.CallExpression, name: ts.Identifier | undefined) => {
+    const [written] = call.typeArguments ?? []
+    if (!written) return
+    for (const property of checker.getPropertiesOfType(checker.getTypeFromTypeNode(written))) {
+      const declaration = property.declarations?.[0] ?? written
+      const unsupported = (message: string) =>
+        refuse(context, declaration, 'unsupported-events', message)
+      recover(context.diagnostics, () => {
+        const values = checker.getTypeOfSymbol(property)
+        if (!checker.isTupleType(values)) {
+          throw unsupported(
+            `The values of ${property.name} are listed with their names, as in ${property.name}: [value: number], for now`,
+          )
+        }
+        const { target } = values as ts.TupleTypeReference
+        const parameters = checker
+          .getTypeArguments(values as ts.TypeReference)
+          .map((value, position): ir.Parameter => {
+            const label = target.labeledElementDeclarations?.[position]
+            const isGiven = target.elementFlags[position] === ts.ElementFlags.Required
+            if (!label || !isGiven || !ts.isIdentifier(label.name)) {
+              throw unsupported(
+                `Each value of ${property.name} has a name and is always there, as in ${property.name}: [value: number], for now`,
+              )
+            }
+            const type = lowerType(value, label, context)
+            if (ir.holdsObjects(type)) {
+              throw unsupported(`An object handed over by an event is not supported yet: ${SHARED}`)
+            }
+            return { name: label.name.text, type }
+          })
+        events.push({ name: property.name, parameters, span: context.span(declaration) })
+      })
+    }
+    bindings.declareEvents(name, events)
+  }
+
+  const declareMacro = (call: ts.CallExpression): boolean => {
+    const found = declaring.find((candidate) => candidate.call === call)
+    if (!found) return false
+    const name = found.name && ts.isIdentifier(found.name) ? found.name : undefined
+    if (found.macro === 'defineProps') declareProps(call, name)
+    if (found.macro === 'defineEmits') declareEvents(call, name)
+    return true
+  }
+
   const declareVariable = (declaration: ts.VariableDeclaration) => {
     const { name, initializer } = declaration
+    if (initializer && ts.isCallExpression(initializer) && declareMacro(initializer)) return
     if (!ts.isIdentifier(name) || !initializer) {
       throw refuse(context, declaration, 'unsupported-declaration', TOP_LEVEL)
     }
@@ -184,6 +261,7 @@ export function lowerScript(
 
   const declareEffect = (statement: ts.ExpressionStatement) => {
     const call = statement.expression
+    if (ts.isCallExpression(call) && declareMacro(call)) return
     const called = ts.isCallExpression(call) ? importedFromVue(call.expression, checker) : undefined
     const calls = called === 'watch' ? watchers : called === 'watchEffect' ? effects : undefined
     if (!calls || !ts.isCallExpression(call)) {
@@ -198,12 +276,12 @@ export function lowerScript(
   const declare = (statement: ts.Statement) => {
     if (isType(statement)) return
     if (ts.isImportDeclaration(statement)) {
-      if (isVueModule(statement.moduleSpecifier)) return
+      if (isVueModule(statement.moduleSpecifier) || isComponent(statement)) return
       throw refuse(
         context,
         statement,
         'unsupported-import',
-        'Only vue and nativescript-vue can be imported for now',
+        'Only vue, nativescript-vue and components in .vue files can be imported for now',
       )
     }
     if (ts.isFunctionDeclaration(statement) && statement.name) {
@@ -219,8 +297,16 @@ export function lowerScript(
     throw refuse(context, statement, 'unsupported-declaration', TOP_LEVEL)
   }
 
+  /** The type that says what the props or the events are is not a kind of object. */
+  const described = new Set(
+    declaring.flatMap(({ call }) => {
+      const [written] = call.typeArguments ?? []
+      const named = written && ts.isTypeReferenceNode(written) ? written.typeName : undefined
+      return (named && checker.getSymbolAtLocation(named)?.declarations) ?? []
+    }),
+  )
   for (const statement of statements.filter(isType)) {
-    recover(context.diagnostics, () => declareType(statement))
+    if (!described.has(statement)) recover(context.diagnostics, () => declareType(statement))
   }
   for (const statement of statements) recover(context.diagnostics, () => declare(statement))
 
@@ -261,9 +347,10 @@ export function lowerScript(
           context,
           node,
           'unsupported-initializer',
-          'An initial value cannot read state or computed values yet',
+          'An initial value cannot read props, state or computed values yet',
         )
       },
+      emission: () => undefined,
     },
   }
 
@@ -297,6 +384,8 @@ export function lowerScript(
   }
 
   return {
+    props,
+    events,
     models: models.map(({ model }) => model),
     state: states.flatMap(
       (pending) =>
@@ -329,6 +418,14 @@ export function lowerScript(
         recover(context.diagnostics, () => [lowerWatchEffect(call, bindings, context)]) ?? [],
     ),
   }
+}
+
+/** `import Row from './Row.vue'`, which the template shows by that name. */
+function isComponent({ importClause, moduleSpecifier }: ts.ImportDeclaration): boolean {
+  const names = importClause?.name && !importClause.namedBindings && !importClause.isTypeOnly
+  return (
+    Boolean(names) && ts.isStringLiteral(moduleSpecifier) && moduleSpecifier.text.endsWith('.vue')
+  )
 }
 
 function valueType(ref: ts.Identifier, checker: ts.TypeChecker): ts.Type {

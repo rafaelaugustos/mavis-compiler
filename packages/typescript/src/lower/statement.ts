@@ -1,7 +1,7 @@
 import * as ir from '@typewing/ir'
 import ts from 'typescript'
 import { recover } from '../refusal.js'
-import { declareLocal, refuse, type Context } from './context.js'
+import { declareLocal, refuse, type Context, type Emission } from './context.js'
 import { IN_PLACE, lowerArguments, lowerCondition, lowerExpression } from './expression.js'
 import { conform, lowerType } from './type.js'
 
@@ -153,6 +153,8 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
   if (ts.isCallExpression(node)) {
     const changed = lowerInPlace(node, context)
     if (changed) return changed
+    const raised = context.bindings.emission(node)
+    if (raised) return lowerEmission(raised, node, context)
     const called = context.bindings.function(node.expression)
     if (called) {
       return {
@@ -170,6 +172,18 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
 /** A call that cannot be made is refused for what is wrong with it, as it is anywhere else. */
 function refuseCall(node: ts.CallExpression, context: Context): void {
   lowerExpression(node, context)
+}
+
+function lowerEmission({ event, values }: Emission, node: ts.Node, context: Context): ir.Emit {
+  return {
+    kind: 'emit',
+    event: event.name,
+    arguments: event.parameters.flatMap(({ type }, position) => {
+      const value = values[position]
+      return value ? [conform(lowerExpression(value, context), type, value, context)] : []
+    }),
+    span: context.span(node),
+  }
 }
 
 function inPlace(callee: ts.Expression): ts.PropertyAccessExpression | undefined {

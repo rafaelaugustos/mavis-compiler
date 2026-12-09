@@ -44,10 +44,14 @@ listed there.
   compile. The same holds for statements and expressions.
 - **Conditions and repetitions are views.** A `when` shows one of two lists of views, and an `each`
   shows its children once per element of an array. An `else if` is a `when` alone in an `else`.
-- **Three kinds of names.** An expression reads `state`, a `computed` value or a `local`. A local is
-  bound by what surrounds the expression: the item and the position of an `each` or of a
-  `traverse`, the new and the previous value of a watcher, the parameter of a function, and a `let`
-  for the statements after it.
+- **Components by name.** A module holds components, each under a name of its own. One shows
+  another with an `instance` view that names it, gives a value for each of its `props` and a
+  handler for the `events` it listens to. A component reads a `prop` and never assigns it, and an
+  `emit` statement raises one of its events with the values the event declares.
+- **Four kinds of names.** An expression reads `state`, a `computed` value, a `prop` or a `local`.
+  A local is bound by what surrounds the expression: the item and the position of an `each` or of
+  a `traverse`, the new and the previous value of a watcher, the parameter of a function or of a
+  handler, and a `let` for the statements after it.
 - **Variables say whether they change.** A `let` carries `mutable`, so a backend that tells a
   constant from a variable does not have to look for the assignments.
 - **Objects are shared.** A component declares its `models`, each a name with its fields, and an
@@ -89,9 +93,11 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 `@typewing/nativescript-vue` has two halves that do not import each other:
 
 - `src/vue/` is the syntax: single-file components, `ref`, `computed`, `watch`, `watchEffect`,
-  templates and their directives. It ends in a tree of nodes (`src/element.ts`): tags with their
-  attributes as IR expressions, their events as IR statements and their `v-model` as an IR place,
-  and the `when` and `each` that `v-if`, `v-show` and `v-for` become around them.
+  `defineProps`, `defineEmits`, templates and their directives. It ends in a tree of nodes
+  (`src/element.ts`): tags with their attributes as IR expressions, their events as IR statements
+  and their `v-model` as an IR place, and the `when` and `each` that `v-if`, `v-show` and `v-for`
+  become around them. A tag that names an imported component is no element to look up: it is
+  already an `instance`, since what it can be given is what that component declares.
 - `src/elements/` is the vocabulary: what `StackLayout`, `Label`, `Button`, `TextField` and
   `Switch` mean. Each definition reads an `Element` through an `ElementReader` and returns an IR
   view. Whatever the definition did
@@ -100,6 +106,21 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 
 NativeScript with React shares the vocabulary and replaces the syntax. React Native shares that
 syntax and replaces the vocabulary.
+
+### Several components
+
+`src/app.ts` starts from the files it is given and reads every component they import, from one to
+the next. Each file is read first without types (`src/vue/source.ts`): its blocks, the structure of
+its template, and an outline of its script (`src/vue/outline.ts`) with the names it declares, the
+`.vue` files it imports and where the types given to `defineProps` and `defineEmits` are written.
+That is enough to write its TypeScript module, so one program holds the modules of all the
+components, and one import resolves to another.
+
+A component is lowered after the ones it shows, against the props and events they were lowered to.
+One that was refused stands in the program as a module that takes anything, and whatever shows it
+is left out of the result without a refusal of its own. Components that import each other in a
+circle are refused, and so are two with one name, since the name is how the IR and a target know a
+component.
 
 ### How a component is typed
 
@@ -114,9 +135,17 @@ that function, so the checker gives its item and its position their types, and w
 `v-for` sees them. Every piece copied from the `.vue` file is recorded, so a node of the virtual
 module maps back to its line in the file. Type errors are reported as refusals.
 
+The module's default export has the types of the component's props and events, copied from what
+`defineProps` and `defineEmits` were given. Where a template shows a component, each value it gives
+is the argument of a function that expects the prop's type, and each handler the argument of one
+that expects a function of the event's values, so the checker reports a wrong one where it is
+written. A name that the component does not declare is typed `any` there and refused afterwards,
+by name.
+
 `@typewing/typescript` lowers the nodes. It does not know Vue: the frontend gives it `Bindings`,
-which say which nodes read state or a computed value (`count.value` in the script, `count` in the
-template) and which name a function. Locals are declared by whoever lowers the construct that binds
+which say which nodes read state, a computed value or a prop (`count.value` and `props.title` in
+the script, `count` and `title` in the template), which name a function, and which calls raise an
+event. Locals are declared by whoever lowers the construct that binds
 them, and are found again by their TypeScript symbol, so a name that hides another is never
 confused with it.
 
@@ -139,8 +168,9 @@ TypeScript takes it.
 
 `sharedArrays` covers the other side of sharing. Two holders of a JavaScript array see each other's
 changes, and an IR array belongs to its holder. The two only differ once an array is changed in
-place, so in a component that appends to any array or takes elements out of one, storing an array
-that something else already holds is refused. A new array is one that was just written: a literal,
+place. An array goes from one component to another as a prop or with an event, so once any
+component of the module appends to an array or takes elements out of one, storing an array that
+something else already holds is refused in all of them. A new array is one that was just written: a literal,
 a `concat`, what `filter` or `map` gives, what a function makes and gives back. A variable that
 made its array hands it on when the store is the last time the variable is read.
 
@@ -153,11 +183,13 @@ checker to JavaScript, so the version is pinned until its own API is stable.
 
 ### Numbers
 
-`narrowIntegers` runs on the IR once a component is lowered. A number starts as a `double`. What
-holds a number becomes an `integer` when every value it is given is one. The holders are a state, a
-computed value, a field of a model, a parameter of a function, the result of a function and a
-variable that is assigned again: a field is given a value by every object written and every
-assignment to it, a parameter by every call. A variable that is never assigned again is no holder,
+`narrowIntegers` runs on the IR once every component is lowered. A number starts as a `double`.
+What holds a number becomes an `integer` when every value it is given is one. The holders are a
+state, a computed value, a prop, a value of an event, a field of a model, a parameter of a
+function, the result of a function and a variable that is assigned again: a field is given a value
+by every object written and every assignment to it, a parameter by every call, a prop by every
+component that shows its own, and a value of an event by every `emit`. That is why a module is
+narrowed as a whole. A variable that is never assigned again is no holder,
 it has the type of its first value. An array is narrowed by its elements, and the item of an `each`
 or of a `traverse` follows its array. A length, a position and the item of a counted `each` are
 integers from the start.
@@ -177,6 +209,12 @@ A computed value is a computed property, a `when` is an `if` in the view builder
 `ForEach` and a watcher is an `onChange` on the root view. Where the IR is more general than
 SwiftUI, the backend refuses: a `key` that is not the item, one of its fields or its position has
 no key path to become.
+
+A prop is a `let` of the view and an event a closure with a default that does nothing, so the
+initializer Swift writes for the struct takes the props and whichever handlers are given. An
+`instance` calls it, with a handler as a closure: `change` is `onChange`. An effect that raises an
+event is refused, since it runs for a superset of what it reads and would raise the event more
+often than the source does.
 
 A model is an `@Observable final class` nested in the view: a class because the IR's objects are
 shared, observable because a view that read a field has to be drawn again when the field changes.
@@ -207,7 +245,7 @@ as read through the other.
   `ir.json` to Swift, and the compiler from source to Swift. A second frontend adds its own source
   folder next to the first, and a second backend its own output folder.
 - `packages/*/test/refusals/` holds a source file per family of refusals, each with the report it
-  must produce.
+  must produce. The components those files import are in `parts/`.
 - On a Mac with Xcode, the expected Swift of every fixture is type-checked with `swiftc`.
 
 `npx vitest run -u` rewrites the expected files after an intended change. A new fixture takes two

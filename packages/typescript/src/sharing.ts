@@ -7,10 +7,24 @@ type Storing = ir.Let | ir.Assignment | ir.Append
 
 /**
  * In JavaScript two holders of one array see each other's changes, and an array of the IR is a
- * value that each holder has for itself. The two only differ once an array is changed in place,
- * so a component that does it cannot store an array that something else already holds.
+ * value that each holder has for itself. The two only differ once an array is changed in place.
+ * An array goes from one component to another as a prop or with an event, so once any of them
+ * changes an array in place, none can store an array that something else already holds.
  */
-export function sharedArrays(component: ir.Component): ir.Diagnostic[] {
+export function sharedArrays(components: ir.Component[]): ir.Diagnostic[] {
+  let changesInPlace = false
+  for (const component of components) {
+    ir.visit(component, {
+      statement({ kind }) {
+        changesInPlace ||= kind === 'append' || kind === 'remove'
+      },
+    })
+  }
+  return changesInPlace ? components.flatMap(stored) : []
+}
+
+/** Where a component stores an array that was not made there. */
+function stored(component: ir.Component): ir.Diagnostic[] {
   const made = new Map<string, boolean>()
 
   /** Whether an array was made where it is written, so that nothing else holds it. */
@@ -51,7 +65,6 @@ export function sharedArrays(component: ir.Component): ir.Diagnostic[] {
     return answer
   }
 
-  let changesInPlace = false
   const handed = new Set(ir.bodies(component).flatMap((body) => handedOn(body, isNew)))
   const shared = new Set<ir.Span>()
   const store = (value: ir.Expression, span: ir.Span) => {
@@ -59,7 +72,6 @@ export function sharedArrays(component: ir.Component): ir.Diagnostic[] {
   }
   ir.visit(component, {
     statement(node) {
-      if (node.kind === 'append' || node.kind === 'remove') changesInPlace = true
       if (stores(node) && !handed.has(node)) store(node.value, node.span)
     },
     expression(node, span) {
@@ -68,7 +80,6 @@ export function sharedArrays(component: ir.Component): ir.Diagnostic[] {
       if (node.kind === 'traverse' && node.method === 'map') store(node.body, span)
     },
   })
-  if (!changesInPlace) return []
   return [...shared].map((span) => ({ code: 'unsupported-sharing', message: MESSAGE, span }))
 }
 

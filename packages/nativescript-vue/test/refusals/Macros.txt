@@ -1,0 +1,10 @@
+14:15 unsupported-props: Props are declared with their types, as in defineProps<{ title: string }>(), for now
+15:16 unsupported-props: Props with a value of their own are not supported yet
+16:7 unsupported-props: What defineProps gives is kept under one name, as in const props = defineProps<…>(), for now
+17:1 unsupported-props: Props are declared with their types, as in defineProps<{ title: string }>(), for now
+18:1 unsupported-props: Props are declared with their types, as in defineProps<{ title: string }>(), for now
+19:1 unsupported-props: Props are declared with their types, as in defineProps<{ title: string }>(), for now
+20:13 duplicate-name: size is a prop and something that the script declares, and a template could mean either
+22:1 unsupported-events: Events are declared with their values, as in defineEmits<{ change: [value: number] }>(), for now
+23:1 unsupported-events: Events are declared with their values, as in defineEmits<{ change: [value: number] }>(), for now
+24:7 unsupported-events: What defineEmits gives is kept under one name, as in const emit = defineEmits<…>(), for now

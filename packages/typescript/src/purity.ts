@@ -1,9 +1,11 @@
 import * as ir from '@typewing/ir'
 
+type Doing = 'changes state' | 'raises an event'
+
 /**
  * A computed value, what a view shows and the function given to an array method are read as
- * often as a target sees fit, so nothing they call can change state. Vue asks the same of a
- * computed value and of a template.
+ * often as a target sees fit, so nothing they call can change state or raise an event. Vue asks
+ * the same of a computed value and of a template.
  */
 export function changingReads(component: ir.Component): ir.Diagnostic[] {
   const changing = changingFunctions(component)
@@ -11,11 +13,12 @@ export function changingReads(component: ir.Component): ir.Diagnostic[] {
   const check = (read: ir.Expression, span: ir.Span) =>
     ir.visitExpression(read, span, {
       expression(node) {
-        if (node.kind !== 'invoke' || !changing.has(node.function)) return
+        const doing = node.kind === 'invoke' ? changing.get(node.function) : undefined
+        if (node.kind !== 'invoke' || !doing) return
         const { line, column } = span.start
         found.set(`${line}:${column} ${node.function}`, {
           code: 'unsupported-call',
-          message: `${node.function} changes state, so it cannot be called where a value is only read`,
+          message: `${node.function} ${doing}, so it cannot be called where a value is only read`,
           span,
         })
       },
@@ -44,6 +47,8 @@ function shown(node: ir.View): ir.Expression[] {
       return [node.label]
     case 'input':
       return [node.hint]
+    case 'instance':
+      return node.props.map(({ value }) => value)
     case 'when':
       return [node.condition]
     case 'each':
@@ -54,17 +59,21 @@ function shown(node: ir.View): ir.Expression[] {
   }
 }
 
-/** The functions that change something other than their own variables, or call one that does. */
-function changingFunctions(component: ir.Component): Set<string> {
-  const changing = new Set<string>()
+/**
+ * The functions that do more than work a value out, with what each does: change something other
+ * than its own variables, raise an event, or call a function that does either.
+ */
+function changingFunctions(component: ir.Component): Map<string, Doing> {
+  const changing = new Map<string, Doing>()
   const calls = new Map<string, Set<string>>()
   for (const { name, body } of component.functions) {
     const called = new Set<string>()
     ir.visitStatements(body, {
       statement(node) {
         if (node.kind === 'call') called.add(node.function)
+        if (node.kind === 'emit') changing.set(name, changing.get(name) ?? 'raises an event')
         const changes = node.kind === 'assign' || node.kind === 'append' || node.kind === 'remove'
-        if (changes && node.target.kind !== 'local') changing.add(name)
+        if (changes && node.target.kind !== 'local') changing.set(name, 'changes state')
       },
       expression(node) {
         if (node.kind === 'invoke') called.add(node.function)
@@ -75,8 +84,10 @@ function changingFunctions(component: ir.Component): Set<string> {
   for (let grew = true; grew;) {
     grew = false
     for (const [name, called] of calls) {
-      if (changing.has(name) || ![...called].some((other) => changing.has(other))) continue
-      changing.add(name)
+      if (changing.has(name)) continue
+      const doing = [...called].flatMap((other) => changing.get(other) ?? [])[0]
+      if (!doing) continue
+      changing.set(name, doing)
       grew = true
     }
   }

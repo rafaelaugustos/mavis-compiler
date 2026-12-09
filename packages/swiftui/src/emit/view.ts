@@ -1,6 +1,6 @@
 import type * as ir from '@typewing/ir'
 import { at, binding, refuse, type Site } from '../site.js'
-import { identifier, local } from '../swift.js'
+import { handlerName, identifier, local } from '../swift.js'
 import type { Writer } from '../writer.js'
 import { branches } from './branch.js'
 import { expression, primary, range } from './expression.js'
@@ -35,6 +35,9 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
       out.line(`Toggle(isOn: ${projected(node.on, site)}) {}`)
       out.indent(() => out.line('.labelsHidden()'))
       break
+    case 'instance':
+      instance(node, out, site)
+      break
     case 'when':
       branches(node, out, site, (nested) => (nested.kind === 'when' ? nested : undefined), views)
       break
@@ -46,9 +49,49 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
   }
 }
 
-/** Whether a view ends on a line that a modifier is indented under, not on a closing brace. */
+/** Whether a view ends on a line that a modifier is indented under, not on what closes it. */
 export function endsOpen(node: ir.View): boolean {
+  if (node.kind === 'instance') return node.handlers.length === 0
   return node.kind === 'text' || node.kind === 'toggle'
+}
+
+/**
+ * The view of another component, given its props and its handlers in the order that view declares
+ * them. With handlers it takes one line for each thing it is given.
+ */
+function instance(node: ir.Instance, out: Writer, site: Site): void {
+  const shown = site.components.get(node.component)
+  if (!shown) {
+    refuse(site, 'unknown-component', `${node.component} is not a component of this module`)
+    return
+  }
+  const name = identifier(shown.name)
+  const props = shown.props.flatMap(({ name }) => {
+    const given = node.props.find((prop) => prop.name === name)
+    return given ? [`${identifier(name)}: ${expression(given.value, site)}`] : []
+  })
+  const handlers = shown.events.flatMap((event) => {
+    const handler = node.handlers.find((candidate) => candidate.event === event.name)
+    return handler ? [{ event, handler }] : []
+  })
+  if (handlers.length === 0) {
+    out.line(`${name}(${props.join(', ')})`)
+    return
+  }
+  out.line(`${name}(`)
+  out.indent(() => {
+    for (const prop of props) out.line(`${prop},`)
+    handlers.forEach(({ event, handler }, position) => {
+      const named = event.parameters.map((_, at) => {
+        const parameter = handler.parameters[at]
+        return parameter === undefined ? '_' : local(parameter, site)
+      })
+      out.line(`${handlerName(event.name)}: {${named.length > 0 ? ` ${named.join(', ')} in` : ''}`)
+      out.indent(() => statements(handler.body, out, binding(site, handler.parameters)))
+      out.line(position === handlers.length - 1 ? '}' : '},')
+    })
+  })
+  out.line(')')
 }
 
 /** `verbatim`, because a string literal given to `Text` is a localization key and Markdown. */

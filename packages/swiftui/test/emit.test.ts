@@ -1,6 +1,7 @@
 import * as ir from '@typewing/ir'
 import { describe, expect, it } from 'vitest'
 import {
+  accept,
   append,
   arithmetic,
   arrayOf,
@@ -18,7 +19,9 @@ import {
   double,
   each,
   effect,
+  event,
   giveBack,
+  handle,
   input,
   integer,
   invoke,
@@ -34,9 +37,12 @@ import {
   object,
   objectOf,
   parameter,
+  prop,
+  raise,
   remove,
   search,
   sequence,
+  show,
   span,
   stack,
   state,
@@ -58,6 +64,7 @@ function emit(node: ir.Expression): string {
   const swift = expression(node, {
     span,
     diagnostics,
+    components: new Map(),
     locals: new Set(),
     results: new Set(),
     beforeBrace: false,
@@ -66,16 +73,20 @@ function emit(node: ir.Expression): string {
   return swift
 }
 
-function refusals(node: ir.Component): string[] {
-  const { files, diagnostics } = swiftui.emit({ version: ir.IR_VERSION, components: [node] })
+function refusals(node: ir.Component, ...others: ir.Component[]): string[] {
+  const { files, diagnostics } = swiftui.emit({
+    version: ir.IR_VERSION,
+    components: [node, ...others],
+  })
   expect(files).toEqual([])
   return diagnostics.map(({ code }) => code)
 }
 
-function body(parts: Partial<ir.Component>): string[] {
+/** The body of the view, next to whatever other components it shows. */
+function body(parts: Partial<ir.Component>, ...others: ir.Component[]): string[] {
   const { files, diagnostics } = swiftui.emit({
     version: ir.IR_VERSION,
-    components: [component(parts)],
+    components: [component(parts), ...others],
   })
   expect(diagnostics).toEqual([])
   const lines = files[0]!.contents.split('\n')
@@ -911,5 +922,146 @@ describe('effects', () => {
     expect(refusals(component({ functions, effects: [effect(call('rename', form))] }))).toEqual([
       'unsupported-effect',
     ])
+  })
+})
+
+describe('props and events', () => {
+  const size = prop('size', 'integer')
+  const tile = component({
+    name: 'Tile',
+    props: [accept('label', 'string'), accept('size', 'integer')],
+    events: [
+      event('grown', parameter('size', 'integer')),
+      event('item-removed', parameter('at', 'integer'), parameter('label', 'string')),
+      event('cleared'),
+    ],
+  })
+
+  it('declares a prop as a constant and an event as a closure that may be left out', () => {
+    const { props, events } = tile
+    expect(members({ props, events, state: [declare('count', integer(0))] })).toEqual([
+      'let label: String',
+      'let size: Int',
+      'var onGrown: (Int) -> Void = { _ in }',
+      'var onItemRemoved: (Int, String) -> Void = { _, _ in }',
+      'var onCleared: () -> Void = {}',
+      '@State private var count: Int = 0',
+    ])
+  })
+
+  it('reads a prop by its name and raises an event by calling its closure', () => {
+    const grow = declareFunction('grow', {
+      parameters: [parameter('size', 'integer'), parameter('onCleared', 'integer')],
+      body: [
+        raise('grown', arithmetic(size, '+', local('size', 'integer'), 'integer')),
+        raise('cleared'),
+      ],
+    })
+    expect(members({ ...tile, name: 'Example', functions: [grow] }).slice(-4)).toEqual([
+      'private func grow(_ size: Int, _ onCleared: Int) {',
+      '    onGrown(self.size + size)',
+      '    self.onCleared()',
+      '}',
+    ])
+    expect(body({ props: tile.props, view: text(ir.interpolate([size])) })).toEqual([
+      'Text(verbatim: "\\(size)")',
+    ])
+  })
+
+  it('shows a component on one line when it is only given props', () => {
+    const given = { size: a, label: ir.text('First') }
+    expect(body({ view: stack(show('Tile', given)) }, tile)).toEqual([
+      'VStack(spacing: 0) {',
+      '    Tile(label: "First", size: a)',
+      '}',
+    ])
+  })
+
+  it('gives handlers as closures, in the order the component declares its events', () => {
+    const shown = show(
+      'Tile',
+      { label: ir.text('First'), size: a },
+      handle('cleared', [], assign(a, '=', integer(0))),
+      handle('item-removed', ['at'], assign(b, '=', local('at', 'integer'))),
+      handle('grown', ['a'], assign(a, '=', local('a', 'integer'))),
+    )
+    expect(body({ view: shown }, tile)).toEqual([
+      'Tile(',
+      '    label: "First",',
+      '    size: a,',
+      '    onGrown: { a in',
+      '        self.a = a',
+      '    },',
+      '    onItemRemoved: { at, _ in',
+      '        b = at',
+      '    },',
+      '    onCleared: {',
+      '        a = 0',
+      '    }',
+      ')',
+    ])
+  })
+
+  it('puts a modifier under a component as it does under any view', () => {
+    const watching = [watch({ source: a, body: [assign(b, '=', a)] })]
+    const cleared = handle('cleared', [])
+    const given = { label: ir.text('First'), size: a }
+    expect(body({ watchers: watching, view: show('Tile', given) }, tile).slice(0, 2)).toEqual([
+      'Tile(label: "First", size: a)',
+      '    .onChange(of: a) {',
+    ])
+    expect(
+      body({ watchers: watching, view: show('Tile', given, cleared) }, tile).slice(-4),
+    ).toEqual([')', '.onChange(of: a) {', '    b = a', '}'])
+  })
+
+  it('watches a prop like state, for a watcher and for an effect', () => {
+    const total = state('total', 'integer')
+    const { props, events } = tile
+    const told = [watch({ source: size, body: [raise('grown', size)] })]
+    expect(body({ props, events, watchers: told }).slice(-3)).toEqual([
+      '.onChange(of: size) {',
+      '    onGrown(size)',
+      '}',
+    ])
+    expect(body({ props, effects: [effect(assign(total, '=', size))] }).slice(-3)).toEqual([
+      '.onChange(of: size, initial: true) {',
+      '    total = size',
+      '}',
+    ])
+  })
+
+  it('refuses an effect that raises an event, itself or through a function', () => {
+    const { props, events } = tile
+    const tell = declareFunction('tell', { body: [raise('grown', size)] })
+    const refused = (...statements: ir.Statement[]) =>
+      swiftui
+        .emit({
+          version: ir.IR_VERSION,
+          components: [
+            component({ props, events, functions: [tell], effects: [effect(...statements)] }),
+          ],
+        })
+        .diagnostics.map(({ message }) => message)
+    const raises =
+      'An effect that raises an event is not supported yet, and this one raises grown: watch what it depends on'
+    expect(refused(raise('grown', size))).toEqual([raises])
+    expect(refused(assign(a, '=', size), call('tell'))).toEqual([raises])
+  })
+
+  it('keeps the names of views and of their closures for themselves', () => {
+    const named = (name: string) => component({ name })
+    expect(refusals(named('Text'))).toEqual(['reserved-name'])
+    expect(refusals(component({ models: [model('Tile', {})] }), tile)).toEqual(['reserved-name'])
+    expect(refusals(component({ state: [declare('Tile', integer(0))] }), tile)).toEqual([
+      'reserved-name',
+    ])
+    expect(
+      refusals(component({ props: [accept('onCleared', 'string')], events: [event('cleared')] })),
+    ).toEqual(['reserved-name'])
+    expect(refusals(component({ events: [event('item-removed'), event('itemRemoved')] }))).toEqual([
+      'reserved-name',
+    ])
+    expect(refusals(component({ view: show('Missing') }))).toEqual(['unknown-component'])
   })
 })

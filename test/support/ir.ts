@@ -23,6 +23,10 @@ export function computed(name: string, type: Kind | ir.Type = 'double'): ir.Comp
   return { kind: 'computed', name, type: typed(type) }
 }
 
+export function prop(name: string, type: Kind | ir.Type = 'double'): ir.PropReference {
+  return { kind: 'prop', name, type: typed(type) }
+}
+
 export function arithmetic(
   left: ir.Expression,
   operator: ir.ArithmeticOperator,
@@ -173,6 +177,10 @@ export function call(name: string, ...values: ir.Expression[]): ir.Call {
   return { kind: 'call', function: name, arguments: values, span }
 }
 
+export function raise(event: string, ...values: ir.Expression[]): ir.Emit {
+  return { kind: 'emit', event, arguments: values, span }
+}
+
 export function giveBack(value?: ir.Expression): ir.Return {
   return { kind: 'return', value, span }
 }
@@ -194,6 +202,14 @@ export function declareFunction(
 
 export function parameter(name: string, type: Kind | ir.Type = 'double'): ir.Parameter {
   return { name, type: typed(type) }
+}
+
+export function accept(name: string, type: Kind | ir.Type = 'double'): ir.Prop {
+  return { name, type: typed(type), span }
+}
+
+export function event(name: string, ...parameters: ir.Parameter[]): ir.Event {
+  return { name, parameters, span }
 }
 
 export function model(name: string, fields: Record<string, Kind | ir.Type>): ir.Model {
@@ -264,6 +280,24 @@ export function stack(...children: ir.View[]): ir.Stack {
   return { kind: 'stack', axis: 'vertical', spacing: 0, children, span }
 }
 
+export function show(
+  component: string,
+  props: Record<string, ir.Expression> = {},
+  ...handlers: ir.Handler[]
+): ir.Instance {
+  return {
+    kind: 'instance',
+    component,
+    props: Object.entries(props).map(([name, value]) => ({ name, value })),
+    handlers,
+    span,
+  }
+}
+
+export function handle(event: string, parameters: string[], ...body: ir.Statement[]): ir.Handler {
+  return { event, parameters, body }
+}
+
 export function each(parts: Partial<ir.Each> & Pick<ir.Each, 'items' | 'item'>): ir.Each {
   return { kind: 'each', index: undefined, key: undefined, children: [], span, ...parts }
 }
@@ -271,6 +305,8 @@ export function each(parts: Partial<ir.Each> & Pick<ir.Each, 'items' | 'item'>):
 export function component(parts: Partial<ir.Component>): ir.Component {
   return {
     name: 'Example',
+    props: [],
+    events: [],
     models: [],
     state: [],
     computed: [],

@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import * as ir from '@typewing/ir'
 import {
   declareLocal,
   getterResult,
@@ -48,7 +48,7 @@ export function lowerWatcher(
     if (!read) {
       throw unsupported(node, 'watch needs a ref, a computed value or a getter as its source')
     }
-    if (holdsObjects(read.type)) {
+    if (ir.holdsObjects(read.type)) {
       throw unsupported(
         node,
         'Watching an object is not supported yet: watch one of its fields with a getter',
@@ -199,8 +199,4 @@ function readOptions(node: ts.Expression | undefined, context: Context): Options
     options[name] = flag === ts.SyntaxKind.TrueKeyword
   }
   return options
-}
-
-function holdsObjects(type: ir.Type): boolean {
-  return type.kind === 'array' ? holdsObjects(type.element) : type.kind === 'object'
 }

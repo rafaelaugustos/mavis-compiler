@@ -4,29 +4,35 @@ const INTEGER = { kind: 'integer' } as const
 
 /**
  * JavaScript has one number type. Whatever holds a number, be it a state, a computed value, a
- * field, a parameter or a function's result, holds an integer when every value it is given is
- * one, and a double otherwise.
+ * prop, a field, a parameter or a function's result, holds an integer when every value it is
+ * given is one, and a double otherwise. A prop is given its values by the components that show
+ * its own, and an event by the one that raises it, so a module is narrowed as a whole.
  */
-export function narrowIntegers(component: ir.Component): ir.Component {
-  const integers = new Set<Holder>(holders(component))
+export function narrowIntegers(components: ir.Component[]): ir.Component[] {
+  const integers = new Set<Holder>(components.flatMap(holders))
+  const declared = new Map(components.map((component) => [component.name, component]))
   for (;;) {
     const refuted = new Set<Holder>()
-    const narrowed = new Narrowing(component, integers, refuted).component()
+    const narrowed = components.map((component) =>
+      new Narrowing(component, declared, integers, refuted).component(),
+    )
     if (refuted.size === 0) return narrowed
     for (const name of refuted) integers.delete(name)
   }
 }
 
-/** A component's own holders by their names, and a variable by the statement that declares it. */
+/** A holder by its name in its component, and a variable by the statement that declares it. */
 type Holder = string | ir.Let
 
 const fieldOf = (model: string, field: string) => `${model}.${field}`
 const parameterOf = (declaration: string, parameter: string) => `${declaration}(${parameter})`
 const resultOf = (declaration: string) => `${declaration}()`
+const valueOf = (event: string, parameter: string) => `@${event}(${parameter})`
+const within = (component: string, name: string) => `${component} ${name}`
 
 /** Whatever could hold integers. A component's own names share one scope. */
 function holders(component: ir.Component): Holder[] {
-  const { models, state, computed, functions } = component
+  const { props, events, models, state, computed, functions } = component
   const numbers = <T extends { type: ir.Type }>(typed: T[]) =>
     typed.filter(({ type }) => leaf(type).kind === 'double')
   const variables: ir.Let[] = []
@@ -35,9 +41,11 @@ function holders(component: ir.Component): Holder[] {
       if (node.kind === 'let' && node.mutable) variables.push(node)
     },
   })
-  return [
-    ...numbers(variables),
-    ...numbers([...state, ...computed]).map(({ name }) => name),
+  const names = [
+    ...numbers([...props, ...state, ...computed]).map(({ name }) => name),
+    ...events.flatMap((event) =>
+      numbers(event.parameters).map(({ name }) => valueOf(event.name, name)),
+    ),
     ...models.flatMap((model) =>
       numbers(model.fields).map((field) => fieldOf(model.name, field.name)),
     ),
@@ -48,6 +56,7 @@ function holders(component: ir.Component): Holder[] {
         : []),
     ]),
   ]
+  return [...numbers(variables), ...names.map((name) => within(component.name, name))]
 }
 
 function leaf(type: ir.Type): ir.Type {
@@ -87,6 +96,7 @@ interface Scope {
 class Narrowing {
   constructor(
     private readonly whole: ir.Component,
+    private readonly components: ReadonlyMap<string, ir.Component>,
     private readonly integers: ReadonlySet<Holder>,
     private readonly refuted: Set<Holder>,
     private readonly scope: Scope = { locals: new Map(), variables: new Map(), result: undefined },
@@ -96,6 +106,14 @@ class Narrowing {
     const node = this.whole
     return {
       ...node,
+      props: node.props.map((prop) => ({ ...prop, type: this.held(prop.name, prop.type) })),
+      events: node.events.map((event) => ({
+        ...event,
+        parameters: event.parameters.map((parameter) => ({
+          ...parameter,
+          type: this.held(valueOf(event.name, parameter.name), parameter.type),
+        })),
+      })),
       models: node.models.map((model) => ({
         ...model,
         fields: model.fields.map((field) => ({
@@ -123,7 +141,7 @@ class Narrowing {
   private declaration(node: ir.FunctionDeclaration): ir.FunctionDeclaration {
     const key = (parameter: ir.Parameter) => parameterOf(node.name, parameter.name)
     const inside = this.within(
-      node.parameters.map((parameter) => bind(parameter.name, this.integers.has(key(parameter)))),
+      node.parameters.map((parameter) => bind(parameter.name, this.holds(key(parameter)))),
       resultOf(node.name),
     )
     return {
@@ -163,7 +181,8 @@ class Narrowing {
       if (declared) variables.set(name, declared)
       else variables.delete(name)
     }
-    return new Narrowing(this.whole, this.integers, this.refuted, { locals, variables, result })
+    const scope = { locals, variables, result }
+    return new Narrowing(this.whole, this.components, this.integers, this.refuted, scope)
   }
 
   private traversing(node: ir.Traversal): Narrowing {
@@ -172,8 +191,17 @@ class Narrowing {
 
   /** A variable holds what its first value is, unless other values are to follow. */
   private declaring(node: ir.Let): Narrowing {
-    const whole = node.mutable ? this.integers.has(node) : this.isIntegral(node.value)
+    const whole = node.mutable ? this.holds(node) : this.isIntegral(node.value)
     return this.within([bind(node.name, whole, node.mutable ? node : undefined)])
+  }
+
+  /** A holder as the module knows it. Without a component, the name is one of this one's own. */
+  private named(key: Holder, component = this.whole.name): Holder {
+    return typeof key === 'string' ? within(component, key) : key
+  }
+
+  private holds(key: Holder, component?: string): boolean {
+    return this.integers.has(this.named(key, component))
   }
 
   /** What a place gives its values to. */
@@ -183,15 +211,15 @@ class Narrowing {
   }
 
   private held(key: Holder, type: ir.Type): ir.Type {
-    return this.integers.has(key) ? withNumbers(type, 'integer') : type
+    return this.holds(key) ? withNumbers(type, 'integer') : type
   }
 
-  /** A value on its way into whatever the key names. */
-  private given(key: Holder | undefined, value: ir.Expression): ir.Expression {
+  /** A value on its way into whatever the key names, in this component or in another. */
+  private given(key: Holder | undefined, value: ir.Expression, component?: string): ir.Expression {
     if (key === undefined) return this.retype(value)
-    if (!this.integers.has(key)) return this.widen(value)
+    if (!this.holds(key, component)) return this.widen(value)
     if (this.isIntegral(value)) return this.asInteger(value)
-    this.refuted.add(key)
+    this.refuted.add(this.named(key, component))
     return value
   }
 
@@ -201,6 +229,36 @@ class Narrowing {
       const parameter = declared?.parameters[position]
       return parameter ? this.given(parameterOf(name, parameter.name), value) : this.retype(value)
     })
+  }
+
+  private raised(name: string, values: ir.Expression[]): ir.Expression[] {
+    const declared = this.whole.events.find((event) => event.name === name)
+    return values.map((value, position) => {
+      const parameter = declared?.parameters[position]
+      return parameter ? this.given(valueOf(name, parameter.name), value) : this.retype(value)
+    })
+  }
+
+  /** A prop is a holder of the component shown, and so are the values its events hand over. */
+  private instance(node: ir.Instance): ir.Instance {
+    const shown = this.components.get(node.component)
+    const handed = (event: string, position: number) => {
+      const parameter = shown?.events.find(({ name }) => name === event)?.parameters[position]
+      return parameter !== undefined && this.holds(valueOf(event, parameter.name), shown?.name)
+    }
+    return {
+      ...node,
+      props: node.props.map((prop) => ({
+        ...prop,
+        value: shown ? this.given(prop.name, prop.value, shown.name) : this.retype(prop.value),
+      })),
+      handlers: node.handlers.map((handler) => ({
+        ...handler,
+        body: this.within(
+          handler.parameters.map((name, position) => bind(name, handed(handler.event, position))),
+        ).statements(handler.body),
+      })),
+    }
   }
 
   private place(node: ir.Place): ir.Place {
@@ -232,6 +290,8 @@ class Narrowing {
         return { ...node, text: this.place(node.text), hint: this.retype(node.hint) }
       case 'toggle':
         return { ...node, on: this.place(node.on) }
+      case 'instance':
+        return this.instance(node)
       case 'when':
         return {
           ...node,
@@ -278,7 +338,7 @@ class Narrowing {
       }
       case 'assign': {
         const key = this.holder(node.target)
-        if (node.operator === '/=' && key && this.integers.has(key)) this.refuted.add(key)
+        if (node.operator === '/=' && key && this.holds(key)) this.refuted.add(this.named(key))
         return { ...node, target: this.place(node.target), value: this.given(key, node.value) }
       }
       case 'append':
@@ -296,6 +356,8 @@ class Narrowing {
         }
       case 'call':
         return { ...node, arguments: this.arguments(node.function, node.arguments) }
+      case 'emit':
+        return { ...node, arguments: this.raised(node.event, node.arguments) }
       case 'if':
         return {
           ...node,
@@ -317,13 +379,14 @@ class Narrowing {
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
       case 'state':
       case 'computed':
-        return this.integers.has(node.name)
+      case 'prop':
+        return this.holds(node.name)
       case 'local':
         return this.scope.locals.get(node.name) === true
       case 'member':
-        return this.integers.has(owner(node))
+        return this.holds(owner(node))
       case 'invoke':
-        return this.integers.has(resultOf(node.function))
+        return this.holds(resultOf(node.function))
       case 'arithmetic':
         return node.operator !== '/' && this.isIntegral(node.left) && this.isIntegral(node.right)
       case 'negation':
@@ -363,6 +426,7 @@ class Narrowing {
       case 'literal':
       case 'state':
       case 'computed':
+      case 'prop':
       case 'local':
       case 'length':
         return node
@@ -423,6 +487,7 @@ class Narrowing {
       case 'literal':
       case 'state':
       case 'computed':
+      case 'prop':
       case 'local':
         return { ...node, type }
       case 'member':

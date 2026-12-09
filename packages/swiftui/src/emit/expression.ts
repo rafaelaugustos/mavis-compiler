@@ -27,6 +27,7 @@ export function expression(node: ir.Expression, site: Site): string {
       return node.type.kind === 'double' ? doubleLiteral(node.value) : String(node.value)
     case 'state':
     case 'computed':
+    case 'prop':
       return owned(node.name, site)
     case 'local':
       return identifier(node.name)
@@ -181,6 +182,7 @@ function isPrimary(node: ir.Expression): boolean {
       return typeof node.value !== 'number' || node.value >= 0
     case 'state':
     case 'computed':
+    case 'prop':
     case 'local':
     case 'array':
     case 'sequence':

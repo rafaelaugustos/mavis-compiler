@@ -1,6 +1,6 @@
 import * as ir from '@typewing/ir'
-import { at, binding, type Site } from '../site.js'
-import { local, member, typeName } from '../swift.js'
+import { at, binding, refuse, type Site } from '../site.js'
+import { handlerName, local, member, typeName, viewName } from '../swift.js'
 import { Writer } from '../writer.js'
 import { effect } from './effect.js'
 import { expression } from './expression.js'
@@ -9,11 +9,16 @@ import { statements } from './statement.js'
 import { endsOpen, view } from './view.js'
 import { watcher } from './watcher.js'
 
-export function component(node: ir.Component, diagnostics: ir.Diagnostic[]): string {
+export function component(
+  node: ir.Component,
+  components: ReadonlyMap<string, ir.Component>,
+  diagnostics: ir.Diagnostic[],
+): string {
   const results = node.functions.filter(({ result }) => result).map(({ name }) => name)
   const site: Site = {
     span: node.span,
     diagnostics,
+    components,
     locals: new Set(),
     results: new Set(results),
     beforeBrace: false,
@@ -23,7 +28,13 @@ export function component(node: ir.Component, diagnostics: ir.Diagnostic[]): str
   out.line()
   out.line('import SwiftUI')
   out.line()
-  out.block(`struct ${member(node.name, site)}: View {`, () => {
+  out.block(`struct ${viewName(node.name, site)}: View {`, () => {
+    for (const prop of node.props) {
+      const declared = at(site, prop.span)
+      out.line(`let ${member(prop.name, declared)}: ${typeName(prop.type)}`)
+    }
+    for (const line of handlers(node, site)) out.line(line)
+    if (node.props.length + node.events.length > 0) out.line()
     for (const declared of node.models) {
       model(declared, out, site)
       out.line()
@@ -54,6 +65,29 @@ export function component(node: ir.Component, diagnostics: ir.Diagnostic[]): str
     removal(out)
   }
   return out.toString()
+}
+
+/**
+ * A closure for each event, which whoever shows the view gives it. One that is not given does
+ * nothing, as an event that nobody listens to.
+ */
+function handlers(node: ir.Component, site: Site): string[] {
+  const { props, state, computed, functions } = node
+  const taken = new Set([...props, ...state, ...computed, ...functions].map(({ name }) => name))
+  return node.events.map((event) => {
+    const name = handlerName(event.name)
+    if (taken.has(name)) {
+      refuse(
+        at(site, event.span),
+        'reserved-name',
+        `The ${event.name} event is ${name} in the view, which is already the name of something else`,
+      )
+    }
+    taken.add(name)
+    const values = event.parameters.map(({ type }) => typeName(type))
+    const ignored = values.length > 0 ? `{ ${values.map(() => '_').join(', ')} in }` : '{}'
+    return `var ${name}: (${values.join(', ')}) -> Void = ${ignored}`
+  })
 }
 
 function removes(node: ir.Component): boolean {
