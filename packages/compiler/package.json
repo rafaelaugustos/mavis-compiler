@@ -10,9 +10,10 @@
     }
   },
   "bin": {
-    "typewing": "dist/cli.js"
+    "typewing": "bin/typewing.js"
   },
   "files": [
+    "bin",
     "dist"
   ],
   "engines": {
