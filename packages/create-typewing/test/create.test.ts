@@ -73,11 +73,13 @@ describe('what the command line says', () => {
     }
   })
 
-  it('says of a framework that is planned that it is not there yet', () => {
+  it('accepts the supported authoring frontends', () => {
     expect(parseFramework('vue')).toBe('vue')
     expect(parseFramework('react')).toBe('react')
-    expect(() => parseFramework('dart')).toThrow('Dart is planned and not there yet')
-    expect(() => parseFramework('angular')).toThrow('--framework is vue or react, and not angular')
+    expect(parseFramework('dart')).toBe('dart')
+    expect(() => parseFramework('angular')).toThrow(
+      '--framework is vue, react, dart, and not angular',
+    )
   })
 
   it('takes the package manager from the one that started it', () => {
@@ -202,17 +204,17 @@ describe('the creator', () => {
     expect(said.out).toEqual(['notes is ready', 'cd notes', 'yarn install', 'yarn mac'])
   })
 
-  it(
-    'builds the React starter for all four destinations through its own npm script',
-    { timeout: 60_000 },
-    async () => {
+  it.each(['react', 'dart'] as const)(
+    'builds the %s starter for all four destinations through its own npm script',
+    { timeout: 120_000 },
+    async (framework) => {
       const { cwd, io } = workplace()
       expect(
         await create(
           [
             'notes',
             '--framework',
-            'react',
+            framework,
             '--platforms',
             'mobile,android,desktop,compose-desktop',
             '--no-install',
@@ -222,6 +224,13 @@ describe('the creator', () => {
       ).toBe(0)
       const app = join(cwd, 'notes')
       symlinkSync(join(repository, 'node_modules'), join(app, 'node_modules'))
+      if (framework === 'dart') {
+        const resolved = spawnSync('dart', ['pub', 'get', '--offline'], {
+          cwd: app,
+          encoding: 'utf8',
+        })
+        expect(resolved.status, resolved.error?.message ?? resolved.stderr).toBe(0)
+      }
       const built = spawnSync('npm', ['run', 'build'], { cwd: app, encoding: 'utf8' })
       expect(built.status, built.stderr).toBe(0)
       for (const path of [
@@ -230,10 +239,30 @@ describe('the creator', () => {
         'android/Notes/src/main/kotlin/typewing/generated/App.kt',
         'desktop/Notes/src/main/kotlin/typewing/generated/App.kt',
       ])
-        expect(readFileSync(join(app, path), 'utf8')).toContain('src/App.tsx')
-      expect(read(join(app, 'package.json')).devDependencies).toHaveProperty('react')
+        expect(readFileSync(join(app, path), 'utf8')).toContain(
+          framework === 'dart' ? 'lib/app.dart' : 'src/App.tsx',
+        )
+      expect(read(join(app, 'package.json')).devDependencies).toHaveProperty(
+        `@rafaelaugusto/typewing-${framework}`,
+      )
     },
   )
+
+  it('installs Dart dependencies after the selected package manager and reports a failed Pub step', async () => {
+    const { cwd, io, said } = workplace()
+    expect(
+      await create(['notes', '--framework', 'dart', '--package-manager', 'yarn', '--install'], io),
+    ).toBe(0)
+    const app = join(cwd, 'notes')
+    expect(said.installs).toEqual([`yarn in ${app}`, `dart in ${app}`])
+    expect(readFileSync(join(app, '.yarnrc.yml'), 'utf8')).toContain('nodeLinker: node-modules')
+    expect(said.out).toEqual(['notes is ready', 'cd notes', 'yarn ios'])
+    const retry = workplace({ install: (manager) => manager !== 'dart' })
+    expect(await create(['notes', '--framework', 'dart', '--install'], retry.io)).toBe(1)
+    expect(retry.said.err[0]).toContain('dart pub get')
+    expect(retry.said.out).toContain('dart pub get')
+    expect(retry.said.out).not.toContain('npm install')
+  })
 
   it('shows the files and writes none when it is asked to', async () => {
     const { cwd, io, said } = workplace()
@@ -254,7 +283,7 @@ describe('the creator', () => {
     [['My App'], 'lowercase letters'],
     [[], 'Say what the project is called'],
     [['notes', 'other'], 'One project at a time'],
-    [['notes', '--framework', 'dart'], 'Dart is planned'],
+    [['notes', '--framework', 'angular'], '--framework is vue, react, dart'],
     [['notes', '--platforms', 'watch'], '--platforms takes mobile, desktop'],
     [['notes', '--package-manager', 'deno'], '--package-manager is npm, pnpm, yarn, bun'],
     [['notes', '--template', 'x'], "Unknown option '--template'"],

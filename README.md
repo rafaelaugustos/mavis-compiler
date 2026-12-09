@@ -5,7 +5,7 @@
 <h1 align="center">Typewing</h1>
 
 <p align="center">
-  Compile Vue and React components to SwiftUI for iOS and macOS, and Compose for Android and desktop.
+  Compile Vue, React and Dart components to SwiftUI for iOS and macOS, and Compose for Android and desktop.
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/status-experimental-e8604c" alt="Status: experimental">
   <a href="https://www.npmjs.com/package/@rafaelaugusto/typewing"><img src="https://img.shields.io/npm/v/@rafaelaugusto/typewing?color=cb3837" alt="npm version"></a>
-  <img src="https://img.shields.io/badge/sources-Vue%20%2B%20React-3b6fd4" alt="Sources: Vue and React">
+  <img src="https://img.shields.io/badge/sources-Vue%20%2B%20React%20%2B%20Dart-3b6fd4" alt="Sources: Vue, React and Dart">
   <img src="https://img.shields.io/badge/targets-SwiftUI%20%2B%20Compose-2f9e6b" alt="SwiftUI and Compose">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-f2b84b" alt="MIT license"></a>
 </p>
@@ -80,9 +80,9 @@ struct Counter: View {
 </tr>
 </table>
 
-Write a native screen as a Vue single-file component or a React function component in TSX. Typewing checks the TypeScript and generates SwiftUI for iOS and macOS or Compose for Android and desktop. Build the app with Xcode or Gradle.
+Write a native screen as a Vue single-file component, a React function component in TSX or a Dart component class. Typewing checks the source and its imports and generates SwiftUI for iOS and macOS or Compose for Android and desktop. Build the app with Xcode or Gradle.
 
-Typewing owns the UI vocabulary. A `Column` lays out views vertically, `Text` displays content, and `Button` accepts a click handler. Vue templates and React JSX use these elements and lower to a shared typed intermediate representation (IR). See the [React authoring guide](./docs/guide/react.md) and [Expenses in TSX](./examples/expenses/react/Expenses.tsx).
+Typewing owns the UI vocabulary. A `Column` lays out views vertically, `Text` displays content, and `Button` accepts a click handler. Vue templates, React JSX and Dart constructors use these elements and lower to a shared typed intermediate representation (IR). See the [React authoring guide](./docs/guide/react.md) and [Expenses in TSX](./examples/expenses/react/Expenses.tsx).
 
 ## Features
 
@@ -145,7 +145,7 @@ The creator's platform picker accepts any combination of the four destinations. 
 | macOS (SwiftUI)               | `desktop`           | `npm run mac`     |
 | Desktop JVM (Compose Desktop) | `compose-desktop`   | `npm run desktop` |
 
-From a built checkout, choose Vue or React independently of the destinations.
+From a built checkout, choose Vue, React or Dart independently of the destinations.
 
 ```sh
 # Vue for iOS and Android
@@ -153,11 +153,14 @@ node packages/create-typewing/dist/cli.js phone-app --platforms mobile,android -
 
 # React for all four destinations
 node packages/create-typewing/dist/cli.js my-app --framework react --platforms mobile,android,desktop,compose-desktop --yes --no-install
+
+# Dart for all four destinations
+node packages/create-typewing/dist/cli.js notes --framework dart --platforms mobile,android,desktop,compose-desktop --yes --no-install
 ```
 
 In the starter, `npm run build` generates a native project for each selected destination. Each run script launches its own platform. A direct `typewing build` invocation generates one target and platform combination.
 
-The starter contains `App`, `TaskRow`, shared TypeScript models and a run script for each selected platform. Vue is the default and uses `.vue` files. React uses `.tsx` files and component stylesheets. The generated manifest references the creator’s release series. The checked-in Expenses example runs directly with the local compiler.
+The starter contains `App`, `TaskRow`, a typed model and a run script for each selected platform. Vue is the default and uses `.vue` files. React uses `.tsx` files. Dart uses `lib/app.dart` and requires the Dart SDK. Run `dart pub get` after installing the npm packages. The generated manifest references the creator’s release series. The checked-in Expenses example runs directly with the local compiler.
 
 ## What you write and what you get
 
@@ -691,7 +694,7 @@ SwiftUI uses Liquid Glass on iOS/macOS 26 or later and a material on earlier sup
 | `compose`           | `mobile`           | Android Gradle project, manifest and launcher activity |
 | `compose`           | `desktop`          | Desktop JVM Gradle project with an application window  |
 
-For mobile packages, `--id com.example.expenses` selects the bundle or Android application identifier. If omitted, the compiler derives a `com.example` identifier from the application name. The source of each project is the Vue or React entry and its imports. Regeneration overwrites generated files of the same name.
+For mobile packages, `--id com.example.expenses` selects the bundle or Android application identifier. If omitted, the compiler derives a `com.example` identifier from the application name. The source of each project is the Vue, React or Dart entry and its imports. Regeneration overwrites generated files of the same name.
 
 ## Computed values, watchers and effects
 
@@ -927,10 +930,11 @@ A number that only ever holds integers is still an `Int`, and is written as text
 
 ## How it works
 
-The Vue frontend reads `<script setup lang="ts">` and template directives. The React frontend reads TSX, hooks and callback props. Both type-check the component and its imports, resolve layout and styles, and produce a versioned JSON IR containing state, views, events, dependencies and source locations.
+The Vue frontend reads `<script setup lang="ts">` and template directives. The React frontend reads TSX, hooks and callback props. The Dart frontend resolves classes, callbacks and collection elements with the Dart analyzer. All three type-check the component and its imports, resolve layout and styles, and produce a versioned JSON IR containing state, views, events, dependencies and source locations.
 
 | Package               | Responsibility                                                               |
 | --------------------- | ---------------------------------------------------------------------------- |
+| `typewing-dart`       | Dart analyzer, typed view constructors and component lowering                |
 | `typewing-react`      | React TSX, hooks, callback props and typed JSX elements                      |
 | `typewing-frontend`   | Component graph, shared models and layout resolution                         |
 | `typewing-vue`        | Vue SFCs, directives, interpolation, refs and component bindings             |
@@ -942,7 +946,7 @@ The Vue frontend reads `<script setup lang="ts">` and template directives. The R
 | `typewing`            | Compiler API, CLI, source and target selection                               |
 | `create-typewing`     | Project creator and example source                                           |
 
-The compiler packages use the `@rafaelaugusto` scope. The shared UI package depends on the IR. Each native backend also depends only on the IR. The Vue and React adapters share the UI vocabulary and generate code through the same native backends.
+The compiler packages use the `@rafaelaugusto` scope. The shared UI package depends on the IR. Each native backend also depends only on the IR. All three frontends share the UI vocabulary and generate code through the same native backends.
 
 ## Sources and targets
 
@@ -950,13 +954,13 @@ The compiler packages use the `@rafaelaugusto` scope. The shared UI package depe
 | ---------------- | --------- |
 | Vue              | Available |
 | React            | Available |
-| Dart             | Planned   |
+| Dart             | Available |
 
-Write the UI in Vue single-file components or React TSX. Typewing generates SwiftUI for iOS and macOS, and Compose for Android and desktop. See the [Compose build instructions](./docs/guide/compose.md) and [platform behaviour](./docs/guide/differences.md).
+Write the UI in Vue single-file components, React TSX or Dart classes. Typewing generates SwiftUI for iOS and macOS, and Compose for Android and desktop. See the [Compose build instructions](./docs/guide/compose.md) and [platform behaviour](./docs/guide/differences.md).
 
 ## Status and limits
 
-The table describes Vue syntax and the shared TypeScript and UI features. The [React guide](./docs/guide/react.md) maps these features to JSX and hooks.
+The table describes Vue syntax and the shared TypeScript and UI features. The [React guide](./docs/guide/react.md) maps these features to JSX and hooks. The [Dart guide](./docs/guide/dart.md) covers Dart types, component classes and callbacks.
 
 | Area            | Supported                                                                                                                                                |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -989,6 +993,7 @@ See [platform behaviour](./docs/guide/differences.md) for host-specific details.
 ## Development
 
 ```sh
+dart pub get        # Dart SDK 3.10+ on PATH
 npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift for iOS and macOS
 npm run typecheck   # sources and tests
 npm run build
@@ -1001,6 +1006,7 @@ Every fixture is one app at each stage of the pipeline:
 fixtures/counter/
   vue/Counter.vue                Vue source
   react/Counter.tsx              React source
+  dart/counter.dart              Dart source
   ir.json                        what the frontend makes of it
   swiftui/Counter.swift          what the backend writes
 ```
@@ -1013,13 +1019,14 @@ An example is a whole app, kept with what `--app` writes from it:
 examples/expenses/
   src/                   Vue components and shared models
   react/                 React components and their stylesheets
+  dart/                  Dart components, model and stylesheets
   ios/Expenses.swiftpm   the app in SwiftUI, to read and to open in Xcode
   macos/Expenses         SwiftUI for macOS
   android/Expenses       Android Gradle application
   desktop/Expenses       Compose Desktop JVM application
 ```
 
-The suite regenerates all four projects and compares them. The React parity suite compares each TSX layout with its Vue fixture. The Compose workflow builds the Android APK from each frontend and exercises both desktop expense flows with a Compose UI test. On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
+The suite regenerates all four projects and compares them. The React and Dart suites compare all 16 layouts with their Vue fixtures. The Compose workflow builds the Android APK from each frontend and exercises the three desktop expense flows with a Compose UI test. On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
 
 The guide is at [typewing.rafaelaugusto.dev](https://typewing.rafaelaugusto.dev). It is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
 
@@ -1028,7 +1035,7 @@ npm run docs:dev     # the site, served while it is written
 npm run docs:build   # the site as a host would serve it, in docs/.vitepress/dist
 ```
 
-The packages are released together, at one version, and a project is made with the compiler of the creator that made it. A release starts by moving all of them to the next version, with the pins between them and the lockfile:
+Versioning also updates the Dart pubspec and lockfile and requires the Dart SDK on PATH. The packages are released together, at one version, and a project is made with the compiler of the creator that made it. A release starts by moving all of them to the next version, with the pins between them and the lockfile:
 
 ```sh
 node scripts/release.ts version 0.2.0

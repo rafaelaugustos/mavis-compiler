@@ -13,6 +13,8 @@ jobs:
             entry: src/Expenses.vue
           - framework: React
             entry: react/Expenses.tsx
+          - framework: Dart
+            entry: dart/expenses.dart
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +29,22 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
-      - run: npm ci && npm run typecheck && npm test
+      - uses: dart-lang/setup-dart@v1
+        if: matrix.framework == 'Dart'
+        with:
+          sdk: '3.10.8'
+      - run: npm ci && npm run build
+      - name: Verify the workspace and all three frontends
+        if: matrix.framework == 'Dart'
+        run: |
+          dart pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart packages/create-typewing/templates/dart/lib
+          dart analyze packages/dart/bin
+          dart analyze packages/dart/lib
+          dart analyze fixtures
+          dart analyze examples/expenses/dart
+          npm run typecheck
+          npm test
       - name: Generate the Android and desktop projects
         working-directory: examples/expenses
         env:
@@ -42,6 +59,13 @@ jobs:
           cp "$RUNNER_TEMP/probe/StateProbe.kt" "$RUNNER_TEMP/probe/ArrayObserver.kt" "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
           mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin"
           cp packages/react/test/native/StateProbeTest.kt "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin/"
+      - name: Generate the Dart watcher test screen
+        if: matrix.framework == 'Dart'
+        run: |
+          node packages/compiler/dist/cli.js build fixtures/tally/dart/tally.dart --target compose --out "$RUNNER_TEMP/probe"
+          cp "$RUNNER_TEMP/probe/Tally.kt" "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
+          mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin"
+          cp packages/dart/test/native/TallyTest.kt "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin/"
       - name: Assemble the Android debug APK
         run: |
           cd "$RUNNER_TEMP/android/Expenses"

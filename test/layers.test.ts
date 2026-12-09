@@ -12,9 +12,10 @@ const allowed: Record<string, string[]> = {
   frontend: ['ir', 'typescript', 'ui'],
   vue: ['ir', 'typescript', 'ui', 'frontend'],
   react: ['ir', 'typescript', 'ui', 'frontend'],
+  dart: ['ir', 'typescript', 'ui', 'frontend'],
   compose: ['ir'],
   swiftui: ['ir'],
-  compiler: ['ir', 'vue', 'react', 'swiftui', 'compose'],
+  compiler: ['ir', 'vue', 'react', 'dart', 'swiftui', 'compose'],
   'create-typewing': [],
 }
 

@@ -199,6 +199,7 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
     const kept = found && {
       ...found,
       unit,
+      diagnostics,
       sheet: source.sheet,
       isWhole,
       shows: shows.map(([, shown]) => shown),
@@ -209,7 +210,7 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
   }
 
   for (const unit of units) draft(unit)
-  const views = place(drafts)
+  const views = placeComponents(drafts)
   const whole = new Set<Drafted>()
   for (const each of drafts) {
     const component = views.get(each)
@@ -227,12 +228,16 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
   return { components: units.flatMap((unit) => lowered.get(unit) ?? []), shared }
 }
 
-interface Drafted extends Draft {
+interface Drafted extends LayoutDraft {
   unit: Unit
-  sheet: Sheet
   /** Whether nothing was refused in it or in what it shows, as far as its script and template go. */
   isWhole: boolean
   shows: (Drafted | undefined)[]
+}
+
+export interface LayoutDraft extends Draft {
+  sheet: Sheet
+  diagnostics: ir.Diagnostic[]
 }
 
 /** Where a component is shown, and what it is offered there. */
@@ -247,11 +252,11 @@ interface Placement {
  * its views are laid out for the room they have there. A component that nothing shows is a
  * screen.
  */
-function place(drafts: Drafted[]): Map<Drafted, ir.Component> {
+export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.Component> {
   const shown = new Map<string, Placement[]>()
-  const views = new Map<Drafted, ir.Component>()
+  const views = new Map<T, ir.Component>()
   for (const each of drafts.toReversed()) {
-    const { diagnostics } = each.unit
+    const { diagnostics } = each
     const [first, ...others] = shown.get(each.declared.name) ?? []
     for (const other of others) {
       if (first && !sameRoom(first.room, other.room))
@@ -281,7 +286,7 @@ function place(drafts: Drafted[]): Map<Drafted, ir.Component> {
   return views
 }
 
-function elsewhere({ declared }: Drafted, first: Placement, other: Placement): ir.Diagnostic {
+function elsewhere({ declared }: LayoutDraft, first: Placement, other: Placement): ir.Diagnostic {
   const { file, start } = first.span
   return {
     code: 'unsupported-layout',

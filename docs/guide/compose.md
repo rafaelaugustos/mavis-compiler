@@ -13,7 +13,7 @@ node ../../packages/compiler/dist/cli.js build src/Expenses.vue --target compose
 | Android | JDK 17, Android SDK 36, minimum device API 23   | `./gradlew assembleDebug` or `./gradlew installDebug` |
 | Desktop | JDK 17 and a desktop session to open the window | `./gradlew build` or `./gradlew run`                  |
 
-Use `react/Expenses.tsx` as the entry to generate the same app from React.
+Use `react/Expenses.tsx` for React or `dart/expenses.dart` for Dart. Resolve Dart dependencies with `dart pub get` at the repository root first.
 
 Use `gradlew.bat` on Windows. The wrapper downloads Gradle 8.14.3 and checks its distribution checksum. Gradle resolves plugins and dependencies on the first build. Android places the debug APK under `build/outputs/apk/debug/`.
 

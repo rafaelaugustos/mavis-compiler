@@ -1,0 +1,285 @@
+part of 'frontend.dart';
+
+extension Statements on Lower {
+  List<Json> body(FunctionBody b, {bool returns = false}) {
+    if (b.isAsynchronous || b.isGenerator)
+      fail(b, 'Callbacks must be synchronous.');
+    if (b is BlockFunctionBody) return statements(b.block);
+    if (b is ExpressionFunctionBody) {
+      if (returns)
+        return [
+          {'kind': 'return', 'value': expr(b.expression), 'span': span(b)},
+        ];
+      return [action(b.expression)];
+    }
+    return fail(b, 'A native method needs a body.');
+  }
+
+  List<Json> statements(Statement s) {
+    if (s is Block && s.parent is Block)
+      fail(s, 'Use if/else blocks or a separate method for a local scope.');
+    if (s is Block)
+      return [for (final child in s.statements) ...statements(child)];
+    if (s is IfStatement && s.caseClause == null)
+      return [
+        {
+          'kind': 'if',
+          'condition': expr(s.expression),
+          'then': statements(s.thenStatement),
+          'else': s.elseStatement == null
+              ? <Json>[]
+              : statements(s.elseStatement!),
+          'span': span(s),
+        },
+      ];
+    if (s is ReturnStatement)
+      return [
+        {
+          'kind': 'return',
+          if (s.expression != null) 'value': expr(s.expression!),
+          'span': span(s),
+        },
+      ];
+    if (s is ExpressionStatement) return [action(s.expression)];
+    if (s is VariableDeclarationStatement) {
+      final list = s.variables;
+      if (list.isLate || list.isConst)
+        fail(s, 'Use initialized final or var locals.');
+      return [for (final v in list.variables) local(v)];
+    }
+    return fail(
+      s,
+      'Unsupported Dart statement: ${s.toSource()}.',
+      'unsupported-statement',
+    );
+  }
+
+  Json local(VariableDeclaration v) {
+    final initial = v.initializer;
+    if (initial == null) fail(v, 'Initialize each local when declaring it.');
+    final element = v.declaredFragment!.element;
+    final declaration = {
+      'kind': 'let',
+      'name': v.name.lexeme,
+      'type': type(element.type, v),
+      'value': expr(initial),
+      'mutable': false,
+      'span': span(v),
+    };
+    localDeclarations[element] = declaration;
+    return declaration;
+  }
+
+  Json place(Expression n) {
+    if (n is ParenthesizedExpression) return place(n.expression);
+    final value = expr(n);
+    if (value['kind'] == 'local' && n is SimpleIdentifier) {
+      final declared = localDeclarations[identifierElement(n)];
+      if (declared == null)
+        fail(
+          n,
+          'A parameter or loop variable cannot be reassigned or mutated as a list.',
+          'unsupported-assignment',
+        );
+      declared['mutable'] = true;
+    }
+    if (!{'local', 'state', 'member'}.contains(value['kind']))
+      fail(n, 'Assign to state, a local variable, or a model field.');
+    return value;
+  }
+
+  Json action(Expression n) {
+    Json write(Expression dest, String op, Json value) => {
+      'kind': 'assign',
+      'target': place(dest),
+      'operator': op,
+      'value': value,
+      'span': span(n),
+    };
+    if (n is ParenthesizedExpression) return action(n.expression);
+    if (n is AssignmentExpression &&
+        {'=', '+=', '-=', '*=', '/='}.contains(n.operator.lexeme))
+      return write(n.leftHandSide, n.operator.lexeme, expr(n.rightHandSide));
+    if (n is PostfixExpression || n is PrefixExpression) {
+      final (op, operand) = n is PostfixExpression
+          ? (n.operator.lexeme, n.operand)
+          : ((n as PrefixExpression).operator.lexeme, n.operand);
+      if (op == '++' || op == '--')
+        return write(
+          operand,
+          op == '++' ? '+=' : '-=',
+          literal(1, place(operand)['type']),
+        );
+    }
+    if (n is FunctionExpressionInvocation && n.function is SimpleIdentifier) {
+      final name = (n.function as SimpleIdentifier).name;
+      final field = fields(owner)[name];
+      if (field != null && fieldType(field) is FunctionType) {
+        return {
+          'kind': 'emit',
+          'event': eventName(name, n),
+          'arguments': [for (final a in n.argumentList.arguments) expr(a)],
+          'span': span(n),
+        };
+      }
+    }
+    if (n is MethodInvocation && !n.isCascaded && n.operator?.lexeme != '?.') {
+      final name = n.methodName.name,
+          args = n.argumentList.arguments,
+          target = n.target;
+      if (fromVocabulary(n.methodName.element) && name == 'removeItems')
+        return {
+          'kind': 'remove',
+          'target': place(args[0]),
+          'start': expr(args[1]),
+          'count': expr(args[2]),
+          'span': span(n),
+        };
+      if (target == null || target is ThisExpression) {
+        if (callable(name))
+          return {
+            'kind': 'call',
+            'function': name,
+            'arguments': [for (final a in args) expr(a)],
+            'span': span(n),
+          };
+        final field = fields(owner)[name];
+        if (field != null && fieldType(field) is FunctionType)
+          return {
+            'kind': 'emit',
+            'event': eventName(name, n),
+            'arguments': [for (final a in args) expr(a)],
+            'span': span(n),
+          };
+      } else if (name == 'add' && target.staticType?.isDartCoreList == true) {
+        return {
+          'kind': 'append',
+          'target': place(target),
+          'value': expr(args.single),
+          'span': span(n),
+        };
+      }
+    }
+    return fail(
+      n,
+      'Unsupported action: ${n.toSource()}.',
+      'unsupported-statement',
+    );
+  }
+
+  /// Lower an explicit closure or a bound method/event with the arguments the caller supplies.
+  Json handler(Expression e, List<Json> expected) {
+    if (e is FunctionExpression) {
+      final names = params(e.parameters).map((p) => p['name']).toList();
+      if (names.length != expected.length)
+        fail(e, 'Callback arity differs from its event.');
+      return {'parameters': names, 'body': body(e.body)};
+    }
+    if (e is SimpleIdentifier) {
+      final name = e.name,
+          field = fields(owner)[name],
+          event = field != null && fieldType(field) is FunctionType;
+      if (!event && !callable(name))
+        fail(e, 'Use a component method, event, or inline callback.');
+      final args = [
+        for (final (i, t) in expected.indexed)
+          {'kind': 'local', 'name': 'twArgument$i', 'type': t},
+      ];
+      return {
+        'parameters': [for (final arg in args) arg['name']],
+        'body': [
+          {
+            'kind': event ? 'emit' : 'call',
+            if (event) 'event': eventName(name, e) else 'function': name,
+            'arguments': args,
+            'span': span(e),
+          },
+        ],
+      };
+    }
+    return fail(e, 'Use a component method or an inline callback.');
+  }
+
+  void observations(
+    MethodDeclaration m,
+    List<Json> watchers,
+    List<Json> effects,
+  ) {
+    final block = m.body;
+    if (block is! BlockFunctionBody)
+      fail(
+        m,
+        'Register watch, watchAll and watchEffect inside an observe block.',
+      );
+    for (final s in block.block.statements) {
+      if (s is! ExpressionStatement || s.expression is! MethodInvocation)
+        fail(s, 'observe only registers watchers or effects.');
+      final call = s.expression as MethodInvocation;
+      final name = call.methodName.name, args = call.argumentList.arguments;
+      if (!fromVocabulary(call.methodName.element))
+        fail(call, 'Use a Typewing watch function in observe.');
+      if (name == 'watchEffect') {
+        effects.add({
+          'body': handler(args.single, [])['body'],
+          'span': span(s),
+        });
+        continue;
+      }
+      if (name != 'watch' && name != 'watchAll' && name != 'watchPair')
+        fail(call, 'Unsupported observer.');
+      final immediate = args
+          .whereType<NamedExpression>()
+          .firstOrNull
+          ?.expression;
+      if (immediate != null && immediate is! BooleanLiteral)
+        fail(immediate, 'immediate must be a boolean literal.');
+      final now = immediate is BooleanLiteral && immediate.value;
+      final sources = <Json>[];
+      Json read(Expression f) {
+        if (f is! FunctionExpression || f.body.isAsynchronous)
+          fail(f, 'Watch an inline expression.');
+        return expr(returned(f.body));
+      }
+
+      late final Json changed;
+      if (name == 'watch') {
+        final source = read(args.first);
+        changed = handler(args[1], [source['type'], source['type']]);
+        final names = changed['parameters'] as List;
+        if (now && names[1] != '_')
+          fail(
+            args[1],
+            'For an immediate watcher, write _ for the unavailable previous value.',
+          );
+        sources.add({
+          'source': source,
+          if (names[0] != '_') 'value': names[0],
+          if (names[1] != '_') 'previous': names[1],
+        });
+      } else if (name == 'watchPair') {
+        final first = read(args.first), second = read(args[1]);
+        changed = handler(args[2], [first['type'], second['type']]);
+        for (final (i, source) in [first, second].indexed) {
+          final name = changed['parameters'][i];
+          sources.add({'source': source, if (name != '_') 'value': name});
+        }
+      } else {
+        final list = args.first;
+        if (list is! ListLiteral || list.elements.isEmpty)
+          fail(list, 'watchAll needs a nonempty list of reads.');
+        for (final f in list.elements) {
+          if (f is! Expression)
+            fail(f, 'Use an inline expression in watchAll.');
+          sources.add({'source': read(f)});
+        }
+        changed = handler(args[1], []);
+      }
+      watchers.add({
+        'sources': sources,
+        'immediate': now,
+        'body': changed['body'],
+        'span': span(s),
+      });
+    }
+  }
+}

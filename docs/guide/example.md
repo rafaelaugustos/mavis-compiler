@@ -86,4 +86,4 @@ The [Compose guide](/guide/compose) includes the Android SDK requirements and Gr
 
 ## Building it again
 
-The [quick start](/guide/quick-start) regenerates all four checked-in native projects from the same source. The compiler tests compare the Vue output against those files. Both authoring versions run the same desktop interaction test, including adding, paying, filtering and removing an expense.
+The [quick start](/guide/quick-start) regenerates all four checked-in native projects from the same source. The compiler tests compare the Vue output against those files. All three authoring versions run the same desktop interaction test, including adding, paying, filtering and removing an expense.

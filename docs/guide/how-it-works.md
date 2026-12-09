@@ -1,12 +1,12 @@
 # How it works
 
-The Vue frontend reads `<script setup lang="ts">` and template directives. The React frontend reads TSX, hooks and callback props. Both type-check the component and its imports, resolve layout and styles, and produce a versioned JSON IR containing state, views, events, dependencies and source locations.
+The Vue frontend reads `<script setup lang="ts">` and template directives. The React frontend reads TSX, hooks and callback props. The Dart frontend resolves classes, callbacks and collection elements with the Dart analyzer. All three type-check the component and its imports, resolve layout and styles, and produce a versioned JSON IR containing state, views, events, dependencies and source locations.
 
 | Authoring source | Status    |
 | ---------------- | --------- |
 | Vue              | Available |
 | React            | Available |
-| Dart             | Planned   |
+| Dart             | Available |
 
 Both native backends consume the same IR. SwiftUI targets iOS and macOS. Compose targets Android and desktop.
 
@@ -14,6 +14,7 @@ Both native backends consume the same IR. SwiftUI targets iOS and macOS. Compose
 
 | Package               | Responsibility                                                               |
 | --------------------- | ---------------------------------------------------------------------------- |
+| `typewing-dart`       | Dart analyzer, typed view constructors and component lowering                |
 | `typewing-react`      | React TSX, hooks, callback props and typed JSX elements                      |
 | `typewing-frontend`   | Component graph, shared models and layout resolution                         |
 | `typewing-vue`        | Vue SFCs, directives, interpolation, refs and component bindings             |
@@ -25,4 +26,4 @@ Both native backends consume the same IR. SwiftUI targets iOS and macOS. Compose
 | `typewing`            | Compiler API, CLI, source and target selection                               |
 | `create-typewing`     | Project creator and example source                                           |
 
-The compiler packages use the `@rafaelaugusto` scope. The shared UI package depends on the IR. Each native backend also depends only on the IR. The Vue and React adapters share the UI vocabulary and generate code through the same native backends.
+The compiler packages use the `@rafaelaugusto` scope. The shared UI package depends on the IR. Each native backend also depends only on the IR. All three frontends share the UI vocabulary and generate code through the same native backends.

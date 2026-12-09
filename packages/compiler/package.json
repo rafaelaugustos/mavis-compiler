@@ -1,7 +1,7 @@
 {
   "name": "@rafaelaugusto/typewing",
   "version": "0.2.0",
-  "description": "Compile Vue and React components to SwiftUI and Kotlin Compose for Apple, Android and desktop.",
+  "description": "Compile Vue, React and Dart components to SwiftUI and Kotlin Compose for Apple, Android and desktop.",
   "type": "module",
   "exports": {
     ".": {
@@ -27,7 +27,8 @@
     "@rafaelaugusto/typewing-vue": "0.2.0",
     "@rafaelaugusto/typewing-swiftui": "0.2.0",
     "@rafaelaugusto/typewing-compose": "0.2.0",
-    "@rafaelaugusto/typewing-react": "0.2.0"
+    "@rafaelaugusto/typewing-react": "0.2.0",
+    "@rafaelaugusto/typewing-dart": "0.2.0"
   },
   "repository": {
     "type": "git",

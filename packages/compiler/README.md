@@ -1,6 +1,6 @@
 # @rafaelaugusto/typewing
 
-Compile Vue SFCs or React TSX with Typewing components to SwiftUI or Compose. The entry point accepts `compile({ root, files, target, platform, app })`. The CLI infers the frontend from the entry extension and follows component and type imports. Each of the commands below also accepts `src/App.tsx`.
+Compile Vue SFCs, React TSX or Dart classes with Typewing components to SwiftUI or Compose. The entry point accepts `compile({ root, files, target, platform, app })`. The CLI infers the frontend from the entry extension and follows component and type imports. Each of the commands below also accepts `src/App.tsx` or `lib/app.dart`.
 
 ```sh
 typewing build src/App.vue --app Notes --out ios

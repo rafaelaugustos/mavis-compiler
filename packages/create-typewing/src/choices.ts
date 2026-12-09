@@ -22,14 +22,15 @@ export const FRAMEWORKS = {
     entry: 'src/App.tsx',
     packages: { react: '^18.3.1', '@types/react': '^18.3.32' },
   },
+  dart: {
+    label: 'Dart',
+    hint: 'Dart classes with Typewing components',
+    entry: 'lib/app.dart',
+    packages: {},
+  },
 } as const
 
 export type Framework = keyof typeof FRAMEWORKS
-
-/** What a project is to be written in too. They are shown, and cannot be chosen yet. */
-export const PLANNED = {
-  dart: { label: 'Dart', hint: 'Typewing components' },
-} as const
 
 export const MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const
 
@@ -72,13 +73,7 @@ export function parsePlatforms(given: string): Platform[] {
 export function parseFramework(given: string): Framework {
   const framework = among(keys(FRAMEWORKS), given)
   if (framework) return framework
-  const planned = among(keys(PLANNED), given)
-  const ready = keys(FRAMEWORKS).map((name) => FRAMEWORKS[name].label)
-  throw new Error(
-    planned
-      ? `${PLANNED[planned].label} is planned and not there yet: today a project is written in ${ready.join(' or ')}`
-      : `--framework is ${keys(FRAMEWORKS).join(' or ')}, and not ${given}`,
-  )
+  throw new Error(`--framework is ${keys(FRAMEWORKS).join(', ')}, and not ${given}`)
 }
 
 export function parseManager(given: string): Manager {

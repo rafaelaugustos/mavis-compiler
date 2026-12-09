@@ -1,0 +1,338 @@
+/// Native view declarations read by the Typewing compiler.
+library;
+
+abstract class View {
+  const View({
+    String? className,
+    int? row,
+    int? col,
+    int? rowSpan,
+    int? colSpan,
+    Style? style,
+    Object? key,
+  });
+}
+
+abstract class Component extends View {
+  const Component({
+    super.key,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+  });
+  View build();
+  void observe() {}
+}
+
+class Stylesheet {
+  final String path;
+  const Stylesheet(this.path);
+}
+
+class Style {
+  const Style({
+    Object? width,
+    Object? height,
+    Object? margin,
+    Object? marginTop,
+    Object? marginRight,
+    Object? marginBottom,
+    Object? marginLeft,
+    Object? padding,
+    Object? paddingTop,
+    Object? paddingRight,
+    Object? paddingBottom,
+    Object? paddingLeft,
+    Object? fontSize,
+    Object? fontWeight,
+    Object? borderRadius,
+    Object? opacity,
+    String? horizontalAlignment,
+    String? verticalAlignment,
+    String? backgroundColor,
+    String? color,
+    String? tintColor,
+    String? textAlignment,
+    bool? textWrap,
+  });
+}
+
+class Navigation extends View {
+  const Navigation({
+    List<View>? children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Screen extends View {
+  const Screen({
+    List<View>? children,
+    bool? toolbarHidden,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Toolbar extends View {
+  const Toolbar({
+    List<View>? children,
+    String? title,
+    bool? largeTitle,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Action extends View {
+  const Action({
+    String? text,
+    String? action,
+    String? icon,
+    String? placement,
+    void Function()? onClick,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Column extends View {
+  const Column({
+    List<View>? children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Row extends View {
+  const Row({
+    List<View>? children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Stack extends View {
+  const Stack({
+    List<View>? children,
+    String? axis,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Box extends View {
+  const Box({
+    List<View>? children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Grid extends View {
+  const Grid({
+    List<View>? children,
+    String? columns,
+    String? rows,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Scroll extends View {
+  const Scroll({
+    List<View>? children,
+    String? axis,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Glass extends View {
+  const Glass({
+    List<View>? children,
+    String? columns,
+    String? rows,
+    num? radius,
+    String? variant,
+    bool? interactive,
+    String? fallback,
+    String? tint,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class GlassGroup extends View {
+  const GlassGroup({
+    List<View>? children,
+    String? columns,
+    String? rows,
+    num? spacing,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Text extends View {
+  const Text(
+    String text, {
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Button extends View {
+  const Button(
+    String text, {
+    void Function()? onClick,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Input extends View {
+  const Input({
+    required String value,
+    required void Function(String) onChange,
+    String? placeholder,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Toggle extends View {
+  const Toggle({
+    required bool checked,
+    required void Function(bool) onChange,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Icon extends View {
+  const Icon({
+    required String name,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+/// Portable operations with the same meaning across Typewing frontends.
+external List<int> range(int count);
+external double parseNumber(String text);
+external String fixed(num value, int digits);
+external String numberText(num value);
+external double roundNumber(num value);
+external double floorNumber(num value);
+external double ceilNumber(num value);
+external double truncNumber(num value);
+external void removeItems<T>(List<T> items, int start, int count);
+external void watch<T>(
+  T Function() read,
+  void Function(T value, T previous) changed, {
+  bool immediate = false,
+});
+external void watchAll(
+  List<Object Function()> reads,
+  void Function() changed, {
+  bool immediate = false,
+});
+external void watchEffect(void Function() effect);
+
+external List<R> mapIndexed<T, R>(
+  List<T> list,
+  R Function(T item, int index) transform,
+);
+external void watchPair<A, B>(
+  A Function() first,
+  B Function() second,
+  void Function(A first, B second) changed, {
+  bool immediate = false,
+});

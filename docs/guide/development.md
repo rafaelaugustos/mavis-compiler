@@ -6,6 +6,7 @@ description: 'The scripts, the fixtures, the refusal cases and the example that 
 # Development
 
 ```sh
+dart pub get        # Dart SDK 3.10+ on PATH
 npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift for iOS and macOS
 npm run typecheck   # sources and tests
 npm run build
@@ -18,6 +19,7 @@ Every fixture is one app at each stage of the pipeline:
 fixtures/counter/
   vue/Counter.vue                Vue source
   react/Counter.tsx              React source
+  dart/counter.dart              Dart source
   ir.json                        what the frontend makes of it
   swiftui/Counter.swift          what the backend writes
 ```
@@ -30,13 +32,14 @@ An example is a whole app, kept with what `--app` writes from it:
 examples/expenses/
   src/                   Vue components and shared models
   react/                 React components and their stylesheets
+  dart/                  Dart components, model and stylesheets
   ios/Expenses.swiftpm   the app in SwiftUI, to read and to open in Xcode
   macos/Expenses         SwiftUI for macOS
   android/Expenses       Android Gradle application
   desktop/Expenses       Compose Desktop JVM application
 ```
 
-The suite regenerates all four projects and compares them. The React parity suite compares each TSX layout with its Vue fixture. The Compose workflow builds the Android APK from each frontend and exercises both desktop expense flows with a [Compose UI test](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-desktop-ui-testing.html). On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
+The suite regenerates all four projects and compares them. The React and Dart suites compare all 16 layouts with their Vue fixtures. The Compose workflow builds the Android APK from each frontend and exercises the three desktop expense flows with a [Compose UI test](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-desktop-ui-testing.html). On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
 
 The guide is at [typewing.rafaelaugusto.dev](https://typewing.rafaelaugusto.dev). It is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
 
@@ -45,7 +48,7 @@ npm run docs:dev     # the site, served while it is written
 npm run docs:build   # the site as a host would serve it, in docs/.vitepress/dist
 ```
 
-The packages are released together, at one version, and a project is made with the compiler of the creator that made it. A release starts by moving all of them to the next version, with the pins between them and the lockfile:
+Versioning also updates the Dart pubspec and lockfile and requires the Dart SDK on PATH. The packages are released together, at one version, and a project is made with the compiler of the creator that made it. A release starts by moving all of them to the next version, with the pins between them and the lockfile:
 
 ```sh
 node scripts/release.ts version 0.2.0

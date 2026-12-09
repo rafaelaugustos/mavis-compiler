@@ -132,6 +132,10 @@ const commands: Record<string, (argument?: string) => void> = {
       const manifest = withVersion(read(folder), version, all)
       writeFileSync(join(folder, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
     }
+    const pubspec = join(root, 'packages/dart/pubspec.yaml')
+    const contents = readFileSync(pubspec, 'utf8')
+    writeFileSync(pubspec, contents.replace(/^version: .+$/m, `version: ${version}`))
+    execFileSync('dart', ['pub', 'get'], { cwd: root, stdio: 'inherit' })
     npm('install', '--package-lock-only', '--no-audit', '--no-fund')
   },
 }

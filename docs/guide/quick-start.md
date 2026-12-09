@@ -11,7 +11,7 @@ node packages/compiler/dist/cli.js build fixtures/counter/vue/Counter.vue --targ
 
 For React, use `fixtures/counter/react/Counter.tsx` in either command.
 
-For a runnable app, the compiler follows the root component's imports and generates its host project. Use `src/Expenses.vue` or `react/Expenses.tsx` as the entry in any of the four commands.
+For a runnable app, the compiler follows the root component's imports and generates its host project. For Dart, run `dart pub get` at the repository root first. Use `src/Expenses.vue`, `react/Expenses.tsx` or `dart/expenses.dart` as the entry in any of the four commands.
 
 ```sh
 cd examples/expenses
@@ -41,7 +41,7 @@ The creator's platform picker accepts any combination of the four destinations. 
 | macOS (SwiftUI)               | `desktop`           | `npm run mac`     |
 | Desktop JVM (Compose Desktop) | `compose-desktop`   | `npm run desktop` |
 
-From a built checkout, choose Vue or React independently of the destinations.
+From a built checkout, choose Vue, React or Dart independently of the destinations.
 
 ```sh
 # Vue for iOS and Android
@@ -49,8 +49,11 @@ node packages/create-typewing/dist/cli.js phone-app --platforms mobile,android -
 
 # React for all four destinations
 node packages/create-typewing/dist/cli.js my-app --framework react --platforms mobile,android,desktop,compose-desktop --yes --no-install
+
+# Dart for all four destinations
+node packages/create-typewing/dist/cli.js notes --framework dart --platforms mobile,android,desktop,compose-desktop --yes --no-install
 ```
 
 In the starter, `npm run build` generates a native project for each selected destination. Each run script launches its own platform. A direct `typewing build` invocation generates one target and platform combination.
 
-The starter contains `App`, `TaskRow`, shared TypeScript models and a run script for each selected platform. Vue is the default and uses `.vue` files. React uses `.tsx` files and component stylesheets. The generated manifest references the creator’s release series. The checked-in Expenses example runs directly with the local compiler.
+The starter contains `App`, `TaskRow`, a typed model and a run script for each selected platform. Vue is the default and uses `.vue` files. React uses `.tsx` files. Dart uses `lib/app.dart` and requires the Dart SDK. Run `dart pub get` after installing the npm packages. The generated manifest references the creator’s release series. The checked-in Expenses example runs directly with the local compiler.
