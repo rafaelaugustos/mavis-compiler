@@ -16,7 +16,9 @@ export function lowerComponent(
   return narrowIntegers({
     name,
     state: lowered.state,
+    computed: lowered.computed,
     functions: lowered.functions,
+    watchers: lowered.watchers,
     view,
     span: file.span(0, file.text.length),
   })

@@ -1,6 +1,7 @@
 export * from './integers.js'
 export * from './lower/context.js'
 export * from './lower/expression.js'
+export * from './lower/getter.js'
 export * from './lower/statement.js'
 export * from './lower/type.js'
 export * from './origin.js'

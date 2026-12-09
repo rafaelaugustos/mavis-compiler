@@ -7,9 +7,10 @@ const count = ref(0)
 
 <template>
   <StackLayout>
-    <Label v-if="visible" text="Shown" />
-    <Label v-for="index in 3" :text="`Row ${index}`" />
+    <Label v-show="visible" text="Shown" />
+    <Label v-model="count" />
     <Button text="Once" @tap.once="count++" />
     <Button :[visible]="count" />
+    <Button text="Nothing" @tap />
   </StackLayout>
 </template>

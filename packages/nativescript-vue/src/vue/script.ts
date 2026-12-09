@@ -1,5 +1,6 @@
 import type * as ir from '@typewing/ir'
 import {
+  getterResult,
   lowerBody,
   lowerExpression,
   lowerType,
@@ -9,18 +10,23 @@ import {
 } from '@typewing/typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
+import { importedFromVue } from './imports.js'
+import { lowerWatcher } from './watch.js'
 
 export interface Script {
   state: ir.State[]
+  computed: ir.Computed[]
   functions: ir.FunctionDeclaration[]
+  watchers: ir.Watcher[]
 }
 
 type FunctionNode = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction
 
-interface PendingState {
+/** A ref or a computed value, declared before the expression it was called with is read. */
+interface PendingValue {
   name: ts.Identifier
   type: ir.Type
-  initial: ts.Expression
+  call: ts.CallExpression
   declaration: ts.Node
 }
 
@@ -30,15 +36,18 @@ interface PendingFunction {
   declaration: ts.Node
 }
 
-const TOP_LEVEL = 'Only imports from vue, refs and functions are supported at the top of a script'
+const TOP_LEVEL =
+  'Only imports from vue, refs, computed values, watchers and functions are supported at the top of a script'
 
 export function lowerScript(
   statements: readonly ts.Statement[],
   bindings: ComponentBindings,
   context: Context,
 ): Script {
-  const states: PendingState[] = []
+  const states: PendingValue[] = []
+  const computed: PendingValue[] = []
   const functions: PendingFunction[] = []
+  const watchers: ts.CallExpression[] = []
 
   const declareFunction = (name: ts.Identifier, node: FunctionNode, declaration: ts.Node) => {
     const isAsync = node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
@@ -62,17 +71,44 @@ export function lowerScript(
     if (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)) {
       return declareFunction(name, initializer, declaration)
     }
-    const isRef =
-      ts.isCallExpression(initializer) &&
-      importedFromVue(initializer.expression, context.checker) === 'ref'
-    if (!isRef) throw refuse(context, declaration, 'unsupported-declaration', TOP_LEVEL)
-    const [initial] = initializer.arguments
-    if (!initial || initializer.arguments.length > 1) {
+    const called = ts.isCallExpression(initializer)
+      ? importedFromVue(initializer.expression, context.checker)
+      : undefined
+    if (!ts.isCallExpression(initializer) || (called !== 'ref' && called !== 'computed')) {
+      throw refuse(context, declaration, 'unsupported-declaration', TOP_LEVEL)
+    }
+    if (called === 'ref' && initializer.arguments.length !== 1) {
       throw refuse(context, initializer, 'unsupported-state', 'A ref needs one initial value')
     }
     const type = lowerType(valueType(name, context.checker), name, context)
-    bindings.declareState(name, type)
-    states.push({ name, type, initial, declaration })
+    const pending = { name, type, call: initializer, declaration }
+    if (called === 'ref') {
+      bindings.declareState(name, type)
+      states.push(pending)
+    } else {
+      bindings.declareComputed(name, type)
+      computed.push(pending)
+    }
+  }
+
+  const declareEffect = (statement: ts.ExpressionStatement) => {
+    const call = statement.expression
+    const called = ts.isCallExpression(call)
+      ? importedFromVue(call.expression, context.checker)
+      : undefined
+    if (ts.isCallExpression(call) && called === 'watch') {
+      watchers.push(call)
+      return
+    }
+    if (called === 'watchEffect') {
+      throw refuse(
+        context,
+        statement,
+        'unsupported-watch',
+        'watchEffect is not supported yet: say what to watch with watch',
+      )
+    }
+    throw refuse(context, statement, 'unsupported-declaration', TOP_LEVEL)
   }
 
   const declare = (statement: ts.Statement) => {
@@ -90,6 +126,7 @@ export function lowerScript(
       }
       return
     }
+    if (ts.isExpressionStatement(statement)) return declareEffect(statement)
     throw refuse(context, statement, 'unsupported-declaration', TOP_LEVEL)
   }
 
@@ -99,27 +136,49 @@ export function lowerScript(
     ...context,
     bindings: {
       function: (node) => bindings.function(node),
-      state(node) {
-        if (!bindings.state(node)) return undefined
+      read(node) {
+        if (!bindings.read(node)) return undefined
         throw refuse(
           context,
           node,
           'unsupported-initializer',
-          'An initial value cannot read other state yet',
+          'An initial value cannot read state or computed values yet',
         )
       },
     },
   }
 
+  const derived = ({ call }: PendingValue): ir.Expression => {
+    const result = call.arguments.length === 1 ? getterResult(call.arguments[0]) : undefined
+    if (result) return lowerExpression(result, context)
+    throw refuse(
+      context,
+      call,
+      'unsupported-computed',
+      'A computed value has to be a function that only returns an expression, for now',
+    )
+  }
+
   return {
     state: states.flatMap(
-      ({ name, type, initial, declaration }) =>
+      (pending) =>
         recover(context.diagnostics, () => [
           {
-            name: name.text,
-            type,
-            initial: lowerExpression(initial, initially),
-            span: context.span(declaration),
+            name: pending.name.text,
+            type: pending.type,
+            initial: lowerExpression(pending.call.arguments[0]!, initially),
+            span: context.span(pending.declaration),
+          },
+        ]) ?? [],
+    ),
+    computed: computed.flatMap(
+      (pending) =>
+        recover(context.diagnostics, () => [
+          {
+            name: pending.name.text,
+            type: pending.type,
+            value: derived(pending),
+            span: context.span(pending.declaration),
           },
         ]) ?? [],
     ),
@@ -128,6 +187,9 @@ export function lowerScript(
       body: lowerBody(body, context),
       span: context.span(declaration),
     })),
+    watchers: watchers.flatMap(
+      (call) => recover(context.diagnostics, () => [lowerWatcher(call, bindings, context)]) ?? [],
+    ),
   }
 }
 
@@ -135,12 +197,4 @@ function valueType(ref: ts.Identifier, checker: ts.TypeChecker): ts.Type {
   const type = checker.getTypeAtLocation(ref)
   const value = type.getProperty('value')
   return value ? checker.getTypeOfSymbolAtLocation(value, ref) : type
-}
-
-function importedFromVue(node: ts.Expression, checker: ts.TypeChecker): string | undefined {
-  const specifier = checker.getSymbolAtLocation(node)?.declarations?.[0]
-  if (!specifier || !ts.isImportSpecifier(specifier)) return undefined
-  const source = specifier.parent.parent.parent.moduleSpecifier
-  if (!ts.isStringLiteral(source) || source.text !== 'vue') return undefined
-  return (specifier.propertyName ?? specifier.name).text
 }

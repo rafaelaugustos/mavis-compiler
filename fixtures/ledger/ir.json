@@ -1,0 +1,1056 @@
+{
+  "version": 2,
+  "components": [
+    {
+      "name": "Ledger",
+      "state": [
+        {
+          "name": "title",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "Ledger",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 4,
+              "column": 7
+            },
+            "end": {
+              "line": 4,
+              "column": 28
+            }
+          }
+        },
+        {
+          "name": "amounts",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "integer"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "literal",
+                "value": 10,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": 25,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": 5,
+                "type": {
+                  "kind": "integer"
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "integer"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 5,
+              "column": 7
+            },
+            "end": {
+              "line": 5,
+              "column": 33
+            }
+          }
+        },
+        {
+          "name": "rates",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "double"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "literal",
+                "value": 0.5,
+                "type": {
+                  "kind": "double"
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "double"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 25
+            }
+          }
+        },
+        {
+          "name": "rows",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "array",
+              "element": {
+                "kind": "integer"
+              }
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "array",
+                "elements": [
+                  {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "kind": "literal",
+                    "value": 2,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "integer"
+                  }
+                }
+              },
+              {
+                "kind": "array",
+                "elements": [
+                  {
+                    "kind": "literal",
+                    "value": 3,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "kind": "literal",
+                    "value": 4,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "integer"
+                  }
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "array",
+                "element": {
+                  "kind": "integer"
+                }
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 7,
+              "column": 7
+            },
+            "end": {
+              "line": 10,
+              "column": 3
+            }
+          }
+        },
+        {
+          "name": "isOpen",
+          "type": {
+            "kind": "boolean"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": true,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 11,
+              "column": 7
+            },
+            "end": {
+              "line": 11,
+              "column": 25
+            }
+          }
+        },
+        {
+          "name": "visits",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 12,
+              "column": 7
+            },
+            "end": {
+              "line": 12,
+              "column": 22
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "isLong",
+          "type": {
+            "kind": "boolean"
+          },
+          "value": {
+            "kind": "comparison",
+            "operator": ">",
+            "left": {
+              "kind": "length",
+              "of": {
+                "kind": "state",
+                "name": "title",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "literal",
+              "value": 5,
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 14,
+              "column": 7
+            },
+            "end": {
+              "line": 14,
+              "column": 54
+            }
+          }
+        },
+        {
+          "name": "entries",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "arithmetic",
+            "operator": "+",
+            "left": {
+              "kind": "length",
+              "of": {
+                "kind": "state",
+                "name": "amounts",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "integer"
+                  }
+                }
+              },
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "length",
+              "of": {
+                "kind": "state",
+                "name": "rates",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "double"
+                  }
+                }
+              },
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 15,
+              "column": 7
+            },
+            "end": {
+              "line": 15,
+              "column": 74
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "copy",
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "rates",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "double"
+                  }
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "convert",
+                "value": {
+                  "kind": "state",
+                  "name": "amounts",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "integer"
+                    }
+                  }
+                },
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "double"
+                  }
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Ledger.vue",
+                "start": {
+                  "line": 22,
+                  "column": 3
+                },
+                "end": {
+                  "line": 22,
+                  "column": 30
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 21,
+              "column": 1
+            },
+            "end": {
+              "line": 23,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [
+        {
+          "source": {
+            "kind": "state",
+            "name": "isOpen",
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "value": "value",
+          "immediate": false,
+          "body": [
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "local",
+                "name": "value",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "state",
+                    "name": "visits",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "operator": "+=",
+                  "value": {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Ledger.vue",
+                    "start": {
+                      "line": 18,
+                      "column": 14
+                    },
+                    "end": {
+                      "line": 18,
+                      "column": 28
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Ledger.vue",
+                "start": {
+                  "line": 18,
+                  "column": 3
+                },
+                "end": {
+                  "line": 18,
+                  "column": 28
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Ledger.vue",
+            "start": {
+              "line": 17,
+              "column": 1
+            },
+            "end": {
+              "line": 19,
+              "column": 3
+            }
+          }
+        }
+      ],
+      "view": {
+        "kind": "when",
+        "condition": {
+          "kind": "state",
+          "name": "isOpen",
+          "type": {
+            "kind": "boolean"
+          }
+        },
+        "then": [
+          {
+            "kind": "stack",
+            "axis": "vertical",
+            "spacing": 0,
+            "children": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "conditional",
+                  "condition": {
+                    "kind": "computed",
+                    "name": "isLong",
+                    "type": {
+                      "kind": "boolean"
+                    }
+                  },
+                  "then": {
+                    "kind": "interpolation",
+                    "parts": [
+                      {
+                        "kind": "state",
+                        "name": "title",
+                        "type": {
+                          "kind": "string"
+                        }
+                      },
+                      {
+                        "kind": "literal",
+                        "value": ", in full",
+                        "type": {
+                          "kind": "string"
+                        }
+                      }
+                    ],
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "else": {
+                    "kind": "state",
+                    "name": "title",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Ledger.vue",
+                  "start": {
+                    "line": 28,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 28,
+                    "column": 59
+                  }
+                }
+              },
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "computed",
+                      "name": "entries",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    {
+                      "kind": "literal",
+                      "value": " entries, ",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "kind": "state",
+                      "name": "visits",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    {
+                      "kind": "literal",
+                      "value": " visits",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Ledger.vue",
+                  "start": {
+                    "line": 29,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 29,
+                    "column": 61
+                  }
+                }
+              },
+              {
+                "kind": "each",
+                "items": {
+                  "kind": "state",
+                  "name": "amounts",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "integer"
+                    }
+                  }
+                },
+                "item": "amount",
+                "children": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "interpolation",
+                      "parts": [
+                        {
+                          "kind": "literal",
+                          "value": "Amount ",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "kind": "local",
+                          "name": "amount",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Ledger.vue",
+                      "start": {
+                        "line": 30,
+                        "column": 5
+                      },
+                      "end": {
+                        "line": 30,
+                        "column": 67
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Ledger.vue",
+                  "start": {
+                    "line": 30,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 30,
+                    "column": 67
+                  }
+                }
+              },
+              {
+                "kind": "each",
+                "items": {
+                  "kind": "state",
+                  "name": "amounts",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "integer"
+                    }
+                  }
+                },
+                "item": "amount",
+                "index": "position",
+                "key": {
+                  "kind": "local",
+                  "name": "amount",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "children": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "interpolation",
+                      "parts": [
+                        {
+                          "kind": "local",
+                          "name": "position",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        },
+                        {
+                          "kind": "literal",
+                          "value": ": ",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "kind": "local",
+                          "name": "amount",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Ledger.vue",
+                      "start": {
+                        "line": 31,
+                        "column": 5
+                      },
+                      "end": {
+                        "line": 31,
+                        "column": 99
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Ledger.vue",
+                  "start": {
+                    "line": 31,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 31,
+                    "column": 99
+                  }
+                }
+              },
+              {
+                "kind": "each",
+                "items": {
+                  "kind": "state",
+                  "name": "rows",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "integer"
+                      }
+                    }
+                  }
+                },
+                "item": "row",
+                "children": [
+                  {
+                    "kind": "stack",
+                    "axis": "horizontal",
+                    "spacing": 0,
+                    "children": [
+                      {
+                        "kind": "each",
+                        "items": {
+                          "kind": "local",
+                          "name": "row",
+                          "type": {
+                            "kind": "array",
+                            "element": {
+                              "kind": "integer"
+                            }
+                          }
+                        },
+                        "item": "cell",
+                        "key": {
+                          "kind": "local",
+                          "name": "cell",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        },
+                        "children": [
+                          {
+                            "kind": "text",
+                            "content": {
+                              "kind": "interpolation",
+                              "parts": [
+                                {
+                                  "kind": "local",
+                                  "name": "cell",
+                                  "type": {
+                                    "kind": "integer"
+                                  }
+                                }
+                              ],
+                              "type": {
+                                "kind": "string"
+                              }
+                            },
+                            "span": {
+                              "file": "nativescript-vue/Ledger.vue",
+                              "start": {
+                                "line": 33,
+                                "column": 7
+                              },
+                              "end": {
+                                "line": 33,
+                                "column": 66
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "file": "nativescript-vue/Ledger.vue",
+                          "start": {
+                            "line": 33,
+                            "column": 7
+                          },
+                          "end": {
+                            "line": 33,
+                            "column": 66
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/Ledger.vue",
+                      "start": {
+                        "line": 32,
+                        "column": 5
+                      },
+                      "end": {
+                        "line": 34,
+                        "column": 19
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Ledger.vue",
+                  "start": {
+                    "line": 32,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 34,
+                    "column": 19
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Copy",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "call",
+                    "function": "copy",
+                    "span": {
+                      "file": "nativescript-vue/Ledger.vue",
+                      "start": {
+                        "line": 35,
+                        "column": 31
+                      },
+                      "end": {
+                        "line": 35,
+                        "column": 35
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Ledger.vue",
+                  "start": {
+                    "line": 35,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 35,
+                    "column": 39
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Close",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "assign",
+                    "target": {
+                      "kind": "state",
+                      "name": "isOpen",
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "operator": "=",
+                    "value": {
+                      "kind": "literal",
+                      "value": false,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Ledger.vue",
+                      "start": {
+                        "line": 36,
+                        "column": 32
+                      },
+                      "end": {
+                        "line": 36,
+                        "column": 46
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Ledger.vue",
+                  "start": {
+                    "line": 36,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 36,
+                    "column": 50
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Ledger.vue",
+              "start": {
+                "line": 27,
+                "column": 3
+              },
+              "end": {
+                "line": 37,
+                "column": 17
+              }
+            }
+          }
+        ],
+        "else": [
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Open",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "assign",
+                "target": {
+                  "kind": "state",
+                  "name": "isOpen",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "operator": "=",
+                "value": {
+                  "kind": "literal",
+                  "value": true,
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Ledger.vue",
+                  "start": {
+                    "line": 38,
+                    "column": 36
+                  },
+                  "end": {
+                    "line": 38,
+                    "column": 49
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Ledger.vue",
+              "start": {
+                "line": 38,
+                "column": 3
+              },
+              "end": {
+                "line": 38,
+                "column": 53
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Ledger.vue",
+          "start": {
+            "line": 27,
+            "column": 3
+          },
+          "end": {
+            "line": 37,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Ledger.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 40,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

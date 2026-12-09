@@ -33,6 +33,7 @@ const KEYWORDS = new Set([
 ])
 
 const VIEW_MEMBERS = new Set(['body'])
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 const ESCAPES = new Map([
   ['\\', '\\\\'],
@@ -47,13 +48,25 @@ export function identifier(name: string): string {
   return KEYWORDS.has(name) ? `\`${name}\`` : name
 }
 
-export function member(name: string, site: Site): string {
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+/** A name that a closure binds. */
+export function local(name: string, site: Site): string {
+  if (!NAME.test(name) || name === '_') {
     refuse(site, 'unsupported-name', `${name} cannot be a Swift name`)
-  } else if (VIEW_MEMBERS.has(name)) {
-    refuse(site, 'reserved-name', `${name} is taken by the SwiftUI view itself`)
   }
   return identifier(name)
+}
+
+/** A name that the view declares. */
+export function member(name: string, site: Site): string {
+  if (VIEW_MEMBERS.has(name)) {
+    refuse(site, 'reserved-name', `${name} is taken by the SwiftUI view itself`)
+  }
+  return local(name, site)
+}
+
+/** A member of the view where it is used, since a local of the same name would hide it. */
+export function owned(name: string, site: Site): string {
+  return site.locals.has(name) ? `self.${identifier(name)}` : identifier(name)
 }
 
 export function typeName(type: Type): string {
@@ -66,6 +79,8 @@ export function typeName(type: Type): string {
       return 'String'
     case 'boolean':
       return 'Bool'
+    case 'array':
+      return `[${typeName(type.element)}]`
   }
 }
 

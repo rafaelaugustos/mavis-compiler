@@ -1,0 +1,8 @@
+8:7 unsupported-watch: watch needs a ref, a computed value or a getter as its source
+9:7 unsupported-watch: Watching an array is not supported yet
+10:14 unsupported-watch: A watch callback takes the new value and the previous one, and cannot be async yet
+11:14 unsupported-watch: A watch callback takes the new value and the previous one, and cannot be async yet
+12:26 unsupported-watch: Only immediate, written as true or false, is supported among the options of watch
+15:11 unsupported-watch: With immediate, the first run has no previous value, which is not supported yet
+20:1 unsupported-watch: watchEffect is not supported yet: say what to watch with watch
+23:7 unsupported-declaration: Only imports from vue, refs, computed values, watchers and functions are supported at the top of a script

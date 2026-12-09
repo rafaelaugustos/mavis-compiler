@@ -35,9 +35,10 @@ export function lower(source: string): Lowered {
   const context: Context = {
     checker: project.checker,
     bindings: {
-      state: (node) => states.get(symbol(node)),
+      read: (node) => states.get(symbol(node)),
       function: (node) => functions.get(symbol(node)),
     },
+    locals: new Map(),
     diagnostics: typeErrors(project, file, (range) => origin.locate(range)!),
     span: (node) => origin.locate({ start: node.getStart(), end: node.getEnd() })!,
   }

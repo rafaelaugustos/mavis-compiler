@@ -1,0 +1,982 @@
+{
+  "version": 2,
+  "components": [
+    {
+      "name": "Stepper",
+      "state": [
+        {
+          "name": "quantity",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 1,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 4,
+              "column": 7
+            },
+            "end": {
+              "line": 4,
+              "column": 24
+            }
+          }
+        },
+        {
+          "name": "limit",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 5,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 5,
+              "column": 7
+            },
+            "end": {
+              "line": 5,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "isLocked",
+          "type": {
+            "kind": "boolean"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": false,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 28
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "remaining",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "arithmetic",
+            "operator": "-",
+            "left": {
+              "kind": "state",
+              "name": "limit",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "state",
+              "name": "quantity",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 8,
+              "column": 7
+            },
+            "end": {
+              "line": 8,
+              "column": 63
+            }
+          }
+        },
+        {
+          "name": "isFull",
+          "type": {
+            "kind": "boolean"
+          },
+          "value": {
+            "kind": "comparison",
+            "operator": "==",
+            "left": {
+              "kind": "computed",
+              "name": "remaining",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "literal",
+              "value": 0,
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 9,
+              "column": 7
+            },
+            "end": {
+              "line": 9,
+              "column": 53
+            }
+          }
+        },
+        {
+          "name": "canRemove",
+          "type": {
+            "kind": "boolean"
+          },
+          "value": {
+            "kind": "logical",
+            "operator": "&&",
+            "left": {
+              "kind": "comparison",
+              "operator": ">",
+              "left": {
+                "kind": "state",
+                "name": "quantity",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "right": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "right": {
+              "kind": "not",
+              "operand": {
+                "kind": "state",
+                "name": "isLocked",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 10,
+              "column": 7
+            },
+            "end": {
+              "line": 10,
+              "column": 72
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "body": [
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "logical",
+                "operator": "&&",
+                "left": {
+                  "kind": "not",
+                  "operand": {
+                    "kind": "state",
+                    "name": "isLocked",
+                    "type": {
+                      "kind": "boolean"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "right": {
+                  "kind": "not",
+                  "operand": {
+                    "kind": "computed",
+                    "name": "isFull",
+                    "type": {
+                      "kind": "boolean"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "state",
+                    "name": "quantity",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "operator": "+=",
+                  "value": {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Stepper.vue",
+                    "start": {
+                      "line": 14,
+                      "column": 5
+                    },
+                    "end": {
+                      "line": 14,
+                      "column": 21
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Stepper.vue",
+                "start": {
+                  "line": 13,
+                  "column": 3
+                },
+                "end": {
+                  "line": 15,
+                  "column": 4
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 12,
+              "column": 1
+            },
+            "end": {
+              "line": 16,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "remove",
+          "body": [
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "computed",
+                "name": "canRemove",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "state",
+                    "name": "quantity",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "operator": "-=",
+                  "value": {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Stepper.vue",
+                    "start": {
+                      "line": 19,
+                      "column": 24
+                    },
+                    "end": {
+                      "line": 19,
+                      "column": 40
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Stepper.vue",
+                "start": {
+                  "line": 19,
+                  "column": 3
+                },
+                "end": {
+                  "line": 19,
+                  "column": 40
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 18,
+              "column": 1
+            },
+            "end": {
+              "line": 20,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "toggle",
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "isLocked",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "not",
+                "operand": {
+                  "kind": "state",
+                  "name": "isLocked",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Stepper.vue",
+                "start": {
+                  "line": 23,
+                  "column": 3
+                },
+                "end": {
+                  "line": 23,
+                  "column": 35
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Stepper.vue",
+            "start": {
+              "line": 22,
+              "column": 1
+            },
+            "end": {
+              "line": 24,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "literal",
+                  "value": "Quantity: ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "state",
+                  "name": "quantity",
+                  "type": {
+                    "kind": "integer"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Stepper.vue",
+              "start": {
+                "line": 29,
+                "column": 5
+              },
+              "end": {
+                "line": 29,
+                "column": 46
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "state",
+              "name": "isLocked",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "Locked",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Stepper.vue",
+                  "start": {
+                    "line": 30,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 30,
+                    "column": 44
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "kind": "when",
+                "condition": {
+                  "kind": "computed",
+                  "name": "isFull",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "literal",
+                      "value": "No more room",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Stepper.vue",
+                      "start": {
+                        "line": 31,
+                        "column": 5
+                      },
+                      "end": {
+                        "line": 31,
+                        "column": 53
+                      }
+                    }
+                  }
+                ],
+                "else": [
+                  {
+                    "kind": "when",
+                    "condition": {
+                      "kind": "comparison",
+                      "operator": "==",
+                      "left": {
+                        "kind": "computed",
+                        "name": "remaining",
+                        "type": {
+                          "kind": "integer"
+                        }
+                      },
+                      "right": {
+                        "kind": "literal",
+                        "value": 1,
+                        "type": {
+                          "kind": "integer"
+                        }
+                      },
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "then": [
+                      {
+                        "kind": "text",
+                        "content": {
+                          "kind": "literal",
+                          "value": "One left",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        "span": {
+                          "file": "nativescript-vue/Stepper.vue",
+                          "start": {
+                            "line": 32,
+                            "column": 5
+                          },
+                          "end": {
+                            "line": 32,
+                            "column": 58
+                          }
+                        }
+                      }
+                    ],
+                    "else": [
+                      {
+                        "kind": "text",
+                        "content": {
+                          "kind": "interpolation",
+                          "parts": [
+                            {
+                              "kind": "computed",
+                              "name": "remaining",
+                              "type": {
+                                "kind": "integer"
+                              }
+                            },
+                            {
+                              "kind": "literal",
+                              "value": " left",
+                              "type": {
+                                "kind": "string"
+                              }
+                            }
+                          ],
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        "span": {
+                          "file": "nativescript-vue/Stepper.vue",
+                          "start": {
+                            "line": 33,
+                            "column": 5
+                          },
+                          "end": {
+                            "line": 33,
+                            "column": 49
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/Stepper.vue",
+                      "start": {
+                        "line": 32,
+                        "column": 5
+                      },
+                      "end": {
+                        "line": 32,
+                        "column": 58
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Stepper.vue",
+                  "start": {
+                    "line": 31,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 31,
+                    "column": 53
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Stepper.vue",
+              "start": {
+                "line": 30,
+                "column": 5
+              },
+              "end": {
+                "line": 30,
+                "column": 44
+              }
+            }
+          },
+          {
+            "kind": "stack",
+            "axis": "horizontal",
+            "spacing": 0,
+            "children": [
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "-",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "call",
+                    "function": "remove",
+                    "span": {
+                      "file": "nativescript-vue/Stepper.vue",
+                      "start": {
+                        "line": 35,
+                        "column": 30
+                      },
+                      "end": {
+                        "line": 35,
+                        "column": 36
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Stepper.vue",
+                  "start": {
+                    "line": 35,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 35,
+                    "column": 40
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "+",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "call",
+                    "function": "add",
+                    "span": {
+                      "file": "nativescript-vue/Stepper.vue",
+                      "start": {
+                        "line": 36,
+                        "column": 30
+                      },
+                      "end": {
+                        "line": 36,
+                        "column": 33
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Stepper.vue",
+                  "start": {
+                    "line": 36,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 36,
+                    "column": 37
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Stepper.vue",
+              "start": {
+                "line": 34,
+                "column": 5
+              },
+              "end": {
+                "line": 37,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "conditional",
+              "condition": {
+                "kind": "state",
+                "name": "isLocked",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": {
+                "kind": "literal",
+                "value": "Unlock",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "else": {
+                "kind": "literal",
+                "value": "Lock",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "toggle",
+                "span": {
+                  "file": "nativescript-vue/Stepper.vue",
+                  "start": {
+                    "line": 38,
+                    "column": 56
+                  },
+                  "end": {
+                    "line": 38,
+                    "column": 62
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Stepper.vue",
+              "start": {
+                "line": 38,
+                "column": 5
+              },
+              "end": {
+                "line": 38,
+                "column": 66
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "logical",
+              "operator": "&&",
+              "left": {
+                "kind": "comparison",
+                "operator": ">=",
+                "left": {
+                  "kind": "convert",
+                  "value": {
+                    "kind": "state",
+                    "name": "quantity",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "double"
+                  }
+                },
+                "right": {
+                  "kind": "arithmetic",
+                  "operator": "/",
+                  "left": {
+                    "kind": "convert",
+                    "value": {
+                      "kind": "state",
+                      "name": "limit",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "type": {
+                      "kind": "double"
+                    }
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": 2,
+                    "type": {
+                      "kind": "double"
+                    }
+                  },
+                  "type": {
+                    "kind": "double"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "right": {
+                "kind": "not",
+                "operand": {
+                  "kind": "computed",
+                  "name": "isFull",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "Past the middle",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Stepper.vue",
+                  "start": {
+                    "line": 40,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 40,
+                    "column": 39
+                  }
+                }
+              },
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "literal",
+                      "value": "Limit: ",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "kind": "state",
+                      "name": "limit",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Stepper.vue",
+                  "start": {
+                    "line": 41,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 41,
+                    "column": 42
+                  }
+                }
+              }
+            ],
+            "else": [],
+            "span": {
+              "file": "nativescript-vue/Stepper.vue",
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 42,
+                "column": 16
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Stepper.vue",
+          "start": {
+            "line": 28,
+            "column": 3
+          },
+          "end": {
+            "line": 43,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Stepper.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 45,
+          "column": 1
+        }
+      }
+    }
+  ]
+}
