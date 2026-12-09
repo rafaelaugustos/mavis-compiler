@@ -70,11 +70,11 @@ export function frame(element: ElementReader): ir.Navigation | undefined {
   return navigation
 }
 
-function isScreenView(node: Node): boolean {
+export function isScreenView(node: Node): boolean {
   return node.kind === 'instance' || (node.kind === 'element' && node.tag === 'Screen')
 }
 
-function screenView(element: ElementReader, node: Node): ir.ScreenView | undefined {
+export function screenView(element: ElementReader, node: Node): ir.ScreenView | undefined {
   const view = element.stead(node, SCREEN, true)
   return view?.kind === 'screen' || view?.kind === 'instance' ? view : undefined
 }

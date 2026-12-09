@@ -91,6 +91,24 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       modified([...inner, ...outer], false)
       break
     }
+    case 'list': {
+      const { inner, outer } = modifiers(node, site)
+      out.block('SwiftUI.List {', () => view(node.rows, out, { ...site, within: 'vertical' }))
+      // Automatic buttons inside one SwiftUI row share the row-wide tap target.
+      modified(['.buttonStyle(.borderless)', ...inner, ...outer], false)
+      break
+    }
+    case 'picker': {
+      const { inner, outer } = modifiers(node, site)
+      out.block(`SwiftUI.Picker(selection: ${control(node.selection, site)}) {`, () =>
+        out.block(`ForEach(${expression(node.options, site)}, id: \\.self) {`, () =>
+          out.line('Text(verbatim: $0).tag($0)'),
+        ),
+      )
+      out.block('label: {', () => out.line(text(node.label, site)))
+      modified([...inner, ...outer], false)
+      break
+    }
     case 'scroll': {
       const { inner, outer } = modifiers(node, site)
       const axis = node.axis === 'vertical' ? '' : '.horizontal'
@@ -204,8 +222,30 @@ function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidd
     if (items.length === 0) return
     out.block('.toolbar {', () => barEntries(items, out, site))
   }
-  if (endsOpen(node.content)) out.indent(lines)
-  else lines()
+  const decorate = () => {
+    lines()
+    for (const modal of node.presentations ?? []) {
+      const binding = control(modal.open, site)
+      if (modal.kind === 'sheet')
+        out.block(`.sheet(isPresented: ${binding}) {`, () =>
+          out.block('NavigationStack {', () =>
+            view(modal.content, out, { ...site, within: undefined }),
+          ),
+        )
+      else {
+        out.block(`.alert(${text(modal.title, site)}, isPresented: ${binding}) {`, () => {
+          out.block('Button(role: .cancel) {} label: {', () =>
+            out.line(text(modal.cancelText, site)),
+          )
+          out.block('Button {', () => statements(modal.confirm, out, site))
+          out.block('label: {', () => out.line(text(modal.confirmText, site)))
+        })
+        out.block('message: {', () => out.line(text(modal.message, site)))
+      }
+    }
+  }
+  if (endsOpen(node.content)) out.indent(decorate)
+  else decorate()
 }
 
 /** What UIKit shows for each of its own bar items: a symbol, or a word in the user's language. */

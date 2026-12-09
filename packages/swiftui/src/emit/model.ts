@@ -1,6 +1,6 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
 import { at, start, type Site, type Whole } from '../site.js'
-import { local, modelName, typeName } from '../swift.js'
+import { escaped, local, modelName, typeName } from '../swift.js'
 import { Writer } from '@rafaelaugusto/typewing-ir'
 
 /**
@@ -13,15 +13,40 @@ export function model(node: ir.Model, out: Writer, parent: Site): void {
     name: local(field.name, site),
     type: typeName(field.type),
   }))
+  const persistent = site.storedModels?.has(node)
   out.line('@Observable')
-  out.block(`final class ${modelName(node.name, site)} {`, () => {
-    for (const field of fields) out.line(`var ${field.name}: ${field.type}`)
-    if (fields.length > 0) out.line()
-    const parameters = fields.map((field) => `${field.name}: ${field.type}`)
-    out.block(`init(${parameters.join(', ')}) {`, () => {
-      for (const field of fields) out.line(`self.${field.name} = ${field.name}`)
-    })
-  })
+  out.block(
+    `final class ${modelName(node.name, site)}${persistent ? ': Swift.Codable' : ''} {`,
+    () => {
+      for (const field of fields) out.line(`var ${field.name}: ${field.type}`)
+      if (fields.length > 0) out.line()
+      const parameters = fields.map((field) => `${field.name}: ${field.type}`)
+      out.block(`init(${parameters.join(', ')}) {`, () => {
+        for (const field of fields) out.line(`self.${field.name} = ${field.name}`)
+      })
+      if (persistent) {
+        out.block('convenience init(from decoder: Swift.Decoder) throws {', () => {
+          if (fields.length)
+            out.line('let values = try decoder.container(keyedBy: TypewingStorage.Field.self)')
+          const args = fields.map(
+            (f, i) =>
+              `${f.name}: try values.decode(${f.type}.self, forKey: .init("${escaped(node.fields[i]!.name)}"))`,
+          )
+          out.line(`self.init(${args.join(', ')})`)
+        })
+        out.block('func encode(to encoder: Swift.Encoder) throws {', () => {
+          out.line(
+            `${fields.length ? 'var values' : 'let _'} = encoder.container(keyedBy: TypewingStorage.Field.self)`,
+          )
+          fields.forEach((f, i) =>
+            out.line(
+              `try values.encode(self.${f.name}, forKey: .init("${escaped(node.fields[i]!.name)}"))`,
+            ),
+          )
+        })
+      }
+    },
+  )
 }
 
 /** A model of the module is a file of its own, which every view of the app sees. */

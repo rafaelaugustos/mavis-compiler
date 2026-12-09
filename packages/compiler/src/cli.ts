@@ -12,7 +12,7 @@ const USAGE = `Usage: typewing build <file.vue | file.tsx | file.dart> ... --out
   --target    swiftui (default) or compose (Android and Compose Desktop)
   --platform  mobile (default) or desktop; selects iOS/macOS or Android/desktop JVM
   --app       generate a runnable project whose root is the first component
-  --id        bundle identifier or Android application ID for a mobile app`
+  --id        app identifier for local storage, also used as the mobile bundle or application ID`
 
 function fail(message: string): never {
   console.error(message)
@@ -39,9 +39,6 @@ if (platform !== 'mobile' && platform !== 'desktop') {
   fail(`--platform is mobile or desktop, and not ${platform}`)
 }
 if (values.id && !values.app) fail('--id is the identifier of an app: give --app its name')
-if (values.id && platform === 'desktop') {
-  fail('--id is for a mobile app: desktop projects run from their generated package')
-}
 
 function described(name: string): CompileOptions['app'] {
   try {

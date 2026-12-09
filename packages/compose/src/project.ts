@@ -21,7 +21,7 @@ function gradleWrapper(): OutputFile[] {
         }
   })
 }
-const androidBuild = (app: App) => `plugins {
+const androidBuild = (app: App, extra: string) => `plugins {
     id("com.android.application") version "8.13.2"
     id("org.jetbrains.kotlin.android") version "2.2.20"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
@@ -48,11 +48,11 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
-    implementation("androidx.compose.foundation:foundation:1.9.1")
+    implementation("androidx.compose.foundation:foundation:1.9.1")${extra}
 }
 `
 
-const desktopBuild = `plugins {
+const desktopBuild = (extra: string) => `plugins {
     kotlin("jvm") version "2.2.20"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
     id("org.jetbrains.compose") version "1.9.1"
@@ -61,7 +61,7 @@ const desktopBuild = `plugins {
 kotlin { jvmToolchain(17) }
 
 dependencies {
-    implementation(compose.desktop.currentOs)
+    implementation(compose.desktop.currentOs)${extra}
 }
 
 compose.desktop {
@@ -71,10 +71,22 @@ compose.desktop {
 
 export function packaged(files: OutputFile[], app: App, platform: Platform): OutputFile[] {
   const android = platform === 'mobile'
+  const extra: string[] = []
+  const presentations = files.some((file) => file.path === 'TypewingPresentations.kt')
+  if (presentations)
+    extra.push(android ? '"androidx.compose.material3:material3:1.4.0"' : 'compose.material')
+  if (files.some((file) => file.path === 'TypewingStorage.kt'))
+    extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
+  const dependencies = extra.map((dependency) => `\n    implementation(${dependency})`).join('')
   const src = 'src/main/kotlin/typewing/generated/'
   const hosts: OutputFile[] = android
     ? [
-        { path: 'gradle.properties', contents: 'android.useAndroidX=true\n' },
+        {
+          path: 'gradle.properties',
+          contents:
+            'android.useAndroidX=true\n' +
+            (presentations ? 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n' : ''),
+        },
         {
           path: 'src/main/AndroidManifest.xml',
           contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -135,7 +147,10 @@ dependencyResolutionManagement {
 rootProject.name = ${quote(app.name)}
 `,
     },
-    { path: 'build.gradle.kts', contents: android ? androidBuild(app) : desktopBuild },
+    {
+      path: 'build.gradle.kts',
+      contents: android ? androidBuild(app, dependencies) : desktopBuild(dependencies),
+    },
     ...gradleWrapper(),
     ...hosts,
     ...files.map((f) => ({ ...f, path: src + f.path })),

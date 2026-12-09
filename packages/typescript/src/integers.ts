@@ -337,7 +337,26 @@ class Narrowing {
   }
 
   private screen(node: ir.Screen): ir.Screen {
-    return { ...node, bar: node.bar && this.bar(node.bar), content: this.view(node.content) }
+    return {
+      ...node,
+      bar: node.bar && this.bar(node.bar),
+      content: this.view(node.content),
+      ...(node.presentations && {
+        presentations: node.presentations.map((p): ir.Presentation =>
+          p.kind === 'sheet'
+            ? { ...p, open: this.control(p.open), content: this.screenView(p.content) }
+            : {
+                ...p,
+                open: this.control(p.open),
+                title: this.retype(p.title),
+                message: this.retype(p.message),
+                confirmText: this.retype(p.confirmText),
+                cancelText: this.retype(p.cancelText),
+                confirm: this.statements(p.confirm),
+              },
+        ),
+      }),
+    }
   }
 
   private bar(bar: ir.Bar): ir.Bar {
@@ -423,18 +442,30 @@ class Narrowing {
           then: this.views(node.then),
           else: this.views(node.else),
         }
-      case 'each': {
-        const inside = this.within([
-          bind(node.item, this.isIntegral(node.items)),
-          bind(node.index, true),
-        ])
+      case 'each':
+        return this.each(node)
+      case 'list':
+        return { ...node, rows: this.each(node.rows) }
+      case 'picker':
         return {
           ...node,
-          items: this.retype(node.items),
-          key: node.key && inside.retype(node.key),
-          children: inside.views(node.children),
+          selection: this.control(node.selection),
+          label: this.retype(node.label),
+          options: this.retype(node.options),
         }
-      }
+    }
+  }
+
+  private each(node: ir.Each): ir.Each {
+    const inside = this.within([
+      bind(node.item, this.isIntegral(node.items)),
+      bind(node.index, true),
+    ])
+    return {
+      ...node,
+      items: this.retype(node.items),
+      key: node.key && inside.retype(node.key),
+      children: inside.views(node.children),
     }
   }
 

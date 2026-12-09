@@ -1,0 +1,31 @@
+package typewing.generated
+
+import androidx.compose.runtime.*
+import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.*
+
+@Composable
+internal fun twStore(): TwStore = remember {
+    val home = File(System.getProperty("user.home"))
+    val os = System.getProperty("os.name")
+    val base = System.getProperty("typewing.storage.dir")?.let(::File) ?: when {
+        os.startsWith("Mac") -> File(home, "Library/Application Support")
+        os.startsWith("Windows") -> System.getenv("LOCALAPPDATA")?.let(::File) ?: File(home, "AppData/Local")
+        else -> System.getenv("XDG_DATA_HOME")?.let(::File) ?: File(home, ".local/share")
+    }
+    val appId = /* app id */
+    TwStore(File(File(base, appId), "Typewing"))
+}
+
+internal fun twReadEntry(file: File) = file.readText(Charsets.UTF_8)
+
+internal fun twWriteEntry(file: File, json: String) {
+    val temp = Files.createTempFile(file.parentFile.toPath(), ".typewing-", ".tmp")
+    try {
+        Files.writeString(temp, json, Charsets.UTF_8)
+        try { Files.move(temp, file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING) }
+        catch (_: AtomicMoveNotSupportedException) { Files.move(temp, file.toPath(), REPLACE_EXISTING) }
+    } finally { Files.deleteIfExists(temp) }
+}

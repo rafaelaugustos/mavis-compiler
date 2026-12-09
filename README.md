@@ -26,6 +26,8 @@
 
 Write a native screen as a Vue single-file component, a React function component in TSX or a Dart component class. Typewing checks the source and its imports, then generates a project you can build with Xcode or Gradle.
 
+The reading-list example uses a keyed `List`, a `Picker`, a `Sheet` for entry and an `Alert` for deletion. Books and the selected filter survive closing the app. [Vue, React and Dart sources](./examples/reading-list) · [Guide](https://typewing.rafaelaugusto.dev/guide/reading-list)
+
 ## Expenses
 
 Each version of the example shows a **Mark as paid** button for an open expense. Pressing it sends the expense to its parent and updates the outstanding total.
@@ -607,7 +609,7 @@ SwiftUI uses Liquid Glass on iOS/macOS 26 or later and a material on earlier sup
 | `compose`           | `mobile`           | Android Gradle project, manifest and launcher activity |
 | `compose`           | `desktop`          | Desktop JVM Gradle project with an application window  |
 
-For mobile packages, `--id com.example.expenses` selects the bundle or Android application identifier. If omitted, the compiler derives a `com.example` identifier from the application name. The source of each project is the Vue, React or Dart entry and its imports. Regeneration overwrites generated files of the same name.
+Pass `--id com.example.expenses` to give the app a stable storage namespace. On mobile it also sets the Apple bundle or Android application identifier. The default is derived from the application name under `com.example`. The source of each project is the Vue, React or Dart entry and its imports. Regeneration overwrites generated files of the same name.
 
 ## Computed values, watchers and effects
 

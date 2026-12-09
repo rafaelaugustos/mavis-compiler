@@ -11,10 +11,13 @@ jobs:
         include:
           - framework: Vue
             entry: src/Expenses.vue
+            reading: vue/ReadingList.vue
           - framework: React
             entry: react/Expenses.tsx
+            reading: react/ReadingList.tsx
           - framework: Dart
             entry: dart/expenses.dart
+            reading: dart/reading_list.dart
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,11 +41,12 @@ jobs:
         if: matrix.framework == 'Dart'
         run: |
           dart pub get --enforce-lockfile
-          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart packages/create-typewing/templates/dart/lib
+          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart examples/reading-list/dart packages/create-typewing/templates/dart/lib
           dart analyze packages/dart/bin
           dart analyze packages/dart/lib
           dart analyze fixtures
           dart analyze examples/expenses/dart
+          dart analyze examples/reading-list/dart
           npm run typecheck
           npm test
       - name: Generate the Android and desktop projects
@@ -82,3 +86,36 @@ jobs:
           }
           GRADLE
           xvfb-run -a ./gradlew build
+      - name: Build and exercise the persistent reading list
+        working-directory: examples/reading-list
+        env:
+          ENTRY: ${{ matrix.reading }}
+        run: |
+          node ../../packages/compiler/dist/cli.js build "$ENTRY" --target compose --app ReadingList --out "$RUNNER_TEMP/android"
+          node ../../packages/compiler/dist/cli.js build "$ENTRY" --target compose --platform desktop --app ReadingList --out "$RUNNER_TEMP/desktop"
+          cd "$RUNNER_TEMP/android/ReadingList"
+          ./gradlew assembleDebug
+          cd "$RUNNER_TEMP/desktop/ReadingList"
+          mkdir -p src/test/kotlin
+          cp "$GITHUB_WORKSPACE/packages/compose/test/native/ReadingListTest.kt" src/test/kotlin
+          cat >> build.gradle.kts <<'GRADLE'
+          dependencies {
+              testImplementation(compose.desktop.uiTestJUnit4)
+              testImplementation("junit:junit:4.13.2")
+          }
+          GRADLE
+          xvfb-run -a ./gradlew test
+  apple:
+    name: Reading list (SwiftUI)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.10.8'
+      - run: npm ci && npm run build && dart pub get --enforce-lockfile
+      - run: npx vitest run packages/compiler/test/reading-list.test.ts

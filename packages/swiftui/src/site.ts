@@ -12,6 +12,7 @@ export interface Site {
   components: ReadonlyMap<string, Component>
   /** The models of the module, each of which is a class of its own next to the views. */
   models: ReadonlyMap<string, Model>
+  storedModels?: ReadonlySet<Model>
   /** Where the views are to run: an iPhone and an iPad, or a Mac. */
   platform: Platform
   locals: ReadonlySet<string>
@@ -26,7 +27,10 @@ export interface Site {
 }
 
 /** What every file of a module is written against. */
-export type Whole = Pick<Site, 'components' | 'models' | 'diagnostics' | 'platform'>
+export type Whole = Pick<
+  Site,
+  'components' | 'models' | 'diagnostics' | 'platform' | 'storedModels'
+>
 
 /** Where a file starts, with nothing bound yet. */
 export function start(whole: Whole, span: Span, results: string[] = []): Site {

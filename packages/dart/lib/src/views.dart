@@ -91,14 +91,15 @@ extension Views on Lower {
         for (final e in v.elements) {
           children.addAll(views(e));
         }
-      } else if (k == 'onClick') {
+      } else if (k == 'onClick' || k == 'onConfirm') {
         events.add({
-          'name': 'click',
+          'name': k == 'onConfirm' ? 'confirm' : 'click',
           'action': handler(v, [])['body'],
           'span': span(v),
         });
       } else if (k == 'value' ||
           k == 'checked' ||
+          k == 'open' ||
           (name == 'Navigation' && k == 'path')) {
         final value = expr(v), cb = handler(args['onChange']!, [value['type']]);
         model = {
@@ -137,7 +138,7 @@ extension Views on Lower {
       };
     return {
       'kind': 'element',
-      'tag': name,
+      'tag': name == 'ListView' ? 'List' : name,
       'attributes': attributes,
       'events': events,
       if (model != null) 'model': model,

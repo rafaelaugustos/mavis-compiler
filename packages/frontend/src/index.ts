@@ -285,9 +285,9 @@ export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.C
       inside.diagnostics.push({
         code: 'unsupported-page',
         message: inside.screenSlot
-          ? `${each.declared.name} must have Screen as its root to occupy a Navigation entry`
+          ? `${each.declared.name} must have Screen as its root to appear in Navigation or Sheet`
           : kind === 'screen'
-            ? `${each.declared.name} owns a screen. Show it directly as a Navigation entry`
+            ? `${each.declared.name} owns a screen. Show it directly in Navigation or Sheet`
             : `${each.declared.name} owns a Navigation stack and must be shown as an app root`,
         span: inside.span,
       })

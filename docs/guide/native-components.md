@@ -15,6 +15,8 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/typewing-
 | `Screen`     | Give a screen one content element and an optional toolbar. An imported screen component can be the root or a destination. | Content with title, background and toolbar modifiers            | Full-size `Column` with a content `Box`                                          |
 | `Toolbar`    | Set the screen title and place actions at the start or end.                                                               | Navigation title and toolbar items                              | A `Row` of actions and title text, with a separate line for a large title        |
 | `Action`     | Put a named action, text or icon in a toolbar and handle its click.                                                       | `ToolbarItem` containing a `Button`                             | Clickable text or icon with button semantics                                     |
+| `Alert`      | Ask for confirmation and handle the confirmed action.                                                                     | `alert(isPresented:)`                                           | Material `AlertDialog`                                                           |
+| `Sheet`      | Present an app-defined screen with its own controls.                                                                      | `sheet(isPresented:)`                                           | Android `ModalBottomSheet` or a desktop `Dialog`                                 |
 
 [Declare your own screens in Vue, React and Dart](/guide/screens#choosing-between-screen-components)
 
@@ -28,6 +30,7 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/typewing-
 | `Box`    | Overlay children in the same space.                                                           | `ZStack`                                               | `Box`                                             |
 | `Grid`   | Lay out a single row of columns or a single column of rows. With no tracks, children overlap. | `HStack`, `VStack` or `ZStack` according to the tracks | `Row`, `Column` or `Box` according to the tracks  |
 | `Scroll` | Scroll one content element along an axis. Put multiple children inside a layout.              | `ScrollView`                                           | `Box` with `verticalScroll` or `horizontalScroll` |
+| `List`   | Scroll a keyed collection with lazy native rows. Dart spells it `ListView`.                   | `List` with `ForEach`                                  | `LazyColumn` with keyed items                     |
 
 [Layout sizes, alignment and grid tracks](/guide/layout-and-style)
 
@@ -40,6 +43,9 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/typewing-
 | `Input`  | Edit a string, with an optional placeholder.       | `TextField`                           | `BasicTextField`                                  |
 | `Toggle` | Bind a switch to a Boolean.                        | `Toggle`                              | A toggleable control with switch semantics        |
 | `Icon`   | Draw a symbol such as `add`, `edit` or `bookmark`. | `Image(systemName:)` using SF Symbols | Semantic vector drawn on a `Canvas`               |
+| `Picker` | Select one string from a labeled set of choices.   | `Picker`                              | A single-choice dialog with radio buttons         |
+
+[Build a persistent reading list with these controls](/guide/reading-list)
 
 [Binding inputs and switches](/guide/inputs) · [Available icon names](/guide/screens)
 

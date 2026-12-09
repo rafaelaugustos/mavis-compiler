@@ -396,13 +396,39 @@ class Lower {
       } else if (init == null) {
         props.add({...base, 'type': type(t, v)});
       } else {
-        final initial = expr(init);
+        String? storageKey;
+        Expression seed = init;
+        if (init is MethodInvocation &&
+            fromVocabulary(init.methodName.element) &&
+            init.methodName.name == 'stored') {
+          final args = init.argumentList.arguments;
+          if (args.length != 2 || args.first is! SimpleStringLiteral)
+            fail(
+              init,
+              'stored needs a literal key and a default value.',
+              'invalid-storage',
+            );
+          storageKey = (args.first as SimpleStringLiteral).value;
+          if (storageKey.trim().isEmpty)
+            fail(
+              args.first,
+              'A storage key cannot be empty.',
+              'invalid-storage',
+            );
+          seed = args[1];
+        }
+        final initial = expr(seed);
         if (!constantInitial(initial))
           fail(
             init,
             'Initialize state with literal values, lists, or model constructors.',
           );
-        state.add({...base, 'type': type(t, v), 'initial': initial});
+        state.add({
+          ...base,
+          'type': type(t, v),
+          'initial': initial,
+          if (storageKey != null) 'storageKey': storageKey,
+        });
       }
     }
     final build = methods['build'];
