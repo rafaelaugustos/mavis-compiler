@@ -1,0 +1,1669 @@
+{
+  "version": 6,
+  "models": [
+    {
+      "name": "Sender",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "kind": "string"
+          }
+        },
+        {
+          "name": "isKnown",
+          "type": {
+            "kind": "boolean"
+          }
+        }
+      ],
+      "span": {
+        "file": "nativescript-vue/models.ts",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 4,
+          "column": 2
+        }
+      }
+    },
+    {
+      "name": "Message",
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "integer"
+          }
+        },
+        {
+          "name": "sender",
+          "type": {
+            "kind": "object",
+            "name": "Sender"
+          }
+        },
+        {
+          "name": "subject",
+          "type": {
+            "kind": "string"
+          }
+        },
+        {
+          "name": "words",
+          "type": {
+            "kind": "integer"
+          }
+        },
+        {
+          "name": "isRead",
+          "type": {
+            "kind": "boolean"
+          }
+        }
+      ],
+      "span": {
+        "file": "nativescript-vue/models.ts",
+        "start": {
+          "line": 6,
+          "column": 1
+        },
+        "end": {
+          "line": 12,
+          "column": 2
+        }
+      }
+    }
+  ],
+  "components": [
+    {
+      "name": "Inbox",
+      "props": [],
+      "events": [],
+      "models": [],
+      "state": [
+        {
+          "name": "ana",
+          "type": {
+            "kind": "object",
+            "name": "Sender"
+          },
+          "initial": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "name",
+                "value": {
+                  "kind": "literal",
+                  "value": "Ana",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              },
+              {
+                "name": "isKnown",
+                "value": {
+                  "kind": "literal",
+                  "value": true,
+                  "type": {
+                    "kind": "boolean"
+                  }
+                }
+              }
+            ],
+            "type": {
+              "kind": "object",
+              "name": "Sender"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Inbox.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 56
+            }
+          }
+        },
+        {
+          "name": "messages",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "object",
+              "name": "Message"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "value": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "sender",
+                    "value": {
+                      "kind": "object",
+                      "fields": [
+                        {
+                          "name": "name",
+                          "value": {
+                            "kind": "literal",
+                            "value": "Ana",
+                            "type": {
+                              "kind": "string"
+                            }
+                          }
+                        },
+                        {
+                          "name": "isKnown",
+                          "value": {
+                            "kind": "literal",
+                            "value": true,
+                            "type": {
+                              "kind": "boolean"
+                            }
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "object",
+                        "name": "Sender"
+                      }
+                    }
+                  },
+                  {
+                    "name": "subject",
+                    "value": {
+                      "kind": "literal",
+                      "value": "Lunch on Friday",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "words",
+                    "value": {
+                      "kind": "literal",
+                      "value": 40,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "isRead",
+                    "value": {
+                      "kind": "literal",
+                      "value": false,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "object",
+                  "name": "Message"
+                }
+              },
+              {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "value": {
+                      "kind": "literal",
+                      "value": 2,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "sender",
+                    "value": {
+                      "kind": "object",
+                      "fields": [
+                        {
+                          "name": "name",
+                          "value": {
+                            "kind": "literal",
+                            "value": "Billing",
+                            "type": {
+                              "kind": "string"
+                            }
+                          }
+                        },
+                        {
+                          "name": "isKnown",
+                          "value": {
+                            "kind": "literal",
+                            "value": false,
+                            "type": {
+                              "kind": "boolean"
+                            }
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "object",
+                        "name": "Sender"
+                      }
+                    }
+                  },
+                  {
+                    "name": "subject",
+                    "value": {
+                      "kind": "literal",
+                      "value": "Your invoice",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "words",
+                    "value": {
+                      "kind": "literal",
+                      "value": 320,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "isRead",
+                    "value": {
+                      "kind": "literal",
+                      "value": true,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "object",
+                  "name": "Message"
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "object",
+                "name": "Message"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Inbox.vue",
+            "start": {
+              "line": 7,
+              "column": 7
+            },
+            "end": {
+              "line": 10,
+              "column": 3
+            }
+          }
+        },
+        {
+          "name": "archived",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "object",
+              "name": "Message"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "object",
+                "name": "Message"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Inbox.vue",
+            "start": {
+              "line": 11,
+              "column": 7
+            },
+            "end": {
+              "line": 11,
+              "column": 36
+            }
+          }
+        },
+        {
+          "name": "next",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 3,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Inbox.vue",
+            "start": {
+              "line": 12,
+              "column": 7
+            },
+            "end": {
+              "line": 12,
+              "column": 20
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "unread",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "length",
+            "of": {
+              "kind": "traverse",
+              "method": "filter",
+              "of": {
+                "kind": "state",
+                "name": "messages",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Message"
+                  }
+                }
+              },
+              "item": "message",
+              "body": {
+                "kind": "not",
+                "operand": {
+                  "kind": "member",
+                  "of": {
+                    "kind": "local",
+                    "name": "message",
+                    "type": {
+                      "kind": "object",
+                      "name": "Message"
+                    }
+                  },
+                  "name": "isRead",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Message"
+                }
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Inbox.vue",
+            "start": {
+              "line": 14,
+              "column": 7
+            },
+            "end": {
+              "line": 14,
+              "column": 90
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "parameters": [
+            {
+              "name": "message",
+              "type": {
+                "kind": "object",
+                "name": "Message"
+              }
+            }
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "member",
+                "of": {
+                  "kind": "local",
+                  "name": "message",
+                  "type": {
+                    "kind": "object",
+                    "name": "Message"
+                  }
+                },
+                "name": "isRead",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": true,
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Inbox.vue",
+                "start": {
+                  "line": 17,
+                  "column": 3
+                },
+                "end": {
+                  "line": 17,
+                  "column": 24
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Inbox.vue",
+            "start": {
+              "line": 16,
+              "column": 1
+            },
+            "end": {
+              "line": 18,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "archive",
+          "parameters": [
+            {
+              "name": "message",
+              "type": {
+                "kind": "object",
+                "name": "Message"
+              }
+            }
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "messages",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Message"
+                  }
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "traverse",
+                "method": "filter",
+                "of": {
+                  "kind": "state",
+                  "name": "messages",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "object",
+                      "name": "Message"
+                    }
+                  }
+                },
+                "item": "other",
+                "body": {
+                  "kind": "comparison",
+                  "operator": "!=",
+                  "left": {
+                    "kind": "local",
+                    "name": "other",
+                    "type": {
+                      "kind": "object",
+                      "name": "Message"
+                    }
+                  },
+                  "right": {
+                    "kind": "local",
+                    "name": "message",
+                    "type": {
+                      "kind": "object",
+                      "name": "Message"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Message"
+                  }
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Inbox.vue",
+                "start": {
+                  "line": 21,
+                  "column": 3
+                },
+                "end": {
+                  "line": 21,
+                  "column": 71
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "archived",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Message"
+                  }
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "concat",
+                "parts": [
+                  {
+                    "kind": "state",
+                    "name": "archived",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "object",
+                        "name": "Message"
+                      }
+                    }
+                  },
+                  {
+                    "kind": "array",
+                    "elements": [
+                      {
+                        "kind": "local",
+                        "name": "message",
+                        "type": {
+                          "kind": "object",
+                          "name": "Message"
+                        }
+                      }
+                    ],
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "object",
+                        "name": "Message"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Message"
+                  }
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Inbox.vue",
+                "start": {
+                  "line": 22,
+                  "column": 3
+                },
+                "end": {
+                  "line": 22,
+                  "column": 48
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Inbox.vue",
+            "start": {
+              "line": 20,
+              "column": 1
+            },
+            "end": {
+              "line": 23,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "receive",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "append",
+              "target": {
+                "kind": "state",
+                "name": "messages",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Message"
+                  }
+                }
+              },
+              "value": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "value": {
+                      "kind": "state",
+                      "name": "next",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "sender",
+                    "value": {
+                      "kind": "state",
+                      "name": "ana",
+                      "type": {
+                        "kind": "object",
+                        "name": "Sender"
+                      }
+                    }
+                  },
+                  {
+                    "name": "subject",
+                    "value": {
+                      "kind": "interpolation",
+                      "parts": [
+                        {
+                          "kind": "literal",
+                          "value": "Message ",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "kind": "state",
+                          "name": "next",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "words",
+                    "value": {
+                      "kind": "arithmetic",
+                      "operator": "*",
+                      "left": {
+                        "kind": "state",
+                        "name": "next",
+                        "type": {
+                          "kind": "integer"
+                        }
+                      },
+                      "right": {
+                        "kind": "literal",
+                        "value": 90,
+                        "type": {
+                          "kind": "integer"
+                        }
+                      },
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "isRead",
+                    "value": {
+                      "kind": "literal",
+                      "value": false,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "object",
+                  "name": "Message"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Inbox.vue",
+                "start": {
+                  "line": 26,
+                  "column": 3
+                },
+                "end": {
+                  "line": 32,
+                  "column": 5
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "next",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Inbox.vue",
+                "start": {
+                  "line": 33,
+                  "column": 3
+                },
+                "end": {
+                  "line": 33,
+                  "column": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Inbox.vue",
+            "start": {
+              "line": 25,
+              "column": 1
+            },
+            "end": {
+              "line": 34,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "effects": [],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "computed",
+                  "name": "unread",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " unread, ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "length",
+                  "of": {
+                    "kind": "state",
+                    "name": "archived",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "object",
+                        "name": "Message"
+                      }
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " archived",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Inbox.vue",
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 39,
+                "column": 70
+              }
+            }
+          },
+          {
+            "kind": "each",
+            "items": {
+              "kind": "state",
+              "name": "messages",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Message"
+                }
+              }
+            },
+            "item": "message",
+            "key": {
+              "kind": "member",
+              "of": {
+                "kind": "local",
+                "name": "message",
+                "type": {
+                  "kind": "object",
+                  "name": "Message"
+                }
+              },
+              "name": "id",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "children": [
+              {
+                "kind": "instance",
+                "component": "InboxRow",
+                "props": [
+                  {
+                    "name": "message",
+                    "value": {
+                      "kind": "local",
+                      "name": "message",
+                      "type": {
+                        "kind": "object",
+                        "name": "Message"
+                      }
+                    }
+                  }
+                ],
+                "handlers": [
+                  {
+                    "event": "open",
+                    "parameters": [
+                      "message"
+                    ],
+                    "body": [
+                      {
+                        "kind": "call",
+                        "function": "open",
+                        "arguments": [
+                          {
+                            "kind": "local",
+                            "name": "message",
+                            "type": {
+                              "kind": "object",
+                              "name": "Message"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "file": "nativescript-vue/Inbox.vue",
+                          "start": {
+                            "line": 44,
+                            "column": 14
+                          },
+                          "end": {
+                            "line": 44,
+                            "column": 18
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "event": "archive",
+                    "parameters": [
+                      "event"
+                    ],
+                    "body": [
+                      {
+                        "kind": "call",
+                        "function": "archive",
+                        "arguments": [
+                          {
+                            "kind": "local",
+                            "name": "event",
+                            "type": {
+                              "kind": "object",
+                              "name": "Message"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "file": "nativescript-vue/Inbox.vue",
+                          "start": {
+                            "line": 45,
+                            "column": 17
+                          },
+                          "end": {
+                            "line": 45,
+                            "column": 32
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Inbox.vue",
+                  "start": {
+                    "line": 40,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 46,
+                    "column": 7
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Inbox.vue",
+              "start": {
+                "line": 40,
+                "column": 5
+              },
+              "end": {
+                "line": 46,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Receive",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "receive",
+                "arguments": [],
+                "span": {
+                  "file": "nativescript-vue/Inbox.vue",
+                  "start": {
+                    "line": 47,
+                    "column": 34
+                  },
+                  "end": {
+                    "line": 47,
+                    "column": 41
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Inbox.vue",
+              "start": {
+                "line": 47,
+                "column": 5
+              },
+              "end": {
+                "line": 47,
+                "column": 45
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Inbox.vue",
+          "start": {
+            "line": 38,
+            "column": 3
+          },
+          "end": {
+            "line": 48,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Inbox.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 50,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "InboxRow",
+      "props": [
+        {
+          "name": "message",
+          "type": {
+            "kind": "object",
+            "name": "Message"
+          },
+          "span": {
+            "file": "nativescript-vue/InboxRow.vue",
+            "start": {
+              "line": 5,
+              "column": 29
+            },
+            "end": {
+              "line": 5,
+              "column": 45
+            }
+          }
+        }
+      ],
+      "events": [
+        {
+          "name": "open",
+          "parameters": [
+            {
+              "name": "message",
+              "type": {
+                "kind": "object",
+                "name": "Message"
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/InboxRow.vue",
+            "start": {
+              "line": 7,
+              "column": 3
+            },
+            "end": {
+              "line": 7,
+              "column": 27
+            }
+          }
+        },
+        {
+          "name": "archive",
+          "parameters": [
+            {
+              "name": "message",
+              "type": {
+                "kind": "object",
+                "name": "Message"
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/InboxRow.vue",
+            "start": {
+              "line": 8,
+              "column": 3
+            },
+            "end": {
+              "line": 8,
+              "column": 30
+            }
+          }
+        }
+      ],
+      "models": [],
+      "state": [],
+      "computed": [
+        {
+          "name": "minutes",
+          "type": {
+            "kind": "double"
+          },
+          "value": {
+            "kind": "arithmetic",
+            "operator": "/",
+            "left": {
+              "kind": "convert",
+              "value": {
+                "kind": "member",
+                "of": {
+                  "kind": "prop",
+                  "name": "message",
+                  "type": {
+                    "kind": "object",
+                    "name": "Message"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/InboxRow.vue",
+                    "start": {
+                      "line": 5,
+                      "column": 29
+                    },
+                    "end": {
+                      "line": 5,
+                      "column": 45
+                    }
+                  }
+                },
+                "name": "words",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "type": {
+                "kind": "double"
+              }
+            },
+            "right": {
+              "kind": "literal",
+              "value": 200,
+              "type": {
+                "kind": "double"
+              }
+            },
+            "type": {
+              "kind": "double"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/InboxRow.vue",
+            "start": {
+              "line": 11,
+              "column": 7
+            },
+            "end": {
+              "line": 11,
+              "column": 58
+            }
+          }
+        }
+      ],
+      "functions": [],
+      "watchers": [],
+      "effects": [],
+      "view": {
+        "kind": "stack",
+        "axis": "horizontal",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "not",
+              "operand": {
+                "kind": "member",
+                "of": {
+                  "kind": "member",
+                  "of": {
+                    "kind": "prop",
+                    "name": "message",
+                    "type": {
+                      "kind": "object",
+                      "name": "Message"
+                    },
+                    "span": {
+                      "file": "nativescript-vue/InboxRow.vue",
+                      "start": {
+                        "line": 5,
+                        "column": 29
+                      },
+                      "end": {
+                        "line": 5,
+                        "column": 45
+                      }
+                    }
+                  },
+                  "name": "sender",
+                  "type": {
+                    "kind": "object",
+                    "name": "Sender"
+                  }
+                },
+                "name": "isKnown",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "?",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/InboxRow.vue",
+                  "start": {
+                    "line": 16,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 16,
+                    "column": 54
+                  }
+                }
+              }
+            ],
+            "else": [],
+            "span": {
+              "file": "nativescript-vue/InboxRow.vue",
+              "start": {
+                "line": 16,
+                "column": 5
+              },
+              "end": {
+                "line": 16,
+                "column": 54
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "member",
+              "of": {
+                "kind": "member",
+                "of": {
+                  "kind": "prop",
+                  "name": "message",
+                  "type": {
+                    "kind": "object",
+                    "name": "Message"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/InboxRow.vue",
+                    "start": {
+                      "line": 5,
+                      "column": 29
+                    },
+                    "end": {
+                      "line": 5,
+                      "column": 45
+                    }
+                  }
+                },
+                "name": "sender",
+                "type": {
+                  "kind": "object",
+                  "name": "Sender"
+                }
+              },
+              "name": "name",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/InboxRow.vue",
+              "start": {
+                "line": 17,
+                "column": 5
+              },
+              "end": {
+                "line": 17,
+                "column": 42
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "member",
+              "of": {
+                "kind": "prop",
+                "name": "message",
+                "type": {
+                  "kind": "object",
+                  "name": "Message"
+                },
+                "span": {
+                  "file": "nativescript-vue/InboxRow.vue",
+                  "start": {
+                    "line": 5,
+                    "column": 29
+                  },
+                  "end": {
+                    "line": 5,
+                    "column": 45
+                  }
+                }
+              },
+              "name": "subject",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/InboxRow.vue",
+              "start": {
+                "line": 18,
+                "column": 5
+              },
+              "end": {
+                "line": 18,
+                "column": 38
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "comparison",
+              "operator": ">",
+              "left": {
+                "kind": "computed",
+                "name": "minutes",
+                "type": {
+                  "kind": "double"
+                }
+              },
+              "right": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "double"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "Long read",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/InboxRow.vue",
+                  "start": {
+                    "line": 19,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 19,
+                    "column": 50
+                  }
+                }
+              }
+            ],
+            "else": [],
+            "span": {
+              "file": "nativescript-vue/InboxRow.vue",
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 50
+              }
+            }
+          },
+          {
+            "kind": "toggle",
+            "on": {
+              "kind": "member",
+              "of": {
+                "kind": "prop",
+                "name": "message",
+                "type": {
+                  "kind": "object",
+                  "name": "Message"
+                },
+                "span": {
+                  "file": "nativescript-vue/InboxRow.vue",
+                  "start": {
+                    "line": 5,
+                    "column": 29
+                  },
+                  "end": {
+                    "line": 5,
+                    "column": 45
+                  }
+                }
+              },
+              "name": "isRead",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/InboxRow.vue",
+              "start": {
+                "line": 20,
+                "column": 5
+              },
+              "end": {
+                "line": 20,
+                "column": 40
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Open",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "emit",
+                "event": "open",
+                "arguments": [
+                  {
+                    "kind": "prop",
+                    "name": "message",
+                    "type": {
+                      "kind": "object",
+                      "name": "Message"
+                    },
+                    "span": {
+                      "file": "nativescript-vue/InboxRow.vue",
+                      "start": {
+                        "line": 5,
+                        "column": 29
+                      },
+                      "end": {
+                        "line": 5,
+                        "column": 45
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/InboxRow.vue",
+                  "start": {
+                    "line": 21,
+                    "column": 31
+                  },
+                  "end": {
+                    "line": 21,
+                    "column": 52
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/InboxRow.vue",
+              "start": {
+                "line": 21,
+                "column": 5
+              },
+              "end": {
+                "line": 21,
+                "column": 56
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Archive",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "emit",
+                "event": "archive",
+                "arguments": [
+                  {
+                    "kind": "prop",
+                    "name": "message",
+                    "type": {
+                      "kind": "object",
+                      "name": "Message"
+                    },
+                    "span": {
+                      "file": "nativescript-vue/InboxRow.vue",
+                      "start": {
+                        "line": 5,
+                        "column": 29
+                      },
+                      "end": {
+                        "line": 5,
+                        "column": 45
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/InboxRow.vue",
+                  "start": {
+                    "line": 22,
+                    "column": 34
+                  },
+                  "end": {
+                    "line": 22,
+                    "column": 64
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/InboxRow.vue",
+              "start": {
+                "line": 22,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 68
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/InboxRow.vue",
+          "start": {
+            "line": 15,
+            "column": 3
+          },
+          "end": {
+            "line": 23,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/InboxRow.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 25,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

@@ -54,8 +54,10 @@ listed there.
   handler, and a `let` for the statements after it.
 - **Variables say whether they change.** A `let` carries `mutable`, so a backend that tells a
   constant from a variable does not have to look for the assignments.
-- **Objects are shared.** A component declares its `models`, each a name with its fields, and an
-  `object` type names one. Two holders of an object hold the same one, as in JavaScript, and two
+- **Objects are shared.** A model is a name with its fields, and an `object` type names one. A
+  module declares the models that every component knows, which is what lets an object be a prop
+  or the value of an event, and a component declares its own, one of which hides a model of the
+  module that has its name. Two holders of an object hold the same one, as in JavaScript, and two
   objects are compared by identity. An array is a value: each holder has its own.
 - **Places.** What is assigned, appended to, taken from or bound to an input is a `Place`: a state,
   a variable, or a `member` of an object, however deep.
@@ -115,6 +117,12 @@ its template, and an outline of its script (`src/vue/outline.ts`) with the names
 `.vue` files it imports and where the types given to `defineProps` and `defineEmits` are written.
 That is enough to write its TypeScript module, so one program holds the modules of all the
 components, and one import resolves to another.
+
+TypeScript reads the other files that the components import on its own. Those of the app that are
+not components are where the shared models come from: every interface in them is declared before
+any component is lowered, and a component's own models fall back on them. A module keeps the ones
+that some component holds, itself or in a field of another, and only those can be refused, so a
+file of types may hold what Typewing does not support as long as no component uses it.
 
 A component is lowered after the ones it shows, against the props and events they were lowered to.
 One that was refused stands in the program as a module that takes anything, and whatever shows it
@@ -188,9 +196,9 @@ What holds a number becomes an `integer` when every value it is given is one. Th
 state, a computed value, a prop, a value of an event, a field of a model, a parameter of a
 function, the result of a function and a variable that is assigned again: a field is given a value
 by every object written and every assignment to it, a parameter by every call, a prop by every
-component that shows its own, and a value of an event by every `emit`. That is why a module is
-narrowed as a whole. A variable that is never assigned again is no holder,
-it has the type of its first value. An array is narrowed by its elements, and the item of an `each`
+component that shows its own, and a value of an event by every `emit`. A field of a model of the
+module is given its values by all the components. That is why a module is narrowed as a whole. A
+variable that is never assigned again is no holder, it has the type of its first value. An array is narrowed by its elements, and the item of an `each`
 or of a `traverse` follows its array. A length, a position and the item of a counted `each` are
 integers from the start.
 
@@ -216,8 +224,9 @@ initializer Swift writes for the struct takes the props and whichever handlers a
 event is refused, since it runs for a superset of what it reads and would raise the event more
 often than the source does.
 
-A model is an `@Observable final class` nested in the view: a class because the IR's objects are
-shared, observable because a view that read a field has to be drawn again when the field changes.
+A model is an `@Observable final class`, nested in the view that declares it or in a file of its
+own when the module does: a class because the IR's objects are shared, observable because a view
+that read a field has to be drawn again when the field changes.
 A place becomes a binding: `$name.field` from a state, `Bindable(object).field` from a local.
 
 A `traverse` is a method of the array with a closure, over `enumerated()` when the position is

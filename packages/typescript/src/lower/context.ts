@@ -33,7 +33,15 @@ export interface Context {
   span(node: ts.Node): ir.Span
 }
 
-export function refuse(context: Context, node: ts.Node, code: string, message: string): Refusal {
+/** What it takes to read a type, where no value is read. */
+export type Typing = Pick<Context, 'checker' | 'models' | 'span'>
+
+export function refuse(
+  context: Pick<Context, 'span'>,
+  node: ts.Node,
+  code: string,
+  message: string,
+): Refusal {
   return new Refusal({ code, message, span: context.span(node) })
 }
 

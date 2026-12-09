@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import Row from './parts/Row.vue'
+import type { Lost } from './parts/lost'
 
 const count = ref(0)
 const label = ref('')

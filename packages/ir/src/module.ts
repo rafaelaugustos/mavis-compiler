@@ -4,18 +4,24 @@ import type { Statement } from './statement.js'
 import type { Type } from './type.js'
 import type { View } from './view.js'
 
-export const IR_VERSION = 5
+export const IR_VERSION = 6
 
 export interface Module {
   version: typeof IR_VERSION
+  /** The kinds of object that every component knows, which is what lets one hand one to another. */
+  models: Model[]
   /** Each under a name of its own, which is how one names another that it shows. */
   components: Component[]
 }
+
+/** What a module is made of, whatever version of the representation says it. */
+export type Parts = Omit<Module, 'version'>
 
 export interface Component {
   name: string
   props: Prop[]
   events: Event[]
+  /** The kinds of object that only this component knows. None is named like one of the module. */
   models: Model[]
   state: State[]
   computed: Computed[]

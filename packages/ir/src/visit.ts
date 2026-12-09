@@ -2,6 +2,7 @@ import type { Expression } from './expression.js'
 import type { Component } from './module.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
+import type { Type } from './type.js'
 import type { View } from './view.js'
 
 /** The expressions written directly inside an expression. */
@@ -65,6 +66,26 @@ export function visit(component: Component, visitor: Visitor): void {
   }
   for (const effect of component.effects) visitStatements(effect.body, visitor)
   visitViews([component.view], visitor)
+}
+
+/** The type of everything that a component declares and of every expression in it. */
+export function types(component: Component): Type[] {
+  const { props, events, models, state, computed, functions } = component
+  const found = [
+    ...[...props, ...state, ...computed].map(({ type }) => type),
+    ...[...events, ...functions].flatMap(({ parameters }) => parameters.map(({ type }) => type)),
+    ...models.flatMap(({ fields }) => fields.map(({ type }) => type)),
+    ...functions.flatMap(({ result }) => result ?? []),
+  ]
+  visit(component, {
+    statement(node) {
+      if (node.kind === 'let') found.push(node.type)
+    },
+    expression(node) {
+      found.push(node.type)
+    },
+  })
+  return found
 }
 
 /** Every list of statements that runs on its own: of a function, a watcher, an effect, a view. */

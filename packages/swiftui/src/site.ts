@@ -1,4 +1,4 @@
-import type { Component, Diagnostic, Span } from '@typewing/ir'
+import type { Component, Diagnostic, Model, Span } from '@typewing/ir'
 
 /** Where emitted code comes from, for what the backend refuses there, and the names in reach. */
 export interface Site {
@@ -6,11 +6,21 @@ export interface Site {
   diagnostics: Diagnostic[]
   /** The components of the module, each of which is a view that another can show. */
   components: ReadonlyMap<string, Component>
+  /** The models of the module, each of which is a class of its own next to the views. */
+  models: ReadonlyMap<string, Model>
   locals: ReadonlySet<string>
   /** The functions that give a result, which Swift wants used or dropped in so many words. */
   results: ReadonlySet<string>
   /** Whether a `{` is to follow, which a closure written after its call would be taken for. */
   beforeBrace: boolean
+}
+
+/** What every file of a module is written against. */
+export type Whole = Pick<Site, 'components' | 'models' | 'diagnostics'>
+
+/** Where a file starts, with nothing bound yet. */
+export function start(whole: Whole, span: Span, results: string[] = []): Site {
+  return { ...whole, span, locals: new Set(), results: new Set(results), beforeBrace: false }
 }
 
 export function before(site: Site, beforeBrace: boolean): Site {

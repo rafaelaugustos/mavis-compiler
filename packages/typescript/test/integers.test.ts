@@ -49,7 +49,9 @@ import {
 } from '../../../test/support/ir.js'
 import { narrowIntegers } from '../src/index.js'
 
-const narrow = (node: ir.Component) => narrowIntegers([node])[0]!
+const narrowAll = (components: ir.Component[]) =>
+  narrowIntegers({ models: [], components }).components
+const narrow = (node: ir.Component) => narrowAll([node])[0]!
 
 function run(...body: ir.Statement[]): ir.FunctionDeclaration {
   return declareFunction('run', { body })
@@ -706,7 +708,7 @@ describe('components', () => {
         show('Tile', { size: double(2), ratio: double(0.5) }),
       ),
     })
-    const [narrowedBoard, narrowedTile] = narrowIntegers([board, tile()])
+    const [narrowedBoard, narrowedTile] = narrowAll([board, tile()])
     expect(kinds(narrowedTile!.props)).toEqual({ size: 'integer', ratio: 'double' })
     expect(narrowedTile!.view).toEqual(text(ir.interpolate([size])))
     expect(narrowedBoard!.view).toEqual(
@@ -720,7 +722,7 @@ describe('components', () => {
   it('widens a prop for every component once one of them gives it a fraction', () => {
     const whole = shown('Whole', { view: show('Tile', { size: double(2), ratio: double(0.5) }) })
     const part = shown('Part', { view: show('Tile', { size: double(2.5), ratio: double(0.5) }) })
-    const [narrowedWhole, , narrowedTile] = narrowIntegers([whole, part, tile()])
+    const [narrowedWhole, , narrowedTile] = narrowAll([whole, part, tile()])
     expect(kinds(narrowedTile!.props)).toEqual({ size: 'double', ratio: 'double' })
     expect(narrowedWhole!.view).toEqual(show('Tile', { size: double(2), ratio: double(0.5) }))
   })
@@ -744,7 +746,7 @@ describe('components', () => {
         handle('scaled', ['ratio'], assign(state('half'), '=', local('ratio'))),
       ),
     })
-    const [narrowedBoard, narrowedTile] = narrowIntegers([board, raising])
+    const [narrowedBoard, narrowedTile] = narrowAll([board, raising])
     expect(narrowedTile!.events).toEqual([
       event('grown', parameter('size', 'integer')),
       event('scaled', parameter('ratio')),
@@ -777,17 +779,64 @@ describe('components', () => {
         handle('grown', ['next'], assign(state('count'), '=', local('next'))),
       ),
     })
-    const [narrowedBoard, narrowedTile] = narrowIntegers([board, raising])
+    const [narrowedBoard, narrowedTile] = narrowAll([board, raising])
     expect(kinds(narrowedBoard!.state)).toEqual({ count: 'double' })
     expect(kinds(narrowedTile!.props)).toEqual({ size: 'double', ratio: 'double' })
   })
 
   it('keeps apart what two components call the same', () => {
-    const [first, second] = narrowIntegers([
+    const [first, second] = narrowAll([
       shown('First', { state: [declare('count', double(1))] }),
       shown('Second', { state: [declare('count', double(1.5))] }),
     ])
     expect(kinds(first!.state)).toEqual({ count: 'integer' })
     expect(kinds(second!.state)).toEqual({ count: 'double' })
+  })
+})
+
+describe('models of the module', () => {
+  const point = model('Point', { x: 'double', y: 'double' })
+  const origin = declare('origin', object('Point', { x: double(0), y: double(0) }))
+  const moved = (by: number) =>
+    run(assign(member(state('origin', objectOf('Point')), 'x'), '=', double(by)))
+
+  it('gives a field the type of what every component puts in it', () => {
+    const narrowed = narrowIntegers({
+      models: [point],
+      components: [
+        component({ name: 'First', state: [origin] }),
+        component({ name: 'Second', state: [origin], functions: [moved(2)] }),
+      ],
+    })
+    expect(narrowed.models).toEqual([model('Point', { x: 'integer', y: 'integer' })])
+    expect(narrowed.components[1]!.functions[0]!.body).toEqual([
+      assign(member(state('origin', objectOf('Point')), 'x', 'integer'), '=', integer(2)),
+    ])
+  })
+
+  it('widens a field for every component once one of them gives it a fraction', () => {
+    const narrowed = narrowIntegers({
+      models: [point],
+      components: [
+        component({ name: 'First', state: [origin] }),
+        component({ name: 'Second', state: [origin], functions: [moved(0.5)] }),
+      ],
+    })
+    expect(narrowed.models).toEqual([model('Point', { x: 'double', y: 'integer' })])
+    expect(narrowed.components[0]!.state[0]!.initial).toEqual(
+      object('Point', { x: double(0), y: integer(0) }),
+    )
+  })
+
+  it('keeps a model that a component declares under the same name apart', () => {
+    const narrowed = narrowIntegers({
+      models: [point],
+      components: [
+        component({ name: 'First', state: [origin], functions: [moved(0.5)] }),
+        component({ name: 'Second', models: [point], state: [origin] }),
+      ],
+    })
+    expect(narrowed.models).toEqual([model('Point', { x: 'double', y: 'integer' })])
+    expect(narrowed.components[1]!.models).toEqual([model('Point', { x: 'integer', y: 'integer' })])
   })
 })

@@ -2,15 +2,20 @@ import * as ir from '@typewing/ir'
 import {
   conform,
   declareLocal,
+  declareModel,
+  declareType,
   getterResult,
   isEffect,
+  isTypeDeclaration,
   lowerBody,
   lowerExpression,
   lowerType,
+  readFields,
   recover,
   refuse,
   supportedType,
   type Context,
+  type PendingModel,
   type Signature,
 } from '@typewing/typescript'
 import ts from 'typescript'
@@ -31,14 +36,6 @@ export interface Script {
 }
 
 type FunctionNode = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction
-type TypeDeclaration = ts.InterfaceDeclaration | ts.TypeAliasDeclaration
-
-/** A model, declared before the types of its fields are read, since they may be models too. */
-interface PendingModel {
-  model: ir.Model
-  type: ts.Type
-  declaration: ts.Node
-}
 
 /** A ref or a computed value, declared before the expression it was called with is read. */
 interface PendingValue {
@@ -57,7 +54,8 @@ interface PendingFunction {
 
 const TOP_LEVEL =
   'Only imports, types, props, events, refs, computed values, watchers and functions are supported at the top of a script'
-const SHARED = 'its kind would have to be one that both components know'
+const IMPORTS =
+  'Only vue, nativescript-vue, components in .vue files and types can be imported for now'
 
 export function lowerScript(
   statements: readonly ts.Statement[],
@@ -75,37 +73,6 @@ export function lowerScript(
   const events: ir.Event[] = []
   const declaring = statements.flatMap(macros)
 
-  const declareModel = (name: string, owner: ts.Node, type: ts.Type, declaration: ts.Node) => {
-    if (context.models.named(name)) {
-      throw refuse(
-        context,
-        declaration,
-        'unsupported-type',
-        `Two kinds of object are named ${name}`,
-      )
-    }
-    const model: ir.Model = { name, fields: [], span: context.span(declaration) }
-    context.models.declare(owner, type, model)
-    models.push({ model, type, declaration })
-  }
-
-  const declareType = (statement: TypeDeclaration) => {
-    const unsupported = (message: string) =>
-      refuse(context, statement.name, 'unsupported-type', message)
-    if (statement.typeParameters) throw unsupported('Generic types are not supported yet')
-    const type = checker.getTypeAtLocation(statement.name)
-    if (ts.isTypeAliasDeclaration(statement)) {
-      if (ts.isTypeLiteralNode(statement.type)) {
-        declareModel(statement.name.text, statement.type, type, statement)
-      }
-      return
-    }
-    if (statement.heritageClauses) {
-      throw unsupported('An interface that extends another is not supported yet')
-    }
-    declareModel(statement.name.text, statement, type, statement)
-  }
-
   /** `ref({ … })` with no type written: its object is a model named after the ref. */
   const declareShape = (name: ts.Identifier, call: ts.CallExpression, type: ts.Type) => {
     const [literal] = call.arguments
@@ -116,7 +83,19 @@ export function lowerScript(
       properties.length > 0 &&
       properties.every((property) => property.declarations?.[0]?.parent === literal)
     if (!isOwn) return
-    declareModel(name.text.charAt(0).toUpperCase() + name.text.slice(1), literal, type, literal)
+    const named = name.text.charAt(0).toUpperCase() + name.text.slice(1)
+    models.push(declareModel(named, literal, type, literal, context))
+  }
+
+  /**
+   * An object goes to another component as one of a kind that both know. One that this component
+   * declares for itself is of a kind that the other could not name.
+   */
+  const handedOver = (type: ir.Type, to: string): string | undefined => {
+    const kept = context.models.kept(type)
+    return kept === undefined
+      ? undefined
+      : `${kept} is only known to this component: declare it in a .ts file that both import, so that ${to} can hold one`
   }
 
   const resultOf = (node: FunctionNode, name: ts.Identifier): ir.Type | undefined => {
@@ -172,9 +151,8 @@ export function lowerScript(
           throw unsupported('A prop that may be missing is not supported yet')
         }
         const type = lowerType(checker.getTypeOfSymbol(property), declaration, context)
-        if (ir.holdsObjects(type)) {
-          throw unsupported(`An object as a prop is not supported yet: ${SHARED}`)
-        }
+        const kept = handedOver(type, 'a prop')
+        if (kept) throw unsupported(kept)
         props.push({ name: property.name, type, span: context.span(declaration) })
       })
     }
@@ -208,9 +186,8 @@ export function lowerScript(
               )
             }
             const type = lowerType(value, label, context)
-            if (ir.holdsObjects(type)) {
-              throw unsupported(`An object handed over by an event is not supported yet: ${SHARED}`)
-            }
+            const kept = handedOver(type, 'an event')
+            if (kept) throw unsupported(kept)
             return { name: label.name.text, type }
           })
         events.push({ name: property.name, parameters, span: context.span(declaration) })
@@ -270,19 +247,12 @@ export function lowerScript(
     calls.push(call)
   }
 
-  const isType = (statement: ts.Statement): statement is TypeDeclaration =>
-    ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)
-
   const declare = (statement: ts.Statement) => {
-    if (isType(statement)) return
+    if (isTypeDeclaration(statement)) return
     if (ts.isImportDeclaration(statement)) {
-      if (isVueModule(statement.moduleSpecifier) || isComponent(statement)) return
-      throw refuse(
-        context,
-        statement,
-        'unsupported-import',
-        'Only vue, nativescript-vue and components in .vue files can be imported for now',
-      )
+      const isKnown = isVueModule(statement.moduleSpecifier) || isComponent(statement)
+      if (isKnown || importsTypes(statement, checker)) return
+      throw refuse(context, statement, 'unsupported-import', IMPORTS)
     }
     if (ts.isFunctionDeclaration(statement) && statement.name) {
       return declareFunction(statement.name, statement, statement)
@@ -305,29 +275,16 @@ export function lowerScript(
       return (named && checker.getSymbolAtLocation(named)?.declarations) ?? []
     }),
   )
-  for (const statement of statements.filter(isType)) {
-    if (!described.has(statement)) recover(context.diagnostics, () => declareType(statement))
+  for (const statement of statements.filter(isTypeDeclaration)) {
+    if (described.has(statement)) continue
+    const declared = recover(context.diagnostics, () => declareType(statement, context))
+    if (declared) models.push(declared)
   }
   for (const statement of statements) recover(context.diagnostics, () => declare(statement))
 
-  const fields = ({ type, declaration }: PendingModel): ir.Field[] =>
-    checker.getPropertiesOfType(type).flatMap((property) => {
-      const written = property.declarations?.[0] ?? declaration
-      const unsupported = (message: string) => refuse(context, written, 'unsupported-type', message)
-      const field = (): ir.Field => {
-        if (property.flags & ts.SymbolFlags.Optional) {
-          throw unsupported('A field that may be missing is not supported yet')
-        }
-        if (!(property.flags & ts.SymbolFlags.Property)) {
-          throw unsupported('An object can only hold values in its fields for now')
-        }
-        const type = lowerType(checker.getTypeOfSymbol(property), written, context)
-        return { name: property.name, type }
-      }
-      return recover(context.diagnostics, () => [field()]) ?? []
-    })
-
-  for (const pending of models) pending.model.fields = fields(pending)
+  for (const pending of models) {
+    pending.model.fields = readFields(pending, context, context.diagnostics)
+  }
 
   const initially: Context = {
     ...context,
@@ -426,6 +383,19 @@ function isComponent({ importClause, moduleSpecifier }: ts.ImportDeclaration): b
   return (
     Boolean(names) && ts.isStringLiteral(moduleSpecifier) && moduleSpecifier.text.endsWith('.vue')
   )
+}
+
+/** Whether an import only brings types, be they marked as such or not. */
+function importsTypes({ importClause }: ts.ImportDeclaration, checker: ts.TypeChecker): boolean {
+  if (!importClause) return false
+  if (importClause.isTypeOnly) return true
+  const bindings = importClause.namedBindings
+  if (importClause.name || !bindings || !ts.isNamedImports(bindings)) return false
+  return bindings.elements.every((element) => {
+    const symbol = checker.getSymbolAtLocation(element.name)
+    const imported = symbol && checker.getAliasedSymbol(symbol)
+    return element.isTypeOnly || (imported && !(imported.flags & ts.SymbolFlags.Value))
+  })
 }
 
 function valueType(ref: ts.Identifier, checker: ts.TypeChecker): ts.Type {

@@ -6,7 +6,10 @@ import { macros } from './macros.js'
 
 /** What a script says before any of it is typed: enough to write its module and find its files. */
 export interface Outline {
-  /** What the script declares at its top, which is what its template sees. */
+  /**
+   * What the script declares at its top, which is what its template sees. A name imported from
+   * anywhere but Vue is left out: until values can be imported, it is the name of a type.
+   */
   names: string[]
   /** The module the script takes Vue from. A script without one has no ref to unwrap. */
   vue: string | undefined
@@ -105,6 +108,7 @@ export function readOutline(
       outline.components.push({ name: clause.name.text, from: from.text, span: span(statement) })
     }
     const bindings = clause.namedBindings
+    if (!isVueModule(from)) return
     if (bindings && ts.isNamespaceImport(bindings)) add(bindings.name)
     if (bindings && ts.isNamedImports(bindings)) {
       bindings.elements

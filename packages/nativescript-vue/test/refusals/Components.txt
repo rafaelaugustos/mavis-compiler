@@ -5,7 +5,7 @@
 16:48 unknown-event: Row has no gone event
 17:10 unsupported-directive: v-model on a component is not supported yet
 18:48 unexpected-children: Row cannot be given children yet
-25:7 unsupported-handler: $event is count in Row, a name that a v-for already uses here: write the handler as a function that names the value
+25:7 unsupported-handler: $event is count in Row, or else event, and a v-for already uses both names here: write the handler as a function that names the value
 27:57 unsupported-handler: An event is answered with statements, a function written here or a function of the script, for now
 28:57 unsupported-handler: A handler cannot be async yet
 29:64 unsupported-handler: A handler names the values of item-removed one by one, for now

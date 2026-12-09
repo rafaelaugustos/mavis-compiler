@@ -1,8 +1,8 @@
 import * as ir from '@typewing/ir'
 import ts from 'typescript'
-import { refuse, type Context } from './context.js'
+import { refuse, type Context, type Typing } from './context.js'
 
-export function lowerType(type: ts.Type, node: ts.Node, context: Context): ir.Type {
+export function lowerType(type: ts.Type, node: ts.Node, context: Typing): ir.Type {
   const lowered = supportedType(type, context)
   if (lowered) return lowered
   throw refuse(
@@ -13,7 +13,7 @@ export function lowerType(type: ts.Type, node: ts.Node, context: Context): ir.Ty
   )
 }
 
-export function supportedType(type: ts.Type, context: Context): ir.Type | undefined {
+export function supportedType(type: ts.Type, context: Typing): ir.Type | undefined {
   const { checker, models } = context
   if (type.flags & ts.TypeFlags.NumberLike) return { kind: 'double' }
   if (type.flags & ts.TypeFlags.StringLike) return { kind: 'string' }

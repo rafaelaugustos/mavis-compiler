@@ -6,23 +6,46 @@ const INTEGER = { kind: 'integer' } as const
  * JavaScript has one number type. Whatever holds a number, be it a state, a computed value, a
  * prop, a field, a parameter or a function's result, holds an integer when every value it is
  * given is one, and a double otherwise. A prop is given its values by the components that show
- * its own, and an event by the one that raises it, so a module is narrowed as a whole.
+ * its own, an event by the one that raises it, and a field of a model of the module by all of
+ * them, so a module is narrowed as a whole.
  */
-export function narrowIntegers(components: ir.Component[]): ir.Component[] {
-  const integers = new Set<Holder>(components.flatMap(holders))
+export function narrowIntegers({ models, components }: ir.Parts): ir.Parts {
+  const integers = new Set<Holder>([
+    ...components.flatMap(holders),
+    ...models.flatMap(fields).map((field) => within(MODULE, field)),
+  ])
   const declared = new Map(components.map((component) => [component.name, component]))
+  const against = components.map((component): Whole => {
+    const hidden = new Set(component.models.map(({ name }) => name))
+    const reached = models.filter(({ name }) => !hidden.has(name))
+    return { components: declared, fields: new Set(reached.flatMap(fields)) }
+  })
   for (;;) {
     const refuted = new Set<Holder>()
-    const narrowed = components.map((component) =>
-      new Narrowing(component, declared, integers, refuted).component(),
+    const narrowed = components.map((component, position) =>
+      new Narrowing(component, against[position]!, integers, refuted).component(),
     )
-    if (refuted.size === 0) return narrowed
-    for (const name of refuted) integers.delete(name)
+    if (refuted.size > 0) {
+      for (const name of refuted) integers.delete(name)
+      continue
+    }
+    const holds = (field: string) => integers.has(within(MODULE, field))
+    return { models: models.map((model) => typed(model, holds)), components: narrowed }
   }
 }
 
 /** A holder by its name in its component, and a variable by the statement that declares it. */
 type Holder = string | ir.Let
+
+/** What a component is narrowed against. */
+interface Whole {
+  components: ReadonlyMap<string, ir.Component>
+  /** The fields of the module's models, but for a model that the component hides with its own. */
+  fields: ReadonlySet<string>
+}
+
+/** Where a holder is when it is no component's own. */
+const MODULE = ''
 
 const fieldOf = (model: string, field: string) => `${model}.${field}`
 const parameterOf = (declaration: string, parameter: string) => `${declaration}(${parameter})`
@@ -30,11 +53,29 @@ const resultOf = (declaration: string) => `${declaration}()`
 const valueOf = (event: string, parameter: string) => `@${event}(${parameter})`
 const within = (component: string, name: string) => `${component} ${name}`
 
+function numbers<T extends { type: ir.Type }>(typed: T[]): T[] {
+  return typed.filter(({ type }) => leaf(type).kind === 'double')
+}
+
+function fields(model: ir.Model): string[] {
+  return numbers(model.fields).map((field) => fieldOf(model.name, field.name))
+}
+
+function typed(model: ir.Model, holds: (field: string) => boolean): ir.Model {
+  return {
+    ...model,
+    fields: model.fields.map((field) => ({
+      ...field,
+      type: holds(fieldOf(model.name, field.name))
+        ? withNumbers(field.type, 'integer')
+        : field.type,
+    })),
+  }
+}
+
 /** Whatever could hold integers. A component's own names share one scope. */
 function holders(component: ir.Component): Holder[] {
   const { props, events, models, state, computed, functions } = component
-  const numbers = <T extends { type: ir.Type }>(typed: T[]) =>
-    typed.filter(({ type }) => leaf(type).kind === 'double')
   const variables: ir.Let[] = []
   ir.visit(component, {
     statement(node) {
@@ -46,9 +87,7 @@ function holders(component: ir.Component): Holder[] {
     ...events.flatMap((event) =>
       numbers(event.parameters).map(({ name }) => valueOf(event.name, name)),
     ),
-    ...models.flatMap((model) =>
-      numbers(model.fields).map((field) => fieldOf(model.name, field.name)),
-    ),
+    ...models.flatMap(fields),
     ...functions.flatMap((declaration) => [
       ...numbers(declaration.parameters).map(({ name }) => parameterOf(declaration.name, name)),
       ...(declaration.result && leaf(declaration.result).kind === 'double'
@@ -96,7 +135,7 @@ interface Scope {
 class Narrowing {
   constructor(
     private readonly whole: ir.Component,
-    private readonly components: ReadonlyMap<string, ir.Component>,
+    private readonly module: Whole,
     private readonly integers: ReadonlySet<Holder>,
     private readonly refuted: Set<Holder>,
     private readonly scope: Scope = { locals: new Map(), variables: new Map(), result: undefined },
@@ -114,13 +153,7 @@ class Narrowing {
           type: this.held(valueOf(event.name, parameter.name), parameter.type),
         })),
       })),
-      models: node.models.map((model) => ({
-        ...model,
-        fields: model.fields.map((field) => ({
-          ...field,
-          type: this.held(fieldOf(model.name, field.name), field.type),
-        })),
-      })),
+      models: node.models.map((model) => typed(model, (field) => this.holds(field))),
       state: node.state.map((state) => ({
         ...state,
         type: this.held(state.name, state.type),
@@ -182,7 +215,7 @@ class Narrowing {
       else variables.delete(name)
     }
     const scope = { locals, variables, result }
-    return new Narrowing(this.whole, this.components, this.integers, this.refuted, scope)
+    return new Narrowing(this.whole, this.module, this.integers, this.refuted, scope)
   }
 
   private traversing(node: ir.Traversal): Narrowing {
@@ -197,7 +230,8 @@ class Narrowing {
 
   /** A holder as the module knows it. Without a component, the name is one of this one's own. */
   private named(key: Holder, component = this.whole.name): Holder {
-    return typeof key === 'string' ? within(component, key) : key
+    if (typeof key !== 'string') return key
+    return within(this.module.fields.has(key) ? MODULE : component, key)
   }
 
   private holds(key: Holder, component?: string): boolean {
@@ -241,7 +275,7 @@ class Narrowing {
 
   /** A prop is a holder of the component shown, and so are the values its events hand over. */
   private instance(node: ir.Instance): ir.Instance {
-    const shown = this.components.get(node.component)
+    const shown = this.module.components.get(node.component)
     const handed = (event: string, position: number) => {
       const parameter = shown?.events.find(({ name }) => name === event)?.parameters[position]
       return parameter !== undefined && this.holds(valueOf(event, parameter.name), shown?.name)

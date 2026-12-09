@@ -1,9 +1,9 @@
 11:3 unsupported-props: A prop that may be missing is not supported yet
-12:3 unsupported-props: An object as a prop is not supported yet: its kind would have to be one that both components know
-13:3 unsupported-props: An object as a prop is not supported yet: its kind would have to be one that both components know
+12:3 unsupported-props: Owner is only known to this component: declare it in a .ts file that both import, so that a prop can hold one
+13:3 unsupported-props: Owner is only known to this component: declare it in a .ts file that both import, so that a prop can hold one
 14:3 unsupported-type: The type Date is not supported yet
 19:3 unsupported-events: Each value of moved has a name and is always there, as in moved: [value: number], for now
-20:3 unsupported-events: An object handed over by an event is not supported yet: its kind would have to be one that both components know
+20:3 unsupported-events: Owner is only known to this component: declare it in a .ts file that both import, so that an event can hold one
 21:3 unsupported-events: Each value of cleared has a name and is always there, as in cleared: [value: number], for now
 22:3 unsupported-events: The values of renamed are listed with their names, as in renamed: [value: number], for now
 28:19 unsupported-initializer: An initial value cannot read props, state or computed values yet
