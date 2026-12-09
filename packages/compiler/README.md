@@ -9,4 +9,4 @@ typewing build src/App.vue --app Notes --target compose --out android
 typewing build src/App.vue --app Notes --target compose --platform desktop --out desktop
 ```
 
-Omit `--app` to emit sources for an existing native project. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) shows how to run the workspace compiler.
+Omit `--app` to emit sources for an existing native project. A build writes only the files whose contents changed and removes the files its last run generated that it no longer does. A build with errors writes nothing. Add `--watch` to build again each time a source file changes. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) shows how to run the workspace compiler.
