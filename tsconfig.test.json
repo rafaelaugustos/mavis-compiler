@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": true
+  },
+  "include": ["packages/*/test/**/*.ts", "test/**/*.ts", "vitest.config.ts"],
+  "references": [
+    { "path": "packages/ir" },
+    { "path": "packages/typescript" },
+    { "path": "packages/nativescript-vue" },
+    { "path": "packages/swiftui" },
+    { "path": "packages/compiler" }
+  ]
+}

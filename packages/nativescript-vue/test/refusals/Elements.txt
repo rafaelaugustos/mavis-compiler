@@ -1,0 +1,6 @@
+8:16 unsupported-value: orientation must be written as vertical or horizontal
+8:41 unknown-attribute: class is not supported on StackLayout yet
+9:5 unknown-element: <GridLayout> is not supported yet
+10:25 unknown-attribute: fontSize is not supported on Label yet
+10:39 unknown-event: The tap event is not supported on Label yet
+11:7 unexpected-children: Label cannot have children

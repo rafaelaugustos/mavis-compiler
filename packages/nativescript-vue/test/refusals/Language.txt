@@ -1,0 +1,1 @@
+1:15 unsupported-script: The script has to be <script setup lang="ts">

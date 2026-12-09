@@ -1,0 +1,19 @@
+{
+  "name": "@typewing/typescript",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@typewing/ir": "0.0.0",
+    "typescript": "~6.0.3"
+  },
+  "license": "MIT"
+}

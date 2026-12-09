@@ -1,0 +1,18 @@
+{
+  "name": "@typewing/swiftui",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@typewing/ir": "0.0.0"
+  },
+  "license": "MIT"
+}

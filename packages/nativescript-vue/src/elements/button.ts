@@ -1,0 +1,11 @@
+import * as ir from '@typewing/ir'
+import type { ElementReader } from './reader.js'
+
+export function button(element: ElementReader): ir.Button {
+  return {
+    kind: 'button',
+    label: ir.interpolate([element.attribute('text') ?? ir.text('')]),
+    action: element.event('tap') ?? [],
+    span: element.span,
+  }
+}

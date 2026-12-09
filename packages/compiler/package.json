@@ -1,0 +1,23 @@
+{
+  "name": "@typewing/compiler",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "typewing": "./dist/cli.js"
+  },
+  "dependencies": {
+    "@typewing/ir": "0.0.0",
+    "@typewing/nativescript-vue": "0.0.0",
+    "@typewing/swiftui": "0.0.0"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,3 @@
+7:3 typescript: TS2322: Type 'string' is not assignable to type 'number'.
+13:29 typescript: TS2304: Cannot find name 'total'.
+14:32 typescript: TS2322: Type 'boolean' is not assignable to type 'number'.

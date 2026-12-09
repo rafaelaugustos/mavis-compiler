@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "name": "Counter",
+      "state": [
+        {
+          "name": "count",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Counter.vue",
+            "start": {
+              "line": 4,
+              "column": 7
+            },
+            "end": {
+              "line": 4,
+              "column": 21
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "increment",
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "count",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Counter.vue",
+                "start": {
+                  "line": 7,
+                  "column": 3
+                },
+                "end": {
+                  "line": 7,
+                  "column": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Counter.vue",
+            "start": {
+              "line": 6,
+              "column": 1
+            },
+            "end": {
+              "line": 8,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "literal",
+                  "value": "Count: ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "state",
+                  "name": "count",
+                  "type": {
+                    "kind": "integer"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Counter.vue",
+              "start": {
+                "line": 13,
+                "column": 5
+              },
+              "end": {
+                "line": 13,
+                "column": 40
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Increment",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "increment",
+                "span": {
+                  "file": "nativescript-vue/Counter.vue",
+                  "start": {
+                    "line": 14,
+                    "column": 36
+                  },
+                  "end": {
+                    "line": 14,
+                    "column": 45
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Counter.vue",
+              "start": {
+                "line": 14,
+                "column": 5
+              },
+              "end": {
+                "line": 14,
+                "column": 49
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Counter.vue",
+          "start": {
+            "line": 12,
+            "column": 3
+          },
+          "end": {
+            "line": 15,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Counter.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 17,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

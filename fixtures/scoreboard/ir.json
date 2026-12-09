@@ -1,0 +1,448 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "name": "Scoreboard",
+      "state": [
+        {
+          "name": "title",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "Scoreboard",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Scoreboard.vue",
+            "start": {
+              "line": 4,
+              "column": 7
+            },
+            "end": {
+              "line": 4,
+              "column": 32
+            }
+          }
+        },
+        {
+          "name": "home",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Scoreboard.vue",
+            "start": {
+              "line": 5,
+              "column": 7
+            },
+            "end": {
+              "line": 5,
+              "column": 20
+            }
+          }
+        },
+        {
+          "name": "away",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Scoreboard.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 20
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "reset",
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "home",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": 0,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Scoreboard.vue",
+                "start": {
+                  "line": 9,
+                  "column": 3
+                },
+                "end": {
+                  "line": 9,
+                  "column": 17
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "away",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": 0,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Scoreboard.vue",
+                "start": {
+                  "line": 10,
+                  "column": 3
+                },
+                "end": {
+                  "line": 10,
+                  "column": 17
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Scoreboard.vue",
+            "start": {
+              "line": 8,
+              "column": 7
+            },
+            "end": {
+              "line": 11,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "state",
+              "name": "title",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Scoreboard.vue",
+              "start": {
+                "line": 16,
+                "column": 5
+              },
+              "end": {
+                "line": 16,
+                "column": 28
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "literal",
+                  "value": "Total: ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "binary",
+                  "operator": "+",
+                  "left": {
+                    "kind": "state",
+                    "name": "home",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "right": {
+                    "kind": "state",
+                    "name": "away",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Scoreboard.vue",
+              "start": {
+                "line": 17,
+                "column": 5
+              },
+              "end": {
+                "line": 17,
+                "column": 48
+              }
+            }
+          },
+          {
+            "kind": "stack",
+            "axis": "horizontal",
+            "spacing": 0,
+            "children": [
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "literal",
+                      "value": "Home ",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "kind": "state",
+                      "name": "home",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "assign",
+                    "target": {
+                      "kind": "state",
+                      "name": "home",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "operator": "+=",
+                    "value": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Scoreboard.vue",
+                      "start": {
+                        "line": 19,
+                        "column": 44
+                      },
+                      "end": {
+                        "line": 19,
+                        "column": 50
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Scoreboard.vue",
+                  "start": {
+                    "line": 19,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 19,
+                    "column": 54
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "literal",
+                      "value": "Away ",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "kind": "state",
+                      "name": "away",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "assign",
+                    "target": {
+                      "kind": "state",
+                      "name": "away",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "operator": "+=",
+                    "value": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Scoreboard.vue",
+                      "start": {
+                        "line": 20,
+                        "column": 44
+                      },
+                      "end": {
+                        "line": 20,
+                        "column": 53
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Scoreboard.vue",
+                  "start": {
+                    "line": 20,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 20,
+                    "column": 57
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Scoreboard.vue",
+              "start": {
+                "line": 18,
+                "column": 5
+              },
+              "end": {
+                "line": 21,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Reset",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "reset",
+                "span": {
+                  "file": "nativescript-vue/Scoreboard.vue",
+                  "start": {
+                    "line": 22,
+                    "column": 32
+                  },
+                  "end": {
+                    "line": 22,
+                    "column": 39
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Scoreboard.vue",
+              "start": {
+                "line": 22,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 43
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Scoreboard.vue",
+          "start": {
+            "line": 15,
+            "column": 3
+          },
+          "end": {
+            "line": 23,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Scoreboard.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 25,
+          "column": 1
+        }
+      }
+    }
+  ]
+}
