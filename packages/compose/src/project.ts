@@ -69,11 +69,26 @@ compose.desktop {
 }
 `
 
-export function packaged(files: OutputFile[], app: App, platform: Platform): OutputFile[] {
+export function packaged(
+  files: OutputFile[],
+  app: App,
+  platform: Platform,
+  assets: OutputFile[] = [],
+  networkImages = false,
+): OutputFile[] {
   const android = platform === 'mobile'
   const extra: string[] = []
   const presentations = files.some((file) => file.path === 'TypewingPresentations.kt')
-  if (presentations)
+  const material3 = files.some(
+    (f) => f.path === 'TypewingFields.kt' || f.path === 'TypewingTabs.kt',
+  )
+  if (material3)
+    extra.push(
+      android
+        ? '"androidx.compose.material3:material3:1.4.0"'
+        : '"org.jetbrains.compose.material3:material3:1.9.0"',
+    )
+  if (presentations && (!android || !material3))
     extra.push(android ? '"androidx.compose.material3:material3:1.4.0"' : 'compose.material')
   if (files.some((file) => file.path === 'TypewingStorage.kt'))
     extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
@@ -85,11 +100,13 @@ export function packaged(files: OutputFile[], app: App, platform: Platform): Out
           path: 'gradle.properties',
           contents:
             'android.useAndroidX=true\n' +
-            (presentations ? 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n' : ''),
+            (presentations || material3
+              ? 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n'
+              : ''),
         },
         {
           path: 'src/main/AndroidManifest.xml',
-          contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${networkImages ? '\n    <uses-permission android:name="android.permission.INTERNET" />' : ''}
     <application android:label="${app.name}" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="typewing.generated.TypewingActivity" android:exported="true">
             <intent-filter>
@@ -153,6 +170,10 @@ rootProject.name = ${quote(app.name)}
     },
     ...gradleWrapper(),
     ...hosts,
+    ...assets.map((f) => ({
+      ...f,
+      path: `src/main/${android ? 'assets' : 'resources'}/typewing/${f.path}`,
+    })),
     ...files.map((f) => ({ ...f, path: src + f.path })),
   ].map((f) => ({ ...f, path: app.name + '/' + f.path }))
 }

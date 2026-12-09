@@ -1,3 +1,4 @@
+import { imageAssets } from './assets.js'
 import { extname, relative, resolve } from 'node:path'
 import type {
   App,
@@ -71,12 +72,15 @@ export function compile({
   const source = frontend ?? frontends.get(extname(first)) ?? vueFrontend
   const lowered = source.lower({ root, files })
   if (lowered.diagnostics.length > 0) return { files: [], diagnostics: lowered.diagnostics }
-  if (!app) return backend.emit(lowered.module, { platform })
+  const images = imageAssets(lowered.module, root)
+  if (images.diagnostics.length) return { files: [], diagnostics: images.diagnostics }
+  const options = { platform, ...(images.assets.size && { assets: images.assets }) }
+  if (!app) return backend.emit(lowered.module, options)
   const opened = lowered.module.components.find(
     ({ span }) => resolve(root, span.file) === resolve(root, first),
   )
   if (!opened) throw new Error(`The app has no component to open on in ${first}`)
-  return backend.emit(lowered.module, { platform, app: { ...app, root: opened.name } })
+  return backend.emit(lowered.module, { ...options, app: { ...app, root: opened.name } })
 }
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/

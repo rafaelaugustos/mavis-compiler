@@ -242,7 +242,7 @@ export interface LayoutDraft extends Draft {
 
 /** Where a component is shown, and what it is offered there. */
 interface Placement {
-  screenSlot: boolean
+  screenSlot: boolean | 'tab'
   room: Room
   span: ir.Span
   diagnostics: ir.Diagnostic[]
@@ -280,7 +280,20 @@ export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.C
     const kind = component?.view.kind
     if (!kind) continue
     for (const inside of first ? [first, ...others] : []) {
-      if (inside.screenSlot ? kind === 'screen' : kind !== 'screen' && kind !== 'navigation')
+      if (inside.screenSlot === 'tab') {
+        if (kind !== 'navigation' && kind !== 'screen')
+          inside.diagnostics.push({
+            code: 'unsupported-page',
+            message: 'A Tab component must have a Navigation or Screen root',
+            span: inside.span,
+          })
+        continue
+      }
+      if (
+        inside.screenSlot
+          ? kind === 'screen'
+          : kind !== 'screen' && kind !== 'navigation' && kind !== 'tabs'
+      )
         continue
       inside.diagnostics.push({
         code: 'unsupported-page',

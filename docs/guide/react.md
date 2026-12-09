@@ -4,19 +4,16 @@ A `.tsx` entry selects the React frontend. It checks JSX and hooks with TypeScri
 
 <<< ../../fixtures/counter/react/Counter.tsx [Counter.tsx]
 
-## Run the example
-
-From the repository root, build the compiler and generate the Android Expenses app:
+## Start a React app
 
 ```sh
-npm ci
-npm run build
-node packages/compiler/dist/cli.js build examples/expenses/react/Expenses.tsx --target compose --app Expenses --out out/android
-cd out/android/Expenses
-./gradlew assembleDebug
+pnpm create @rafaelaugusto/typewing my-app --framework react --platforms mobile,android --yes
+cd my-app
+pnpm install
+pnpm ios
 ```
 
-The same TSX entry works with all four target and platform combinations. To scaffold an app, pass `--framework react` to the creator. The [quick start](/guide/quick-start) lists the platforms and their launch scripts. The [Expenses example](/guide/example) shows the Vue and React implementations side by side.
+Edit `src/App.tsx`. Choose a simulator and press **Run** in Xcode, or run `pnpm android` with an Android emulator or device connected. The same entry works on all four destinations. [Quick start](/guide/quick-start) · [Expenses in Vue, React and Dart](/guide/example)
 
 ## State and events
 

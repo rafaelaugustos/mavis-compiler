@@ -1,0 +1,32 @@
+# Images
+
+Use `Image` for a picture. Pass a string `src`, a descriptive `alt` for meaningful images, and a size for a stable layout while the image loads. Omit `alt` or use an empty string for decorative pictures. The default `fit="contain"` shows the whole image. `fit="cover"` fills the frame and crops the overflow.
+
+::: code-group
+
+```vue [Vue]
+<Image src="./assets/cover.png" alt="Book cover" width="96" height="120" />
+<Image :src="coverUri" alt="Cover preview" fit="cover" width="96" height="120" />
+```
+
+```tsx [React]
+<Image src="./assets/cover.png" alt="Book cover" width={96} height={120} />
+<Image src={coverUri} alt="Cover preview" fit="cover" width={96} height={120} />
+```
+
+```dart [Dart]
+Image(src: './assets/cover.png', alt: 'Book cover', style: Style(width: 96, height: 120)),
+Image(src: coverUri, alt: 'Cover preview', fit: 'cover', style: Style(width: 96, height: 120)),
+```
+
+:::
+
+### Packaged assets
+
+A literal file path is relative to the component that declares it. Supply a PNG or JPEG. The compiler reports a missing or unsupported asset at that line. With `--app` it copies the bytes into the Swift package, Android assets or JVM resources. The generated resource name is based on content, so two different pictures called `cover.png` can coexist.
+
+### URI sources
+
+Use a literal URI or bind a string containing one. HTTPS, readable `file:` URLs and Base64 `data:image/...` URLs work on all four destinations. Android also accepts `content:` URIs the app can read. Network loading follows the host's transport policy, including restrictions on plain HTTP. The generated Android app declares internet access for network and dynamic URI sources.
+
+A change of URI starts a new load. An unavailable or undecodable image leaves the frame empty and retains its accessibility label. For built-in interface symbols, use `Icon`. [Symbol names](/guide/screens) · [Library example](/guide/library)

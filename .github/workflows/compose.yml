@@ -12,12 +12,15 @@ jobs:
           - framework: Vue
             entry: src/Expenses.vue
             reading: vue/ReadingList.vue
+            library: vue/Library.vue
           - framework: React
             entry: react/Expenses.tsx
             reading: react/ReadingList.tsx
+            library: react/Library.tsx
           - framework: Dart
             entry: dart/expenses.dart
             reading: dart/reading_list.dart
+            library: dart/library.dart
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,14 +44,16 @@ jobs:
         if: matrix.framework == 'Dart'
         run: |
           dart pub get --enforce-lockfile
-          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart examples/reading-list/dart packages/create-typewing/templates/dart/lib
+          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart examples/reading-list/dart examples/library/dart packages/create-typewing/templates/dart/lib
           dart analyze packages/dart/bin
           dart analyze packages/dart/lib
           dart analyze fixtures
           dart analyze examples/expenses/dart
           dart analyze examples/reading-list/dart
+          dart analyze examples/library/dart
           npm run typecheck
           npm test
+          npm run docs:build
       - name: Generate the Android and desktop projects
         working-directory: examples/expenses
         env:
@@ -86,27 +91,33 @@ jobs:
           }
           GRADLE
           xvfb-run -a ./gradlew build
-      - name: Build and exercise the persistent reading list
-        working-directory: examples/reading-list
+      - name: Build and exercise both native component examples
         env:
-          ENTRY: ${{ matrix.reading }}
+          READING: ${{ matrix.reading }}
+          LIBRARY: ${{ matrix.library }}
         run: |
-          node ../../packages/compiler/dist/cli.js build "$ENTRY" --target compose --app ReadingList --out "$RUNNER_TEMP/android"
-          node ../../packages/compiler/dist/cli.js build "$ENTRY" --target compose --platform desktop --app ReadingList --out "$RUNNER_TEMP/desktop"
-          cd "$RUNNER_TEMP/android/ReadingList"
-          ./gradlew assembleDebug
-          cd "$RUNNER_TEMP/desktop/ReadingList"
-          mkdir -p src/test/kotlin
-          cp "$GITHUB_WORKSPACE/packages/compose/test/native/ReadingListTest.kt" src/test/kotlin
-          cat >> build.gradle.kts <<'GRADLE'
+          build_example() (
+            set -e
+            cd "examples/$1"
+            node ../../packages/compiler/dist/cli.js build "$2" --target compose --app "$3" --out "$RUNNER_TEMP/android"
+            node ../../packages/compiler/dist/cli.js build "$2" --target compose --platform desktop --app "$3" --out "$RUNNER_TEMP/desktop"
+            cd "$RUNNER_TEMP/android/$3"
+            ./gradlew assembleDebug
+            cd "$RUNNER_TEMP/desktop/$3"
+            mkdir -p src/test/kotlin
+            cp "$GITHUB_WORKSPACE/packages/compose/test/native/${3}Test.kt" src/test/kotlin
+            cat >> build.gradle.kts <<'GRADLE'
           dependencies {
               testImplementation(compose.desktop.uiTestJUnit4)
               testImplementation("junit:junit:4.13.2")
           }
           GRADLE
-          xvfb-run -a ./gradlew test
+            xvfb-run -a ./gradlew test
+          )
+          build_example reading-list "$READING" ReadingList
+          build_example library "$LIBRARY" Library
   apple:
-    name: Reading list (SwiftUI)
+    name: Native component examples (SwiftUI)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -118,4 +129,4 @@ jobs:
         with:
           sdk: '3.10.8'
       - run: npm ci && npm run build && dart pub get --enforce-lockfile
-      - run: npx vitest run packages/compiler/test/reading-list.test.ts
+      - run: npx vitest run packages/compiler/test/reading-list.test.ts packages/compiler/test/library.test.ts

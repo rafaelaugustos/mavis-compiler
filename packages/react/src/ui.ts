@@ -32,7 +32,7 @@ interface Layout extends Style {
 type Axis = { axis?: 'vertical' | 'horizontal' }
 type Tracks = { rows?: string; columns?: string }
 type Caption = { text?: string | number | boolean }
-type Click = { onClick?: () => void }
+type Click = { onClick?: () => void; disabled?: boolean }
 
 function primitive<Props extends object = Layout>(tag: string) {
   return (props: Props) => createElement(tag, props)
@@ -42,6 +42,17 @@ type NavigationProps<Route extends string | number | object> = Layout &
 export function Navigation<Route extends string | number | object>(props: NavigationProps<Route>) {
   return createElement<NavigationProps<Route>>('Navigation', props)
 }
+type StringControl = { value: string; onChange: (value: string) => void }
+export const Tabs = primitive<Layout & (StringControl | { value?: never; onChange?: never })>(
+  'Tabs',
+)
+export const Tab = primitive<Layout & { id: string; title: string; icon?: SymbolName }>('Tab')
+export const TextArea = primitive<Layout & StringControl & { placeholder?: string }>('TextArea')
+export const Search = primitive<StringControl & { placeholder?: string }>('Search')
+export const DatePicker = primitive<Layout & StringControl & { label: string }>('DatePicker')
+export const Image = primitive<Layout & { src: string; alt?: string; fit?: 'contain' | 'cover' }>(
+  'Image',
+)
 export const Screen = primitive<Layout & { toolbarHidden?: boolean }>('Screen')
 export const Toolbar = primitive<Layout & { title?: string; largeTitle?: boolean }>('Toolbar')
 export const Action = primitive<

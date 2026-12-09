@@ -1,0 +1,78 @@
+---
+title: 'Storage'
+description: 'The stored(key, initial) API, supported values, ownership, restore and write behavior, and storage locations on the four native targets.'
+---
+
+# Storage
+
+Use `stored(key, initial)` to keep a state value when someone closes and reopens the app. A theme preference needs only one string. The same API can persist a typed record or a small collection.
+
+Storage is available in the repository after npm `0.2.0`. [Release and feature status](/guide/status)
+
+## Declaration
+
+::: code-group
+
+```ts [Vue]
+import { ref } from 'vue'
+import { stored } from '@rafaelaugusto/typewing/storage'
+
+const theme = ref(stored('theme', 'system'))
+function useDarkTheme() {
+  theme.value = 'dark'
+}
+```
+
+```tsx [React]
+import { useState } from 'react'
+import { stored } from '@rafaelaugusto/typewing/storage'
+
+// Inside the root component
+const [theme, setTheme] = useState(stored('theme', 'system'))
+function useDarkTheme() {
+  setTheme('dark')
+}
+```
+
+```dart [Dart]
+import 'package:typewing/typewing.dart';
+
+// Inside the root component
+String theme = stored('theme', 'system');
+void useDarkTheme() {
+  theme = 'dark';
+}
+```
+
+:::
+
+| Argument  | Contract                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `key`     | A nonempty string literal, unique in the compiled app. Keep it stable across releases.                             |
+| `initial` | A normal state initializer of the declared type. It supplies the first value and the fallback on a failed restore. |
+
+The compiler recognizes `stored` in the initializer of root component state. Each key has one owner. Pass values to child screens through props and send edits back through events. The child can be in a tab, a sheet or a navigation destination.
+
+## Values and writes
+
+Strings, booleans, numbers, typed records and lists of supported values can be stored. Record fields can themselves contain records or lists. The schema must form a finite tree. Updating a nested field, replacing a list, or assigning a new scalar changes the saved value.
+
+When the root state is created, the native backend reads the entry and decodes it with its current schema. A missing, unreadable or incompatible entry uses `initial`. After the UI observes an edit, Typewing encodes the new value as JSON and replaces the key’s file atomically. Each key is independent. Store fields together in one record when they need to change as a unit.
+
+## Reset and schema changes
+
+Assign the initial value through the same ref, setter or Dart field to reset a preference. The public API exposes state initialization and ordinary state edits. A stored value that still decodes takes precedence over a changed default. Renaming a key starts a separate entry. Changing a required field’s name or type can make old records fall back to the default. Use a new key for a deliberately independent schema.
+
+## Storage locations
+
+| Target                  | Location                                                                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS and macOS (SwiftUI) | The user’s Application Support directory, under the app identifier and `Typewing`.                                                                        |
+| Android                 | The app’s private `filesDir/typewing` directory.                                                                                                          |
+| Compose Desktop         | Application Support on macOS, local app data on Windows, or `XDG_DATA_HOME` (default `~/.local/share`) on Linux, under the app identifier and `Typewing`. |
+
+The filename comes from a hash of the key. The JSON contains the stored value in readable form. This storage suits preferences, drafts and small app collections. Credentials belong in the platform’s secure credential store.
+
+Pass a stable `--id` to `typewing build --app` to keep the namespace across project renames. Generated projects include their native storage dependencies. For standalone generated sources, Swift uses the host bundle identifier (or process name), Android uses the host app’s private directory, and JVM desktop accepts `-Dtypewing.app.id=com.example.library`. Compose requires `kotlinx-serialization-json`. Desktop tests can select an isolated base directory with `-Dtypewing.storage.dir=/path/to/test-data`.
+
+[See the reading-list example persist books and a filter in Vue, React and Dart.](/guide/reading-list)

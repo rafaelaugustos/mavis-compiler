@@ -15,13 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { compile, describeApp } from '@rafaelaugusto/typewing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
-import {
-  detectManager,
-  parseFramework,
-  parsePlatforms,
-  refuseName,
-  type Choices,
-} from '../src/choices.js'
+import { parseFramework, parsePlatforms, refuseName, type Choices } from '../src/choices.js'
 import { create, type IO } from '../src/create.js'
 import { appName, project, title } from '../src/project.js'
 import type { Answers, Given } from '../src/wizard.js'
@@ -33,7 +27,7 @@ const choices = (parts: Partial<Choices> = {}): Choices => ({
   name: 'my-app',
   platforms: ['mobile'],
   framework: 'vue',
-  manager: 'npm',
+  manager: 'pnpm',
   ...parts,
 })
 
@@ -80,13 +74,6 @@ describe('what the command line says', () => {
     expect(() => parseFramework('angular')).toThrow(
       '--framework is vue, react, dart, and not angular',
     )
-  })
-
-  it('takes the package manager from the one that started it', () => {
-    expect(detectManager('pnpm/10.26.0 npm/? node/v22.16.0 darwin arm64')).toBe('pnpm')
-    expect(detectManager('bun/1.2.0 npm/? node/v22.16.0')).toBe('bun')
-    expect(detectManager('deno/2.0.0')).toBe('npm')
-    expect(detectManager('')).toBe('npm')
   })
 })
 
@@ -168,7 +155,6 @@ describe('the creator', () => {
     const said = { out: [] as string[], err: [] as string[], installs: [] as string[] }
     const io: IO = {
       cwd,
-      userAgent: '',
       isInteractive: false,
       out: (line) => said.out.push(line),
       err: (line) => said.err.push(line),
@@ -194,15 +180,46 @@ describe('the creator', () => {
       'tsconfig.json',
     ])
     expect(Object.keys(read(join(cwd, 'notes/package.json')).scripts)).toEqual(['build', 'ios'])
-    expect(said.out).toEqual(['notes is ready', 'cd notes', 'npm install', 'npm run ios'])
+    expect(said.out).toEqual(['notes is ready', 'cd notes', 'pnpm install', 'pnpm ios'])
     expect(said.installs).toEqual([])
   })
 
-  it('says how its scripts are run with the package manager that started it', async () => {
-    const { io, said } = workplace({ userAgent: 'yarn/4.5.0 npm/? node/v22.16.0' })
-    expect(await create(['notes', '--platforms', 'desktop'], io)).toBe(0)
-    expect(said.out).toEqual(['notes is ready', 'cd notes', 'yarn install', 'yarn mac'])
+  it('defaults to pnpm even when npm starts the published CLI entry point', () => {
+    const { cwd } = workplace()
+    const result = spawnSync(
+      process.execPath,
+      [join(repository, 'packages/create-typewing/dist/cli.js'), 'notes', '--yes'],
+      {
+        cwd,
+        env: { ...process.env, npm_config_user_agent: 'npm/10.9.4 node/v22.23.3' },
+        encoding: 'utf8',
+      },
+    )
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('pnpm install')
+    expect(result.stdout).toContain('pnpm ios')
+    expect(readFileSync(join(cwd, 'notes/README.md'), 'utf8')).toContain('pnpm ios')
   })
+
+  it.each([
+    ['npm', 'npm run mac'],
+    ['yarn', 'yarn mac'],
+    ['bun', 'bun mac'],
+  ])(
+    'honors an explicit %s for installs, run instructions and the generated README',
+    async (manager, command) => {
+      const { cwd, io, said } = workplace()
+      expect(
+        await create(
+          ['notes', '--package-manager', manager, '--platforms', 'desktop', '--install'],
+          io,
+        ),
+      ).toBe(0)
+      expect(said.installs).toEqual([`${manager} in ${join(cwd, 'notes')}`])
+      expect(said.out).toEqual(['notes is ready', 'cd notes', command])
+      expect(readFileSync(join(cwd, 'notes/README.md'), 'utf8')).toContain(command)
+    },
+  )
 
   it.each(['react', 'dart'] as const)(
     'builds the %s starter for all four destinations through its own npm script',
@@ -217,6 +234,8 @@ describe('the creator', () => {
             framework,
             '--platforms',
             'mobile,android,desktop,compose-desktop',
+            '--package-manager',
+            'npm',
             '--no-install',
           ],
           io,
@@ -261,7 +280,7 @@ describe('the creator', () => {
     expect(await create(['notes', '--framework', 'dart', '--install'], retry.io)).toBe(1)
     expect(retry.said.err[0]).toContain('dart pub get')
     expect(retry.said.out).toContain('dart pub get')
-    expect(retry.said.out).not.toContain('npm install')
+    expect(retry.said.out).not.toContain('pnpm install')
   })
 
   it('shows the files and writes none when it is asked to', async () => {
@@ -285,7 +304,7 @@ describe('the creator', () => {
     [['notes', 'other'], 'One project at a time'],
     [['notes', '--framework', 'angular'], '--framework is vue, react, dart'],
     [['notes', '--platforms', 'watch'], '--platforms takes mobile, desktop'],
-    [['notes', '--package-manager', 'deno'], '--package-manager is npm, pnpm, yarn, bun'],
+    [['notes', '--package-manager', 'deno'], '--package-manager is pnpm, npm, yarn, bun'],
     [['notes', '--template', 'x'], "Unknown option '--template'"],
   ])('refuses %j', async (argv, message) => {
     const { cwd, io, said } = workplace()
@@ -298,7 +317,6 @@ describe('the creator', () => {
     const asked: Given[] = []
     const { cwd, io } = workplace({
       isInteractive: true,
-      userAgent: 'pnpm/10.26.0',
       ask(given, refuse) {
         asked.push(given)
         expect(refuse('My App')).toContain('lowercase letters')
@@ -345,13 +363,13 @@ describe('the creator', () => {
   it('installs the packages when it is told to, and says so when that fails', async () => {
     const installed = workplace()
     expect(await create(['notes', '--install'], installed.io)).toBe(0)
-    expect(installed.said.installs).toEqual([`npm in ${join(installed.cwd, 'notes')}`])
-    expect(installed.said.out).toEqual(['notes is ready', 'cd notes', 'npm run ios'])
+    expect(installed.said.installs).toEqual([`pnpm in ${join(installed.cwd, 'notes')}`])
+    expect(installed.said.out).toEqual(['notes is ready', 'cd notes', 'pnpm ios'])
 
     const failed = workplace({ install: () => false })
     expect(await create(['notes', '--install'], failed.io)).toBe(1)
-    expect(failed.said.err.join('\n')).toContain('npm install did not finish')
-    expect(failed.said.out).toContain('npm install')
+    expect(failed.said.err.join('\n')).toContain('pnpm install did not finish')
+    expect(failed.said.out).toContain('pnpm install')
     expect(existsSync(join(failed.cwd, 'notes/package.json'))).toBe(true)
   })
 })

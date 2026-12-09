@@ -27,10 +27,14 @@ Vue, React and Dart compile to SwiftUI for iOS and macOS and to Compose for Andr
 | Screens                    | Typed `Navigation` paths, app-defined screens with Back, `Screen`, `Toolbar`, `Action`, `Scroll` and semantic icons                                      |
 | Native lists               | Keyed, lazy rows in `List` (`ListView` in Dart)                                                                                                          |
 | Selection and presentation | A string `Picker`, confirmation `Alert` and modal `Sheet` for an app screen                                                                              |
-| Local storage              | `stored(key, initial)` restores app-owned scalars, lists and typed records on launch                                                                     |
+| Tabs and search            | [Tabs and Tab](/guide/tabs) with independent navigation paths, [native search](/guide/search) on a Screen                                                |
+| Text, dates and pictures   | [Multiline text and disabled actions](/guide/inputs), a [calendar day picker](/guide/dates), and [packaged or URI images](/guide/images)                 |
+| Local storage              | [`stored(key, initial)`](/guide/storage) restores app-owned scalars, lists and typed records on launch                                                   |
 | An app                     | `--app` creates an Apple Swift package or a Gradle project for Android or desktop                                                                        |
 | Glass                      | `Glass` and `GlassGroup` with a native Apple material and a Compose translucent fallback                                                                 |
 | Styles                     | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font         |
+
+The website tracks the repository. The npm `0.2.0` release predates storage, List, Picker, Alert, Sheet and the Library controls above. The [quick start](/guide/quick-start) uses the public release.
 
 ## Refused
 

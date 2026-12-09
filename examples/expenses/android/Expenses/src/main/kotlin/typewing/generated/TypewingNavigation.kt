@@ -19,23 +19,24 @@ internal fun <ID : Any> TwNavigation(
     destination: @Composable (ID, () -> Unit) -> Unit,
 ) {
     val goBack = { if (path.isNotEmpty()) onChange(path.dropLast(1)) }
-    androidx.activity.compose.BackHandler(path.isNotEmpty(), goBack)
+    val active = TwActive.current
+    androidx.activity.compose.BackHandler(active && path.isNotEmpty(), goBack)
     val focus = remember { FocusRequester() }
-    LaunchedEffect(path) { if (path.isNotEmpty()) focus.requestFocus() }
+    LaunchedEffect(active, path) { if (active && path.isNotEmpty()) focus.requestFocus() }
     Layout(
         modifier = modifier.onPreviewKeyEvent {
-            if (path.isNotEmpty() && it.key == Key.Escape && it.type == KeyEventType.KeyDown) {
+            if (active && path.isNotEmpty() && it.key == Key.Escape && it.type == KeyEventType.KeyDown) {
                 goBack()
                 true
             } else false
         }.focusRequester(focus).focusable(),
         content = {
             // Retain local state and scroll positions below the visible screen.
-            Box(if (path.isEmpty()) Modifier else Modifier.clearAndSetSemantics {}) { root() }
+            Box(if (path.isEmpty()) Modifier else Modifier.clearAndSetSemantics {}) { CompositionLocalProvider(TwActive provides (active && path.isEmpty())) { root() } }
             path.forEachIndexed { index, id ->
                 key(path.take(index + 1)) {
                     Box(if (index == path.lastIndex) Modifier else Modifier.clearAndSetSemantics {}) {
-                        destination(id, goBack)
+                        CompositionLocalProvider(TwActive provides (active && index == path.lastIndex)) { destination(id, goBack) }
                     }
                 }
             }

@@ -102,6 +102,8 @@ function placed(node: ir.View, site: Site): [ir.Boxed, Holder | undefined][] {
       return all([...node.then, ...node.else])
     case 'each':
       return all(node.children)
+    case 'tabs':
+      return all(node.items.map((t) => t.content))
     case 'navigation':
       return all([node.root])
     case 'screen':

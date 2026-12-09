@@ -3,11 +3,22 @@ import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Color, Placement, Style } from './style.js'
 
-export type View = Boxed | Screen | Navigation | Instance | When | Each
+export type View = Boxed | Screen | Navigation | Tabs | Instance | When | Each
 
 /** A view that takes up room of its own, with a `style` that says how. */
 export type Boxed =
-  Stack | Layers | Scroll | NativeList | Picker | Text | Image | Button | TextInput | Toggle
+  | Stack
+  | Layers
+  | Scroll
+  | NativeList
+  | Picker
+  | DatePicker
+  | Picture
+  | Text
+  | Image
+  | Button
+  | TextInput
+  | Toggle
 
 export type Axis = 'vertical' | 'horizontal'
 
@@ -63,6 +74,30 @@ export interface Picker {
   span: Span
 }
 
+export interface DatePicker {
+  kind: 'datePicker'
+  value: ControlValue
+  label: Expression
+  style: Style
+  span: Span
+}
+
+export interface Picture {
+  kind: 'picture'
+  source: { kind: 'asset'; path: string } | { kind: 'uri'; value: Expression }
+  alt: Expression
+  fit: 'contain' | 'cover'
+  style: Style
+  span: Span
+}
+
+export interface Tabs {
+  kind: 'tabs'
+  selection?: ControlValue
+  items: { id: string; title: Expression; icon?: SymbolName; content: Navigation | ScreenView }[]
+  span: Span
+}
+
 export type Presentation =
   | {
       kind: 'alert'
@@ -113,6 +148,7 @@ export type ImageSource = { kind: 'symbol'; name: SymbolName }
 /** Its label stands in its middle when it is larger than the label, and all of it can be pressed. */
 export interface Button {
   kind: 'button'
+  disabled?: Expression
   label: Expression
   action: Statement[]
   style: Style
@@ -130,6 +166,7 @@ export function controlRead(control: ControlValue): Expression {
 /** One line of text that the user edits, kept in `text` as they type. */
 export interface TextInput {
   kind: 'input'
+  multiline?: true
   text: ControlValue
   /** What it shows while it is empty. */
   hint: Expression
@@ -173,6 +210,7 @@ export interface DestinationChoice extends When {
  */
 export interface Screen {
   kind: 'screen'
+  search?: { text: ControlValue; hint: Expression }
   presentations?: Presentation[]
   /** Absent when it is shown with no bar. */
   bar: Bar | undefined
@@ -203,6 +241,7 @@ export interface BarWhen {
 /** Something to do from the bar, at the edge where reading starts or at the other. */
 export interface BarItem {
   kind: 'item'
+  disabled?: Expression
   /** What it is called: shown when it has no icon, and read out when it has one. */
   label: Expression | undefined
   icon: Icon | undefined

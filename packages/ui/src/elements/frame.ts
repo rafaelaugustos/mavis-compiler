@@ -7,7 +7,7 @@ const CODE = 'unsupported-page'
 
 export function frame(element: ElementReader): ir.Navigation | undefined {
   const [first, ...others] = element.nodes()
-  const model = element.navigationPath()
+  const model = element.optionalModel()
   if (!element.isRoot) {
     element.refuse(CODE, 'A Navigation must be the root of its component')
     return undefined

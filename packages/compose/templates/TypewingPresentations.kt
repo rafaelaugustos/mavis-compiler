@@ -22,7 +22,7 @@ internal fun TwPicker(value: String, change: (String) -> Unit, options: List<Str
         BasicText(label, style = TwTextStyle.current)
         BasicText(value, style = TwTextStyle.current.copy(color = TwAccent))
     }
-    if (expanded) Dialog(onDismissRequest = { expanded = false }) {
+    if (expanded && TwActive.current) Dialog(onDismissRequest = { expanded = false }) {
         Surface(shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(label, Modifier.semantics { heading() })
@@ -46,7 +46,7 @@ internal fun TwPicker(value: String, change: (String) -> Unit, options: List<Str
 @Composable
 internal fun TwAlert(open: Boolean, change: (Boolean) -> Unit, title: String, message: String,
                      confirmText: String, cancelText: String, confirm: () -> Unit) {
-    if (open) AlertDialog(
+    if (open && TwActive.current) AlertDialog(
         onDismissRequest = { change(false) },
         title = { Text(title) },
         text = if (message.isEmpty()) null else { { Text(message) } },

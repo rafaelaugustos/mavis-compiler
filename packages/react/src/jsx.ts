@@ -219,7 +219,8 @@ export function render(
       ? 'path'
       : name === 'Alert' || name === 'Sheet'
         ? 'open'
-        : name === 'Input' || name === 'Picker'
+        : ['Input', 'Picker', 'TextArea', 'Search', 'DatePicker'].includes(name) ||
+            (name === 'Tabs' && props.some((p) => ['value', 'onChange'].includes(propName(p))))
           ? 'value'
           : name === 'Toggle'
             ? 'checked'

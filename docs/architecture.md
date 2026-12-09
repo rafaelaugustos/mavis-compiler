@@ -18,19 +18,19 @@ With N sources and M targets there are N frontends and M backends to write, not 
 
 ## Packages
 
-| Package                              | What it holds                                                                                | May import                           |
-| ------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `@rafaelaugusto/typewing-ir`         | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                           | nothing                              |
-| `@rafaelaugusto/typewing-typescript` | Typed TypeScript lowered to IR, for any frontend written in it                               | `ir`                                 |
-| `@rafaelaugusto/typewing-frontend`   | Shared component graph, models and layout resolution                                         | `ui`, `ir`, `typescript`             |
-| `@rafaelaugusto/typewing-dart`       | Dart analyzer, component declarations and typed native views                                 | `frontend`, `ui`, `ir`, `typescript` |
-| `@rafaelaugusto/typewing-react`      | TSX, React hooks and typed JSX primitives                                                    | `frontend`, `ui`, `ir`, `typescript` |
-| `@rafaelaugusto/typewing-vue`        | Vue SFC syntax and type checking                                                             | `frontend`, `ui`, `ir`, `typescript` |
-| `@rafaelaugusto/typewing-ui`         | Portable components, layout and style                                                        | `ir`                                 |
-| `@rafaelaugusto/typewing-compose`    | Kotlin and Gradle hosts                                                                      | `ir`                                 |
-| `@rafaelaugusto/typewing-swiftui`    | Backend: SwiftUI                                                                             | `ir`                                 |
-| `@rafaelaugusto/typewing`            | The pipeline and the command line                                                            | all of the above                     |
-| `@rafaelaugusto/create-typewing`     | What `npm create @rafaelaugusto/typewing` runs: the questions, and what a project is made of | nothing                              |
+| Package                              | What it holds                                                                                          | May import                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `@rafaelaugusto/typewing-ir`         | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                                     | nothing                              |
+| `@rafaelaugusto/typewing-typescript` | Typed TypeScript lowered to IR, for any frontend written in it                                         | `ir`                                 |
+| `@rafaelaugusto/typewing-frontend`   | Shared component graph, models and layout resolution                                                   | `ui`, `ir`, `typescript`             |
+| `@rafaelaugusto/typewing-dart`       | Dart analyzer, component declarations and typed native views                                           | `frontend`, `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/typewing-react`      | TSX, React hooks and typed JSX primitives                                                              | `frontend`, `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/typewing-vue`        | Vue SFC syntax and type checking                                                                       | `frontend`, `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/typewing-ui`         | Portable components, layout and style                                                                  | `ir`                                 |
+| `@rafaelaugusto/typewing-compose`    | Kotlin and Gradle hosts                                                                                | `ir`                                 |
+| `@rafaelaugusto/typewing-swiftui`    | Backend: SwiftUI                                                                                       | `ir`                                 |
+| `@rafaelaugusto/typewing`            | The pipeline and the command line                                                                      | all of the above                     |
+| `@rafaelaugusto/create-typewing`     | The starter run by `pnpm create @rafaelaugusto/typewing`: the questions, and what a project is made of | nothing                              |
 
 `test/layers.test.ts` fails when a package imports one it may not, and when a new package is not
 listed there.

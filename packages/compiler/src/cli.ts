@@ -12,7 +12,13 @@ const USAGE = `Usage: typewing build <file.vue | file.tsx | file.dart> ... --out
   --target    swiftui (default) or compose (Android and Compose Desktop)
   --platform  mobile (default) or desktop; selects iOS/macOS or Android/desktop JVM
   --app       generate a runnable project whose root is the first component
-  --id        app identifier for local storage, also used as the mobile bundle or application ID`
+  --id        app identifier for local storage, also used as the mobile bundle or application ID
+
+Build an existing native screen:
+  pnpm dlx @rafaelaugusto/typewing build src/App.vue --app MyApp --out ios
+
+Create a new Vue project:
+  pnpm create @rafaelaugusto/typewing my-app --framework vue`
 
 function fail(message: string): never {
   console.error(message)
@@ -22,6 +28,7 @@ function fail(message: string): never {
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
+    help: { type: 'boolean', short: 'h' },
     out: { type: 'string', short: 'o' },
     app: { type: 'string' },
     id: { type: 'string' },
@@ -29,6 +36,10 @@ const { values, positionals } = parseArgs({
     target: { type: 'string' },
   },
 })
+if (values.help) {
+  console.log(USAGE)
+  process.exit(0)
+}
 const [command, ...files] = positionals
 const target = values.target ?? 'swiftui'
 if (target !== 'swiftui' && target !== 'compose') fail('--target must be swiftui or compose')
