@@ -1,0 +1,29 @@
+{
+  "name": "create-typewing",
+  "version": "0.1.0",
+  "description": "Start a project that Typewing compiles to SwiftUI, for an iPhone and an iPad or for a Mac.",
+  "type": "module",
+  "bin": {
+    "create-typewing": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "directory": "packages/create-typewing"
+  },
+  "homepage": "https://github.com/rafaelaugustos/typewing#readme",
+  "license": "MIT",
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  }
+}

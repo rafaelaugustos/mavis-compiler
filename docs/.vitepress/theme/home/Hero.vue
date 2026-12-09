@@ -68,9 +68,7 @@ useMotion((motion) => {
     </div>
     <p class="hero-command">
       <span aria-hidden="true">$</span>
-      <code
-        >node packages/compiler/dist/cli.js build src/Expenses.vue --out ios --app Expenses</code
-      >
+      <code>npm create typewing@latest</code>
     </p>
   </section>
 </template>

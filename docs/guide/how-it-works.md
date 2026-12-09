@@ -15,13 +15,14 @@ intermediate representation: models, state, computed values, functions, watchers
 Counter.swift
 ```
 
-| Package                                                                                                        | What it holds                                          |
-| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [`@typewing/ir`](https://github.com/rafaelaugustos/typewing/tree/main/packages/ir)                             | The intermediate representation, spans and diagnostics |
-| [`@typewing/typescript`](https://github.com/rafaelaugustos/typewing/tree/main/packages/typescript)             | Typed TypeScript lowered to the representation         |
-| [`@typewing/nativescript-vue`](https://github.com/rafaelaugustos/typewing/tree/main/packages/nativescript-vue) | Frontend: Vue's syntax and NativeScript's elements     |
-| [`@typewing/swiftui`](https://github.com/rafaelaugustos/typewing/tree/main/packages/swiftui)                   | Backend: SwiftUI                                       |
-| [`@typewing/compiler`](https://github.com/rafaelaugustos/typewing/tree/main/packages/compiler)                 | The pipeline and the command line                      |
+| Package                                                                                                        | What it holds                                                                |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`@typewing/ir`](https://github.com/rafaelaugustos/typewing/tree/main/packages/ir)                             | The intermediate representation, spans and diagnostics                       |
+| [`@typewing/typescript`](https://github.com/rafaelaugustos/typewing/tree/main/packages/typescript)             | Typed TypeScript lowered to the representation                               |
+| [`@typewing/nativescript-vue`](https://github.com/rafaelaugustos/typewing/tree/main/packages/nativescript-vue) | Frontend: Vue's syntax and NativeScript's elements                           |
+| [`@typewing/swiftui`](https://github.com/rafaelaugustos/typewing/tree/main/packages/swiftui)                   | Backend: SwiftUI                                                             |
+| [`@typewing/compiler`](https://github.com/rafaelaugustos/typewing/tree/main/packages/compiler)                 | The pipeline and the command line                                            |
+| [`create-typewing`](https://github.com/rafaelaugustos/typewing/tree/main/packages/create-typewing)             | What `npm create typewing` runs: its questions and what a project is made of |
 
 A frontend never imports a backend, and a test fails when one does. Inside the NativeScript-Vue frontend, Vue's syntax and NativeScript's elements are kept apart too, so that NativeScript with another framework reuses the elements and React Native reuses nothing of NativeScript.
 

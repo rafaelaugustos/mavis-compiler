@@ -100,6 +100,17 @@ describe('an app', () => {
     expect(opened({ view: navigation(screen(hello, 'Home')) })).toEqual(['Home()'])
   })
 
+  it('writes a type of SwiftUI by its full name when a component is called as it is', () => {
+    const { files, diagnostics } = swiftui.emit(
+      { version: ir.IR_VERSION, models: [], components: [component({ name: 'App', view: hello })] },
+      { app: { ...app, root: 'App' } },
+    )
+    expect(diagnostics).toEqual([])
+    expect(files[1]!.contents).toContain('struct NotesApp: SwiftUI.App {')
+    expect(files[1]!.contents).toContain('            App()\n')
+    expect(opened({ view: hello })).toEqual(['Home()'])
+  })
+
   it('refuses to open on a component that has to be given something', () => {
     const { files, diagnostics } = emit({ view: hello, props: [accept('title', 'string')] })
     expect(files).toEqual([])

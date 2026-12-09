@@ -1,6 +1,7 @@
 {
   "name": "@typewing/typescript",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "What Typewing reads of TypeScript: types, expressions and statements, lowered to its IR.",
   "type": "module",
   "exports": {
     ".": {
@@ -11,9 +12,24 @@
   "files": [
     "dist"
   ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "tsc -b"
+  },
   "dependencies": {
-    "@typewing/ir": "0.0.0",
+    "@typewing/ir": "0.1.0",
     "typescript": "~6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "directory": "packages/typescript"
+  },
+  "homepage": "https://github.com/rafaelaugustos/typewing#readme",
+  "publishConfig": {
+    "access": "public"
   },
   "license": "MIT"
 }

@@ -33,6 +33,6 @@ Sources and targets meet in an intermediate representation, so a new source fram
 
 ## Where to go next
 
-- [Quick start](/guide/quick-start) builds a first view, and then an app.
+- [Quick start](/guide/quick-start) makes a project and runs it.
 - [The example app](/guide/example) is a whole screen with what is written from it.
 - [Status and limits](/guide/status) lists what compiles today, and [differences](/guide/differences) what it does not do as NativeScript does.

@@ -7,6 +7,7 @@ export const EDITION = '2026.12'
 
 /** What changed in what Typewing compiles, by page. Reviewed at each edition, not at each edit. */
 const marks: Record<string, { status: Status; edition: string; what: string }> = {
+  'quick-start': { status: 'updated', edition: '2026.12', what: 'npm create typewing' },
   app: {
     status: 'new',
     edition: '2026.12',

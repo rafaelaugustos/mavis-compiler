@@ -100,7 +100,80 @@ Sources and targets meet in an intermediate representation, so a new source fram
 
 ## Quick start
 
-Typewing is not on npm yet. It needs Node.js 22 or later, and Xcode to run what it writes.
+```sh
+npm create typewing@latest
+```
+
+It asks what the project is called, where it runs and what it is written in, and writes it:
+
+```
+┌  Typewing: a project that compiles to SwiftUI
+│
+◇  What is the project called?
+│  my-app
+│
+◇  Where does it run?
+│  Mobile, Desktop
+│
+◇  What is it written in?
+│  Vue
+│
+◇  Install its packages now, with npm?
+│  Yes
+```
+
+```sh
+cd my-app
+npm run ios   # writes the app into ios/ and opens it in Xcode
+npm run mac   # writes the app into macos/ and runs it on this Mac
+```
+
+Mobile is an iPhone and an iPad, and desktop is a Mac: a project runs on one of them or on both. It is written in Vue, with NativeScript-Vue. React and Flutter are in the list as planned, and cannot be chosen yet.
+
+`pnpm create typewing`, `yarn create typewing` and `bun create typewing` do the same, and the project is then run with the one that made it. It needs Node.js 22 or later, and Xcode to run what it writes.
+
+### What is in a project
+
+```
+my-app/
+  package.json     its scripts, the compiler, and NativeScript-Vue for the types
+  src/
+    App.vue        where the app starts: a screen with a bar, a list, and a field on glass
+    TaskRow.vue    one row, which is given an object and says when it is pressed
+    models.ts      what a task is, shared by both
+  ios/             MyApp.swiftpm, written by `npm run ios`
+  macos/           the package MyApp, written by `npm run mac`
+```
+
+`ios/` and `macos/` are written again by every build, so they are kept out of git and what is changed there by hand is lost. [An app that runs](#an-app-that-runs) says what is in them.
+
+### Without the questions
+
+```sh
+npm create typewing@latest my-app -- --platforms mobile,desktop --no-install
+```
+
+| Flag                                     | What it says                                                      |
+| ---------------------------------------- | ----------------------------------------------------------------- |
+| `--platforms mobile,desktop`             | Where it runs. Mobile, when it is not said                        |
+| `--framework vue`                        | What it is written in. React and Flutter are planned, and refused |
+| `--package-manager npm\|pnpm\|yarn\|bun` | The one that started the creator, when it is not said             |
+| `--install`, `--no-install`              | Install its packages now, or leave that for later                 |
+| `--yes`, `-y`                            | Ask nothing: what is not said is as above                         |
+| `--dry-run`                              | Show the files and write none                                     |
+
+Where there is nobody to ask, as in CI, it asks nothing and wants the name. A folder that is already there is never written into.
+
+### In a project that is already there
+
+```sh
+npm install --save-dev @typewing/compiler
+npx typewing build src/Home.vue --out ios
+```
+
+That writes `ios/Home.swift`, which can be added to any SwiftUI target. `build` takes one or more `.vue` files, follows their imports of other components, and writes one Swift file per component into the `--out` directory. With `--app` it writes [an app](#an-app-that-runs) instead, and with `--platform desktop` it writes for a Mac.
+
+### From the repository
 
 ```sh
 git clone https://github.com/rafaelaugustos/typewing.git
@@ -110,17 +183,7 @@ npm run build
 node packages/compiler/dist/cli.js build fixtures/counter/nativescript-vue/Counter.vue --out out
 ```
 
-That writes `out/Counter.swift`, which can be added to any SwiftUI target. `build` takes one or more `.vue` files, follows their imports of other components, and writes one Swift file per component into the `--out` directory.
-
-With `--app` it writes [an app](#an-app-that-runs) instead:
-
-```sh
-cd examples/expenses
-node ../../packages/compiler/dist/cli.js build src/Expenses.vue --out ios --app Expenses
-open ios/Expenses.swiftpm
-```
-
-[examples/expenses](./examples/expenses) is a list of expenses with a form, a filter and two totals, on one screen with a bar and glass.
+That is the compiler as it is on `main`. [examples/expenses](./examples/expenses) is a list of expenses with a form, a filter and two totals, on one screen with a bar and glass, kept with the apps that are written from it.
 
 ## What you write and what you get
 
@@ -1116,13 +1179,14 @@ intermediate representation: models, state, computed values, functions, watchers
 Counter.swift
 ```
 
-| Package                                                     | What it holds                                          |
-| ----------------------------------------------------------- | ------------------------------------------------------ |
-| [`@typewing/ir`](./packages/ir)                             | The intermediate representation, spans and diagnostics |
-| [`@typewing/typescript`](./packages/typescript)             | Typed TypeScript lowered to the representation         |
-| [`@typewing/nativescript-vue`](./packages/nativescript-vue) | Frontend: Vue's syntax and NativeScript's elements     |
-| [`@typewing/swiftui`](./packages/swiftui)                   | Backend: SwiftUI                                       |
-| [`@typewing/compiler`](./packages/compiler)                 | The pipeline and the command line                      |
+| Package                                                     | What it holds                                                                |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`@typewing/ir`](./packages/ir)                             | The intermediate representation, spans and diagnostics                       |
+| [`@typewing/typescript`](./packages/typescript)             | Typed TypeScript lowered to the representation                               |
+| [`@typewing/nativescript-vue`](./packages/nativescript-vue) | Frontend: Vue's syntax and NativeScript's elements                           |
+| [`@typewing/swiftui`](./packages/swiftui)                   | Backend: SwiftUI                                                             |
+| [`@typewing/compiler`](./packages/compiler)                 | The pipeline and the command line                                            |
+| [`create-typewing`](./packages/create-typewing)             | What `npm create typewing` runs: its questions and what a project is made of |
 
 A frontend never imports a backend, and a test fails when one does. Inside the NativeScript-Vue frontend, Vue's syntax and NativeScript's elements are kept apart too, so that NativeScript with another framework reuses the elements and React Native reuses nothing of NativeScript.
 
@@ -1224,6 +1288,16 @@ The guide is a [VitePress](https://vitepress.dev) site in `docs/`, and what move
 npm run docs:dev     # the site, served while it is written
 npm run docs:build   # the site as a host would serve it, in docs/.vitepress/dist
 ```
+
+The packages are released together, at one version, and a project is made with the compiler of the creator that made it:
+
+```sh
+npm run build
+npm test
+npm publish --workspaces
+```
+
+`@typewing/*` are public packages of the `typewing` organization on npm, and `create-typewing` is what `npm create typewing` runs.
 
 ## Prior art
 

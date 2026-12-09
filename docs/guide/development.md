@@ -40,3 +40,13 @@ The guide is a [VitePress](https://vitepress.dev) site in `docs/`, and what move
 npm run docs:dev     # the site, served while it is written
 npm run docs:build   # the site as a host would serve it, in docs/.vitepress/dist
 ```
+
+The packages are released together, at one version, and a project is made with the compiler of the creator that made it:
+
+```sh
+npm run build
+npm test
+npm publish --workspaces
+```
+
+`@typewing/*` are public packages of the `typewing` organization on npm, and `create-typewing` is what `npm create typewing` runs.

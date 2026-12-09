@@ -11,6 +11,7 @@ const allowed: Record<string, string[]> = {
   'nativescript-vue': ['ir', 'typescript'],
   swiftui: ['ir'],
   compiler: ['ir', 'nativescript-vue', 'swiftui'],
+  'create-typewing': [],
 }
 
 function sources(directory: string): string[] {

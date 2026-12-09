@@ -18,13 +18,14 @@ With N sources and M targets there are N frontends and M backends to write, not 
 
 ## Packages
 
-| Package                      | What it holds                                                      | May import         |
-| ---------------------------- | ------------------------------------------------------------------ | ------------------ |
-| `@typewing/ir`               | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts | nothing            |
-| `@typewing/typescript`       | Typed TypeScript lowered to IR, for any frontend written in it     | `ir`               |
-| `@typewing/nativescript-vue` | Frontend: NativeScript-Vue components                              | `ir`, `typescript` |
-| `@typewing/swiftui`          | Backend: SwiftUI                                                   | `ir`               |
-| `@typewing/compiler`         | The pipeline and the command line                                  | all of the above   |
+| Package                      | What it holds                                                                 | May import         |
+| ---------------------------- | ----------------------------------------------------------------------------- | ------------------ |
+| `@typewing/ir`               | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts            | nothing            |
+| `@typewing/typescript`       | Typed TypeScript lowered to IR, for any frontend written in it                | `ir`               |
+| `@typewing/nativescript-vue` | Frontend: NativeScript-Vue components                                         | `ir`, `typescript` |
+| `@typewing/swiftui`          | Backend: SwiftUI                                                              | `ir`               |
+| `@typewing/compiler`         | The pipeline and the command line                                             | all of the above   |
+| `create-typewing`            | What `npm create typewing` runs: the questions, and what a project is made of | nothing            |
 
 `test/layers.test.ts` fails when a package imports one it may not, and when a new package is not
 listed there.

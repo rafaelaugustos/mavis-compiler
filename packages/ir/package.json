@@ -1,6 +1,7 @@
 {
   "name": "@typewing/ir",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "The intermediate representation of Typewing: what a frontend hands to a backend.",
   "type": "module",
   "exports": {
     ".": {
@@ -11,5 +12,20 @@
   "files": [
     "dist"
   ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "directory": "packages/ir"
+  },
+  "homepage": "https://github.com/rafaelaugustos/typewing#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT"
 }
