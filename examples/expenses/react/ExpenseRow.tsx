@@ -4,10 +4,11 @@ import './ExpenseRow.css'
 
 interface Props {
   expense: Expense
+  onOpen: () => void
   onToggle: () => void
   onRemove: () => void
 }
-export default function ExpenseRow({ expense, onToggle, onRemove }: Props) {
+export default function ExpenseRow({ expense, onOpen, onToggle, onRemove }: Props) {
   return (
     <Column className="card">
       <Grid columns="auto 1fr auto">
@@ -18,9 +19,9 @@ export default function ExpenseRow({ expense, onToggle, onRemove }: Props) {
             <Icon name="circle" className="icon" />
           )}
         </Box>
-        <Text col={1} className="title">
+        <Button col={1} className="title" onClick={onOpen}>
           {expense.title}
-        </Text>
+        </Button>
         <Text col={2} className="amount">
           {expense.amount.toFixed(2)}
         </Text>

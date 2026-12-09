@@ -59,6 +59,11 @@ extension Views on Lower {
     }
     if (args.containsKey('key') && !keyed)
       fail(args['key']!, 'Use a key on the direct child of a collection for.');
+    if (native &&
+        name == 'Navigation' &&
+        args.containsKey('path') != args.containsKey('onChange')) {
+      fail(n, 'Navigation needs both path and onChange.', 'missing-model');
+    }
     Json? model;
     for (final entry in args.entries) {
       final k = entry.key, v = entry.value;
@@ -92,7 +97,9 @@ extension Views on Lower {
           'action': handler(v, [])['body'],
           'span': span(v),
         });
-      } else if (k == 'value' || k == 'checked') {
+      } else if (k == 'value' ||
+          k == 'checked' ||
+          (name == 'Navigation' && k == 'path')) {
         final value = expr(v), cb = handler(args['onChange']!, [value['type']]);
         model = {
           'place': {

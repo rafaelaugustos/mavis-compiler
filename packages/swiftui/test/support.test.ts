@@ -216,6 +216,39 @@ it.skipIf(!hasSwift)('gives what JavaScript gives', { timeout: 120_000 }, () => 
   out.line('    }')
   out.line('}')
 
+  expect(runSwift(out)).toEqual(expected)
+})
+
+it.skipIf(!hasSwift)(
+  'keeps mutable route identity and writes native pops back to the model path',
+  { timeout: 120_000 },
+  () => {
+    const out = new Writer()
+    out.line('import SwiftUI')
+    support(new Set(['routePath']), out)
+    out.line(`
+final class Route { var amount = 10 }
+@main struct Main {
+    @MainActor static func main() {
+        let first = Route(), second = Route()
+        var path = [first, second, first]
+        let source = Binding(get: { path }, set: { path = $0 })
+        let stack = _TypewingRoute.path(source)
+        let original = stack.wrappedValue
+        let entries = Set(original)
+        first.amount = 20
+        print(entries.count, entries.contains(stack.wrappedValue[0]), original == stack.wrappedValue)
+        stack.wrappedValue.removeLast()
+        print(path.count, path[0] === first, path[1] === second)
+        stack.wrappedValue = []
+        print(path.isEmpty)
+    }
+}`)
+    expect(runSwift(out)).toEqual(['2 true true', '2 true true', 'true'])
+  },
+)
+
+function runSwift(out: Writer): string[] {
   const directory = mkdtempSync(join(tmpdir(), 'typewing-'))
   const source = join(directory, 'main.swift')
   const binary = join(directory, 'main')
@@ -225,6 +258,7 @@ it.skipIf(!hasSwift)('gives what JavaScript gives', { timeout: 120_000 }, () => 
   })
   const ran = built.status === 0 ? spawnSync(binary, { encoding: 'utf8' }) : undefined
   rmSync(directory, { recursive: true })
-  expect(built.stderr).toBe('')
-  expect(ran?.stdout.trimEnd().split('\n')).toEqual(expected)
-})
+  expect(built.status, built.stderr).toBe(0)
+  expect(ran?.status, ran?.stderr).toBe(0)
+  return ran!.stdout.trimEnd().split('\n')
+}

@@ -1,7 +1,7 @@
 class Expense {
   final int id;
   final String title;
-  final double amount;
+  double amount;
   bool isPaid;
   Expense({
     required this.id,
@@ -9,4 +9,10 @@ class Expense {
     required this.amount,
     required this.isPaid,
   });
+}
+
+class ExpenseRoute {
+  final String screen;
+  final Expense expense;
+  ExpenseRoute({required this.screen, required this.expense});
 }

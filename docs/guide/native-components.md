@@ -1,0 +1,67 @@
+---
+title: 'Native components'
+description: 'The Typewing elements available to Vue, React and Dart, with their SwiftUI and Compose implementations.'
+---
+
+# Native components
+
+Use these elements in a Vue template, import them from `@rafaelaugusto/typewing-react/ui` in TSX, or construct them from `package:typewing/typewing.dart` in Dart. The SwiftUI column applies to iOS and macOS. The Compose column applies to Android and JVM desktop.
+
+## Screens and navigation
+
+| Element      | Use it to                                                                                                                 | SwiftUI                                                         | Compose                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `Navigation` | Open screens from a path of IDs or route models. Back pops the last entry.                                                | `NavigationStack` with `navigationDestination` for a bound path | A stack that retains previous entries and handles Android Back or desktop Escape |
+| `Screen`     | Give a screen one content element and an optional toolbar. An imported screen component can be the root or a destination. | Content with title, background and toolbar modifiers            | Full-size `Column` with a content `Box`                                          |
+| `Toolbar`    | Set the screen title and place actions at the start or end.                                                               | Navigation title and toolbar items                              | A `Row` of actions and title text, with a separate line for a large title        |
+| `Action`     | Put a named action, text or icon in a toolbar and handle its click.                                                       | `ToolbarItem` containing a `Button`                             | Clickable text or icon with button semantics                                     |
+
+[Declare your own screens in Vue, React and Dart](/guide/screens#choosing-between-screen-components)
+
+## Layout
+
+| Element  | Use it to                                                                                     | SwiftUI                                                | Compose                                           |
+| -------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| `Column` | Arrange children vertically.                                                                  | `VStack`                                               | `Column`                                          |
+| `Row`    | Arrange children horizontally.                                                                | `HStack`                                               | `Row`                                             |
+| `Stack`  | Choose a vertical or horizontal layout with `axis`.                                           | `VStack` or `HStack`                                   | `Column` or `Row`                                 |
+| `Box`    | Overlay children in the same space.                                                           | `ZStack`                                               | `Box`                                             |
+| `Grid`   | Lay out a single row of columns or a single column of rows. With no tracks, children overlap. | `HStack`, `VStack` or `ZStack` according to the tracks | `Row`, `Column` or `Box` according to the tracks  |
+| `Scroll` | Scroll one content element along an axis. Put multiple children inside a layout.              | `ScrollView`                                           | `Box` with `verticalScroll` or `horizontalScroll` |
+
+[Layout sizes, alignment and grid tracks](/guide/layout-and-style)
+
+## Text and controls
+
+| Element  | Use it to                                          | SwiftUI                               | Compose                                           |
+| -------- | -------------------------------------------------- | ------------------------------------- | ------------------------------------------------- |
+| `Text`   | Display literal text or a value from state.        | `Text(verbatim:)`                     | `BasicText`                                       |
+| `Button` | Run a click handler from a text label.             | `Button`                              | Clickable `Box` with a label and button semantics |
+| `Input`  | Edit a string, with an optional placeholder.       | `TextField`                           | `BasicTextField`                                  |
+| `Toggle` | Bind a switch to a Boolean.                        | `Toggle`                              | A toggleable control with switch semantics        |
+| `Icon`   | Draw a symbol such as `add`, `edit` or `bookmark`. | `Image(systemName:)` using SF Symbols | Semantic vector drawn on a `Canvas`               |
+
+[Binding inputs and switches](/guide/inputs) · [Available icon names](/guide/screens)
+
+## Glass surfaces
+
+| Element      | Use it to                                               | SwiftUI                                                                     | Compose                                                   |
+| ------------ | ------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `Glass`      | Put content inside a shaped, optionally tinted surface. | Liquid Glass on iOS/macOS 26+, material on earlier systems                  | Clipped translucent background                            |
+| `GlassGroup` | Lay out neighbouring glass surfaces together.           | `GlassEffectContainer` on iOS/macOS 26+, ordinary layout on earlier systems | The group layout renders each glass surface independently |
+
+[Glass options and platform behaviour](/guide/glass)
+
+## A counter in each language
+
+All three versions use `Column`, `Text` and `Button`. Clicking **Increment** updates the count displayed above the button.
+
+::: code-group
+
+<<< ../../fixtures/counter/vue/Counter.vue [Vue]
+
+<<< ../../fixtures/counter/react/Counter.tsx [React]
+
+<<< ../../fixtures/counter/dart/counter.dart [Dart]
+
+:::

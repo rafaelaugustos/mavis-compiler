@@ -1,1 +1,1 @@
-8:5 unsupported-page: Settings is a screen, which an app goes to and no component shows inside itself: going from one screen to another is not supported yet
+8:5 unsupported-page: Settings owns a screen. Show it directly as a Navigation entry

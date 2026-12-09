@@ -242,6 +242,7 @@ export interface LayoutDraft extends Draft {
 
 /** Where a component is shown, and what it is offered there. */
 interface Placement {
+  screenSlot: boolean
   room: Room
   span: ir.Span
   diagnostics: ir.Diagnostic[]
@@ -267,18 +268,27 @@ export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.C
       sheet: each.sheet,
       room: first?.room ?? SCREEN,
       isRoot: true,
-      shows({ component, span }, room) {
-        shown.set(component, [...(shown.get(component) ?? []), { room, span, diagnostics }])
+      shows({ component, span }, room, screenSlot) {
+        shown.set(component, [
+          ...(shown.get(component) ?? []),
+          { room, span, diagnostics, screenSlot },
+        ])
       },
     })
     const component = view && { ...each.declared, view }
     if (component) views.set(each, component)
     const kind = component?.view.kind
-    if (kind !== 'screen' && kind !== 'navigation') continue
+    if (!kind) continue
     for (const inside of first ? [first, ...others] : []) {
+      if (inside.screenSlot ? kind === 'screen' : kind !== 'screen' && kind !== 'navigation')
+        continue
       inside.diagnostics.push({
         code: 'unsupported-page',
-        message: `${each.declared.name} is a screen, which an app goes to and no component shows inside itself: going from one screen to another is not supported yet`,
+        message: inside.screenSlot
+          ? `${each.declared.name} must have Screen as its root to occupy a Navigation entry`
+          : kind === 'screen'
+            ? `${each.declared.name} owns a screen. Show it directly as a Navigation entry`
+            : `${each.declared.name} owns a Navigation stack and must be shown as an app root`,
         span: inside.span,
       })
     }

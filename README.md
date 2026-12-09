@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://typewing.rafaelaugusto.dev"><b>Documentation</b></a> ·
   <a href="https://typewing.rafaelaugusto.dev/guide/quick-start">Quick start</a> ·
+  <a href="https://typewing.rafaelaugusto.dev/guide/native-components">Native components</a> ·
   <a href="https://typewing.rafaelaugusto.dev/guide/example">The example app</a> ·
   <a href="https://typewing.rafaelaugusto.dev/guide/status">Status and limits</a>
 </p>
@@ -23,70 +24,39 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-f2b84b" alt="MIT license"></a>
 </p>
 
-<table>
-<tr>
-<th>Counter.vue</th>
-<th>Counter.swift</th>
-</tr>
-<tr>
-<td>
+Write a native screen as a Vue single-file component, a React function component in TSX or a Dart component class. Typewing checks the source and its imports, then generates a project you can build with Xcode or Gradle.
+
+## Expenses
+
+Each version of the example shows a **Mark as paid** button for an open expense. Pressing it sends the expense to its parent and updates the outstanding total.
+
+**Vue**
 
 ```vue
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const count = ref(0)
-
-function increment() {
-  count.value++
-}
-</script>
-
-<template>
-  <Column>
-    <Text>Count: {{ count }}</Text>
-    <Button @click="increment">Increment</Button>
-  </Column>
-</template>
+<Button v-if="!expense.isPaid" @click="emit('pay', expense)">Mark as paid</Button>
 ```
 
-</td>
-<td>
+**React**
 
-```swift
-import SwiftUI
-
-struct Counter: View {
-    @State private var count: Int = 0
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text(verbatim: "Count: \(count)")
-            Button {
-                increment()
-            } label: {
-                Text(verbatim: "Increment")
-            }
-        }
-    }
-
-    private func increment() {
-        count += 1
-    }
-}
+```tsx
+<Column key={expense.id}>
+  <Text>{expense.isPaid ? 'Paid' : 'Still to pay'}</Text>
+  {!expense.isPaid && <Button onClick={() => onPay(expense)}>Mark as paid</Button>}
+</Column>
 ```
 
-</td>
-</tr>
-</table>
+**Dart**
 
-Write a native screen as a Vue single-file component, a React function component in TSX or a Dart component class. Typewing checks the source and its imports and generates SwiftUI for iOS and macOS or Compose for Android and desktop. Build the app with Xcode or Gradle.
+```dart
+if (!expense.isPaid)
+  Button('Mark as paid', onClick: () => onPay(expense)),
+```
 
-Typewing owns the UI vocabulary. A `Column` lays out views vertically, `Text` displays content, and `Button` accepts a click handler. Vue templates, React JSX and Dart constructors use these elements and lower to a shared typed intermediate representation (IR). See the [React authoring guide](./docs/guide/react.md) and [Expenses in TSX](./examples/expenses/react/Expenses.tsx).
+[Compare the three versions and their native output in the guide](https://typewing.rafaelaugusto.dev/#stage-title) · [Browse the complete app](./examples/expenses)
 
 ## Features
 
-- [Readable SwiftUI](#what-you-write-and-what-you-get): one `View` per component, with the names you gave your state and functions.
+- Each component becomes a SwiftUI `View` or a Kotlin composable. [Generated projects](./examples/expenses)
 - [Conditions and lists](#conditions-and-lists): `v-if`, `v-else`, `v-show` and `v-for` become `if`, `else` and `ForEach`.
 - [Objects and functions](#objects-and-functions): an interface becomes an observable class, and a function keeps its parameters and its result.
 - [Variables and arrays](#variables-and-arrays): `const` and `let`, and the methods a list lives on, from `filter`, `map` and `reduce` to `splice`.
@@ -161,65 +131,6 @@ node packages/create-typewing/dist/cli.js notes --framework dart --platforms mob
 In the starter, `npm run build` generates a native project for each selected destination. Each run script launches its own platform. A direct `typewing build` invocation generates one target and platform combination.
 
 The starter contains `App`, `TaskRow`, a typed model and a run script for each selected platform. Vue is the default and uses `.vue` files. React uses `.tsx` files. Dart uses `lib/app.dart` and requires the Dart SDK. Run `dart pub get` after installing the npm packages. The generated manifest references the creator’s release series. The checked-in Expenses example runs directly with the local compiler.
-
-## What you write and what you get
-
-| Vue                                                      | SwiftUI                                                   |
-| -------------------------------------------------------- | --------------------------------------------------------- |
-| `const count = ref(0)`                                   | `@State private var count: Int = 0`                       |
-| `const title = ref('Scoreboard')`                        | `@State private var title: String = "Scoreboard"`         |
-| `function increment() { count.value++ }`                 | `private func increment() { count += 1 }`                 |
-| `const reset = () => { home.value = 0 }`                 | `private func reset() { home = 0 }`                       |
-| `<Stack>`                                                | `VStack(spacing: 0) { … }`                                |
-| `<Stack axis="horizontal">`                              | `HStack(spacing: 0) { … }`                                |
-| `<Text :text="title" />`                                 | `Text(verbatim: title)`                                   |
-| ``<Text :text="`Count: ${count}`" />``                   | `Text(verbatim: "Count: \(count)")`                       |
-| `<Text :text="'Total: ' + (home + away)" />`             | `Text(verbatim: "Total: \(home + away)")`                 |
-| `<Button text="Reset" @click="reset" />`                 | `Button { reset() } label: { Text(verbatim: "Reset") }`   |
-| `@click="home++"`                                        | `home += 1`                                               |
-| `const names = ref<string[]>([])`                        | `@State private var names: [String] = []`                 |
-| `names.value.push(name)`                                 | `names.append(name)`                                      |
-| `names.value.length`                                     | `names.count`                                             |
-| `const isFull = computed(() => left.value === 0)`        | `private var isFull: Bool { left == 0 }`                  |
-| `watch(score, (value, previous) => { … })`               | `.onChange(of: score) { previous, value in … }`           |
-| `if (count.value > 9) { … } else { … }`                  | `if count > 9 { … } else { … }`                           |
-| `ready && !busy ? 'Go' : 'Wait'`                         | `ready && !busy ? "Go" : "Wait"`                          |
-| `<Text v-if="isFull" … />`, `v-else-if`, `v-else`        | `if isFull { … } else if … { … } else { … }`              |
-| `<Text v-for="name in names" :key="name" … />`           | `ForEach(names, id: \.self) { name in … }`                |
-| `<Text v-for="todo in todos" :key="todo.id" … />`        | `ForEach(todos, id: \.id) { todo in … }`                  |
-| `<Text v-for="row in rows" … />`, `rows` a number        | `ForEach(1..<rows + 1, id: \.self) { row in … }`          |
-| `<Text v-show="saved" … />`                              | `if saved { … }`                                          |
-| `interface Todo { id: number; title: string }`           | `@Observable final class Todo { … }`                      |
-| `todos.value.push({ id: 1, title: 'Milk' })`             | `todos.append(Todo(id: 1, title: "Milk"))`                |
-| `function toggle(todo: Todo) { … }`                      | `private func toggle(_ todo: Todo) { … }`                 |
-| `function label(count: number): string { … }`            | `private func label(_ count: Int) -> String { … }`        |
-| `const title = draft.value`                              | `let title = draft`                                       |
-| `let sum = 0`, given another value later                 | `var sum = 0`                                             |
-| `todos.value.filter((todo) => !todo.done)`               | `todos.filter { todo in !todo.done }`                     |
-| `items.value.map((item, index) => …)`                    | `items.enumerated().map { index, item in … }`             |
-| `todos.value.some((todo) => todo.done)`                  | `todos.contains { todo in todo.done }`                    |
-| `items.value.every((item) => item.left === 0)`           | `items.allSatisfy { item in item.left == 0 }`             |
-| `items.value.reduce((sum, item) => sum + item.price, 0)` | `items.reduce(0) { sum, item in sum + item.price }`       |
-| `coupons.value.includes(code)`                           | `coupons.contains(code)`                                  |
-| `todos.value.indexOf(todo)`                              | `todos.firstIndex { $0 === todo } ?? -1`                  |
-| `[...items.value, item]`                                 | `items + [item]`                                          |
-| `todos.value.splice(index, 1)`                           | `todos.remove(from: index, count: 1)`                     |
-| `defineProps<{ title: string }>()`                       | `let title: String`                                       |
-| `defineEmits<{ change: [value: number] }>()`             | `var onChange: (Int) -> Void = { _ in }`                  |
-| `emit('change', props.value + 1)`                        | `onChange(value + 1)`                                     |
-| `<Row :title="name" @change="total = $event" />`         | `Row(title: name, onChange: { value in total = value })`  |
-| `<Input v-model="draft" placeholder="Name" />`           | `TextField(text: $draft) { Text(verbatim: "Name") }`      |
-| `<Toggle v-model="form.newsletter" />`                   | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`        |
-| `<Navigation><Screen>…</Screen></Navigation>`            | `NavigationStack { … }`                                   |
-| `<Toolbar title="Journal" />`                            | `.navigationTitle(Text(verbatim: "Journal"))`             |
-| `<Action action="close" @click="close" />`               | `ToolbarItem(placement: .topBarLeading) { Button { … } }` |
-| `<Scroll>`                                               | `ScrollView { … }`                                        |
-| `<Icon name="star" />`                                   | `Image(systemName: "star.fill")`                          |
-| `<Glass>`                                                | `.glass()`, Liquid Glass from iOS 26                      |
-| `watchEffect(() => { total.value = a.value })`           | `.onChange(of: a, initial: true) { total = a }`           |
-| `watch([a, b], () => { … })`                             | `.onChange(of: [a, b] as [AnyHashable]) { … }`            |
-
-Sizing and placement are resolved from the Typewing layout. See [Layout and style](#layout-and-style). [`fixtures/`](./fixtures) holds complete components with the Swift each one produces.
 
 ## Conditions and lists
 
@@ -666,7 +577,9 @@ A child fills the available space across a stack by default. Along the stack it 
 </Navigation>
 ```
 
-`Icon` takes a semantic name, width and height. Available names are `add`, `close`, `check-circle`, `circle`, `bookmark`, `edit` and `star`. SwiftUI maps these to SF Symbols and Compose draws the corresponding vector. A toolbar action can also display text on platforms without a corresponding graphic. Multi-screen routing is still outside the supported subset.
+`Icon` takes a semantic name, width and height. Available names are `add`, `close`, `check-circle`, `circle`, `bookmark`, `edit` and `star`. SwiftUI maps these to SF Symbols and Compose draws the corresponding vector. A toolbar action can also display text on platforms without a corresponding graphic.
+
+Bind `Navigation` to a path of IDs or typed route models. Each entry can open an app component rooted at `Screen`, with its own toolbar, props and events. In Expenses, the list opens a detail screen and the detail opens an editor. Back returns to the previous screen with its state intact. [Navigation examples in Vue, React and Dart](https://typewing.rafaelaugusto.dev/guide/screens#choosing-between-screen-components)
 
 ### Glass
 
@@ -979,7 +892,7 @@ The table describes Vue syntax and the shared TypeScript and UI features. The [R
 | Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                            |
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`           |
 | Elements        | `Column`, `Row`, `Stack`, `Box`, `Grid`, `Text` and `Button` with text children or `:text`, `Input` and `Toggle` with `v-model`                          |
-| Screens         | `Navigation`, `Screen`, `Toolbar`, `Action`, `Scroll` and `Icon` with semantic names                                                                     |
+| Screens         | Typed `Navigation` paths, app-defined screens with Back, `Screen`, `Toolbar`, `Action`, `Scroll` and semantic icons                                      |
 | An app          | `--app` creates an Apple Swift package or a Gradle project for Android or desktop                                                                        |
 | Glass           | `Glass` and `GlassGroup` with a native Apple material and a Compose translucent fallback                                                                 |
 | Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font         |

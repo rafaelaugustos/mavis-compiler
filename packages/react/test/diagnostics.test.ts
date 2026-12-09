@@ -81,6 +81,53 @@ export default ({count: current, onSelect: select}: Props) => {
   }
 })
 
+function navigationProject(screen: string, argument = 'id') {
+  return project({
+    'App.tsx': `import { useState } from 'react'
+import { Navigation } from '@rafaelaugusto/typewing-react/ui'
+import Page from './Page'
+export default function App() {
+  const [path, setPath] = useState<string[]>([])
+  return <Navigation path={path} onChange={setPath}>
+    <Page title="Home" />
+    {path.map(id => <Page key={id} title={${argument}} />)}
+  </Navigation>
+}`,
+    'Page.tsx': `import { Screen, Text } from '@rafaelaugusto/typewing-react/ui'
+interface Props { title: string }
+export default function Page({title}: Props) { return ${screen} }`,
+  })
+}
+
+it('shows the same app screen at the root and as a pushed destination with native Back', () => {
+  const root = navigationProject('<Screen toolbarHidden><Text>{title}</Text></Screen>')
+  const swift = compile({ root, files: ['App.tsx'] })
+  expect(swift.diagnostics).toEqual([])
+  const app = swift.files.find((file) => file.path === 'App.swift')!.contents
+  expect(app).toContain('Page(title: "Home")')
+  expect(app).toContain('Page(__twPushed: true, title: id)')
+  const compose = compile({ root, files: ['App.tsx'], target: 'compose' })
+  expect(compose.diagnostics).toEqual([])
+  const kotlin = compose.files.find((file) => file.path === 'App.kt')!.contents
+  expect(kotlin.match(/__twBack = __twBack/g)).toHaveLength(1)
+})
+
+it('diagnoses an imported layout used as a screen and a destination with the wrong prop type', () => {
+  const layout = navigationProject('<Text>{title}</Text>')
+  const result = compile({ root: layout, files: ['App.tsx'] })
+  expect(result.diagnostics.map(({ code, span }) => [code, span.file])).toEqual([
+    ['unsupported-page', 'App.tsx'],
+    ['unsupported-page', 'App.tsx'],
+  ])
+  expect(result.files).toEqual([])
+  const wrongProp = navigationProject('<Screen><Text>{title}</Text></Screen>', '42')
+  const invalid = compile({ root: wrongProp, files: ['App.tsx'] })
+  expect(invalid.files).toEqual([])
+  expect(
+    invalid.diagnostics.some((d) => d.span.file === 'App.tsx' && d.code === 'typescript'),
+  ).toBe(true)
+})
+
 it('reports the stylesheet that contains an unsupported declaration', () => {
   const root = project({
     'App.tsx': `${imports}\nimport './App.css'\nexport default () => <Text className="title">Title</Text>`,

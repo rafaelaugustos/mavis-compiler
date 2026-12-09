@@ -1,9 +1,24 @@
 import type { Expression } from './expression.js'
-import type { Component } from './module.js'
+import type { Component, Module } from './module.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Type } from './type.js'
-import type { BarEntry, BarItem, BarWhen, Screen, View } from './view.js'
+import type { BarEntry, BarItem, BarWhen, Destination, Screen, View } from './view.js'
+
+/** Screen components which can be pushed, including through conditional destinations. */
+export function destinationComponents(module: Module): Set<string> {
+  const components = new Set<string>()
+  function collect(node: Destination): void {
+    if (node.kind === 'instance') components.add(node.component)
+    else if (node.kind === 'when') {
+      collect(node.then[0])
+      collect(node.else[0])
+    }
+  }
+  for (const { view } of module.components)
+    if (view.kind === 'navigation' && view.destination) collect(view.destination.screen)
+  return components
+}
 
 /** The expressions written directly inside an expression. */
 export function operands(node: Expression): Expression[] {
@@ -114,7 +129,13 @@ export function bodies(component: Component): Statement[][] {
     view(node) {
       if (node.kind === 'button') found.push(node.action)
       const control =
-        node.kind === 'input' ? node.text : node.kind === 'toggle' ? node.on : undefined
+        node.kind === 'input'
+          ? node.text
+          : node.kind === 'toggle'
+            ? node.on
+            : node.kind === 'navigation'
+              ? node.destination?.path
+              : undefined
       if (control?.kind === 'binding') found.push(control.body)
       if (node.kind === 'screen') found.push(...barItems(node).map(({ action }) => action))
       if (node.kind === 'instance') found.push(...node.handlers.map(({ body }) => body))
@@ -194,6 +215,14 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         break
       case 'navigation':
         visitViews([node.root], visitor)
+        if (node.destination) {
+          const { path, screen } = node.destination
+          if (path.kind === 'binding') {
+            read(path.value)
+            visitStatements(path.body, visitor)
+          } else read(path)
+          visitViews([screen], visitor)
+        }
         break
       case 'screen':
         if (node.bar) read(node.bar.title)

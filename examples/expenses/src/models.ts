@@ -4,3 +4,8 @@ export interface Expense {
   amount: number
   isPaid: boolean
 }
+
+export interface ExpenseRoute {
+  screen: 'detail' | 'edit'
+  expense: Expense
+}

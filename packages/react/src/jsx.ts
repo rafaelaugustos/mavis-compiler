@@ -213,7 +213,15 @@ export function render(
     const span = c.span(node),
       attributes: Attribute[] = [],
       events: Element['events'] = []
-    const control = name === 'Input' ? 'value' : name === 'Toggle' ? 'checked' : undefined
+    const controlsPath =
+      name === 'Navigation' && props.some((p) => ['path', 'onChange'].includes(propName(p)))
+    const control = controlsPath
+      ? 'path'
+      : name === 'Input'
+        ? 'value'
+        : name === 'Toggle'
+          ? 'checked'
+          : undefined
     let model: Element['model']
     if (control) {
       const v = props.find((p) => propName(p) === control),

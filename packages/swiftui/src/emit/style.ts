@@ -103,7 +103,7 @@ function placed(node: ir.View, site: Site): [ir.Boxed, Holder | undefined][] {
     case 'each':
       return all(node.children)
     case 'navigation':
-      return all([node.root.content])
+      return all([node.root])
     case 'screen':
       return all([node.content])
     case 'instance': {

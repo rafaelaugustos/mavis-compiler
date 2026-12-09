@@ -146,9 +146,7 @@ A `Scroll` offers what it holds its own extent across the way it scrolls and onl
 needs along it, so it has to have an extent of its own there: the definition refuses one that
 would require measuring unbounded content along its scroll axis.
 
-A `Screen` is the root of its component, or what the `Navigation` that is the root starts with. A
-definition knows which from `ElementReader.isRoot`, and `packages/frontend/src/index.ts` refuses a component with a
-screen for a root that another component shows, until there is going from one screen to another.
+A `Navigation` root or destination accepts an inline `Screen` or a component whose root resolves to `Screen`. Each bound path contains strings, numbers or instances of one route model. The element resolver binds the current entry and requires every conditional branch to provide one screen. A second placement pass checks imported screen roots. Props and events use the ordinary frontend type checks.
 
 The root of a component has the room of whatever shows it. `packages/frontend/src/index.ts` therefore gives the tags
 their meaning in a second pass, each component after the ones that show it: a draft holds what the
@@ -307,9 +305,8 @@ bring their own. A helper is only worth having where Swift's own function differ
 `test/support.test.ts` compiles them and compares each with what Node gives over a table of values.
 
 A `screen` is written as what it holds followed by the modifiers that give its title and its
-items to the navigation it is in, and a `navigation` as the `NavigationStack` around that. The
-places of a bar and the size of its title are iOS's, so the output is for iOS, and the fixtures
-are type-checked against its SDK. Liquid Glass is two more helpers, `glass()` and `GlassGroup`,
+items to its navigation stack. A bound path becomes `NavigationStack(path:)` and a typed
+`navigationDestination(for:)`. A model route uses a file-private `Hashable` wrapper with reference identity so edits to its fields preserve its place. Compose retains the entries below the active screen. Back removes the last entry through the same path binding. Liquid Glass is two more helpers, `glass()` and `GlassGroup`,
 which choose with `#available` between the system's glass and a material on a system before it.
 
 `src/emit/style.ts` writes the modifiers of a view from its `style`, from its text out to its

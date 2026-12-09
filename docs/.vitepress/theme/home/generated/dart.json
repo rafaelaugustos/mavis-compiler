@@ -1,0 +1,16 @@
+{
+  "swift": {
+    "bar": ".navigationTitle(Text(verbatim: \"Expenses\"))\n.toolbarTitleDisplayMode(.large)\n.toolbar {\n    if isAdding {\n        ToolbarItem(placement: .topBarLeading) {\n            Button {\n                close()\n            } label: {\n                Label {",
+    "list": "ForEach(shown, id: \\.id) { expense in\n    ExpenseRow(\n        expense: expense,\n        onOpen: {\n            showExpense(\"detail\", expense)\n        },\n        onToggle: {\n            expense.isPaid = !expense.isPaid",
+    "filter": "private var shown: [Expense] {\n    expenses.filter { expense in !onlyOpen || !expense.isPaid }\n}\n\nToggle(isOn: Binding(get: { onlyOpen }, set: { value in\n    onlyOpen = value\n})) {}\n    .labelsHidden()",
+    "form": "TextField(text: Binding(get: { title }, set: { value in\n    title = value\n})) {\n    Text(verbatim: \"What was it for?\")\n}\n.padding(.vertical, 10)\nTextField(text: Binding(get: { amount }, set: { value in\n    amount = value\n})) {\n    Text(verbatim: \"How much?\")\n}\n\n.glass(cornerRadius: 26)",
+    "totals": "private var total: Double {\n    expenses.reduce(0.0) { sum, expense in sum + expense.amount }\n}\n\nText(verbatim: \"\\(total.fixed(2)) in all\")\n\nText(verbatim: \"\\(`open`.fixed(2)) to pay\")\n\n.glass()"
+  },
+  "kotlin": {
+    "bar": "TwAction(\"Add\", \"add\") twClick@{\n    __twState.isAdding = true\n}",
+    "list": "__twState.shown.forEach { expense ->\n    key(expense.id) {\n        ExpenseRow(\n            __twModifier = Modifier,\n            expense = expense,\n            onOpen = twHandler@{\n                __twState.showExpense(\"detail\", expense)\n            },",
+    "filter": "val shown: List<Expense> get() = this.expenses.filter { expense -> ((!this.onlyOpen) || (!expense.isPaid)) }\n\nTwToggle(__twState.onlyOpen, twEdit@{ value ->\n    __twState.onlyOpen = value\n}, Modifier.fillMaxHeight())",
+    "form": "TwInput(__twState.title, twEdit@{ value ->\n    __twState.title = value\n}, \"What was it for?\", Modifier.fillMaxWidth().padding(start = 0.dp, top = 10.dp, end = 0.dp, bottom = 10.dp), TwTextStyle.current)\nTwInput(__twState.amount, twEdit@{ value ->\n    __twState.amount = value\n}, \"How much?\", Modifier.fillMaxWidth().padding(start = 0.dp, top = 10.dp, end = 0.dp, bottom = 10.dp), TwTextStyle.current)",
+    "totals": "val total: Double get() = this.expenses.fold(0.0) { sum, expense -> (sum + expense.amount) }\n\nBasicText((twFixed(__twState.total, 2) + \" in all\"), modifier = Modifier.fillMaxHeight(), style = TwTextStyle.current.merge(TextStyle(fontWeight = FontWeight(600), textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)\n\nBasicText((twFixed(__twState.open, 2) + \" to pay\"), modifier = Modifier.padding(start = 16.dp, top = 0.dp, end = 0.dp, bottom = 0.dp).fillMaxHeight(), style = TwTextStyle.current.merge(TextStyle(color = Color(0xFFFF3B30), fontWeight = FontWeight(600), textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)"
+  }
+}

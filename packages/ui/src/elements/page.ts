@@ -35,10 +35,7 @@ const EMPTY: ir.Bar = { title: ir.text(''), isLarge: false, items: [] }
 /** Show a toolbar with a title or actions unless the screen overrides its visibility. */
 export function page(element: ElementReader): ir.Screen | undefined {
   if (!element.isRoot) {
-    element.refuse(
-      CODE,
-      'A Screen is a screen: it is the root of its component and of nothing else',
-    )
+    element.refuse(CODE, 'Place a Screen at the root of a component or directly in Navigation')
   }
   const hidden = element.boolean('toolbarHidden')
   const background = element.background()
@@ -96,7 +93,7 @@ function barEntries(bar: ElementReader, nodes: Node[]): ir.BarEntry[] {
     bar.report({
       code: CODE,
       message: isBack
-        ? 'A BackButton names the button that goes back, and going from one screen to another is not supported yet: an Action with placement="start" is a button at that side'
+        ? 'Navigation provides the Back button for a destination Screen'
         : 'A Toolbar accepts Action children and a title attribute',
       span: child.span,
     })

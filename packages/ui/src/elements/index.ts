@@ -47,10 +47,10 @@ export interface Placing {
   /** Whether what is being resolved is the root of its component. */
   isRoot: boolean
   /** Told of every component that is shown, since its views are laid out for the room it has. */
-  shows(instance: ir.Instance, room: Room): void
+  shows(instance: ir.Instance, room: Room, screenSlot: boolean): void
 }
 
-export function resolveView(node: Node, placing: Placing): ir.View | undefined {
+export function resolveView(node: Node, placing: Placing, screenSlot = false): ir.View | undefined {
   const inside = { ...placing, isRoot: false }
   const all = (nodes: Node[]) => nodes.flatMap((child) => resolveView(child, inside) ?? [])
   if (node.kind === 'when') return { ...node, then: all(node.then), else: all(node.else) }
@@ -63,7 +63,7 @@ export function resolveView(node: Node, placing: Placing): ir.View | undefined {
         span,
       })
     }
-    placing.shows(node.shown, placing.room)
+    placing.shows(node.shown, placing.room, screenSlot)
     return node.shown
   }
 
@@ -78,7 +78,8 @@ export function resolveView(node: Node, placing: Placing): ir.View | undefined {
   }
   const reader = new ElementReader(node, {
     ...placing,
-    resolve: (child, room, isRoot = false) => resolveView(child, { ...placing, room, isRoot }),
+    resolve: (child, room, isRoot = false, slot = false) =>
+      resolveView(child, { ...placing, room, isRoot }, slot),
   })
   const view = definition(reader)
   reader.finish()
