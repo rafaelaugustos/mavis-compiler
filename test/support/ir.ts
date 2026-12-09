@@ -369,3 +369,33 @@ export function styled<T extends ir.Boxed>(view: T, style: ir.Style): T {
 export function row(...children: ir.View[]): ir.Stack {
   return { ...stack(...children), axis: 'horizontal' }
 }
+
+export function layers(...children: ir.View[]): ir.Layers {
+  return { kind: 'layers', children, style: {}, span }
+}
+
+export function scroll(content: ir.View, axis: ir.Axis = 'vertical'): ir.Scroll {
+  return { kind: 'scroll', axis, content, style: { width: 'fill', height: 'fill' }, span }
+}
+
+export function symbol(name: string, tint?: ir.Color): ir.Image {
+  return { kind: 'image', source: { kind: 'symbol', name }, tint, style: {}, span }
+}
+
+export function barItem(parts: Partial<ir.BarItem>): ir.BarItem {
+  return { label: undefined, icon: undefined, placement: 'leading', action: [], span, ...parts }
+}
+
+export function screen(
+  content: ir.View,
+  title: string | ir.Expression = '',
+  ...items: ir.BarItem[]
+): ir.Screen {
+  const said = typeof title === 'string' ? literal(title, 'string') : title
+  const bar = { title: said, isLarge: false, items }
+  return { kind: 'screen', bar, background: undefined, content, span }
+}
+
+export function navigation(root: ir.Screen): ir.Navigation {
+  return { kind: 'navigation', root, span }
+}

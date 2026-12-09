@@ -1,6 +1,9 @@
 import type { Axis, Component, Diagnostic, Model, Span } from '@typewing/ir'
 import type { Helper } from './emit/support.js'
 
+/** What holds a view: a stack, by its axis, or layers. */
+export type Holder = Axis | 'layers'
+
 /** Where emitted code comes from, for what the backend refuses there, and the names in reach. */
 export interface Site {
   span: Span
@@ -16,8 +19,8 @@ export interface Site {
   beforeBrace: boolean
   /** What the file being written turned out to use that Swift does not have. */
   needs: Set<Helper>
-  /** The stack that holds the view being written, for what it already does with its children. */
-  within: Axis | undefined
+  /** What holds the view being written, for what it already does with its children. */
+  within: Holder | undefined
 }
 
 /** What every file of a module is written against. */

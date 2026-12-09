@@ -1,12 +1,12 @@
 import type { Expression, Place } from './expression.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
-import type { Placement, Style } from './style.js'
+import type { Color, Placement, Style } from './style.js'
 
-export type View = Boxed | Instance | When | Each
+export type View = Boxed | Screen | Navigation | Instance | When | Each
 
 /** A view that takes up room of its own, with a `style` that says how. */
-export type Boxed = Stack | Text | Button | TextInput | Toggle
+export type Boxed = Stack | Layers | Scroll | Text | Image | Button | TextInput | Toggle
 
 export type Axis = 'vertical' | 'horizontal'
 
@@ -25,6 +25,26 @@ export interface Stack {
   span: Span
 }
 
+/** Its children one over another, the first at the back. Each has the whole of it for room. */
+export interface Layers {
+  kind: 'layers'
+  children: View[]
+  style: Style
+  span: Span
+}
+
+/**
+ * What it holds, which is as large as it needs along the axis and is moved under the view when
+ * that is more than the view has. Across the axis it has the view's extent for room.
+ */
+export interface Scroll {
+  kind: 'scroll'
+  axis: Axis
+  content: View
+  style: Style
+  span: Span
+}
+
 export interface Text {
   kind: 'text'
   content: Expression
@@ -35,6 +55,19 @@ export interface Text {
   style: Style
   span: Span
 }
+
+/** A picture, scaled to fit the size it is given without changing its shape. */
+export interface Image {
+  kind: 'image'
+  source: ImageSource
+  /** The color a symbol is drawn in. The accent color of the app when absent. */
+  tint: Color | undefined
+  style: Style
+  span: Span
+}
+
+/** A symbol is one of the system's own, by the name Apple's SF Symbols give it. */
+export type ImageSource = { kind: 'symbol'; name: string }
 
 /** Its label stands in its middle when it is larger than the label, and all of it can be pressed. */
 export interface Button {
@@ -62,6 +95,75 @@ export interface Toggle {
   style: Style
   span: Span
 }
+
+/**
+ * Screens one over another: going to a screen puts it on top, and going back takes it away. It
+ * shows the screen it starts with, and it is the root of its component.
+ */
+export interface Navigation {
+  kind: 'navigation'
+  root: Screen
+  span: Span
+}
+
+/**
+ * A screen of the app: what it shows, which has the whole of the screen for room, under a bar with
+ * its title and what can be done there. The navigation it is in draws the bar. A screen that is
+ * the root of its component is in none of its own: whatever shows it puts it in one.
+ */
+export interface Screen {
+  kind: 'screen'
+  /** Absent when it is shown with no bar. */
+  bar: Bar | undefined
+  /** Behind the content and the bar. */
+  background: Color | undefined
+  content: View
+  span: Span
+}
+
+export interface Bar {
+  title: Expression
+  /** Whether the title is large, and grows smaller as the content is moved under it. */
+  isLarge: boolean
+  items: BarItem[]
+}
+
+/** Something to do from the bar, at the edge where reading starts or at the other. */
+export interface BarItem {
+  /** What it is called: shown when it has no icon, and read out when it has one. */
+  label: Expression | undefined
+  icon: Icon | undefined
+  placement: 'leading' | 'trailing'
+  action: Statement[]
+  span: Span
+}
+
+/** A standard icon is whatever the target shows for an action every app has. */
+export type Icon = { kind: 'standard'; action: StandardAction } | { kind: 'symbol'; name: string }
+
+export type StandardAction =
+  | 'done'
+  | 'cancel'
+  | 'edit'
+  | 'save'
+  | 'add'
+  | 'compose'
+  | 'reply'
+  | 'share'
+  | 'organize'
+  | 'bookmarks'
+  | 'search'
+  | 'refresh'
+  | 'stop'
+  | 'camera'
+  | 'trash'
+  | 'play'
+  | 'pause'
+  | 'rewind'
+  | 'fastForward'
+  | 'undo'
+  | 'redo'
+  | 'close'
 
 /**
  * Another component of the module, shown here with the props it is given. It has the room that

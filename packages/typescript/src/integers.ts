@@ -304,6 +304,22 @@ class Narrowing {
     return { ...node, type: whole ? withNumbers(node.type, 'integer') : node.type }
   }
 
+  private screen(node: ir.Screen): ir.Screen {
+    return { ...node, bar: node.bar && this.bar(node.bar), content: this.view(node.content) }
+  }
+
+  private bar(bar: ir.Bar): ir.Bar {
+    return {
+      ...bar,
+      title: this.retype(bar.title),
+      items: bar.items.map((item) => ({
+        ...item,
+        label: item.label && this.retype(item.label),
+        action: this.statements(item.action),
+      })),
+    }
+  }
+
   private views(nodes: ir.View[]): ir.View[] {
     return nodes.map((node) => this.view(node))
   }
@@ -311,7 +327,16 @@ class Narrowing {
   private view(node: ir.View): ir.View {
     switch (node.kind) {
       case 'stack':
+      case 'layers':
         return { ...node, children: this.views(node.children) }
+      case 'scroll':
+        return { ...node, content: this.view(node.content) }
+      case 'navigation':
+        return { ...node, root: this.screen(node.root) }
+      case 'screen':
+        return this.screen(node)
+      case 'image':
+        return node
       case 'text':
         return { ...node, content: this.retype(node.content) }
       case 'button':

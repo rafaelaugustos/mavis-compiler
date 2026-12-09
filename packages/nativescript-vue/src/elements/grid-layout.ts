@@ -12,12 +12,16 @@ const AXES = {
   vertical: { extent: 'height', at: 'row', track: 'row' },
 } as const
 
+/** One cell that every child has the whole of, as far as it stretches. */
+const CELL: Room = { width: 'room', height: 'room' }
+
 /**
- * One row of columns or one column of rows, which is a stack: a `*` track fills along it, an
- * `auto` one is as large as what it holds, and a number is that many points. The one row of a
- * grid of columns may be said: `*`, or `auto` where the grid is only as tall as that row anyway.
+ * With no rows and no columns, its children are on top of one another in its one cell. With one
+ * row of columns or one column of rows it is a stack: a `*` track fills along it, an `auto` one is
+ * as large as what it holds, and a number is that many points. The one row of a grid of columns
+ * may be said: `*`, or `auto` where the grid is only as tall as that row anyway.
  */
-export function gridLayout(element: ElementReader): ir.Stack | undefined {
+export function gridLayout(element: ElementReader): ir.Stack | ir.Layers | undefined {
   const columns = tracks(element, 'columns')
   const rows = tracks(element, 'rows')
   const style = element.box()
@@ -27,16 +31,22 @@ export function gridLayout(element: ElementReader): ir.Stack | undefined {
     if (list.length !== 1) return list.length === 0
     return only?.kind === 'star' || (only?.kind === 'auto' && style[extent] === undefined)
   }
+  const isOneRow = isOne(rows, 'height')
+  const isOneColumn = isOne(columns, 'width')
+  if (isOneRow && isOneColumn) {
+    const children = nodes.flatMap((child) => element.place(child, CELL) ?? [])
+    return { kind: 'layers', style, children, span: element.span }
+  }
   const axis =
-    columns.length > 1 && isOne(rows, 'height')
+    columns.length > 1 && isOneRow
       ? 'horizontal'
-      : rows.length > 1 && isOne(columns, 'width')
+      : rows.length > 1 && isOneColumn
         ? 'vertical'
         : undefined
   if (!axis) {
     element.refuse(
       CODE,
-      'A GridLayout is one row of columns or one column of rows for now: rows and columns together, and children on top of one another, are not supported yet',
+      `A ${element.tag} with rows and columns is not supported yet: it is one row of columns, one column of rows, or its children on top of one another`,
     )
     return undefined
   }
@@ -45,12 +55,12 @@ export function gridLayout(element: ElementReader): ir.Stack | undefined {
   const { extent, at, track } = AXES[axis]
   const weights = along.flatMap((spec) => (spec.kind === 'star' ? [spec.weight] : []))
   if (new Set(weights).size > 1) {
-    element.refuse(CODE, `The * ${track}s of a GridLayout share its ${extent} equally for now`)
+    element.refuse(CODE, `The * ${track}s of a ${element.tag} share its ${extent} equally for now`)
   }
   if (weights.length > 0 && style[extent] === undefined) {
     element.refuse(
       CODE,
-      `A * ${track} shares the ${extent} of its GridLayout, and this one is only as large as what it holds: let it stretch or give it a ${extent}`,
+      `A * ${track} shares the ${extent} of its ${element.tag}, and this one is only as large as what it holds: let it stretch or give it a ${extent}`,
     )
   }
 
@@ -65,7 +75,10 @@ export function gridLayout(element: ElementReader): ir.Stack | undefined {
   }
   const isRefused = nodes.map((child) => {
     if (child.kind === 'when' || child.kind === 'each') {
-      return misplaced(child, 'A child of a GridLayout cannot be under v-if or v-for yet')
+      return misplaced(
+        child,
+        `A child of a ${element.tag} with ${track}s cannot be under v-if or v-for yet`,
+      )
     }
     const cell = child.attributes.find(({ name }) => name === at)
     const written = cell?.value.kind === 'literal' ? String(cell.value.value) : ''

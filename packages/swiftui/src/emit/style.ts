@@ -1,5 +1,5 @@
 import type * as ir from '@typewing/ir'
-import type { Site } from '../site.js'
+import type { Holder, Site } from '../site.js'
 
 /** What is written after a view to size it, place it and draw it, one modifier to a line. */
 export interface Modifiers {
@@ -35,9 +35,14 @@ const WEIGHTS: Record<ir.FontWeight, string> = {
   900: 'black',
 }
 
+export function isBoxed(node: ir.View): node is ir.Boxed {
+  return 'style' in node
+}
+
 export function modifiers(node: ir.Boxed, site: Site): Modifiers {
   const { style } = node
   const inside = content(node)
+  if (style.glass) site.needs.add('glass')
   const filled = AXES.filter((axis) => fills(node, axis, site.within) && !fillsAlone(node, axis))
   const fixed = AXES.filter((axis) => typeof style[EXTENT[axis]] === 'number')
   const slots = AXES.filter((axis) => stands(node, axis, site.within) !== undefined)
@@ -51,6 +56,7 @@ export function modifiers(node: ir.Boxed, site: Site): Modifiers {
     ),
     ...frame(filled.map(infinite), only(inside, filled)),
     ...(style.background ? [`.background(${color(style.background)})`] : []),
+    ...(style.glass ? [glass(style.glass)] : []),
     ...(style.cornerRadius ? [`.clipShape(.rect(cornerRadius: ${style.cornerRadius}))`] : []),
   ]
   const outer = [
@@ -62,39 +68,44 @@ export function modifiers(node: ir.Boxed, site: Site): Modifiers {
 }
 
 /**
- * Whether a view is as large as the room it is given along an axis. In a row, what has no
- * background looks the same stretched as it does in the middle, where the row puts it anyway.
+ * Whether a view is as large as the room it is given along an axis. In a row, what has nothing
+ * drawn behind it looks the same stretched as it does in the middle, where the row puts it anyway.
  */
-function fills(node: ir.Boxed, axis: ir.Axis, within: ir.Axis | undefined): boolean {
+function fills(node: ir.Boxed, axis: ir.Axis, within: Holder | undefined): boolean {
   if (node.style[EXTENT[axis]] !== 'fill') return false
-  const shows = node.kind === 'stack' || node.style.background !== undefined
+  const holds = node.kind === 'stack' || node.kind === 'layers' || node.kind === 'scroll'
+  const shows = holds || node.style.background !== undefined || node.style.glass !== undefined
   return shows || within !== 'horizontal' || axis !== 'vertical'
 }
 
-/** A text field is as wide as it is let be, with no frame. */
+/** A text field is as wide as it is let be, and a scroll view as large, with no frame. */
 function fillsAlone(node: ir.Boxed, axis: ir.Axis): boolean {
-  return node.kind === 'input' && axis === 'horizontal'
+  return node.kind === 'scroll' || (node.kind === 'input' && axis === 'horizontal')
 }
 
-/** Where a view is told to stand, unless the stack around it puts it there: in the middle. */
+/** Where a view is told to stand, unless what holds it puts it there: in the middle. */
 function stands(
   node: ir.Boxed,
   axis: ir.Axis,
-  within: ir.Axis | undefined,
+  within: Holder | undefined,
 ): ir.Placement | undefined {
   const placement = node.style[axis]
-  const isAcross = within !== undefined && ACROSS[within] === axis
-  return placement === 'center' && isAcross ? undefined : placement
+  const isCentered = within === 'layers' || (within !== undefined && ACROSS[within] === axis)
+  return placement === 'center' && isCentered ? undefined : placement
 }
 
-/** The views that take up room where a view is written, with the stack that holds each. */
-function placed(node: ir.View, site: Site): [ir.Boxed, ir.Axis | undefined][] {
+/** The views that take up room where a view is written, with what holds each. */
+function placed(node: ir.View, site: Site): [ir.Boxed, Holder | undefined][] {
   const all = (nodes: ir.View[], inside = site) => nodes.flatMap((child) => placed(child, inside))
   switch (node.kind) {
     case 'when':
       return all([...node.then, ...node.else])
     case 'each':
       return all(node.children)
+    case 'navigation':
+      return all([node.root.content])
+    case 'screen':
+      return all([node.content])
     case 'instance': {
       const shown = site.components.get(node.component)
       return shown ? all([shown.view], { ...site, within: undefined }) : []
@@ -105,22 +116,44 @@ function placed(node: ir.View, site: Site): [ir.Boxed, ir.Axis | undefined][] {
 }
 
 /**
- * A stack that is only as large as what it holds, across its axis, with children that take all
- * they are offered there: they are to fill what the largest of them needs, and SwiftUI would give
- * them all there is.
+ * The one view in layers, as it is written: where the layers are only as large as it is, there is
+ * nothing for it to fill and nowhere else to stand.
+ */
+export function alone(node: ir.Layers): ir.Boxed | undefined {
+  const [child, ...others] = node.children
+  if (!child || others.length > 0 || !isBoxed(child)) return undefined
+  const style = { ...child.style }
+  for (const axis of AXES) {
+    if (node.style[EXTENT[axis]] !== undefined) continue
+    if (style[EXTENT[axis]] === 'fill') delete style[EXTENT[axis]]
+    delete style[axis]
+  }
+  return { ...child, style }
+}
+
+/**
+ * What holds views and is only as large as they are, with some that take all they are offered:
+ * they are to fill what the largest of them needs, and SwiftUI would give them all there is. So
+ * with a text field or a scroll view that is not to be as large as it is let be.
  */
 function fitted(node: ir.Boxed, site: Site): string[] {
-  if (node.kind === 'input' && node.style.width === undefined) {
-    return ['.fixedSize(horizontal: true, vertical: false)']
+  const hugs = (axis: ir.Axis) => node.style[EXTENT[axis]] === undefined
+  const fixed = (axes: ir.Axis[]) => {
+    if (axes.length === 0) return []
+    const flags = AXES.map((axis) => `${axis}: ${axes.includes(axis)}`)
+    return [axes.length === AXES.length ? '.fixedSize()' : `.fixedSize(${flags.join(', ')})`]
   }
-  if (node.kind !== 'stack') return []
-  const across = ACROSS[node.axis]
-  if (node.style[EXTENT[across]] !== undefined) return []
-  const grows = node.children
-    .flatMap((child) => placed(child, { ...site, within: node.axis }))
-    .some(([view, within]) => fills(view, across, within) || stands(view, across, within))
-  const flags = AXES.map((axis) => `${axis}: ${grows && axis === across}`)
-  return grows ? [`.fixedSize(${flags.join(', ')})`] : []
+  if (node.kind === 'input')
+    return fixed(AXES.filter((axis) => fillsAlone(node, axis) && hugs(axis)))
+  if (node.kind === 'scroll') return fixed([ACROSS[node.axis]].filter(hugs))
+  if (node.kind !== 'stack' && node.kind !== 'layers') return []
+  if (node.kind === 'layers' && alone(node)) return []
+  const within = node.kind === 'stack' ? node.axis : 'layers'
+  const across = node.kind === 'stack' ? [ACROSS[node.axis]] : AXES
+  const held = node.children.flatMap((child) => placed(child, { ...site, within }))
+  const grows = (axis: ir.Axis) =>
+    held.some(([view, holder]) => fills(view, axis, holder) || stands(view, axis, holder))
+  return fixed(across.filter((axis) => hugs(axis) && grows(axis)))
 }
 
 /** Where what a view holds stands when the view is larger than it. */
@@ -151,7 +184,21 @@ function frame(sizes: string[], { horizontal = 'center', vertical = 'center' }: 
   return [`.frame(${[...sizes, ...(aligned ? [`alignment: .${aligned}`] : [])].join(', ')})`]
 }
 
+function glass({ variant, tint, isInteractive, cornerRadius }: ir.Glass): string {
+  const given = [
+    ...(cornerRadius === undefined ? [] : [`cornerRadius: ${cornerRadius}`]),
+    ...(tint ? [`tint: ${color(tint)}`] : []),
+    ...(variant === 'clear' ? ['isClear: true'] : []),
+    ...(isInteractive ? ['isInteractive: true'] : []),
+  ]
+  return `.glass(${given.join(', ')})`
+}
+
 function text(node: ir.Boxed): string[] {
+  if (node.kind === 'image') {
+    const ink = node.tint ? color(node.tint) : '.tint'
+    return ['.resizable()', '.scaledToFit()', `.foregroundStyle(${ink})`]
+  }
   const { fontSize, fontWeight, color: ink } = node.style
   const weight = fontWeight && `.${WEIGHTS[fontWeight]}`
   const lines: string[] = []
@@ -189,7 +236,7 @@ function padding(edges: ir.Edges | undefined): string[] {
   ]
 }
 
-function color({ red, green, blue, alpha }: ir.Color): string {
+export function color({ red, green, blue, alpha }: ir.Color): string {
   if (alpha === 0) return '.clear'
   const channels = [red, green, blue]
   const channel = (value: number) => (value % 255 === 0 ? String(value / 255) : `${value} / 255`)

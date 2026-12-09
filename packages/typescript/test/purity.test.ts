@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   arrayOf,
   assign,
+  barItem,
   button,
   call,
   compare,
@@ -15,6 +16,7 @@ import {
   invoke,
   local,
   raise,
+  screen,
   show,
   stack,
   state,
@@ -60,6 +62,16 @@ describe('reads', () => {
     expect(refused({ view: stack(text(ir.interpolate([invoke('next', [])]))) })).toEqual([
       changes('next'),
     ])
+  })
+
+  it('refuses it in the title of a screen and in what an item of its bar is called', () => {
+    const fresh = ir.interpolate([invoke('next', [])])
+    expect(refused({ view: screen(stack(), fresh) })).toEqual([changes('next')])
+    expect(refused({ view: screen(stack(), 'Home', barItem({ label: fresh })) })).toEqual([
+      changes('next'),
+    ])
+    const pressed = barItem({ label: ir.text('Next'), action: [call('next')] })
+    expect(refused({ view: screen(stack(), 'Home', pressed) })).toEqual([])
   })
 
   it('sees a change made by a function that the one called calls', () => {

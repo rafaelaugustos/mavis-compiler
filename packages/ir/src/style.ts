@@ -20,6 +20,10 @@ export interface Style {
   cornerRadius?: number
   /** From 0, which is not seen, to 1. */
   opacity?: number
+  /** The material behind what it holds, in place of a background. */
+  glass?: Glass
+  /** How near two pieces of glass inside it come before they join into one. */
+  glassSpacing?: number
   /** The color and the font of its text, and of the text inside it that is given no other. */
   color?: Color
   fontSize?: number
@@ -43,6 +47,20 @@ export interface Color {
   green: number
   blue: number
   alpha: number
+}
+
+/**
+ * A translucent material that bends what is behind it, as Apple's Liquid Glass does. A target
+ * that has none draws the nearest thing it has.
+ */
+export interface Glass {
+  /** `clear` lets more of what is behind it through. */
+  variant: 'regular' | 'clear'
+  tint?: Color
+  /** Whether it answers to being touched, by itself. */
+  isInteractive: boolean
+  /** The radius of its corners. A capsule, with ends that are half circles, when absent. */
+  cornerRadius?: number
 }
 
 export type FontWeight = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900

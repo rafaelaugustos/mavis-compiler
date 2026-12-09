@@ -1,12 +1,12 @@
 import type * as ir from '@typewing/ir'
 import { at, binding, refuse, type Site } from '../site.js'
-import { handlerName, identifier, local } from '../swift.js'
+import { escaped, handlerName, identifier, local } from '../swift.js'
 import type { Writer } from '../writer.js'
 import { branches } from './branch.js'
 import { expression, primary, range } from './expression.js'
 import { projected } from './place.js'
 import { statements } from './statement.js'
-import { modifiers } from './style.js'
+import { alone, color, isBoxed, modifiers } from './style.js'
 
 export function view(node: ir.View, out: Writer, parent: Site): void {
   const site = at(parent, node.span)
@@ -17,7 +17,19 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
     if (isOpen) out.indent(() => lines.forEach((line) => out.line(line)))
     else lines.forEach((line) => out.line(line))
   }
+  if (isBoxed(node) && node.style.glassSpacing !== undefined) {
+    const { glassSpacing, ...style } = node.style
+    site.needs.add('glassGroup')
+    out.block(`GlassGroup(spacing: ${glassSpacing}) {`, () => view({ ...node, style }, out, parent))
+    return
+  }
   switch (node.kind) {
+    case 'navigation':
+      out.block('NavigationStack {', () => view(node.root, out, site))
+      break
+    case 'screen':
+      screen(node, out, site)
+      break
     case 'stack': {
       const stack = node.axis === 'vertical' ? 'VStack' : 'HStack'
       const { inner, outer } = modifiers(node, site)
@@ -25,6 +37,32 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
       if (node.children.length === 0) out.line(`${open}}`)
       else out.block(open, () => views(node.children, { ...site, within: node.axis }))
       modified([...inner, ...outer], false)
+      break
+    }
+    case 'layers': {
+      const { inner, outer } = modifiers(node, site)
+      const only = alone(node)
+      if (node.children.length === 0) out.line('ZStack {}')
+      else
+        out.block('ZStack {', () =>
+          views(only ? [only] : node.children, { ...site, within: 'layers' }),
+        )
+      modified([...inner, ...outer], false)
+      break
+    }
+    case 'scroll': {
+      const { inner, outer } = modifiers(node, site)
+      const axis = node.axis === 'vertical' ? '' : '.horizontal'
+      out.block(`ScrollView${axis ? `(${axis})` : ''} {`, () =>
+        view(node.content, out, { ...site, within: undefined }),
+      )
+      modified([...inner, ...outer], false)
+      break
+    }
+    case 'image': {
+      const { inner, outer } = modifiers(node, site)
+      out.line(`Image(systemName: ${quoted(node.source.name)})`)
+      modified([...inner, ...outer], true)
       break
     }
     case 'text': {
@@ -75,7 +113,89 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
 /** Whether a view ends on a line that a modifier is indented under, not on what closes it. */
 export function endsOpen(node: ir.View): boolean {
   if (node.kind === 'instance') return node.handlers.length === 0
-  return node.kind === 'text' || node.kind === 'toggle'
+  if (node.kind === 'screen') return endsOpen(node.content)
+  if (isBoxed(node) && node.style.glassSpacing !== undefined) return false
+  return node.kind === 'text' || node.kind === 'toggle' || node.kind === 'image'
+}
+
+/** What a screen shows, with the title and the items that the navigation stack it is in draws. */
+function screen(node: ir.Screen, out: Writer, site: Site): void {
+  view(node.content, out, { ...site, within: undefined })
+  const lines = () => {
+    if (node.background) out.line(`.background(${color(node.background)})`)
+    if (!node.bar) {
+      out.line('.toolbar(.hidden, for: .navigationBar)')
+      return
+    }
+    out.line(`.navigationTitle(${text(node.bar.title, site)})`)
+    out.line(`.toolbarTitleDisplayMode(${node.bar.isLarge ? '.large' : '.inline'})`)
+    const { items } = node.bar
+    if (items.length === 0) return
+    out.block('.toolbar {', () => {
+      for (const item of items) barItem(item, out, at(site, item.span))
+    })
+  }
+  if (endsOpen(node.content)) out.indent(lines)
+  else lines()
+}
+
+/** What UIKit shows for each of its own bar items: a symbol, or a word in the user's language. */
+const STANDARD: Record<ir.StandardAction, { title: string; symbol?: string }> = {
+  done: { title: 'Done' },
+  cancel: { title: 'Cancel' },
+  edit: { title: 'Edit' },
+  save: { title: 'Save' },
+  add: { title: 'Add', symbol: 'plus' },
+  compose: { title: 'Compose', symbol: 'square.and.pencil' },
+  reply: { title: 'Reply', symbol: 'arrowshape.turn.up.left' },
+  share: { title: 'Share', symbol: 'square.and.arrow.up' },
+  organize: { title: 'Organize', symbol: 'folder' },
+  bookmarks: { title: 'Bookmarks', symbol: 'book' },
+  search: { title: 'Search', symbol: 'magnifyingglass' },
+  refresh: { title: 'Refresh', symbol: 'arrow.clockwise' },
+  stop: { title: 'Stop', symbol: 'xmark' },
+  camera: { title: 'Camera', symbol: 'camera' },
+  trash: { title: 'Delete', symbol: 'trash' },
+  play: { title: 'Play', symbol: 'play.fill' },
+  pause: { title: 'Pause', symbol: 'pause.fill' },
+  rewind: { title: 'Rewind', symbol: 'backward.fill' },
+  fastForward: { title: 'Fast Forward', symbol: 'forward.fill' },
+  undo: { title: 'Undo' },
+  redo: { title: 'Redo' },
+  close: { title: 'Close', symbol: 'xmark' },
+}
+
+function barItem(node: ir.BarItem, out: Writer, site: Site): void {
+  const placement = node.placement === 'leading' ? 'topBarLeading' : 'topBarTrailing'
+  out.block(`ToolbarItem(placement: .${placement}) {`, () => {
+    out.line('Button {')
+    out.indent(() => statements(node.action, out, site))
+    out.block('} label: {', () => barLabel(node, out, site))
+  })
+}
+
+/**
+ * A bar shows the icon of an item that has one, and reads its title out. The title of a standard
+ * item is a key, for the app to say in each of its languages, as UIKit does for its own.
+ */
+function barLabel({ label, icon }: ir.BarItem, out: Writer, site: Site): void {
+  const standard = icon?.kind === 'standard' ? STANDARD[icon.action] : undefined
+  const symbol = icon?.kind === 'symbol' ? icon.name : standard?.symbol
+  const title = label ? text(label, site) : standard && `Text(${quoted(standard.title)})`
+  if (symbol === undefined) {
+    out.line(title ?? 'EmptyView()')
+    if (icon?.kind === 'standard' && icon.action === 'done') {
+      out.indent(() => out.line('.fontWeight(.semibold)'))
+    }
+    return
+  }
+  if (!title) {
+    out.line(`Image(systemName: ${quoted(symbol)})`)
+    return
+  }
+  out.line('Label {')
+  out.indent(() => out.line(title))
+  out.block('} icon: {', () => out.line(`Image(systemName: ${quoted(symbol)})`))
 }
 
 /**
@@ -115,6 +235,10 @@ function instance(node: ir.Instance, out: Writer, site: Site): void {
     })
   })
   out.line(')')
+}
+
+function quoted(written: string): string {
+  return `"${escaped(written)}"`
 }
 
 /** `verbatim`, because a string literal given to `Text` is a localization key and Markdown. */

@@ -79,6 +79,16 @@ listed there.
   that way by itself, and no source framework has those defaults either, so a frontend writes out
   what its framework does without being asked and a backend adds whatever its own layouts leave
   out. Colors, fonts, padding and margin are in the same `style`, in points and sRGB.
+- **A screen is a view, and its bar is data.** A `screen` holds what it shows, with the whole
+  screen for room, and a `bar`: a title, whether it is large, and items that each have a label, an
+  icon, a side and an action. A `navigation` is the screens one over another, and shows the one it
+  starts with. A screen that is the root of its component is in no navigation of its own, so that
+  another screen can come over it in the one that shows it. An icon is a symbol by name or a
+  `standard` action, `close` or `add`, which each target draws its own way.
+- **Glass is a material, not an effect of one system.** `style.glass` says what a view is drawn
+  over: its variant, its tint, its corners and whether it answers to touch. `glassSpacing` on what
+  holds such views says how near they come before they join. A backend with no such material draws
+  the nearest thing it has.
 - **Functions have signatures.** A function declares its parameters and the type of its result. A
   call that uses the result is an `invoke` expression, and one that drops it is a `call` statement.
 - **Watchers and effects.** A watcher lists its sources and runs its body when any of them changes.
@@ -112,11 +122,14 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
   and their `v-model` as an IR place, and the `when` and `each` that `v-if`, `v-show` and `v-for`
   become around them. A tag that names an imported component is no element to look up: it is
   already an `instance`, since what it can be given is what that component declares.
-- `src/elements/` is the vocabulary: what `StackLayout`, `GridLayout`, `Label`, `Button`,
-  `TextField` and `Switch` mean. Each definition reads an `Element` through an `ElementReader` and
-  returns an IR view. Whatever the definition did not read is refused, so an attribute Typewing
-  does not know is never dropped silently. A `when` and an `each` already mean what they say, and
-  only their children are resolved.
+- `src/elements/` is the vocabulary: what `Frame`, `Page`, `ScrollView`, `StackLayout`,
+  `GridLayout`, `Label`, `Image`, `Button`, `TextField` and `Switch` mean, and Jolt's `GlassView`
+  and `GlassContainer`. Each definition reads an `Element` through an `ElementReader` and returns
+  an IR view. Whatever the definition did not read is refused, so an attribute Typewing does not
+  know is never dropped silently. A `when` and an `each` already mean what they say, and only
+  their children are resolved. An element that is no view by itself, such as an `ActionBar` and
+  its `ActionItem`s, is read by the definition that gives it a meaning, through a reader of its
+  own (`ElementReader.part()`), and is refused anywhere else.
 - `src/style/` reads the styles: the `<style scoped>` blocks into rules (`sheet.ts`), the
   properties and their values (`declared.ts`), and what the rules and the attributes of one
   element come to (`cascade.ts`). It knows CSS and NativeScript's names, and nothing of layout.
@@ -135,8 +148,17 @@ and a placement for each axis. The rules are NativeScript's own, read from its l
 that is given a size and told to stretch keeps its size and stands in the middle, and an alignment
 along a stack is ignored.
 
-A `GridLayout` with one row or one column is a stack whose `*` children fill along it. A grid with
-both is not a stack, and is refused until the IR has a view for it.
+A `GridLayout` with one row or one column is a stack whose `*` children fill along it. With no
+rows and no columns it is `layers`: its children one over another, each with the whole of it for
+room. A grid with both is neither, and is refused until the IR has a view for it.
+
+A `ScrollView` offers what it holds its own extent across the way it scrolls and only what that
+needs along it, so it has to have an extent of its own there: the definition refuses one that
+would be as large as what it holds, which NativeScript sizes in a way no SwiftUI scroll view does.
+
+A `Page` is the root of its component, or what the `Frame` that is the root starts with. A
+definition knows which from `ElementReader.isRoot`, and `src/app.ts` refuses a component with a
+screen for a root that another component shows, until there is going from one screen to another.
 
 The root of a component has the room of whatever shows it. `src/app.ts` therefore gives the tags
 their meaning in a second pass, each component after the ones that show it: a draft holds what the
@@ -278,6 +300,12 @@ the file ends with the helpers it asked for, private to it, so that the views of
 bring their own. A helper is only worth having where Swift's own function differs.
 `test/support.test.ts` compiles them and compares each with what Node gives over a table of values.
 
+A `screen` is written as what it holds followed by the modifiers that give its title and its
+items to the navigation it is in, and a `navigation` as the `NavigationStack` around that. The
+places of a bar and the size of its title are iOS's, so the output is for iOS, and the fixtures
+are type-checked against its SDK. Liquid Glass is two more helpers, `glass()` and `GlassGroup`,
+which choose with `#available` between the system's glass and a material on a system before it.
+
 `src/emit/style.ts` writes the modifiers of a view from its `style`, from its text out to its
 margin: font and color, padding, its own frame, background and corners, opacity, margin, and then a
 frame as large as its room where it is told to stand in it. A button takes the ones up to its
@@ -286,7 +314,8 @@ them already: a stack puts in its middle what is smaller than it, a text field i
 let be, and what has no background looks the same in the middle of a row as stretched to its
 height. A frame with no end makes a stack take all it is offered, so a stack that is only as large
 as what it holds, with children that fill across it, is given `fixedSize` on that axis: they then
-fill what the largest of them needs.
+fill what the largest of them needs. So are layers, on both axes, unless they hold one view: it is
+then written with nothing to fill, since the layers are as large as it is.
 
 SwiftUI has to be told what an `onChange` depends on, and an effect does not say. `src/trace.ts`
 follows the body of an effect, through the functions it calls, and collects every state and field
@@ -307,7 +336,7 @@ as read through the other.
   folder next to the first, and a second backend its own output folder.
 - `packages/*/test/refusals/` holds a source file per family of refusals, each with the report it
   must produce. The components those files import are in `parts/`.
-- On a Mac with Xcode, the expected Swift of every fixture is type-checked with `swiftc`.
+- On a Mac with Xcode, the expected Swift of every fixture is type-checked with `swiftc` for iOS.
 
 `npx vitest run -u` rewrites the expected files after an intended change. A new fixture takes two
 runs: the first writes `ir.json`, the second the output that is read from it.

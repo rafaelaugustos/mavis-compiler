@@ -41,7 +41,9 @@ export interface Reading {
   sheet: Sheet
   /** What the element is offered by what holds it. */
   room: Room
-  resolve(child: Node, room: Room): ir.View | undefined
+  /** Whether the element is the root of its component. */
+  isRoot: boolean
+  resolve(child: Node, room: Room, isRoot?: boolean): ir.View | undefined
 }
 
 /** Reads one element for its definition and reports whatever the definition left unread. */
@@ -66,6 +68,19 @@ export class ElementReader {
 
   get span(): ir.Span {
     return this.element.span
+  }
+
+  get tag(): string {
+    return this.element.tag
+  }
+
+  get isRoot(): boolean {
+    return this.reading.isRoot
+  }
+
+  /** A reader for an element that this one gives a meaning to itself, such as the items of a bar. */
+  part(child: Element): ElementReader {
+    return new ElementReader(child, this.reading)
   }
 
   refuse(code: string, message: string): void {
@@ -167,6 +182,23 @@ export class ElementReader {
     return Object.fromEntries(Object.entries(style).filter(([, value]) => value !== undefined))
   }
 
+  /** The one style of an element that has no box of its own: what is drawn behind it. */
+  background(): ir.Color | undefined {
+    this.untaken.delete('backgroundColor')
+    return this.declared.backgroundColor
+  }
+
+  /** The color it is drawn in, where it has one of its own that is no text color. */
+  tint(): ir.Color | undefined {
+    this.untaken.delete('tintColor')
+    return this.declared.tintColor
+  }
+
+  /** Whether a style was declared, for an element that asks more of it than its box does. */
+  declares(field: keyof Declared): boolean {
+    return this.declared[field] !== undefined
+  }
+
   /** Where the lines of its text stand. */
   textAlignment(): ir.Placement {
     this.untaken.delete('textAlignment')
@@ -191,6 +223,11 @@ export class ElementReader {
 
   place(child: Node, room: Room): ir.View | undefined {
     return this.reading.resolve(child, room)
+  }
+
+  /** A child that is what its element would be without it: a root when the element is one. */
+  stead(child: Node, room: Room): ir.View | undefined {
+    return this.reading.resolve(child, room, this.isRoot)
   }
 
   finish(): void {

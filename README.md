@@ -87,6 +87,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Components](#components): props become constants of the view, events become closures, and an import becomes a view inside another.
 - [Inputs](#inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
 - [Layout and style](#layout-and-style): layouts place their children as NativeScript does, and scoped CSS becomes modifiers.
+- [Screens and glass](#screens-and-glass): a `Page` and its `ActionBar` become a navigation bar with its title and buttons, and Liquid Glass comes with a fallback.
 - [Computed values, watchers and effects](#computed-values-watchers-and-effects): `computed` becomes a computed property, `watch` and `watchEffect` become `onChange`.
 - [Checked by TypeScript](#type-checking): the script and the template, with errors reported at their line in the `.vue` file.
 - [Refusals instead of guesses](#refusals): what cannot be translated is named, with its file, line and column.
@@ -112,53 +113,59 @@ That writes `out/Counter.swift`, which can be added to any SwiftUI target. `buil
 
 ## What you write and what you get
 
-| NativeScript-Vue                                   | SwiftUI                                                  |
-| -------------------------------------------------- | -------------------------------------------------------- |
-| `const count = ref(0)`                             | `@State private var count: Int = 0`                      |
-| `const title = ref('Scoreboard')`                  | `@State private var title: String = "Scoreboard"`        |
-| `function increment() { count.value++ }`           | `private func increment() { count += 1 }`                |
-| `const reset = () => { home.value = 0 }`           | `private func reset() { home = 0 }`                      |
-| `<StackLayout>`                                    | `VStack(spacing: 0) { … }`                               |
-| `<StackLayout orientation="horizontal">`           | `HStack(spacing: 0) { … }`                               |
-| `<Label :text="title" />`                          | `Text(verbatim: title)`                                  |
-| ``<Label :text="`Count: ${count}`" />``            | `Text(verbatim: "Count: \(count)")`                      |
-| `<Label :text="'Total: ' + (home + away)" />`      | `Text(verbatim: "Total: \(home + away)")`                |
-| `<Button text="Reset" @tap="reset" />`             | `Button { reset() } label: { Text(verbatim: "Reset") }`  |
-| `@tap="home++"`                                    | `home += 1`                                              |
-| `const names = ref<string[]>([])`                  | `@State private var names: [String] = []`                |
-| `names.value.push(name)`                           | `names.append(name)`                                     |
-| `names.value.length`                               | `names.count`                                            |
-| `const isFull = computed(() => left.value === 0)`  | `private var isFull: Bool { left == 0 }`                 |
-| `watch(score, (value, previous) => { … })`         | `.onChange(of: score) { previous, value in … }`          |
-| `if (count.value > 9) { … } else { … }`            | `if count > 9 { … } else { … }`                          |
-| `ready && !busy ? 'Go' : 'Wait'`                   | `ready && !busy ? "Go" : "Wait"`                         |
-| `<Label v-if="isFull" … />`, `v-else-if`, `v-else` | `if isFull { … } else if … { … } else { … }`             |
-| `<Label v-for="name in names" :key="name" … />`    | `ForEach(names, id: \.self) { name in … }`               |
-| `<Label v-for="todo in todos" :key="todo.id" … />` | `ForEach(todos, id: \.id) { todo in … }`                 |
-| `<Label v-for="row in rows" … />`, `rows` a number | `ForEach(1..<rows + 1, id: \.self) { row in … }`         |
-| `<Label v-show="saved" … />`                       | `if saved { … }`                                         |
-| `interface Todo { id: number; title: string }`     | `@Observable final class Todo { … }`                     |
-| `todos.value.push({ id: 1, title: 'Milk' })`       | `todos.append(Todo(id: 1, title: "Milk"))`               |
-| `function toggle(todo: Todo) { … }`                | `private func toggle(_ todo: Todo) { … }`                |
-| `function label(count: number): string { … }`      | `private func label(_ count: Int) -> String { … }`       |
-| `const title = draft.value`                        | `let title = draft`                                      |
-| `let sum = 0`, given another value later           | `var sum = 0`                                            |
-| `todos.value.filter((todo) => !todo.done)`         | `todos.filter { todo in !todo.done }`                    |
-| `items.value.map((item, index) => …)`              | `items.enumerated().map { index, item in … }`            |
-| `todos.value.some((todo) => todo.done)`            | `todos.contains { todo in todo.done }`                   |
-| `items.value.every((item) => item.left === 0)`     | `items.allSatisfy { item in item.left == 0 }`            |
-| `coupons.value.includes(code)`                     | `coupons.contains(code)`                                 |
-| `todos.value.indexOf(todo)`                        | `todos.firstIndex { $0 === todo } ?? -1`                 |
-| `[...items.value, item]`                           | `items + [item]`                                         |
-| `todos.value.splice(index, 1)`                     | `todos.remove(from: index, count: 1)`                    |
-| `defineProps<{ title: string }>()`                 | `let title: String`                                      |
-| `defineEmits<{ change: [value: number] }>()`       | `var onChange: (Int) -> Void = { _ in }`                 |
-| `emit('change', props.value + 1)`                  | `onChange(value + 1)`                                    |
-| `<Row :title="name" @change="total = $event" />`   | `Row(title: name, onChange: { value in total = value })` |
-| `<TextField v-model="draft" hint="Name" />`        | `TextField(text: $draft) { Text(verbatim: "Name") }`     |
-| `<Switch v-model="form.newsletter" />`             | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`       |
-| `watchEffect(() => { total.value = a.value })`     | `.onChange(of: a, initial: true) { total = a }`          |
-| `watch([a, b], () => { … })`                       | `.onChange(of: [a, b] as [AnyHashable]) { … }`           |
+| NativeScript-Vue                                   | SwiftUI                                                   |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| `const count = ref(0)`                             | `@State private var count: Int = 0`                       |
+| `const title = ref('Scoreboard')`                  | `@State private var title: String = "Scoreboard"`         |
+| `function increment() { count.value++ }`           | `private func increment() { count += 1 }`                 |
+| `const reset = () => { home.value = 0 }`           | `private func reset() { home = 0 }`                       |
+| `<StackLayout>`                                    | `VStack(spacing: 0) { … }`                                |
+| `<StackLayout orientation="horizontal">`           | `HStack(spacing: 0) { … }`                                |
+| `<Label :text="title" />`                          | `Text(verbatim: title)`                                   |
+| ``<Label :text="`Count: ${count}`" />``            | `Text(verbatim: "Count: \(count)")`                       |
+| `<Label :text="'Total: ' + (home + away)" />`      | `Text(verbatim: "Total: \(home + away)")`                 |
+| `<Button text="Reset" @tap="reset" />`             | `Button { reset() } label: { Text(verbatim: "Reset") }`   |
+| `@tap="home++"`                                    | `home += 1`                                               |
+| `const names = ref<string[]>([])`                  | `@State private var names: [String] = []`                 |
+| `names.value.push(name)`                           | `names.append(name)`                                      |
+| `names.value.length`                               | `names.count`                                             |
+| `const isFull = computed(() => left.value === 0)`  | `private var isFull: Bool { left == 0 }`                  |
+| `watch(score, (value, previous) => { … })`         | `.onChange(of: score) { previous, value in … }`           |
+| `if (count.value > 9) { … } else { … }`            | `if count > 9 { … } else { … }`                           |
+| `ready && !busy ? 'Go' : 'Wait'`                   | `ready && !busy ? "Go" : "Wait"`                          |
+| `<Label v-if="isFull" … />`, `v-else-if`, `v-else` | `if isFull { … } else if … { … } else { … }`              |
+| `<Label v-for="name in names" :key="name" … />`    | `ForEach(names, id: \.self) { name in … }`                |
+| `<Label v-for="todo in todos" :key="todo.id" … />` | `ForEach(todos, id: \.id) { todo in … }`                  |
+| `<Label v-for="row in rows" … />`, `rows` a number | `ForEach(1..<rows + 1, id: \.self) { row in … }`          |
+| `<Label v-show="saved" … />`                       | `if saved { … }`                                          |
+| `interface Todo { id: number; title: string }`     | `@Observable final class Todo { … }`                      |
+| `todos.value.push({ id: 1, title: 'Milk' })`       | `todos.append(Todo(id: 1, title: "Milk"))`                |
+| `function toggle(todo: Todo) { … }`                | `private func toggle(_ todo: Todo) { … }`                 |
+| `function label(count: number): string { … }`      | `private func label(_ count: Int) -> String { … }`        |
+| `const title = draft.value`                        | `let title = draft`                                       |
+| `let sum = 0`, given another value later           | `var sum = 0`                                             |
+| `todos.value.filter((todo) => !todo.done)`         | `todos.filter { todo in !todo.done }`                     |
+| `items.value.map((item, index) => …)`              | `items.enumerated().map { index, item in … }`             |
+| `todos.value.some((todo) => todo.done)`            | `todos.contains { todo in todo.done }`                    |
+| `items.value.every((item) => item.left === 0)`     | `items.allSatisfy { item in item.left == 0 }`             |
+| `coupons.value.includes(code)`                     | `coupons.contains(code)`                                  |
+| `todos.value.indexOf(todo)`                        | `todos.firstIndex { $0 === todo } ?? -1`                  |
+| `[...items.value, item]`                           | `items + [item]`                                          |
+| `todos.value.splice(index, 1)`                     | `todos.remove(from: index, count: 1)`                     |
+| `defineProps<{ title: string }>()`                 | `let title: String`                                       |
+| `defineEmits<{ change: [value: number] }>()`       | `var onChange: (Int) -> Void = { _ in }`                  |
+| `emit('change', props.value + 1)`                  | `onChange(value + 1)`                                     |
+| `<Row :title="name" @change="total = $event" />`   | `Row(title: name, onChange: { value in total = value })`  |
+| `<TextField v-model="draft" hint="Name" />`        | `TextField(text: $draft) { Text(verbatim: "Name") }`      |
+| `<Switch v-model="form.newsletter" />`             | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`        |
+| `<Frame><Page>…</Page></Frame>`                    | `NavigationStack { … }`                                   |
+| `<ActionBar title="Journal" />`                    | `.navigationTitle(Text(verbatim: "Journal"))`             |
+| `<ActionItem ios.systemIcon="24" @tap="close" />`  | `ToolbarItem(placement: .topBarLeading) { Button { … } }` |
+| `<ScrollView>`                                     | `ScrollView { … }`                                        |
+| `<Image src="sys://star.fill" />`                  | `Image(systemName: "star.fill")`                          |
+| `<GlassView>`                                      | `.glass()`, Liquid Glass from iOS 26                      |
+| `watchEffect(() => { total.value = a.value })`     | `.onChange(of: a, initial: true) { total = a }`           |
+| `watch([a, b], () => { … })`                       | `.onChange(of: [a, b] as [AnyHashable]) { … }`            |
 
 A view is also written with the modifiers that size and place it as NativeScript does, which this table leaves out: see [Layout and style](#layout-and-style). [`fixtures/`](./fixtures) holds complete components with the Swift each one produces.
 
@@ -633,7 +640,7 @@ What NativeScript does without being asked is written out, since SwiftUI does so
 | A `*` column takes what the others leave                         | `.frame(maxWidth: .infinity)` in an `HStack`                            |
 | A row is as tall as its tallest child, which the others match    | `.fixedSize(horizontal: false, vertical: true)` on the row, when needed |
 
-A `GridLayout` is one row of columns or one column of rows, each `*`, `auto` or a number of points, with one child in each. That covers a row with something at its end, and a screen with a header, a body that takes the rest, and a footer.
+A `GridLayout` is one row of columns or one column of rows, each `*`, `auto` or a number of points, with one child in each. That covers a row with something at its end, and a screen with a header, a body that takes the rest, and a footer. With no rows and no columns, its children are one over another, each placed in the whole of it.
 
 These properties are read, in a stylesheet or as an attribute of an element:
 
@@ -655,7 +662,123 @@ A length is a number of points, as NativeScript reads a number with no unit. A c
 
 A component is laid out for the room it has where it is shown: one that a `StackLayout` holds stretches across it, and one that nothing shows fills the screen. A component shown in two kinds of place, across a layout in one and along it in another, is refused for now.
 
-Refused, each at its line: a `<style>` block that is not `scoped` or not plain CSS, selectors other than a class or a tag, `@media` and other at-rules, a class with no rule in the component, `:class` and any style that is worked out, lengths in `px` or `%`, a `GridLayout` with both rows and columns or with children on top of one another, and the properties not listed.
+Refused, each at its line: a `<style>` block that is not `scoped` or not plain CSS, selectors other than a class or a tag, `@media` and other at-rules, a class with no rule in the component, `:class` and any style that is worked out, lengths in `px` or `%`, a `GridLayout` with both rows and columns, two children in one row or one column of a grid that has several, and the properties not listed.
+
+## Screens and glass
+
+A `Page` is a screen, and the `Frame` around it is the navigation it is in. Its `ActionBar` gives the screen its title and the buttons of its bar, and what the page holds has the whole screen for room. `GlassView` and `GlassContainer` are the elements of [Jolt](https://github.com/rafaelaugustos/jolt) for Apple's Liquid Glass.
+
+```vue
+<template>
+  <Frame>
+    <Page>
+      <ActionBar title="Journal">
+        <ActionItem ios.systemIcon="24" ios.position="left" @tap="isOpen = false" />
+        <ActionItem icon="sys://square.and.pencil" ios.position="right" text="Write" @tap="write" />
+      </ActionBar>
+      <GridLayout>
+        <ScrollView>
+          <StackLayout class="list">
+            <Label v-for="entry in entries" :key="entry" :text="entry" />
+          </StackLayout>
+        </ScrollView>
+        <GlassView verticalAlignment="bottom" horizontalAlignment="center" class="pill">
+          <Button text="New entry" @tap="write" />
+        </GlassView>
+      </GridLayout>
+    </Page>
+  </Frame>
+</template>
+
+<style scoped>
+.list {
+  padding: 16;
+}
+.pill {
+  padding: 12 20;
+  margin-bottom: 12;
+}
+</style>
+```
+
+```swift
+NavigationStack {
+    ZStack {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(entries, id: \.self) { entry in
+                    Text(verbatim: entry)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity)
+        }
+        ZStack {
+            Button {
+                write()
+            } label: {
+                Text(verbatim: "New entry")
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .glass()
+        .padding(.bottom, 12)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .navigationTitle(Text(verbatim: "Journal"))
+    .toolbarTitleDisplayMode(.inline)
+    .toolbar {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                isOpen = false
+            } label: {
+                Label {
+                    Text("Close")
+                } icon: {
+                    Image(systemName: "xmark")
+                }
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                write()
+            } label: {
+                Label {
+                    Text(verbatim: "Write")
+                } icon: {
+                    Image(systemName: "square.and.pencil")
+                }
+            }
+        }
+    }
+}
+```
+
+| NativeScript                                               | SwiftUI                                                                  |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `<Frame>` around a `Page`                                  | `NavigationStack { … }`                                                  |
+| `<Page>` that is the root of its component                 | the view alone, for whatever shows it to put in a `NavigationStack`      |
+| `<ActionBar title="…">`                                    | `.navigationTitle()`, with `.toolbarTitleDisplayMode(.inline)`           |
+| `iosLargeTitle="true"`                                     | `.toolbarTitleDisplayMode(.large)`                                       |
+| `<ActionItem text="Edit" @tap="…">`                        | a `Button` in a `ToolbarItem`, at the left unless `ios.position="right"` |
+| `ios.systemIcon="24"`, one of UIKit's bar items            | the symbol or the word UIKit shows for it: `xmark`, `plus`, `Done`       |
+| `icon="sys://square.and.pencil"`                           | `Image(systemName:)`, in a `Label` with its `text` for what it is called |
+| `actionBarHidden="true"`, or a bar with nothing in it      | `.toolbar(.hidden, for: .navigationBar)`                                 |
+| `<ScrollView>`, with `orientation="horizontal"` or without | `ScrollView { … }`, `ScrollView(.horizontal) { … }`                      |
+| `<GridLayout>` with no rows and no columns                 | `ZStack { … }`, each child where its alignment puts it                   |
+| `<Image src="sys://star.fill">`                            | `Image(systemName:)`, resized to fit, in the tint of the app or its own  |
+| `<GlassView>`                                              | `.glass()`: `.glassEffect()` from iOS 26, a blurred material before that |
+| `<GlassContainer glassSpacing="16">`                       | `GlassGroup(spacing: 16) { … }`: a `GlassEffectContainer` from iOS 26    |
+
+A `GlassView` is a `GridLayout` with glass for a background, and takes Jolt's attributes: `glassStyle` (`regular` or `clear`), `glassRadius` (`capsule` or a number of points), `glassTint` and `glassInteractive`. A file that uses glass ends with the two helpers that choose between Liquid Glass and what iOS 17 has, so the same view runs on both.
+
+A `ScrollView` needs a size of its own along the way it scrolls, since what it holds has none to give it: it takes it from a `Page`, from a `*` row or from a `height`. An `Image` is a symbol of the system and has a width and a height.
+
+Refused, each at its line: a `Page` or a `Frame` that is not the root of its component, a component with a `Page` shown inside another (going from one screen to another is next), a `NavigationButton`, a title view or a style on an `ActionBar`, an `ActionItem` with an icon from a file, a `ScrollView` in a `StackLayout` with no size, an `Image` from a file or a URL, and `backgroundColor` or `borderRadius` on a `GlassView`.
 
 ## Computed values, watchers and effects
 
@@ -930,29 +1053,35 @@ A frontend never imports a backend, and a test fails when one does. Inside the N
 
 Typewing is an experiment at its first slices: one component at a time, from source to Swift.
 
-| Area            | Supported                                                                                                                                             |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Components      | `.vue` files with `<script setup lang="ts">` and a template with one root, importing one another                                                      |
-| Props, events   | `defineProps<{ … }>()` with props that are always given, `defineEmits<{ name: [value: type] }>()`, `emit`, and `:prop`, `@event`, `$event` on a tag   |
-| State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                                 |
-| Objects         | `interface` and `type` with fields that are always there, in a component or in a `.ts` file that components import, and `ref({ … })`                  |
-| Computed values | `computed` with a function that only returns an expression                                                                                            |
-| Watchers        | `watch` on one source or several, each a ref, a computed value or a getter, with `immediate` and `deep`; `watchEffect`                                |
-| Functions       | With parameters and a result; `function` declarations and arrow functions                                                                             |
-| Variables       | `const` and `let` with a first value, in a function, a handler, a watcher or an effect                                                                |
-| Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state, a variable or a field, `++`, `--`, `if` and `else`, `return`, calls to the component's functions |
-| Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`      |
-| Arrays          | `filter`, `map`, `some`, `every`, `findIndex`, `includes`, `indexOf`, `[...spread]`, `push`, `splice(start, count)`                                   |
-| Strings         | `trim`, `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `.length`, `String(value)`, `toString()`                                  |
-| Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                         |
-| Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`        |
-| Elements        | `StackLayout` (`orientation`), `GridLayout` (`rows` or `columns`), `Label` (`text`), `Button` (`text`, `tap`), `TextField`, `Switch` (`v-model`)      |
-| Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font      |
+| Area            | Supported                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Components      | `.vue` files with `<script setup lang="ts">` and a template with one root, importing one another                                                                                                             |
+| Props, events   | `defineProps<{ … }>()` with props that are always given, `defineEmits<{ name: [value: type] }>()`, `emit`, and `:prop`, `@event`, `$event` on a tag                                                          |
+| State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                                                                                        |
+| Objects         | `interface` and `type` with fields that are always there, in a component or in a `.ts` file that components import, and `ref({ … })`                                                                         |
+| Computed values | `computed` with a function that only returns an expression                                                                                                                                                   |
+| Watchers        | `watch` on one source or several, each a ref, a computed value or a getter, with `immediate` and `deep`; `watchEffect`                                                                                       |
+| Functions       | With parameters and a result; `function` declarations and arrow functions                                                                                                                                    |
+| Variables       | `const` and `let` with a first value, in a function, a handler, a watcher or an effect                                                                                                                       |
+| Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state, a variable or a field, `++`, `--`, `if` and `else`, `return`, calls to the component's functions                                                        |
+| Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`                                                             |
+| Arrays          | `filter`, `map`, `some`, `every`, `findIndex`, `includes`, `indexOf`, `[...spread]`, `push`, `splice(start, count)`                                                                                          |
+| Strings         | `trim`, `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `.length`, `String(value)`, `toString()`                                                                                         |
+| Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                                                                                |
+| Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`                                                               |
+| Elements        | `StackLayout` (`orientation`), `GridLayout` (`rows` or `columns`), `Label` (`text`), `Button` (`text`, `tap`), `TextField`, `Switch` (`v-model`)                                                             |
+| Screens         | `Frame`, `Page` (`actionBarHidden`), `ActionBar` (`title`, `iosLargeTitle`), `ActionItem` (`text`, `icon`, `ios.systemIcon`, `ios.position`, `tap`), `ScrollView` (`orientation`), `Image` (`src="sys://…"`) |
+| Glass           | Jolt's `GlassView` (`glassStyle`, `glassRadius`, `glassTint`, `glassInteractive`) and `GlassContainer` (`glassSpacing`)                                                                                      |
+| Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font                                                             |
 
 Everything else is refused, including loops, destructuring, the array, string and number methods not listed (`find`, `reduce`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and the styles [listed above](#layout-and-style). What compiles still differs from the NativeScript app in these ways:
 
 - **Controls.** A `Button`, a `Switch` and a `TextField` are SwiftUI's, with their own size and look. A button's text that does not fit goes on to another line, where NativeScript cuts it in the middle.
 - **Left and right.** `left` and `right` are the leading and the trailing edge, which swap in a language written from right to left.
+- **Bar items.** UIKit names its own bar items in the language of the device. Typewing writes each name as a key, `Text("Done")`, which the app translates in its string catalog.
+- **An empty bar.** NativeScript hides the bar of a first page that has no title and no item. Typewing decides that from the template, so a title that is bound and happens to be empty still has its bar.
+- **Scrolled content.** NativeScript makes what a `ScrollView` holds at least as tall as the view, so a background on it reaches the bottom. In SwiftUI it is as tall as it needs: put the background on the `ScrollView` or on the `Page`.
+- **Glass.** Liquid Glass is drawn by the system, and looks as it does on the system the app runs on. Before iOS 26 a `GlassView` has the blur of a regular material, which is Jolt's `glassFallback="blur"`.
 - **Scoped styles.** Vue also applies the scoped rules of a component to the root of a component it shows. Typewing keeps a component's rules to its own elements.
 - **Integers.** A Swift `Int` traps on overflow where a JavaScript number loses precision. A `v-for` over a negative number is an error in both, and in Swift that error stops the app.
 - **Strings.** `===`, `includes`, `startsWith` and `endsWith` compare the UTF-16 code units of two strings. Swift's `==`, `contains`, `hasPrefix` and `hasSuffix` also take two spellings of the same character, such as `é` written as one code point or as two, for equal.
@@ -960,14 +1089,14 @@ Everything else is refused, including loops, destructuring, the array, string an
 - **Hidden views.** An element whose `v-show` is false leaves the view and comes back as a new one, so what the control itself was keeping, such as which field has the focus, starts again.
 - **Arrays that are watched.** A watcher on an array runs when what the array holds changes. Vue also runs it when the array is replaced by an equal one.
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
-- **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14.
+- **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14. A screen with a bar is written for iOS: the size of its title and the places of its buttons are not on a Mac.
 
-Next, one fixture at a time: the screen around a component, sums over a list, then optional props and slots.
+Next, one fixture at a time: sums over a list, an app that runs, going from one screen to another, then optional props and slots.
 
 ## Development
 
 ```sh
-npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift
+npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift for iOS
 npm run typecheck   # sources and tests
 npm run build
 npm run format

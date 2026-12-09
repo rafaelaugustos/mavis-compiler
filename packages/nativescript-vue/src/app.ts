@@ -222,11 +222,21 @@ function place(drafts: Drafted[]): Map<Drafted, ir.Component> {
       diagnostics,
       sheet: each.sheet,
       room: first?.room ?? SCREEN,
+      isRoot: true,
       shows({ component, span }, room) {
         shown.set(component, [...(shown.get(component) ?? []), { room, span, diagnostics }])
       },
     })
     if (component) views.set(each, component)
+    const kind = component?.view.kind
+    if (kind !== 'screen' && kind !== 'navigation') continue
+    for (const inside of first ? [first, ...others] : []) {
+      inside.diagnostics.push({
+        code: 'unsupported-page',
+        message: `${each.declared.name} is a screen, which an app goes to and no component shows inside itself: going from one screen to another is not supported yet`,
+        span: inside.span,
+      })
+    }
   }
   return views
 }
