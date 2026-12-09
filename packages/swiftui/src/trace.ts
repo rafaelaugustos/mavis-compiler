@@ -8,12 +8,14 @@ export interface Trace {
   own: string | undefined
   /** Why what is read cannot all be known before running, when it cannot. */
   unknown: string | undefined
+  /** An event that running them raises, when they raise any. */
+  raised: string | undefined
 }
 
-/** Where a value is: a state, a computed value, or what is reached from one of them. */
+/** Where a value is: a state, a computed value, a prop, or what is reached from one of them. */
 interface Located {
   path: string
-  root: ir.StateReference | ir.ComputedReference
+  root: ir.StateReference | ir.ComputedReference | ir.PropReference
   /** The value as the statements read it, and how the view reads the same from outside them. */
   value: ir.Expression
   outside(value: ir.Expression): ir.Expression
@@ -32,6 +34,7 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
   const changed = new Map<string, string>()
   const entered = new Set<string>()
   let unknown: string | undefined
+  let raised: string | undefined
 
   /** A computed value is read with all that it is made of. */
   const follow = ({ kind, name }: Located['root']) => {
@@ -98,7 +101,7 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
     entered.add(key)
     const declared = component.functions.find((candidate) => candidate.name === name)
     if (!declared) return
-    if (isWatched && declared.parameters.some((parameter) => holdsObjects(parameter.type))) {
+    if (isWatched && declared.parameters.some((parameter) => ir.holdsObjects(parameter.type))) {
       unknown ??= `it calls ${name}, which is handed an object`
     }
     run(declared.body, NONE, isWatched)
@@ -138,6 +141,10 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           node.arguments.forEach(reads)
           enter(node.function, isWatched)
           break
+        case 'emit':
+          node.arguments.forEach(reads)
+          raised ??= node.event
+          break
         case 'if':
           reads(node.condition)
           run(node.then, inside, isWatched)
@@ -152,11 +159,11 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
 
   run(body, NONE, true)
   const own = [...changed].find(([key]) => read.has(key))?.[1]
-  return { reads: [...watched.values()], own, unknown }
+  return { reads: [...watched.values()], own, unknown, raised }
 }
 
 function locate(node: ir.Expression, names: Names): Located | undefined {
-  if (node.kind === 'state' || node.kind === 'computed') {
+  if (node.kind === 'state' || node.kind === 'computed' || node.kind === 'prop') {
     return { path: node.name, root: node, value: node, outside: (value) => value }
   }
   if (node.kind === 'local') return names.get(node.name)
@@ -193,8 +200,4 @@ function element(array: Located, item: string, type: ir.Type): Located {
         type: { kind: 'array', element: value.type },
       }),
   }
-}
-
-function holdsObjects(type: ir.Type): boolean {
-  return type.kind === 'array' ? holdsObjects(type.element) : type.kind === 'object'
 }

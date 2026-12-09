@@ -1,7 +1,16 @@
+import { isInstalled } from '@typewing/typescript'
 import ts from 'typescript'
 
 /** `nativescript-vue` hands Vue's own API on to the app. */
-const VUE_MODULES = new Set(['vue', 'nativescript-vue'])
+const VUE_MODULES = new Set(['nativescript-vue', 'vue'])
+
+/**
+ * The module that types `defineProps` and `defineEmits` for a script that imports nothing from
+ * Vue: the macros are declared for every file once Vue's types are in the project.
+ */
+export function installedVue(from: string): string | undefined {
+  return [...VUE_MODULES].find((module) => isInstalled(module, from))
+}
 
 export function isVueModule(specifier: ts.Expression): specifier is ts.StringLiteral {
   return ts.isStringLiteral(specifier) && VUE_MODULES.has(specifier.text)

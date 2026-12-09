@@ -1,51 +1,42 @@
 import type * as ir from '@typewing/ir'
-import {
-  createProject,
-  Models,
-  typeErrors,
-  type AuthoredFile,
-  type Context,
-  type Range,
-} from '@typewing/typescript'
+import { Models, typeErrors, type Context, type Project, type Range } from '@typewing/typescript'
 import type { Node } from '../element.js'
 import { ComponentBindings } from './bindings.js'
 import { lowerScript, type Script } from './script.js'
 import { TemplateScope } from './scope.js'
-import { readSfc } from './sfc.js'
-import { readTemplate } from './template-tree.js'
-import { lowerTemplate } from './template.js'
-import { buildVirtualModule } from './virtual.js'
+import type { Source } from './source.js'
+import { lowerTemplate, type Imported } from './template.js'
 
 export interface VueComponent extends Script {
   root: Node
 }
 
-export function lowerSfc(
-  file: AuthoredFile,
-  path: string,
+/** Where the module of a component is in a project that holds those of all of them. */
+export function virtualPath(path: string): string {
+  return `${path}.ts`
+}
+
+export function lowerSource(
+  source: Source,
+  project: Project,
+  imported: Imported,
   diagnostics: ir.Diagnostic[],
 ): VueComponent | undefined {
-  const sfc = readSfc(file)
-  const template = readTemplate(sfc.template, file, diagnostics)
-  if (!template || diagnostics.length > 0) return undefined
-
-  const module = buildVirtualModule(file, sfc.script, template)
-  const virtualPath = `${path}.ts`
-  const project = createProject([{ path: virtualPath, text: module.text }])
-  const source = project.program.getSourceFile(virtualPath)
-  if (!source) throw new Error(`${virtualPath} is not in the program`)
+  const { file, module } = source
+  const typed = project.program.getSourceFile(virtualPath(source.path))
+  if (!typed) throw new Error(`${virtualPath(source.path)} is not in the program`)
 
   const nowhere = file.span(0, 0)
   const locate = (range: Range) => module.origin.locate(range) ?? nowhere
-  const errors = typeErrors(project, source, locate)
+  const errors = typeErrors(project, typed, locate)
   if (errors.length > 0) {
     const written = errors.filter((error) => error.span !== nowhere)
     diagnostics.push(...(written.length > 0 ? written : errors))
     return undefined
   }
 
-  const scope = new TemplateScope(source, project.checker)
-  const bindings = new ComponentBindings(project.checker, scope.names)
+  const scope = new TemplateScope(typed, project.checker)
+  const bindings = new ComponentBindings(project.checker, scope)
   const context: Context = {
     checker: project.checker,
     bindings,
@@ -56,10 +47,10 @@ export function lowerSfc(
     span: (node) => locate({ start: node.getStart(), end: node.getEnd() }),
   }
   const script = lowerScript(
-    source.statements.filter((statement) => statement.getStart() < module.scriptEnd),
+    typed.statements.filter((statement) => statement.getStart() < module.scriptEnd),
     bindings,
     context,
   )
-  const root = lowerTemplate(template, module, scope, context)
+  const root = lowerTemplate(source, scope, context, imported)
   return root && { ...script, root }
 }

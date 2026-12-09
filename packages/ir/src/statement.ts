@@ -2,7 +2,7 @@ import type { Expression, Place } from './expression.js'
 import type { Span } from './span.js'
 import type { Type } from './type.js'
 
-export type Statement = Let | Assignment | Append | Remove | Call | If | Return
+export type Statement = Let | Assignment | Append | Remove | Call | Emit | If | Return
 
 /** A variable: a name for a value, in reach of the statements that follow it in its body. */
 export interface Let {
@@ -48,6 +48,14 @@ export interface Remove {
 export interface Call {
   kind: 'call'
   function: string
+  arguments: Expression[]
+  span: Span
+}
+
+/** Tells whoever shows the component that an event of its own happened. */
+export interface Emit {
+  kind: 'emit'
+  event: string
   arguments: Expression[]
   span: Span
 }

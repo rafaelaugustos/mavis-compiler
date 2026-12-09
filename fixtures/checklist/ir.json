@@ -1,0 +1,2754 @@
+{
+  "version": 5,
+  "components": [
+    {
+      "name": "Checklist",
+      "props": [],
+      "events": [],
+      "models": [
+        {
+          "name": "Item",
+          "fields": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "title",
+              "type": {
+                "kind": "string"
+              }
+            },
+            {
+              "name": "done",
+              "type": {
+                "kind": "boolean"
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 6,
+              "column": 1
+            },
+            "end": {
+              "line": 10,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "state": [
+        {
+          "name": "items",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "object",
+              "name": "Item"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "value": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "title",
+                    "value": {
+                      "kind": "literal",
+                      "value": "Passport",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "done",
+                    "value": {
+                      "kind": "literal",
+                      "value": false,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              },
+              {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "value": {
+                      "kind": "literal",
+                      "value": 2,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "title",
+                    "value": {
+                      "kind": "literal",
+                      "value": "Tickets",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "done",
+                    "value": {
+                      "kind": "literal",
+                      "value": true,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "object",
+                "name": "Item"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 12,
+              "column": 7
+            },
+            "end": {
+              "line": 15,
+              "column": 3
+            }
+          }
+        },
+        {
+          "name": "draft",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 16,
+              "column": 7
+            },
+            "end": {
+              "line": 16,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "nextId",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 3,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 17,
+              "column": 7
+            },
+            "end": {
+              "line": 17,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "renames",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 18,
+              "column": 7
+            },
+            "end": {
+              "line": 18,
+              "column": 23
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "titles",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "string"
+            }
+          },
+          "value": {
+            "kind": "traverse",
+            "method": "map",
+            "of": {
+              "kind": "state",
+              "name": "items",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              }
+            },
+            "item": "item",
+            "body": {
+              "kind": "member",
+              "of": {
+                "kind": "local",
+                "name": "item",
+                "type": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              },
+              "name": "title",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 20,
+              "column": 7
+            },
+            "end": {
+              "line": 20,
+              "column": 69
+            }
+          }
+        },
+        {
+          "name": "left",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "length",
+            "of": {
+              "kind": "traverse",
+              "method": "filter",
+              "of": {
+                "kind": "state",
+                "name": "items",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                }
+              },
+              "item": "item",
+              "body": {
+                "kind": "not",
+                "operand": {
+                  "kind": "member",
+                  "of": {
+                    "kind": "local",
+                    "name": "item",
+                    "type": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  },
+                  "name": "done",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 21,
+              "column": 7
+            },
+            "end": {
+              "line": 21,
+              "column": 77
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": "==",
+                "left": {
+                  "kind": "state",
+                  "name": "draft",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": "",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "return",
+                  "span": {
+                    "file": "nativescript-vue/Checklist.vue",
+                    "start": {
+                      "line": 24,
+                      "column": 27
+                    },
+                    "end": {
+                      "line": 24,
+                      "column": 33
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 24,
+                  "column": 3
+                },
+                "end": {
+                  "line": 24,
+                  "column": 33
+                }
+              }
+            },
+            {
+              "kind": "append",
+              "target": {
+                "kind": "state",
+                "name": "items",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                }
+              },
+              "value": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "value": {
+                      "kind": "state",
+                      "name": "nextId",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "title",
+                    "value": {
+                      "kind": "state",
+                      "name": "draft",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "done",
+                    "value": {
+                      "kind": "literal",
+                      "value": false,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 25,
+                  "column": 3
+                },
+                "end": {
+                  "line": 25,
+                  "column": 74
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "nextId",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 26,
+                  "column": 3
+                },
+                "end": {
+                  "line": 26,
+                  "column": 17
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "draft",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": "",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 27,
+                  "column": 3
+                },
+                "end": {
+                  "line": 27,
+                  "column": 19
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 23,
+              "column": 1
+            },
+            "end": {
+              "line": 28,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "rename",
+          "parameters": [
+            {
+              "name": "item",
+              "type": {
+                "kind": "object",
+                "name": "Item"
+              }
+            },
+            {
+              "name": "title",
+              "type": {
+                "kind": "string"
+              }
+            }
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "member",
+                "of": {
+                  "kind": "local",
+                  "name": "item",
+                  "type": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                },
+                "name": "title",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "local",
+                "name": "title",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 31,
+                  "column": 3
+                },
+                "end": {
+                  "line": 31,
+                  "column": 21
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "renames",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 32,
+                  "column": 3
+                },
+                "end": {
+                  "line": 32,
+                  "column": 18
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 30,
+              "column": 1
+            },
+            "end": {
+              "line": 33,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "remove",
+          "parameters": [
+            {
+              "name": "item",
+              "type": {
+                "kind": "object",
+                "name": "Item"
+              }
+            }
+          ],
+          "body": [
+            {
+              "kind": "let",
+              "name": "at",
+              "type": {
+                "kind": "integer"
+              },
+              "value": {
+                "kind": "search",
+                "method": "indexOf",
+                "of": {
+                  "kind": "state",
+                  "name": "items",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  }
+                },
+                "value": {
+                  "kind": "local",
+                  "name": "item",
+                  "type": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                },
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "mutable": false,
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 36,
+                  "column": 9
+                },
+                "end": {
+                  "line": 36,
+                  "column": 39
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": "!=",
+                "left": {
+                  "kind": "local",
+                  "name": "at",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": -1,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "remove",
+                  "target": {
+                    "kind": "state",
+                    "name": "items",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "object",
+                        "name": "Item"
+                      }
+                    }
+                  },
+                  "start": {
+                    "kind": "local",
+                    "name": "at",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "count": {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Checklist.vue",
+                    "start": {
+                      "line": 37,
+                      "column": 18
+                    },
+                    "end": {
+                      "line": 37,
+                      "column": 43
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 37,
+                  "column": 3
+                },
+                "end": {
+                  "line": 37,
+                  "column": 43
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 35,
+              "column": 1
+            },
+            "end": {
+              "line": 38,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "clear",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "items",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "array",
+                "elements": [],
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Checklist.vue",
+                "start": {
+                  "line": 41,
+                  "column": 3
+                },
+                "end": {
+                  "line": 41,
+                  "column": 19
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Checklist.vue",
+            "start": {
+              "line": 40,
+              "column": 1
+            },
+            "end": {
+              "line": 42,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "effects": [],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "instance",
+            "component": "ChecklistSummary",
+            "props": [
+              {
+                "name": "title",
+                "value": {
+                  "kind": "literal",
+                  "value": "Packing",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              },
+              {
+                "name": "titles",
+                "value": {
+                  "kind": "computed",
+                  "name": "titles",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "string"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "left",
+                "value": {
+                  "kind": "computed",
+                  "name": "left",
+                  "type": {
+                    "kind": "integer"
+                  }
+                }
+              },
+              {
+                "name": "total",
+                "value": {
+                  "kind": "length",
+                  "of": {
+                    "kind": "state",
+                    "name": "items",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "object",
+                        "name": "Item"
+                      }
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                }
+              },
+              {
+                "name": "renames",
+                "value": {
+                  "kind": "state",
+                  "name": "renames",
+                  "type": {
+                    "kind": "integer"
+                  }
+                }
+              }
+            ],
+            "handlers": [
+              {
+                "event": "clear",
+                "parameters": [],
+                "body": [
+                  {
+                    "kind": "call",
+                    "function": "clear",
+                    "arguments": [],
+                    "span": {
+                      "file": "nativescript-vue/Checklist.vue",
+                      "start": {
+                        "line": 53,
+                        "column": 15
+                      },
+                      "end": {
+                        "line": 53,
+                        "column": 20
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Checklist.vue",
+              "start": {
+                "line": 47,
+                "column": 5
+              },
+              "end": {
+                "line": 54,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "each",
+            "items": {
+              "kind": "state",
+              "name": "items",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              }
+            },
+            "item": "item",
+            "index": "index",
+            "key": {
+              "kind": "member",
+              "of": {
+                "kind": "local",
+                "name": "item",
+                "type": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              },
+              "name": "id",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "children": [
+              {
+                "kind": "instance",
+                "component": "ChecklistItem",
+                "props": [
+                  {
+                    "name": "position",
+                    "value": {
+                      "kind": "arithmetic",
+                      "operator": "+",
+                      "left": {
+                        "kind": "local",
+                        "name": "index",
+                        "type": {
+                          "kind": "integer"
+                        }
+                      },
+                      "right": {
+                        "kind": "literal",
+                        "value": 1,
+                        "type": {
+                          "kind": "integer"
+                        }
+                      },
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "title",
+                    "value": {
+                      "kind": "member",
+                      "of": {
+                        "kind": "local",
+                        "name": "item",
+                        "type": {
+                          "kind": "object",
+                          "name": "Item"
+                        }
+                      },
+                      "name": "title",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "done",
+                    "value": {
+                      "kind": "member",
+                      "of": {
+                        "kind": "local",
+                        "name": "item",
+                        "type": {
+                          "kind": "object",
+                          "name": "Item"
+                        }
+                      },
+                      "name": "done",
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "handlers": [
+                  {
+                    "event": "toggle",
+                    "parameters": [
+                      "done"
+                    ],
+                    "body": [
+                      {
+                        "kind": "assign",
+                        "target": {
+                          "kind": "member",
+                          "of": {
+                            "kind": "local",
+                            "name": "item",
+                            "type": {
+                              "kind": "object",
+                              "name": "Item"
+                            }
+                          },
+                          "name": "done",
+                          "type": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "operator": "=",
+                        "value": {
+                          "kind": "local",
+                          "name": "done",
+                          "type": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "span": {
+                          "file": "nativescript-vue/Checklist.vue",
+                          "start": {
+                            "line": 61,
+                            "column": 16
+                          },
+                          "end": {
+                            "line": 61,
+                            "column": 34
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "event": "rename",
+                    "parameters": [
+                      "title"
+                    ],
+                    "body": [
+                      {
+                        "kind": "call",
+                        "function": "rename",
+                        "arguments": [
+                          {
+                            "kind": "local",
+                            "name": "item",
+                            "type": {
+                              "kind": "object",
+                              "name": "Item"
+                            }
+                          },
+                          {
+                            "kind": "local",
+                            "name": "title",
+                            "type": {
+                              "kind": "string"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "file": "nativescript-vue/Checklist.vue",
+                          "start": {
+                            "line": 62,
+                            "column": 27
+                          },
+                          "end": {
+                            "line": 62,
+                            "column": 46
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "event": "remove",
+                    "parameters": [],
+                    "body": [
+                      {
+                        "kind": "call",
+                        "function": "remove",
+                        "arguments": [
+                          {
+                            "kind": "local",
+                            "name": "item",
+                            "type": {
+                              "kind": "object",
+                              "name": "Item"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "file": "nativescript-vue/Checklist.vue",
+                          "start": {
+                            "line": 63,
+                            "column": 16
+                          },
+                          "end": {
+                            "line": 63,
+                            "column": 28
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Checklist.vue",
+                  "start": {
+                    "line": 55,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 64,
+                    "column": 7
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Checklist.vue",
+              "start": {
+                "line": 55,
+                "column": 5
+              },
+              "end": {
+                "line": 64,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "input",
+            "text": {
+              "kind": "state",
+              "name": "draft",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "hint": {
+              "kind": "literal",
+              "value": "Add an item",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Checklist.vue",
+              "start": {
+                "line": 65,
+                "column": 5
+              },
+              "end": {
+                "line": 65,
+                "column": 53
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Add",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "add",
+                "arguments": [],
+                "span": {
+                  "file": "nativescript-vue/Checklist.vue",
+                  "start": {
+                    "line": 66,
+                    "column": 30
+                  },
+                  "end": {
+                    "line": 66,
+                    "column": 33
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Checklist.vue",
+              "start": {
+                "line": 66,
+                "column": 5
+              },
+              "end": {
+                "line": 66,
+                "column": 37
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Checklist.vue",
+          "start": {
+            "line": 46,
+            "column": 3
+          },
+          "end": {
+            "line": 67,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Checklist.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 69,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "ChecklistItem",
+      "props": [
+        {
+          "name": "position",
+          "type": {
+            "kind": "integer"
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 5,
+              "column": 3
+            },
+            "end": {
+              "line": 5,
+              "column": 19
+            }
+          }
+        },
+        {
+          "name": "title",
+          "type": {
+            "kind": "string"
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 6,
+              "column": 3
+            },
+            "end": {
+              "line": 6,
+              "column": 16
+            }
+          }
+        },
+        {
+          "name": "done",
+          "type": {
+            "kind": "boolean"
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 7,
+              "column": 3
+            },
+            "end": {
+              "line": 7,
+              "column": 16
+            }
+          }
+        }
+      ],
+      "events": [
+        {
+          "name": "toggle",
+          "parameters": [
+            {
+              "name": "done",
+              "type": {
+                "kind": "boolean"
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 10,
+              "column": 3
+            },
+            "end": {
+              "line": 10,
+              "column": 26
+            }
+          }
+        },
+        {
+          "name": "rename",
+          "parameters": [
+            {
+              "name": "title",
+              "type": {
+                "kind": "string"
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 11,
+              "column": 3
+            },
+            "end": {
+              "line": 11,
+              "column": 26
+            }
+          }
+        },
+        {
+          "name": "remove",
+          "parameters": [],
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 12,
+              "column": 3
+            },
+            "end": {
+              "line": 12,
+              "column": 13
+            }
+          }
+        }
+      ],
+      "models": [],
+      "state": [
+        {
+          "name": "isEditing",
+          "type": {
+            "kind": "boolean"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": false,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 15,
+              "column": 7
+            },
+            "end": {
+              "line": 15,
+              "column": 29
+            }
+          }
+        },
+        {
+          "name": "draft",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 16,
+              "column": 7
+            },
+            "end": {
+              "line": 16,
+              "column": 22
+            }
+          }
+        }
+      ],
+      "computed": [],
+      "functions": [
+        {
+          "name": "edit",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "draft",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "prop",
+                "name": "title",
+                "type": {
+                  "kind": "string"
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistItem.vue",
+                  "start": {
+                    "line": 6,
+                    "column": 3
+                  },
+                  "end": {
+                    "line": 6,
+                    "column": 16
+                  }
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/ChecklistItem.vue",
+                "start": {
+                  "line": 19,
+                  "column": 3
+                },
+                "end": {
+                  "line": 19,
+                  "column": 28
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "isEditing",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": true,
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/ChecklistItem.vue",
+                "start": {
+                  "line": 20,
+                  "column": 3
+                },
+                "end": {
+                  "line": 20,
+                  "column": 25
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 18,
+              "column": 1
+            },
+            "end": {
+              "line": 21,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "save",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "isEditing",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": false,
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/ChecklistItem.vue",
+                "start": {
+                  "line": 24,
+                  "column": 3
+                },
+                "end": {
+                  "line": 24,
+                  "column": 26
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": "!=",
+                "left": {
+                  "kind": "state",
+                  "name": "draft",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "right": {
+                  "kind": "prop",
+                  "name": "title",
+                  "type": {
+                    "kind": "string"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/ChecklistItem.vue",
+                    "start": {
+                      "line": 6,
+                      "column": 3
+                    },
+                    "end": {
+                      "line": 6,
+                      "column": 16
+                    }
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "emit",
+                  "event": "rename",
+                  "arguments": [
+                    {
+                      "kind": "state",
+                      "name": "draft",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "file": "nativescript-vue/ChecklistItem.vue",
+                    "start": {
+                      "line": 25,
+                      "column": 36
+                    },
+                    "end": {
+                      "line": 25,
+                      "column": 63
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/ChecklistItem.vue",
+                "start": {
+                  "line": 25,
+                  "column": 3
+                },
+                "end": {
+                  "line": 25,
+                  "column": 63
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/ChecklistItem.vue",
+            "start": {
+              "line": 23,
+              "column": 1
+            },
+            "end": {
+              "line": 26,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "effects": [],
+      "view": {
+        "kind": "stack",
+        "axis": "horizontal",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "prop",
+                  "name": "position",
+                  "type": {
+                    "kind": "integer"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/ChecklistItem.vue",
+                    "start": {
+                      "line": 5,
+                      "column": 3
+                    },
+                    "end": {
+                      "line": 5,
+                      "column": 19
+                    }
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": ".",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/ChecklistItem.vue",
+              "start": {
+                "line": 31,
+                "column": 5
+              },
+              "end": {
+                "line": 31,
+                "column": 37
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "state",
+              "name": "isEditing",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "input",
+                "text": {
+                  "kind": "state",
+                  "name": "draft",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "hint": {
+                  "kind": "literal",
+                  "value": "Title",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistItem.vue",
+                  "start": {
+                    "line": 33,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 33,
+                    "column": 49
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Save",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "call",
+                    "function": "save",
+                    "arguments": [],
+                    "span": {
+                      "file": "nativescript-vue/ChecklistItem.vue",
+                      "start": {
+                        "line": 34,
+                        "column": 33
+                      },
+                      "end": {
+                        "line": 34,
+                        "column": 37
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/ChecklistItem.vue",
+                  "start": {
+                    "line": 34,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 34,
+                    "column": 41
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "prop",
+                  "name": "title",
+                  "type": {
+                    "kind": "string"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/ChecklistItem.vue",
+                    "start": {
+                      "line": 6,
+                      "column": 3
+                    },
+                    "end": {
+                      "line": 6,
+                      "column": 16
+                    }
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistItem.vue",
+                  "start": {
+                    "line": 37,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 37,
+                    "column": 30
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "conditional",
+                  "condition": {
+                    "kind": "prop",
+                    "name": "done",
+                    "type": {
+                      "kind": "boolean"
+                    },
+                    "span": {
+                      "file": "nativescript-vue/ChecklistItem.vue",
+                      "start": {
+                        "line": 7,
+                        "column": 3
+                      },
+                      "end": {
+                        "line": 7,
+                        "column": 16
+                      }
+                    }
+                  },
+                  "then": {
+                    "kind": "literal",
+                    "value": "Undo",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "else": {
+                    "kind": "literal",
+                    "value": "Done",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "emit",
+                    "event": "toggle",
+                    "arguments": [
+                      {
+                        "kind": "not",
+                        "operand": {
+                          "kind": "prop",
+                          "name": "done",
+                          "type": {
+                            "kind": "boolean"
+                          },
+                          "span": {
+                            "file": "nativescript-vue/ChecklistItem.vue",
+                            "start": {
+                              "line": 7,
+                              "column": 3
+                            },
+                            "end": {
+                              "line": 7,
+                              "column": 16
+                            }
+                          }
+                        },
+                        "type": {
+                          "kind": "boolean"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/ChecklistItem.vue",
+                      "start": {
+                        "line": 38,
+                        "column": 52
+                      },
+                      "end": {
+                        "line": 38,
+                        "column": 73
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/ChecklistItem.vue",
+                  "start": {
+                    "line": 38,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 38,
+                    "column": 77
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Edit",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "call",
+                    "function": "edit",
+                    "arguments": [],
+                    "span": {
+                      "file": "nativescript-vue/ChecklistItem.vue",
+                      "start": {
+                        "line": 39,
+                        "column": 33
+                      },
+                      "end": {
+                        "line": 39,
+                        "column": 37
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/ChecklistItem.vue",
+                  "start": {
+                    "line": 39,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 39,
+                    "column": 41
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Remove",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "emit",
+                    "event": "remove",
+                    "arguments": [],
+                    "span": {
+                      "file": "nativescript-vue/ChecklistItem.vue",
+                      "start": {
+                        "line": 40,
+                        "column": 35
+                      },
+                      "end": {
+                        "line": 40,
+                        "column": 49
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/ChecklistItem.vue",
+                  "start": {
+                    "line": 40,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 40,
+                    "column": 53
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/ChecklistItem.vue",
+              "start": {
+                "line": 32,
+                "column": 5
+              },
+              "end": {
+                "line": 35,
+                "column": 16
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/ChecklistItem.vue",
+          "start": {
+            "line": 30,
+            "column": 3
+          },
+          "end": {
+            "line": 42,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/ChecklistItem.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 44,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "ChecklistSummary",
+      "props": [
+        {
+          "name": "title",
+          "type": {
+            "kind": "string"
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 5,
+              "column": 3
+            },
+            "end": {
+              "line": 5,
+              "column": 16
+            }
+          }
+        },
+        {
+          "name": "titles",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 6,
+              "column": 3
+            },
+            "end": {
+              "line": 6,
+              "column": 19
+            }
+          }
+        },
+        {
+          "name": "left",
+          "type": {
+            "kind": "integer"
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 7,
+              "column": 3
+            },
+            "end": {
+              "line": 7,
+              "column": 15
+            }
+          }
+        },
+        {
+          "name": "total",
+          "type": {
+            "kind": "integer"
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 8,
+              "column": 3
+            },
+            "end": {
+              "line": 8,
+              "column": 16
+            }
+          }
+        },
+        {
+          "name": "renames",
+          "type": {
+            "kind": "integer"
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 9,
+              "column": 3
+            },
+            "end": {
+              "line": 9,
+              "column": 18
+            }
+          }
+        }
+      ],
+      "events": [
+        {
+          "name": "clear",
+          "parameters": [],
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 13,
+              "column": 28
+            },
+            "end": {
+              "line": 13,
+              "column": 37
+            }
+          }
+        }
+      ],
+      "models": [],
+      "state": [
+        {
+          "name": "changes",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 15,
+              "column": 7
+            },
+            "end": {
+              "line": 15,
+              "column": 23
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "isDone",
+          "type": {
+            "kind": "boolean"
+          },
+          "value": {
+            "kind": "logical",
+            "operator": "&&",
+            "left": {
+              "kind": "comparison",
+              "operator": ">",
+              "left": {
+                "kind": "prop",
+                "name": "total",
+                "type": {
+                  "kind": "integer"
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistSummary.vue",
+                  "start": {
+                    "line": 8,
+                    "column": 3
+                  },
+                  "end": {
+                    "line": 8,
+                    "column": 16
+                  }
+                }
+              },
+              "right": {
+                "kind": "literal",
+                "value": 0,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "right": {
+              "kind": "comparison",
+              "operator": "==",
+              "left": {
+                "kind": "prop",
+                "name": "left",
+                "type": {
+                  "kind": "integer"
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistSummary.vue",
+                  "start": {
+                    "line": 7,
+                    "column": 3
+                  },
+                  "end": {
+                    "line": 7,
+                    "column": 15
+                  }
+                }
+              },
+              "right": {
+                "kind": "literal",
+                "value": 0,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 17,
+              "column": 7
+            },
+            "end": {
+              "line": 17,
+              "column": 67
+            }
+          }
+        },
+        {
+          "name": "longest",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "length",
+            "of": {
+              "kind": "traverse",
+              "method": "filter",
+              "of": {
+                "kind": "prop",
+                "name": "titles",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistSummary.vue",
+                  "start": {
+                    "line": 6,
+                    "column": 3
+                  },
+                  "end": {
+                    "line": 6,
+                    "column": 19
+                  }
+                }
+              },
+              "item": "title",
+              "body": {
+                "kind": "comparison",
+                "operator": ">",
+                "left": {
+                  "kind": "length",
+                  "of": {
+                    "kind": "local",
+                    "name": "title",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": 7,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "string"
+                }
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 18,
+              "column": 7
+            },
+            "end": {
+              "line": 18,
+              "column": 88
+            }
+          }
+        }
+      ],
+      "functions": [],
+      "watchers": [
+        {
+          "sources": [
+            {
+              "source": {
+                "kind": "prop",
+                "name": "left",
+                "type": {
+                  "kind": "integer"
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistSummary.vue",
+                  "start": {
+                    "line": 7,
+                    "column": 3
+                  },
+                  "end": {
+                    "line": 7,
+                    "column": 15
+                  }
+                }
+              }
+            }
+          ],
+          "immediate": false,
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "changes",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/ChecklistSummary.vue",
+                "start": {
+                  "line": 23,
+                  "column": 5
+                },
+                "end": {
+                  "line": 23,
+                  "column": 20
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/ChecklistSummary.vue",
+            "start": {
+              "line": 20,
+              "column": 1
+            },
+            "end": {
+              "line": 25,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "effects": [],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "prop",
+                  "name": "title",
+                  "type": {
+                    "kind": "string"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/ChecklistSummary.vue",
+                    "start": {
+                      "line": 5,
+                      "column": 3
+                    },
+                    "end": {
+                      "line": 5,
+                      "column": 16
+                    }
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": ": ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "prop",
+                  "name": "left",
+                  "type": {
+                    "kind": "integer"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/ChecklistSummary.vue",
+                    "start": {
+                      "line": 7,
+                      "column": 3
+                    },
+                    "end": {
+                      "line": 7,
+                      "column": 15
+                    }
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " of ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "prop",
+                  "name": "total",
+                  "type": {
+                    "kind": "integer"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/ChecklistSummary.vue",
+                    "start": {
+                      "line": 8,
+                      "column": 3
+                    },
+                    "end": {
+                      "line": 8,
+                      "column": 16
+                    }
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " left",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/ChecklistSummary.vue",
+              "start": {
+                "line": 30,
+                "column": 5
+              },
+              "end": {
+                "line": 30,
+                "column": 59
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "computed",
+                  "name": "longest",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " long, ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "prop",
+                  "name": "renames",
+                  "type": {
+                    "kind": "integer"
+                  },
+                  "span": {
+                    "file": "nativescript-vue/ChecklistSummary.vue",
+                    "start": {
+                      "line": 9,
+                      "column": 3
+                    },
+                    "end": {
+                      "line": 9,
+                      "column": 18
+                    }
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " renamed, ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "state",
+                  "name": "changes",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " changes",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/ChecklistSummary.vue",
+              "start": {
+                "line": 31,
+                "column": 5
+              },
+              "end": {
+                "line": 31,
+                "column": 80
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "computed",
+              "name": "isDone",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "All packed",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistSummary.vue",
+                  "start": {
+                    "line": 32,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 32,
+                    "column": 46
+                  }
+                }
+              }
+            ],
+            "else": [],
+            "span": {
+              "file": "nativescript-vue/ChecklistSummary.vue",
+              "start": {
+                "line": 32,
+                "column": 5
+              },
+              "end": {
+                "line": 32,
+                "column": 46
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "comparison",
+              "operator": ">",
+              "left": {
+                "kind": "prop",
+                "name": "total",
+                "type": {
+                  "kind": "integer"
+                },
+                "span": {
+                  "file": "nativescript-vue/ChecklistSummary.vue",
+                  "start": {
+                    "line": 8,
+                    "column": 3
+                  },
+                  "end": {
+                    "line": 8,
+                    "column": 16
+                  }
+                }
+              },
+              "right": {
+                "kind": "literal",
+                "value": 0,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Clear",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "emit",
+                    "event": "clear",
+                    "arguments": [],
+                    "span": {
+                      "file": "nativescript-vue/ChecklistSummary.vue",
+                      "start": {
+                        "line": 33,
+                        "column": 51
+                      },
+                      "end": {
+                        "line": 33,
+                        "column": 64
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/ChecklistSummary.vue",
+                  "start": {
+                    "line": 33,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 33,
+                    "column": 68
+                  }
+                }
+              }
+            ],
+            "else": [],
+            "span": {
+              "file": "nativescript-vue/ChecklistSummary.vue",
+              "start": {
+                "line": 33,
+                "column": 5
+              },
+              "end": {
+                "line": 33,
+                "column": 68
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/ChecklistSummary.vue",
+          "start": {
+            "line": 29,
+            "column": 3
+          },
+          "end": {
+            "line": 34,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/ChecklistSummary.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 36,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

@@ -21,6 +21,11 @@ export function isNumeric(type: Type): boolean {
   return type.kind === 'integer' || type.kind === 'double'
 }
 
+/** Whether a value of the type is an object or has objects in it. */
+export function holdsObjects(type: Type): boolean {
+  return type.kind === 'array' ? holdsObjects(type.element) : type.kind === 'object'
+}
+
 /** Whether two types hold the same values, an integer being a number like a double. */
 export function sameType(first: Type, second: Type): boolean {
   if (isNumeric(first) && isNumeric(second)) return true

@@ -10,6 +10,7 @@ export function operands(node: Expression): Expression[] {
     case 'literal':
     case 'state':
     case 'computed':
+    case 'prop':
     case 'local':
       return []
     case 'arithmetic':
@@ -74,6 +75,7 @@ export function bodies(component: Component): Statement[][] {
   visitViews([component.view], {
     view(node) {
       if (node.kind === 'button') found.push(node.action)
+      if (node.kind === 'instance') found.push(...node.handlers.map(({ body }) => body))
     },
   })
   return found
@@ -103,6 +105,7 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.count)
         break
       case 'call':
+      case 'emit':
         node.arguments.forEach(read)
         break
       case 'if':
@@ -138,6 +141,10 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         break
       case 'toggle':
         read(node.on)
+        break
+      case 'instance':
+        for (const { value } of node.props) read(value)
+        for (const { body } of node.handlers) visitStatements(body, visitor)
         break
       case 'when':
         read(node.condition)

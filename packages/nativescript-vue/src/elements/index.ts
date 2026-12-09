@@ -22,6 +22,7 @@ export function resolveView(node: Node, diagnostics: ir.Diagnostic[]): ir.View |
   const all = (nodes: Node[]) => nodes.flatMap((child) => resolve(child) ?? [])
   if (node.kind === 'when') return { ...node, then: all(node.then), else: all(node.else) }
   if (node.kind === 'each') return { ...node, children: all(node.children) }
+  if (node.kind === 'instance') return node
 
   const definition = definitions.get(node.tag)
   if (!definition) {

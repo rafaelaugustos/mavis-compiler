@@ -12,6 +12,7 @@ import {
   declare,
   declareFunction,
   giveBack,
+  handle,
   invoke,
   lengthOf,
   list,
@@ -21,7 +22,10 @@ import {
   object,
   objectOf,
   parameter,
+  prop,
   remove,
+  show,
+  stack,
   state,
   traverse,
   variable,
@@ -34,7 +38,7 @@ const ana = literal('Ana', 'string')
 const grow = button('Grow', append(names, ana))
 
 function refused(parts: Partial<ir.Component>): string[] {
-  return sharedArrays(component(parts)).map(({ code }) => code)
+  return sharedArrays([component(parts)]).map(({ code }) => code)
 }
 
 describe('arrays', () => {
@@ -84,7 +88,9 @@ describe('arrays', () => {
       parameters: [parameter('given', arrayOf('string'))],
       body,
     })
-    const lines = sharedArrays(component({ functions: [keep] })).map(({ span }) => span.start.line)
+    const lines = sharedArrays([component({ functions: [keep] })]).map(
+      ({ span }) => span.start.line,
+    )
     expect(lines).toEqual([0, 1, 2])
   })
 
@@ -151,5 +157,27 @@ describe('arrays', () => {
   it('does not mind an array that is only read', () => {
     const count = declare('count', { kind: 'length', of: names, type: { kind: 'integer' } })
     expect(refused({ state: [count], view: grow })).toEqual([])
+  })
+
+  it('counts a change made in place by any component of the module', () => {
+    const given = prop('given', arrayOf('string'))
+    const picked = local('picked', arrayOf('string'))
+    const storing = [
+      component({ functions: [declareFunction('keep', { body: [assign(kept, '=', given)] })] }),
+      component({
+        view: show('Other', {}, handle('picked', ['picked'], assign(kept, '=', picked))),
+      }),
+      component({ view: show('Other', { names: kept }) }),
+    ]
+    const shared = (other: Partial<ir.Component>) =>
+      storing.map((keeping) =>
+        sharedArrays([keeping, component({ name: 'Other', ...other })]).map(({ code }) => code),
+      )
+    expect(shared({})).toEqual([[], [], []])
+    expect(shared({ view: stack(grow) })).toEqual([
+      ['unsupported-sharing'],
+      ['unsupported-sharing'],
+      [],
+    ])
   })
 })

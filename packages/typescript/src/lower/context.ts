@@ -5,10 +5,19 @@ import type { Models } from './models.js'
 
 export type Signature = Pick<ir.FunctionDeclaration, 'name' | 'parameters' | 'result'>
 
+export type Held = ir.StateReference | ir.ComputedReference | ir.PropReference
+
+/** An event raised by a call, with what is written for each of its values. */
+export interface Emission {
+  event: ir.Event
+  values: readonly ts.Expression[]
+}
+
 /** How the authoring framework spells what a component holds in TypeScript. */
 export interface Bindings {
-  read(node: ts.Node): ir.StateReference | ir.ComputedReference | undefined
+  read(node: ts.Node): Held | undefined
   function(node: ts.Node): Signature | undefined
+  emission(node: ts.CallExpression): Emission | undefined
 }
 
 export interface Context {

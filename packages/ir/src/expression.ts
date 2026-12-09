@@ -4,6 +4,7 @@ export type Expression =
   | Literal
   | StateReference
   | ComputedReference
+  | PropReference
   | LocalReference
   | Arithmetic
   | Negation
@@ -37,6 +38,12 @@ export interface StateReference {
 
 export interface ComputedReference {
   kind: 'computed'
+  name: string
+  type: Type
+}
+
+export interface PropReference {
+  kind: 'prop'
   name: string
   type: Type
 }

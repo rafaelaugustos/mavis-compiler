@@ -1,16 +1,39 @@
 import { MappedText, type AuthoredFile, type Origin, type Range } from '@typewing/typescript'
 import ts from 'typescript'
-import { isVueModule } from './imports.js'
-import type { TemplateNode } from './template-tree.js'
+import { installedVue } from './imports.js'
+import type { Outline } from './outline.js'
+import type { TemplateElement, TemplateNode } from './template-tree.js'
 
 const CONTEXT = '__typewing'
+const GIVEN = '__typewingProps'
 const EACH = '__typewingEach'
+const GIVE = '__typewingGive'
+const ON = '__typewingOn'
+const DO = '__typewingDo'
 
+/**
+ * `any` where a name is not one the component declares, so that it is refused as unknown and
+ * not for the type of whatever was written for it.
+ */
 const PRELUDE = `
 declare function ${EACH}<T>(source: readonly T[]): [T, number][]
 declare function ${EACH}(source: number): [number, number][]
 declare function ${EACH}(source: unknown): [unknown, number][]
+type __TypewingProp<C, K> = C extends { props: infer P }
+  ? [Extract<keyof P, K>] extends [never] ? any : P[Extract<keyof P, K>]
+  : any
+type __TypewingEvent<C, K> = C extends { events: infer E }
+  ? [Extract<keyof E, K>] extends [never] ? any[]
+    : E[Extract<keyof E, K>] extends infer V extends unknown[] ? V : any[]
+  : any[]
+type __TypewingFirst<T> = T extends [infer F, ...unknown[]] ? F : T extends [] ? undefined : any
+declare function ${GIVE}<T>(value: T): void
+declare function ${ON}<T extends unknown[]>(handler: (...values: T) => unknown): void
+declare function ${DO}<T>(handler: ($event: __TypewingFirst<T>) => unknown): void
 `
+
+/** What a component that could not be read stands for, so that those that show it still type. */
+export const UNREADABLE = 'export default null! as { props: any; events: any }\n'
 
 export interface VirtualModule {
   text: string
@@ -23,21 +46,34 @@ export interface VirtualModule {
 /**
  * One TypeScript module per component, so the checker types the template too: the script as
  * written, then every template expression inside a function that sees the script's names the way
- * a template does, with refs unwrapped, and a `v-for` as the loop that binds its names.
+ * a template does, with refs unwrapped, and a `v-for` as the loop that binds its names. What the
+ * module exports is what another component has to know to show this one.
  */
 export function buildVirtualModule(
   file: AuthoredFile,
+  path: string,
   script: Range | undefined,
   template: TemplateNode,
+  outline: Outline,
 ): VirtualModule {
   const text = new MappedText(file)
   const scriptEnd = script ? text.copy(script).end : 0
-  const { names, vue } = outline(script ? file.text.slice(script.start, script.end) : '')
+  const { names, props, events } = outline
+  const vue = outline.vue ?? (props || events ? installedVue(path) : undefined)
   const exposed = `{ ${names.map((name) => `${name}: typeof ${name}`).join('; ')} }`
   const unwrapped = vue ? `import('${vue}').ShallowUnwrapRef<${exposed}>` : exposed
   text.add(`\ndeclare const ${CONTEXT}: ${unwrapped}`)
   text.add(PRELUDE)
+  text.add('type __TypewingProps = ')
+  if (props) text.copy(props.type)
+  else text.add('{}')
+  text.add('\ntype __TypewingEvents = ')
+  if (events) text.copy(events.type)
+  else text.add('{}')
+  text.add(`\ndeclare const ${GIVEN}: Readonly<__TypewingProps>\n`)
+  text.add('export default null! as { props: __TypewingProps; events: __TypewingEvents }\n')
   text.add(`;(() => {\nlet { ${names.join(', ')} } = ${CONTEXT}\n`)
+  text.add(`const { ${props?.names.join(', ') ?? ''} } = ${GIVEN}\n`)
 
   const embedded = new Map<Range, Range>()
   const embed = (before: string, written: Range, after: string) => {
@@ -46,11 +82,38 @@ export function buildVirtualModule(
     text.add(after)
   }
 
+  /** What is given to a component is typed as that component declares it. */
+  const shown = (node: TemplateElement, component: string) => {
+    for (const prop of node.props) {
+      if (prop.kind === 'static') continue
+      const named = spellings(prop.name)
+        .map((name) => JSON.stringify(name))
+        .join(' | ')
+      if (prop.kind === 'bound') {
+        embed(`;${GIVE}<__TypewingProp<typeof ${component}, ${named}>>(`, prop.written, '\n)\n')
+      } else if (prop.kind === 'model') {
+        embed(';(', prop.written, ')\n')
+      } else {
+        const values = `<__TypewingEvent<typeof ${component}, ${named}>>`
+        if (isFunction(file.text.slice(prop.written.start, prop.written.end))) {
+          embed(`;${ON}${values}(`, prop.written, '\n)\n')
+        } else {
+          embed(`;${DO}${values}(($event) => {`, prop.written, '\n})\n')
+        }
+      }
+    }
+  }
+
   const write = (node: TemplateNode): void => {
     if (node.kind === 'element') {
-      for (const prop of node.props) {
-        if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
-        else if (prop.kind !== 'static') embed(';(', prop.written, ')\n')
+      const component = componentNamed(node.tag, outline)
+      if (component === undefined) {
+        for (const prop of node.props) {
+          if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
+          else if (prop.kind !== 'static') embed(';(', prop.written, ')\n')
+        }
+      } else {
+        shown(node, component)
       }
       node.children.forEach(write)
     } else if (node.kind === 'condition') {
@@ -73,38 +136,38 @@ export function buildVirtualModule(
   return { ...text.finish(), scriptEnd, embedded }
 }
 
-interface Outline {
-  /** What the script declares at its top, which is what its template sees. */
-  names: string[]
-  /** The module the script takes Vue from. A script without one has no ref to unwrap. */
-  vue: string | undefined
+/** The name a script gave the component that a tag means: `TodoRow` for `<todo-row>` too. */
+export function componentNamed(tag: string, { components }: Outline): string | undefined {
+  const camel = camelize(tag)
+  const pascal = camel.charAt(0).toUpperCase() + camel.slice(1)
+  return components.find(({ name }) => name === tag || name === pascal)?.name
 }
 
-function outline(script: string): Outline {
-  const names: string[] = []
-  let vue: string | undefined
-  const add = (name: ts.Node | undefined) => {
-    if (name && ts.isIdentifier(name)) names.push(name.text)
-  }
-  for (const statement of ts.createSourceFile('script.ts', script, ts.ScriptTarget.ES2022)
-    .statements) {
-    if (ts.isVariableStatement(statement)) {
-      statement.declarationList.declarations.forEach((declaration) => add(declaration.name))
-    } else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
-      add(statement.name)
-    } else if (ts.isImportDeclaration(statement)) {
-      if (isVueModule(statement.moduleSpecifier)) vue ??= statement.moduleSpecifier.text
-      const clause = statement.importClause
-      if (!clause || clause.isTypeOnly) continue
-      add(clause.name)
-      const bindings = clause.namedBindings
-      if (bindings && ts.isNamespaceImport(bindings)) add(bindings.name)
-      if (bindings && ts.isNamedImports(bindings)) {
-        bindings.elements
-          .filter((element) => !element.isTypeOnly)
-          .forEach((element) => add(element.name))
-      }
-    }
-  }
-  return { names, vue }
+/** `item-removed` as a script spells it, `itemRemoved`. */
+export function camelize(name: string): string {
+  return name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())
+}
+
+/** The ways Vue takes one name to be written: as it is, as a script would and as a tag would. */
+function spellings(name: string): string[] {
+  const hyphenated = name.replace(/\B([A-Z])/g, '-$1').toLowerCase()
+  return [...new Set([name, camelize(name), hyphenated])]
+}
+
+/**
+ * Whether a handler is a function to call with what the event hands over, and not statements to
+ * run. Vue tells the two apart by how the handler is written, before anything is typed.
+ */
+function isFunction(handler: string): boolean {
+  const source = ts.createSourceFile('handler.ts', `(${handler}\n)`, ts.ScriptTarget.ES2022)
+  const [only] = source.statements
+  if (!only || source.statements.length > 1 || !ts.isExpressionStatement(only)) return false
+  if (!ts.isParenthesizedExpression(only.expression) || only.end < source.end) return false
+  const written = only.expression.expression
+  return (
+    ts.isArrowFunction(written) ||
+    ts.isFunctionExpression(written) ||
+    ts.isIdentifier(written) ||
+    ts.isPropertyAccessExpression(written)
+  )
 }

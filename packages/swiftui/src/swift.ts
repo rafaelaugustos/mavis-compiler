@@ -71,14 +71,28 @@ export function identifier(name: string): string {
   return KEYWORDS.has(name) ? `\`${name}\`` : name
 }
 
-/** A name that a closure or a declaration binds, which hides whatever else has that name. */
-export function local(name: string, site: Site): string {
+/** The name of a view, which is a type next to the ones that views are made of. */
+export function viewName(name: string, site: Site): string {
   if (!NAME.test(name) || name === '_') {
     refuse(site, 'unsupported-name', `${name} cannot be a Swift name`)
   } else if (USED_TYPES.has(name)) {
     refuse(site, 'reserved-name', `${name} is a type that the generated view itself uses`)
   }
   return identifier(name)
+}
+
+/** A name that a closure or a declaration binds, which hides whatever else has that name. */
+export function local(name: string, site: Site): string {
+  if (site.components.has(name)) {
+    refuse(site, 'reserved-name', `${name} is also the name of a component`)
+  }
+  return viewName(name, site)
+}
+
+/** The closure a view calls for an event: `onChange` for `change`, `onItemRemoved` for `item-removed`. */
+export function handlerName(event: string): string {
+  const words = event.split(/[^A-Za-z0-9]+/).filter((word) => word !== '')
+  return `on${words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')}`
 }
 
 /** A name that the view declares. */

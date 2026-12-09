@@ -1,6 +1,8 @@
 import * as ir from '@typewing/ir'
 import {
+  conform,
   declareLocal,
+  describeType,
   lowerBody,
   lowerCondition,
   lowerExpression,
@@ -15,6 +17,7 @@ import {
 import ts from 'typescript'
 import type { Attribute, Each, Element, Event, Model, Node } from '../element.js'
 import type { TemplateScope } from './scope.js'
+import type { Source } from './source.js'
 import type {
   TemplateBranch,
   TemplateElement,
@@ -22,14 +25,23 @@ import type {
   TemplateNode,
   WrittenProp,
 } from './template-tree.js'
-import type { VirtualModule } from './virtual.js'
+import { camelize, componentNamed } from './virtual.js'
+
+/** What a component has to say for another to show it. */
+export type Shown = Pick<ir.Component, 'name' | 'props' | 'events'>
+
+/** The components a script imports, by the name it gives each. None for one that was refused. */
+export type Imported = ReadonlyMap<string, Shown | undefined>
 
 export function lowerTemplate(
-  template: TemplateNode,
-  module: VirtualModule,
+  { template, module, outline }: Source,
   scope: TemplateScope,
   context: Context,
+  imported: Imported,
 ): Node | undefined {
+  /** The names that the `v-for`s around what is being lowered give their items and positions. */
+  const repeated: string[] = []
+
   const unreadable = (span: ir.Span) =>
     new Refusal({
       code: 'unsupported-expression',
@@ -90,6 +102,146 @@ export function lowerTemplate(
     return { kind: 'call', function: called.name, arguments: [], span: context.span(node) }
   }
 
+  /** `$event` is the first value of the event, under the name its component gives that value. */
+  const answered = (prop: WrittenProp, event: ir.Event, shown: Shown): ir.Handler => {
+    const listener = scope.listener(embedded(prop.written, prop.span))
+    if (!listener) throw unreadable(prop.span)
+    const answer = (parameters: string[], body: ir.Statement[]): ir.Handler => ({
+      event: event.name,
+      parameters,
+      body,
+    })
+    if (listener.kind === 'statements') {
+      const [first] = event.parameters
+      const symbol = context.checker.getSymbolAtLocation(listener.event)
+      if (!first || !symbol || !mentions(listener.body, symbol, context.checker)) {
+        return answer([], lowerBody(listener.body, context))
+      }
+      if (repeated.includes(first.name)) {
+        throw new Refusal({
+          code: 'unsupported-handler',
+          message: `$event is ${first.name} in ${shown.name}, a name that a v-for already uses here: write the handler as a function that names the value`,
+          span: prop.span,
+        })
+      }
+      context.locals.set(symbol, { kind: 'local', ...first })
+      return answer([first.name], lowerBody(listener.body, context))
+    }
+    const { written } = listener
+    const named = context.bindings.function(written)
+    if (named) {
+      const given = named.parameters.map(({ name, type }, position): ir.Expression => {
+        const handed = event.parameters[position]
+        if (!handed) throw unreadable(prop.span)
+        return conform({ kind: 'local', name, type: handed.type }, type, written, context)
+      })
+      const span = context.span(written)
+      return answer(
+        named.parameters.map(({ name }) => name),
+        [{ kind: 'call', function: named.name, arguments: given, span }],
+      )
+    }
+    if (!ts.isArrowFunction(written) && !ts.isFunctionExpression(written)) {
+      throw refuse(
+        context,
+        written,
+        'unsupported-handler',
+        'An event is answered with statements, a function written here or a function of the script, for now',
+      )
+    }
+    if (written.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.AsyncKeyword)) {
+      throw refuse(context, written, 'unsupported-handler', 'A handler cannot be async yet')
+    }
+    const names = written.parameters.map((parameter, position) => {
+      const handed = event.parameters[position]
+      const isPlain = !parameter.initializer && !parameter.dotDotDotToken
+      if (!handed || !isPlain || !ts.isIdentifier(parameter.name)) {
+        throw refuse(
+          context,
+          parameter,
+          'unsupported-handler',
+          `A handler names the values of ${event.name} one by one, for now`,
+        )
+      }
+      return declareLocal(context, parameter.name, handed.type).name
+    })
+    return answer(names, lowerBody(written.body, context))
+  }
+
+  const instance = (node: TemplateElement, shown: Shown): ir.Instance => {
+    const props: ir.Argument[] = []
+    const handlers: ir.Handler[] = []
+    const refusal = (code: string, message: string, span: ir.Span) =>
+      new Refusal({ code, message, span })
+    for (const prop of node.props) {
+      const { span } = prop
+      recover(context.diagnostics, () => {
+        if (prop.kind === 'model') {
+          throw refusal(
+            'unsupported-directive',
+            'v-model on a component is not supported yet',
+            span,
+          )
+        }
+        const name = camelize(prop.name)
+        if (prop.kind === 'event') {
+          const event = shown.events.find((event) => camelize(event.name) === name)
+          if (!event) {
+            throw refusal('unknown-event', `${shown.name} has no ${prop.name} event`, span)
+          }
+          handlers.push(answered(prop, event, shown))
+          return
+        }
+        const declared = shown.props.find((candidate) => candidate.name === name)
+        if (!declared) {
+          throw refusal('unknown-prop', `${prop.name} is not a prop of ${shown.name}`, span)
+        }
+        if (props.some((given) => given.name === name)) {
+          throw refusal('duplicate-prop', `${prop.name} is given twice`, span)
+        }
+        if (prop.kind !== 'static') {
+          const written = expression(prop.written, span)
+          const value = conform(lowerExpression(written, context), declared.type, written, context)
+          props.push({ name, value })
+        } else if (declared.type.kind === 'string') {
+          props.push({ name, value: ir.text(prop.value) })
+        } else {
+          throw refusal(
+            'unsupported-value',
+            `${prop.name} is ${describeType(declared.type)} in ${shown.name}, so it is given as :${prop.name}`,
+            span,
+          )
+        }
+      })
+    }
+    const written = new Set(node.props.map((prop) => camelize(prop.name)))
+    const missing = shown.props.filter(({ name }) => !written.has(name)).map(({ name }) => name)
+    const [child] = node.children
+    if (missing.length > 0) {
+      context.diagnostics.push({
+        code: 'missing-prop',
+        message: `${shown.name} needs ${missing.join(', ')}`,
+        span: node.span,
+      })
+    }
+    if (child) {
+      context.diagnostics.push({
+        code: 'unexpected-children',
+        message: `${shown.name} cannot be given children yet`,
+        span: child.span,
+      })
+    }
+    return { kind: 'instance', component: shown.name, props, handlers, span: node.span }
+  }
+
+  /** A tag that the script imported a component under is that component, and no element. */
+  const tagged = (node: TemplateElement): Node[] => {
+    const name = componentNamed(node.tag, outline)
+    if (name === undefined) return [element(node)]
+    const shown = imported.get(name)
+    return shown ? [instance(node, shown)] : []
+  }
+
   const element = (node: TemplateElement): Element => {
     const attributes: Attribute[] = []
     const events: Event[] = []
@@ -146,7 +298,10 @@ export function lowerTemplate(
     const [items, element] = over(lowerExpression(loop.source, context), loop.source)
     const item = declareLocal(context, loop.item, element)
     const index = loop.index && declareLocal(context, loop.index, { kind: 'integer' })
+    const names = index ? [item.name, index.name] : [item.name]
+    repeated.push(...names)
     const children = nodes(node.body)
+    repeated.length -= names.length
     return {
       kind: 'each',
       items,
@@ -162,10 +317,15 @@ export function lowerTemplate(
     templates.flatMap(
       (node) =>
         recover(context.diagnostics, () => {
-          if (node.kind === 'element') return [element(node)]
+          if (node.kind === 'element') return tagged(node)
           return node.kind === 'condition' ? when(node.branches) : [each(node)]
         }) ?? [],
     )
 
   return nodes([template])[0]
+}
+
+function mentions(node: ts.Node, symbol: ts.Symbol, checker: ts.TypeChecker): boolean {
+  if (ts.isIdentifier(node) && checker.getSymbolAtLocation(node) === symbol) return true
+  return ts.forEachChild(node, (child) => mentions(child, symbol, checker)) ?? false
 }

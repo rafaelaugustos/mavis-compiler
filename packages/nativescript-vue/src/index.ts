@@ -1,28 +1,23 @@
-import { readFileSync } from 'node:fs'
-import { relative, sep } from 'node:path'
-import {
-  byPosition,
-  IR_VERSION,
-  type Component,
-  type Diagnostic,
-  type Frontend,
-} from '@typewing/ir'
-import { AuthoredFile, recover } from '@typewing/typescript'
-import { lowerComponent } from './component.js'
+import { byPosition, IR_VERSION, type Frontend } from '@typewing/ir'
+import { changingReads, narrowIntegers, sharedArrays } from '@typewing/typescript'
+import { lowerApp, readApp } from './app.js'
 
 export const nativescriptVue: Frontend = {
   name: 'nativescript-vue',
   lower({ root, files }) {
-    const components: Component[] = []
-    const diagnostics: Diagnostic[] = []
-    for (const path of files) {
-      const shown = relative(root, path).split(sep).join('/')
-      const file = new AuthoredFile(shown, readFileSync(path, 'utf8'))
-      const found: Diagnostic[] = []
-      const component = recover(found, () => lowerComponent(file, path, found))
-      if (component && found.length === 0) components.push(component)
-      diagnostics.push(...found.sort(byPosition))
-    }
-    return { module: { version: IR_VERSION, components }, diagnostics }
+    const units = readApp(root, files)
+    const lowered = lowerApp(units)
+    const all = lowered.map(({ component }) => component)
+    const found = [...sharedArrays(all), ...all.flatMap(changingReads)]
+    const diagnostics = units.flatMap((unit) =>
+      [...unit.diagnostics, ...found.filter(({ span }) => span.file === unit.file.path)].sort(
+        byPosition,
+      ),
+    )
+    const refused = new Set(diagnostics.map(({ span }) => span.file))
+    const whole = lowered.flatMap(({ component, isWhole }) =>
+      isWhole && !refused.has(component.span.file) ? [component] : [],
+    )
+    return { module: { version: IR_VERSION, components: narrowIntegers(whole) }, diagnostics }
   },
 }

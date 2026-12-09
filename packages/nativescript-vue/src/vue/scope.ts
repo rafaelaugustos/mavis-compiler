@@ -8,10 +8,19 @@ export interface Loop {
   index: ts.Identifier | undefined
 }
 
+/** What an event of a component is answered with: a function, or statements that see `$event`. */
+export type Listener =
+  | { kind: 'function'; written: ts.Expression }
+  | { kind: 'statements'; event: ts.Identifier; body: ts.Block }
+
+type Names = Map<ts.Symbol, string>
+
 /** The function of the virtual module that holds the template's expressions. */
 export class TemplateScope {
   /** The script's names as the template sees them. */
-  readonly names = new Map<ts.Symbol, string>()
+  readonly names: Names = new Map()
+  /** The props, which a template reads by their names alone. */
+  readonly props: Names = new Map()
   private readonly body: ts.Block
 
   constructor(file: ts.SourceFile, checker: ts.TypeChecker) {
@@ -20,28 +29,42 @@ export class TemplateScope {
       throw new Error(`${file.fileName} has no template scope`)
     }
     this.body = scope.body
-    const [names] = this.body.statements
-    if (!names || !ts.isVariableStatement(names)) return
-    const pattern = names.declarationList.declarations[0]?.name
-    if (!pattern || !ts.isObjectBindingPattern(pattern)) return
-    for (const { name } of pattern.elements) {
-      const symbol = checker.getSymbolAtLocation(name)
-      if (symbol && ts.isIdentifier(name)) this.names.set(symbol, name.text)
+    const [names, props] = this.body.statements
+    for (const [statement, found] of [
+      [names, this.names],
+      [props, this.props],
+    ] as const) {
+      if (!statement || !ts.isVariableStatement(statement)) continue
+      const pattern = statement.declarationList.declarations[0]?.name
+      if (!pattern || !ts.isObjectBindingPattern(pattern)) continue
+      for (const { name } of pattern.elements) {
+        const symbol = checker.getSymbolAtLocation(name)
+        if (symbol && ts.isIdentifier(name)) found.set(symbol, name.text)
+      }
     }
   }
 
   expression(written: Range): ts.Expression | undefined {
     const found = unwrap(this.statementAround(written))
-    return found && isAt(found, written) ? found : undefined
+    if (found && isAt(found, written)) return found
+    const [given] = found && ts.isCallExpression(found) ? found.arguments : []
+    return given && isAt(given, written) ? given : undefined
   }
 
   handler(written: Range): ts.Block | undefined {
     const found = unwrap(this.statementAround(written))
-    if (!found || !ts.isArrowFunction(found) || !ts.isBlock(found.body)) return undefined
-    const inside = found.body.statements.every(
-      (statement) => statement.getStart() >= written.start && statement.getEnd() <= written.end,
-    )
-    return inside ? found.body : undefined
+    return found && ts.isArrowFunction(found) ? blockAt(found, written) : undefined
+  }
+
+  listener(written: Range): Listener | undefined {
+    const call = unwrap(this.statementAround(written))
+    const [given] = call && ts.isCallExpression(call) ? call.arguments : []
+    if (!given) return undefined
+    if (isAt(given, written)) return { kind: 'function', written: given }
+    const [event] = ts.isArrowFunction(given) ? given.parameters : []
+    const body = ts.isArrowFunction(given) ? blockAt(given, written) : undefined
+    if (!event || !body || !ts.isIdentifier(event.name)) return undefined
+    return { kind: 'statements', event: event.name, body }
   }
 
   loop(source: Range): Loop | undefined {
@@ -79,8 +102,19 @@ function isAt(node: ts.Node, range: Range): boolean {
   return node.getStart() === range.start && node.getEnd() === range.end
 }
 
+/** The body of a function that the module wrote around a range, when the range is all it holds. */
+function blockAt(wrapper: ts.ArrowFunction, written: Range): ts.Block | undefined {
+  if (!ts.isBlock(wrapper.body)) return undefined
+  const inside = wrapper.body.statements.every(
+    (statement) => statement.getStart() >= written.start && statement.getEnd() <= written.end,
+  )
+  return inside ? wrapper.body : undefined
+}
+
+/** What a statement of the module holds: an expression in parentheses, or a call that types one. */
 function unwrap(statement: ts.Statement | undefined): ts.Expression | undefined {
   if (!statement || !ts.isExpressionStatement(statement)) return undefined
   const { expression } = statement
+  if (ts.isCallExpression(expression)) return expression
   return ts.isParenthesizedExpression(expression) ? expression.expression : undefined
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as ir from '@typewing/ir'
 import {
+  accept,
   append,
   arithmetic,
   arrayOf,
@@ -17,7 +18,9 @@ import {
   double,
   each,
   effect,
+  event,
   giveBack,
+  handle,
   input,
   integer,
   invoke,
@@ -29,9 +32,12 @@ import {
   object,
   objectOf,
   parameter,
+  prop,
+  raise,
   remove,
   search,
   sequence,
+  show,
   span,
   stack,
   state,
@@ -42,6 +48,8 @@ import {
   watch,
 } from '../../../test/support/ir.js'
 import { narrowIntegers } from '../src/index.js'
+
+const narrow = (node: ir.Component) => narrowIntegers([node])[0]!
 
 function run(...body: ir.Statement[]): ir.FunctionDeclaration {
   return declareFunction('run', { body })
@@ -55,7 +63,7 @@ function kinds(declared: { name: string; type: ir.Type }[]): Record<string, stri
 
 describe('state', () => {
   it('holds a counter as an integer everywhere it is used', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('count', double(0))],
         functions: [run(assign(state('count'), '+=', double(1)))],
@@ -74,7 +82,7 @@ describe('state', () => {
       state: [declare('half', double(8))],
       functions: [run(assign(state('half'), '/=', double(2)))],
     })
-    expect(narrowIntegers(original)).toEqual(original)
+    expect(narrow(original)).toEqual(original)
   })
 
   it('keeps a double when a value has a fraction', () => {
@@ -82,11 +90,11 @@ describe('state', () => {
       state: [declare('price', double(0))],
       functions: [run(assign(state('price'), '=', double(9.5)))],
     })
-    expect(narrowIntegers(original)).toEqual(original)
+    expect(narrow(original)).toEqual(original)
   })
 
   it('follows a double through the states it is assigned to', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('first', double(0)), declare('second', double(0))],
         functions: [
@@ -101,7 +109,7 @@ describe('state', () => {
   })
 
   it('counts a write made from the view', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('ratio', double(1))],
         view: button('Halve', assign(state('ratio'), '/=', double(2))),
@@ -111,7 +119,7 @@ describe('state', () => {
   })
 
   it('converts an integer where it meets a double', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('count', double(2)), declare('total', double(0.5))],
         functions: [
@@ -134,7 +142,7 @@ describe('state', () => {
 
 describe('computed values', () => {
   it('holds an integer when what it is derived from is one', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('count', double(1))],
         computed: [
@@ -151,7 +159,7 @@ describe('computed values', () => {
   })
 
   it('makes a double of the state it is assigned to', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('count', double(1)), declare('shown', double(0))],
         computed: [derive('half', arithmetic(state('count'), '/', double(2)))],
@@ -164,7 +172,7 @@ describe('computed values', () => {
 
 describe('comparisons', () => {
   it('compares integers as integers and anything else as doubles', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('count', double(1)), declare('ratio', double(0.5))],
         computed: [
@@ -182,7 +190,7 @@ describe('comparisons', () => {
 
   it('counts a length as an integer and converts it next to a double', () => {
     const names = state('names', arrayOf('string'))
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('names', list([], 'string'))],
         computed: [
@@ -200,7 +208,7 @@ describe('comparisons', () => {
 
 describe('arrays', () => {
   it('holds integers when every element it is given is one', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('sizes', list([double(1), double(2)]))],
         functions: [run(append(state('sizes', arrayOf('double')), double(3)))],
@@ -216,11 +224,11 @@ describe('arrays', () => {
       state: [declare('prices', list([double(1), double(2)]))],
       functions: [run(append(state('prices', arrayOf('double')), double(2.5)))],
     })
-    expect(narrowIntegers(original)).toEqual(original)
+    expect(narrow(original)).toEqual(original)
   })
 
   it('converts every element of an integer array given to a double one', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('sizes', list([double(1)])), declare('prices', list([double(0.5)]))],
         functions: [
@@ -242,7 +250,7 @@ describe('arrays', () => {
 
 describe('locals', () => {
   it('gives an item the type of the array and counts positions in integers', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('sizes', list([double(1)])), declare('prices', list([double(0.5)]))],
         view: stack(
@@ -280,7 +288,7 @@ describe('locals', () => {
   })
 
   it('counts what an item is added to', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [
           declare('prices', list([double(0.5)])),
@@ -309,7 +317,7 @@ describe('locals', () => {
   })
 
   it('gives the values of a watcher the type of what it watches', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('count', double(0)), declare('last', double(0))],
         watchers: [
@@ -343,7 +351,7 @@ describe('functions', () => {
     })
 
   it('holds a parameter as an integer when every argument is one', () => {
-    const narrowed = narrowIntegers(add(double(2)))
+    const narrowed = narrow(add(double(2)))
     expect(narrowed.functions).toEqual([
       declareFunction('add', {
         parameters: [parameter('amount', 'integer')],
@@ -354,7 +362,7 @@ describe('functions', () => {
   })
 
   it('lets one argument with a fraction widen the parameter and what it is added to', () => {
-    const narrowed = narrowIntegers(add(double(0.5), [call('add', double(1))]))
+    const narrowed = narrow(add(double(0.5), [call('add', double(1))]))
     expect(kinds(narrowed.state)).toEqual({ count: 'double' })
     expect(kinds(narrowed.functions[0]!.parameters)).toEqual({ amount: 'double' })
     expect(narrowed.functions[0]!.body.at(-1)).toEqual(call('add', double(1)))
@@ -368,7 +376,7 @@ describe('functions', () => {
         body: [giveBack(arithmetic(local('value'), '*', double(factor)))],
       })
     const using = (declaration: ir.FunctionDeclaration) =>
-      narrowIntegers(
+      narrow(
         component({
           state: [declare('count', double(1))],
           functions: [
@@ -403,7 +411,7 @@ describe('objects', () => {
   const start = declare('origin', object('Point', { x: double(0), y: double(0) }))
 
   it('holds a field as an integer when every object is given one', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         models,
         state: [start],
@@ -418,7 +426,7 @@ describe('objects', () => {
   })
 
   it('decides each field of a model by itself, whichever object gives it a fraction', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         models,
         state: [start, declare('total', double(0))],
@@ -443,7 +451,7 @@ describe('counts', () => {
   it('goes over whole numbers, whatever the count turns out to be', () => {
     const view = (count: ir.Expression, item: ir.Expression) =>
       each({ items: sequence(count), item: 'row', children: [text(ir.interpolate([item]))] })
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('rows', double(3)), declare('half', double(1.5))],
         view: stack(view(state('rows'), local('row')), view(state('half'), local('row'))),
@@ -468,7 +476,7 @@ describe('counts', () => {
 
 describe('effects and inputs', () => {
   it('types what an effect assigns and what an input keeps', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         models: [model('Form', { name: 'string', age: 'double' })],
         state: [
@@ -509,7 +517,7 @@ describe('variables', () => {
   const count = state('count', 'integer')
 
   it('holds what its first value is when it is given no other', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: [declare('count', double(1))],
         functions: [
@@ -530,7 +538,7 @@ describe('variables', () => {
   })
 
   it('holds an integer only when every value it is given later is one', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         functions: [
           run(
@@ -558,7 +566,7 @@ describe('variables', () => {
       variable('step', double(1), true),
       assign(local('step'), '=', value),
     ]
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         functions: [
           run({
@@ -592,7 +600,7 @@ describe('array methods', () => {
   const size = local('size', 'integer')
   const declared = [declare('sizes', list([double(1)])), declare('prices', list([double(9.5)]))]
   const derived = (value: ir.Expression) =>
-    narrowIntegers(component({ state: declared, computed: [derive('made', value)] })).computed[0]!
+    narrow(component({ state: declared, computed: [derive('made', value)] })).computed[0]!
 
   it('keeps integers through a filter and follows what a map makes of them', () => {
     const loose = { sizes: state('sizes', arrayOf('double')), size: local('size') }
@@ -664,7 +672,7 @@ describe('array methods', () => {
   })
 
   it('types where elements are taken out and how many', () => {
-    const narrowed = narrowIntegers(
+    const narrowed = narrow(
       component({
         state: declared,
         functions: [
@@ -677,5 +685,109 @@ describe('array methods', () => {
       }),
     )
     expect(narrowed.functions[0]!.body).toEqual([remove(sizes, local('at', 'integer'), integer(1))])
+  })
+})
+
+describe('components', () => {
+  const size = prop('size', 'integer')
+  const shown = (name: string, parts: Partial<ir.Component>) => component({ name, ...parts })
+  const tile = (parts: Partial<ir.Component> = {}) =>
+    shown('Tile', {
+      props: [accept('size'), accept('ratio')],
+      view: text(ir.interpolate([prop('size')])),
+      ...parts,
+    })
+
+  it('gives a prop the type of everything it is given, wherever that is', () => {
+    const board = shown('Board', {
+      state: [declare('count', double(1))],
+      view: stack(
+        show('Tile', { size: state('count'), ratio: double(1) }),
+        show('Tile', { size: double(2), ratio: double(0.5) }),
+      ),
+    })
+    const [narrowedBoard, narrowedTile] = narrowIntegers([board, tile()])
+    expect(kinds(narrowedTile!.props)).toEqual({ size: 'integer', ratio: 'double' })
+    expect(narrowedTile!.view).toEqual(text(ir.interpolate([size])))
+    expect(narrowedBoard!.view).toEqual(
+      stack(
+        show('Tile', { size: state('count', 'integer'), ratio: double(1) }),
+        show('Tile', { size: integer(2), ratio: double(0.5) }),
+      ),
+    )
+  })
+
+  it('widens a prop for every component once one of them gives it a fraction', () => {
+    const whole = shown('Whole', { view: show('Tile', { size: double(2), ratio: double(0.5) }) })
+    const part = shown('Part', { view: show('Tile', { size: double(2.5), ratio: double(0.5) }) })
+    const [narrowedWhole, , narrowedTile] = narrowIntegers([whole, part, tile()])
+    expect(kinds(narrowedTile!.props)).toEqual({ size: 'double', ratio: 'double' })
+    expect(narrowedWhole!.view).toEqual(show('Tile', { size: double(2), ratio: double(0.5) }))
+  })
+
+  it('types what an event hands over by what is raised, and a handler by that', () => {
+    const raising = tile({
+      events: [event('grown', parameter('size')), event('scaled', parameter('ratio'))],
+      functions: [
+        run(
+          raise('grown', arithmetic(prop('size'), '+', double(1))),
+          raise('scaled', arithmetic(prop('size'), '/', double(2))),
+        ),
+      ],
+    })
+    const board = shown('Board', {
+      state: [declare('count', double(0)), declare('half', double(0))],
+      view: show(
+        'Tile',
+        { size: state('count'), ratio: double(0.5) },
+        handle('grown', ['next'], assign(state('count'), '=', local('next'))),
+        handle('scaled', ['ratio'], assign(state('half'), '=', local('ratio'))),
+      ),
+    })
+    const [narrowedBoard, narrowedTile] = narrowIntegers([board, raising])
+    expect(narrowedTile!.events).toEqual([
+      event('grown', parameter('size', 'integer')),
+      event('scaled', parameter('ratio')),
+    ])
+    expect(narrowedTile!.functions[0]!.body).toEqual([
+      raise('grown', arithmetic(size, '+', integer(1), 'integer')),
+      raise('scaled', arithmetic(toDouble(size), '/', double(2))),
+    ])
+    expect(kinds(narrowedBoard!.state)).toEqual({ count: 'integer', half: 'double' })
+    expect(narrowedBoard!.view).toEqual(
+      show(
+        'Tile',
+        { size: state('count', 'integer'), ratio: double(0.5) },
+        handle('grown', ['next'], assign(state('count', 'integer'), '=', local('next', 'integer'))),
+        handle('scaled', ['ratio'], assign(state('half'), '=', local('ratio'))),
+      ),
+    )
+  })
+
+  it('lets what a handler does with a value reach back into the component that raised it', () => {
+    const raising = tile({
+      events: [event('grown', parameter('size'))],
+      functions: [run(raise('grown', double(1.5)))],
+    })
+    const board = shown('Board', {
+      state: [declare('count', double(0))],
+      view: show(
+        'Tile',
+        { size: state('count'), ratio: double(0.5) },
+        handle('grown', ['next'], assign(state('count'), '=', local('next'))),
+      ),
+    })
+    const [narrowedBoard, narrowedTile] = narrowIntegers([board, raising])
+    expect(kinds(narrowedBoard!.state)).toEqual({ count: 'double' })
+    expect(kinds(narrowedTile!.props)).toEqual({ size: 'double', ratio: 'double' })
+  })
+
+  it('keeps apart what two components call the same', () => {
+    const [first, second] = narrowIntegers([
+      shown('First', { state: [declare('count', double(1))] }),
+      shown('Second', { state: [declare('count', double(1.5))] }),
+    ])
+    expect(kinds(first!.state)).toEqual({ count: 'integer' })
+    expect(kinds(second!.state)).toEqual({ count: 'double' })
   })
 })

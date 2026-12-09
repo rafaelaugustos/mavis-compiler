@@ -14,6 +14,8 @@ import {
   giveBack,
   invoke,
   local,
+  raise,
+  show,
   stack,
   state,
   text,
@@ -84,5 +86,21 @@ describe('reads', () => {
     })
     const check = declareFunction('check', { body: [variable('any', guarded)] })
     expect(refused({ functions: [check], view: bump })).toEqual([])
+  })
+
+  it('refuses a function that raises an event as one that changes state', () => {
+    const tell = declareFunction('tell', { result, body: [raise('told'), giveBack(count)] })
+    const twiceTold = declareFunction('twiceTold', { result, body: [giveBack(invoke('tell', []))] })
+    const raises = (name: string) =>
+      `${name} raises an event, so it cannot be called where a value is only read`
+    expect(refused({ functions: [tell], computed: [derive('told', invoke('tell', []))] })).toEqual([
+      raises('tell'),
+    ])
+    expect(
+      refused({
+        functions: [tell, twiceTold],
+        view: show('Tile', { size: invoke('twiceTold', []) }),
+      }),
+    ).toEqual([raises('twiceTold')])
   })
 })

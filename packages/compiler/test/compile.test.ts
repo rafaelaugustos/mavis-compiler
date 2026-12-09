@@ -21,6 +21,23 @@ describe.each(fixtures)('$name', (fixture) => {
   })
 })
 
+describe('imports', () => {
+  it('compiles the components that the files it is given import', () => {
+    const fixture = fixtures.find(({ name }) => name === 'checklist')!
+    const sources = fixture.sources('nativescript-vue')
+    const entry = sources.filter((path) => path.endsWith('Checklist.vue'))
+    const whole = compile({ root: fixture.root, files: sources })
+    const followed = compile({ root: fixture.root, files: entry })
+    expect(followed.diagnostics).toEqual([])
+    expect(followed.files.map(({ path }) => path)).toEqual([
+      'Checklist.swift',
+      'ChecklistItem.swift',
+      'ChecklistSummary.swift',
+    ])
+    expect(followed.files).toEqual(whole.files)
+  })
+})
+
 describe('refusals', () => {
   const refused = (name: string) => {
     const { files, diagnostics } = compile({ root: refusals, files: [join(refusals, name)] })
@@ -49,6 +66,15 @@ describe('refusals', () => {
       'Effects.vue:28:1: error: An effect that reads nothing is not supported yet [unsupported-effect]',
       'Effects.vue:31:1: error: What this effect reads cannot be told ahead: it calls rename, which is handed an object [unsupported-effect]',
       'Effects.vue:34:1: error: The previous values of several sources are not supported yet [unsupported-watch]',
+    ])
+  })
+
+  it('refuses what a component cannot be in SwiftUI, where the component says it', () => {
+    expect(refused('Halving.vue')).toEqual([
+      'parts/Raising.vue:5:28: error: The change event is onChange in the view, which is already the name of something else [reserved-name]',
+      'parts/Raising.vue:16:1: error: An effect that raises an event is not supported yet, and this one raises change: watch what it depends on [unsupported-effect]',
+      'parts/Raising.vue:19:1: error: An effect that raises an event is not supported yet, and this one raises change: watch what it depends on [unsupported-effect]',
+      'parts/Raising.vue:26:3: error: A number that may have a fraction cannot be turned into text yet [unsupported-number-text]',
     ])
   })
 

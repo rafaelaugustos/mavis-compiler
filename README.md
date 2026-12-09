@@ -84,6 +84,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Conditions and lists](#conditions-and-lists): `v-if`, `v-else`, `v-show` and `v-for` become `if`, `else` and `ForEach`.
 - [Objects and functions](#objects-and-functions): an interface becomes an observable class, and a function keeps its parameters and its result.
 - [Variables and arrays](#variables-and-arrays): `const` and `let`, and the methods a list lives on, from `filter` and `map` to `splice`.
+- [Components](#components): props become constants of the view, events become closures, and an import becomes a view inside another.
 - [Inputs](#inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
 - [Computed values, watchers and effects](#computed-values-watchers-and-effects): `computed` becomes a computed property, `watch` and `watchEffect` become `onChange`.
 - [Checked by TypeScript](#type-checking): the script and the template, with errors reported at their line in the `.vue` file.
@@ -105,53 +106,57 @@ npm run build
 node packages/compiler/dist/cli.js build fixtures/counter/nativescript-vue/Counter.vue --out out
 ```
 
-That writes `out/Counter.swift`, which can be added to any SwiftUI target. `build` takes one or more `.vue` files and writes one Swift file per component into the `--out` directory.
+That writes `out/Counter.swift`, which can be added to any SwiftUI target. `build` takes one or more `.vue` files, follows their imports of other components, and writes one Swift file per component into the `--out` directory.
 
 ## What you write and what you get
 
-| NativeScript-Vue                                   | SwiftUI                                                 |
-| -------------------------------------------------- | ------------------------------------------------------- |
-| `const count = ref(0)`                             | `@State private var count: Int = 0`                     |
-| `const title = ref('Scoreboard')`                  | `@State private var title: String = "Scoreboard"`       |
-| `function increment() { count.value++ }`           | `private func increment() { count += 1 }`               |
-| `const reset = () => { home.value = 0 }`           | `private func reset() { home = 0 }`                     |
-| `<StackLayout>`                                    | `VStack(spacing: 0) { … }`                              |
-| `<StackLayout orientation="horizontal">`           | `HStack(spacing: 0) { … }`                              |
-| `<Label :text="title" />`                          | `Text(verbatim: title)`                                 |
-| ``<Label :text="`Count: ${count}`" />``            | `Text(verbatim: "Count: \(count)")`                     |
-| `<Label :text="'Total: ' + (home + away)" />`      | `Text(verbatim: "Total: \(home + away)")`               |
-| `<Button text="Reset" @tap="reset" />`             | `Button { reset() } label: { Text(verbatim: "Reset") }` |
-| `@tap="home++"`                                    | `home += 1`                                             |
-| `const names = ref<string[]>([])`                  | `@State private var names: [String] = []`               |
-| `names.value.push(name)`                           | `names.append(name)`                                    |
-| `names.value.length`                               | `names.count`                                           |
-| `const isFull = computed(() => left.value === 0)`  | `private var isFull: Bool { left == 0 }`                |
-| `watch(score, (value, previous) => { … })`         | `.onChange(of: score) { previous, value in … }`         |
-| `if (count.value > 9) { … } else { … }`            | `if count > 9 { … } else { … }`                         |
-| `ready && !busy ? 'Go' : 'Wait'`                   | `ready && !busy ? "Go" : "Wait"`                        |
-| `<Label v-if="isFull" … />`, `v-else-if`, `v-else` | `if isFull { … } else if … { … } else { … }`            |
-| `<Label v-for="name in names" :key="name" … />`    | `ForEach(names, id: \.self) { name in … }`              |
-| `<Label v-for="todo in todos" :key="todo.id" … />` | `ForEach(todos, id: \.id) { todo in … }`                |
-| `<Label v-for="row in rows" … />`, `rows` a number | `ForEach(1..<rows + 1, id: \.self) { row in … }`        |
-| `<Label v-show="saved" … />`                       | `if saved { … }`                                        |
-| `interface Todo { id: number; title: string }`     | `@Observable final class Todo { … }`                    |
-| `todos.value.push({ id: 1, title: 'Milk' })`       | `todos.append(Todo(id: 1, title: "Milk"))`              |
-| `function toggle(todo: Todo) { … }`                | `private func toggle(_ todo: Todo) { … }`               |
-| `function label(count: number): string { … }`      | `private func label(_ count: Int) -> String { … }`      |
-| `const title = draft.value`                        | `let title = draft`                                     |
-| `let sum = 0`, given another value later           | `var sum = 0`                                           |
-| `todos.value.filter((todo) => !todo.done)`         | `todos.filter { todo in !todo.done }`                   |
-| `items.value.map((item, index) => …)`              | `items.enumerated().map { index, item in … }`           |
-| `todos.value.some((todo) => todo.done)`            | `todos.contains { todo in todo.done }`                  |
-| `items.value.every((item) => item.left === 0)`     | `items.allSatisfy { item in item.left == 0 }`           |
-| `coupons.value.includes(code)`                     | `coupons.contains(code)`                                |
-| `todos.value.indexOf(todo)`                        | `todos.firstIndex { $0 === todo } ?? -1`                |
-| `[...items.value, item]`                           | `items + [item]`                                        |
-| `todos.value.splice(index, 1)`                     | `todos.remove(from: index, count: 1)`                   |
-| `<TextField v-model="draft" hint="Name" />`        | `TextField(text: $draft) { Text(verbatim: "Name") }`    |
-| `<Switch v-model="form.newsletter" />`             | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`      |
-| `watchEffect(() => { total.value = a.value })`     | `.onChange(of: a, initial: true) { total = a }`         |
-| `watch([a, b], () => { … })`                       | `.onChange(of: [a, b] as [AnyHashable]) { … }`          |
+| NativeScript-Vue                                   | SwiftUI                                                  |
+| -------------------------------------------------- | -------------------------------------------------------- |
+| `const count = ref(0)`                             | `@State private var count: Int = 0`                      |
+| `const title = ref('Scoreboard')`                  | `@State private var title: String = "Scoreboard"`        |
+| `function increment() { count.value++ }`           | `private func increment() { count += 1 }`                |
+| `const reset = () => { home.value = 0 }`           | `private func reset() { home = 0 }`                      |
+| `<StackLayout>`                                    | `VStack(spacing: 0) { … }`                               |
+| `<StackLayout orientation="horizontal">`           | `HStack(spacing: 0) { … }`                               |
+| `<Label :text="title" />`                          | `Text(verbatim: title)`                                  |
+| ``<Label :text="`Count: ${count}`" />``            | `Text(verbatim: "Count: \(count)")`                      |
+| `<Label :text="'Total: ' + (home + away)" />`      | `Text(verbatim: "Total: \(home + away)")`                |
+| `<Button text="Reset" @tap="reset" />`             | `Button { reset() } label: { Text(verbatim: "Reset") }`  |
+| `@tap="home++"`                                    | `home += 1`                                              |
+| `const names = ref<string[]>([])`                  | `@State private var names: [String] = []`                |
+| `names.value.push(name)`                           | `names.append(name)`                                     |
+| `names.value.length`                               | `names.count`                                            |
+| `const isFull = computed(() => left.value === 0)`  | `private var isFull: Bool { left == 0 }`                 |
+| `watch(score, (value, previous) => { … })`         | `.onChange(of: score) { previous, value in … }`          |
+| `if (count.value > 9) { … } else { … }`            | `if count > 9 { … } else { … }`                          |
+| `ready && !busy ? 'Go' : 'Wait'`                   | `ready && !busy ? "Go" : "Wait"`                         |
+| `<Label v-if="isFull" … />`, `v-else-if`, `v-else` | `if isFull { … } else if … { … } else { … }`             |
+| `<Label v-for="name in names" :key="name" … />`    | `ForEach(names, id: \.self) { name in … }`               |
+| `<Label v-for="todo in todos" :key="todo.id" … />` | `ForEach(todos, id: \.id) { todo in … }`                 |
+| `<Label v-for="row in rows" … />`, `rows` a number | `ForEach(1..<rows + 1, id: \.self) { row in … }`         |
+| `<Label v-show="saved" … />`                       | `if saved { … }`                                         |
+| `interface Todo { id: number; title: string }`     | `@Observable final class Todo { … }`                     |
+| `todos.value.push({ id: 1, title: 'Milk' })`       | `todos.append(Todo(id: 1, title: "Milk"))`               |
+| `function toggle(todo: Todo) { … }`                | `private func toggle(_ todo: Todo) { … }`                |
+| `function label(count: number): string { … }`      | `private func label(_ count: Int) -> String { … }`       |
+| `const title = draft.value`                        | `let title = draft`                                      |
+| `let sum = 0`, given another value later           | `var sum = 0`                                            |
+| `todos.value.filter((todo) => !todo.done)`         | `todos.filter { todo in !todo.done }`                    |
+| `items.value.map((item, index) => …)`              | `items.enumerated().map { index, item in … }`            |
+| `todos.value.some((todo) => todo.done)`            | `todos.contains { todo in todo.done }`                   |
+| `items.value.every((item) => item.left === 0)`     | `items.allSatisfy { item in item.left == 0 }`            |
+| `coupons.value.includes(code)`                     | `coupons.contains(code)`                                 |
+| `todos.value.indexOf(todo)`                        | `todos.firstIndex { $0 === todo } ?? -1`                 |
+| `[...items.value, item]`                           | `items + [item]`                                         |
+| `todos.value.splice(index, 1)`                     | `todos.remove(from: index, count: 1)`                    |
+| `defineProps<{ title: string }>()`                 | `let title: String`                                      |
+| `defineEmits<{ change: [value: number] }>()`       | `var onChange: (Int) -> Void = { _ in }`                 |
+| `emit('change', props.value + 1)`                  | `onChange(value + 1)`                                    |
+| `<Row :title="name" @change="total = $event" />`   | `Row(title: name, onChange: { value in total = value })` |
+| `<TextField v-model="draft" hint="Name" />`        | `TextField(text: $draft) { Text(verbatim: "Name") }`     |
+| `<Switch v-model="form.newsletter" />`             | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`       |
+| `watchEffect(() => { total.value = a.value })`     | `.onChange(of: a, initial: true) { total = a }`          |
+| `watch([a, b], () => { … })`                       | `.onChange(of: [a, b] as [AnyHashable]) { … }`           |
 
 [`fixtures/`](./fixtures) holds complete components with the Swift each one produces.
 
@@ -363,6 +368,96 @@ const fresh = computed(() => sizes.value.map((size) => size + bump()))
 ```
 src/Sizes.vue:15:7: error: bump changes state, so it cannot be called where a value is only read [unsupported-call]
 ```
+
+## Components
+
+A component shows another one by importing its file. What it gives it are props, and what it hears back are events:
+
+```vue
+<script setup lang="ts">
+import { ref } from 'nativescript-vue'
+
+const props = defineProps<{
+  position: number
+  title: string
+  done: boolean
+}>()
+const emit = defineEmits<{
+  toggle: [done: boolean]
+  rename: [title: string]
+  remove: []
+}>()
+
+const isEditing = ref(false)
+const draft = ref('')
+
+function save() {
+  isEditing.value = false
+  if (draft.value !== props.title) emit('rename', draft.value)
+}
+</script>
+```
+
+```swift
+struct ChecklistItem: View {
+    let position: Int
+    let title: String
+    let done: Bool
+    var onToggle: (Bool) -> Void = { _ in }
+    var onRename: (String) -> Void = { _ in }
+    var onRemove: () -> Void = {}
+
+    @State private var isEditing: Bool = false
+    @State private var draft: String = ""
+
+    private func save() {
+        isEditing = false
+        if draft != title {
+            onRename(draft)
+        }
+    }
+}
+```
+
+A prop is a constant of the view. An event is a closure that does nothing until one is given, as an event that nobody listens to. The component that imports `ChecklistItem.vue` gives both:
+
+```vue
+<ChecklistItem
+  v-for="(item, index) in items"
+  :key="item.id"
+  :position="index + 1"
+  :title="item.title"
+  :done="item.done"
+  @toggle="item.done = $event"
+  @rename="(title) => rename(item, title)"
+  @remove="remove(item)"
+/>
+```
+
+```swift
+ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+    ChecklistItem(
+        position: index + 1,
+        title: item.title,
+        done: item.done,
+        onToggle: { done in
+            item.done = done
+        },
+        onRename: { title in
+            rename(item, title)
+        },
+        onRemove: {
+            remove(item)
+        }
+    )
+}
+```
+
+A handler is statements, a function written in place, or the name of a function of the script. In statements, `$event` is the first value of the event, under the name the component gave it. TypeScript checks what is given against what the component declares: a prop of the wrong type, or a handler that takes a string for a number, is an error at its line.
+
+`build` follows imports, so `Checklist.vue` alone brings `ChecklistItem.vue` with it. Compile the components of an app together: `position` is an `Int` because every `:position` that is given is one, and what `toggle` hands over is typed by every `emit`.
+
+Props and events are declared with their types. A prop that may be missing, a default, an object as a prop or as the value of an event, slots and `v-model` on a component are refused for now. So is a `watchEffect` that raises an event: it would raise it again whenever anything it could read changes, which is more often than Vue does. A `watch` raises it exactly when its source changes.
 
 ## Inputs
 
@@ -615,7 +710,8 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 
 | Area            | Supported                                                                                                                                             |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Components      | One `.vue` file with `<script setup lang="ts">` and a template with one root                                                                          |
+| Components      | `.vue` files with `<script setup lang="ts">` and a template with one root, importing one another                                                      |
+| Props, events   | `defineProps<{ … }>()` with props that are always given, `defineEmits<{ name: [value: type] }>()`, `emit`, and `:prop`, `@event`, `$event` on a tag   |
 | State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                                 |
 | Objects         | `interface` and `type` with fields that are always there, and `ref({ … })`                                                                            |
 | Computed values | `computed` with a function that only returns an expression                                                                                            |
@@ -628,7 +724,7 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`        |
 | Elements        | `StackLayout` (`orientation`), `Label` (`text`), `Button` (`text`, `tap`), `TextField` (`v-model`, `hint`), `Switch` (`v-model`)                      |
 
-Everything else is refused, including loops, destructuring, the array methods not listed (`find`, `reduce`, `sort`, `pop` among them), `v-for` over an object, `reactive`, props, imports other than `vue` and `nativescript-vue`, and CSS. What compiles still differs from the NativeScript app in these ways:
+Everything else is refused, including loops, destructuring, the array methods not listed (`find`, `reduce`, `sort`, `pop` among them), `v-for` over an object, `reactive`, slots, optional props, objects as props, imports other than Vue's and components, and CSS. What compiles still differs from the NativeScript app in these ways:
 
 - **Layout.** A `StackLayout` stretches its children and starts at the top. The `VStack` it becomes centers them. Alignment and sizing are not in the representation yet.
 - **Integers.** A Swift `Int` traps on overflow where a JavaScript number loses precision. A `v-for` over a negative number is an error in both, and in Swift that error stops the app.
@@ -639,7 +735,7 @@ Everything else is refused, including loops, destructuring, the array methods no
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
 - **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14.
 
-Next, one fixture at a time: props and events between components, then layout and CSS.
+Next, one fixture at a time: objects shared between components, optional props and slots, then layout and CSS.
 
 ## Development
 
