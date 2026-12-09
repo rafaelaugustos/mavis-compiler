@@ -4,6 +4,7 @@ import SwiftUI
 
 struct Expenses: View {
     @State private var expenses: [Expense] = [Expense(id: 1, title: "Rent", amount: 950.0, isPaid: true), Expense(id: 2, title: "Groceries", amount: 82.4, isPaid: false), Expense(id: 3, title: "Train pass", amount: 49.0, isPaid: false)]
+    @State private var path: [Int] = []
     @State private var nextId: Int = 4
     @State private var title: String = ""
     @State private var amount: String = ""
@@ -31,126 +32,143 @@ struct Expenses: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        HStack(spacing: 0) {
-                            Text(verbatim: "Only what is still to pay")
-                                .foregroundStyle(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Toggle(isOn: $onlyOpen) {}
-                                .labelsHidden()
-                        }
-                        .padding(EdgeInsets(top: 6, leading: 4, bottom: 14, trailing: 4))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        if shown.count == 0 {
-                            Text(verbatim: "Nothing to show")
-                                .foregroundStyle(Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.6))
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 32)
-                        }
-                        ForEach(shown, id: \.id) { expense in
-                            ExpenseRow(
-                                expense: expense,
-                                onToggle: {
-                                    expense.isPaid = !expense.isPaid
-                                },
-                                onRemove: {
-                                    remove(expense)
-                                }
-                            )
-                        }
-                    }
-                    .padding(EdgeInsets(top: 8, leading: 16, bottom: 96, trailing: 16))
-                    .frame(maxWidth: .infinity)
-                }
-                if isAdding {
-                    ZStack {
+                ZStack {
+                    ScrollView {
                         VStack(spacing: 0) {
-                            TextField(text: $title) {
-                                Text(verbatim: "What was it for?")
-                            }
-                            .padding(.vertical, 10)
-                            TextField(text: $amount) {
-                                Text(verbatim: "How much?")
-                            }
-                            .padding(.vertical, 10)
-                            if !canSave {
-                                Text(verbatim: "A name and an amount above zero")
-                                    .font(.system(size: 13))
+                            HStack(spacing: 0) {
+                                Text(verbatim: "Only what is still to pay")
+                                    .foregroundStyle(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))
                                     .lineLimit(1)
-                                    .padding(.bottom, 8)
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                Toggle(isOn: $onlyOpen) {}
+                                    .labelsHidden()
+                            }
+                            .padding(EdgeInsets(top: 6, leading: 4, bottom: 14, trailing: 4))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            if shown.count == 0 {
+                                Text(verbatim: "Nothing to show")
+                                    .foregroundStyle(Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.6))
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, 32)
+                            }
+                            ForEach(shown, id: \.id) { expense in
+                                ExpenseRow(
+                                    expense: expense,
+                                    onOpen: {
+                                        openExpense(expense.id)
+                                    },
+                                    onToggle: {
+                                        expense.isPaid = !expense.isPaid
+                                    },
+                                    onRemove: {
+                                        remove(expense)
+                                    }
+                                )
                             }
                         }
+                        .padding(EdgeInsets(top: 8, leading: 16, bottom: 96, trailing: 16))
                         .frame(maxWidth: .infinity)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .glass(cornerRadius: 26)
-                    .padding(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                } else {
-                    HStack(spacing: 0) {
-                        Text(verbatim: "\(total.fixed(2)) in all")
-                            .fontWeight(.semibold)
-                            .lineLimit(1)
-                        Text(verbatim: "\(`open`.fixed(2)) to pay")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Color(red: 1, green: 59 / 255, blue: 48 / 255))
-                            .lineLimit(1)
-                            .padding(.leading, 16)
+                    if isAdding {
+                        ZStack {
+                            VStack(spacing: 0) {
+                                TextField(text: $title) {
+                                    Text(verbatim: "What was it for?")
+                                }
+                                .padding(.vertical, 10)
+                                TextField(text: $amount) {
+                                    Text(verbatim: "How much?")
+                                }
+                                .padding(.vertical, 10)
+                                if !canSave {
+                                    Text(verbatim: "A name and an amount above zero")
+                                        .font(.system(size: 13))
+                                        .lineLimit(1)
+                                        .padding(.bottom, 8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                        .glass(cornerRadius: 26)
+                        .padding(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                    } else {
+                        HStack(spacing: 0) {
+                            Text(verbatim: "\(total.fixed(2)) in all")
+                                .fontWeight(.semibold)
+                                .lineLimit(1)
+                            Text(verbatim: "\(`open`.fixed(2)) to pay")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Color(red: 1, green: 59 / 255, blue: 48 / 255))
+                                .lineLimit(1)
+                                .padding(.leading, 16)
+                        }
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 14)
+                        .glass()
+                        .padding(.bottom, 12)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 14)
-                    .glass()
-                    .padding(.bottom, 12)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(red: 242 / 255, green: 242 / 255, blue: 247 / 255))
+                .navigationTitle(Text(verbatim: "Expenses"))
+                .toolbarTitleDisplayMode(.large)
+                .toolbar {
+                    if isAdding {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button {
+                                close()
+                            } label: {
+                                Label {
+                                    Text("Close")
+                                } icon: {
+                                    Image(systemName: "xmark")
+                                }
+                            }
+                        }
+                    }
+                    if isAdding {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                save()
+                            } label: {
+                                Text(verbatim: "Save")
+                            }
+                        }
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                isAdding = true
+                            } label: {
+                                Label {
+                                    Text("Add")
+                                } icon: {
+                                    Image(systemName: "plus")
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(red: 242 / 255, green: 242 / 255, blue: 247 / 255))
-            .navigationTitle(Text(verbatim: "Expenses"))
-            .toolbarTitleDisplayMode(.large)
-            .toolbar {
-                if isAdding {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button {
-                            close()
-                        } label: {
-                            Label {
-                                Text("Close")
-                            } icon: {
-                                Image(systemName: "xmark")
-                            }
-                        }
+            .navigationDestination(for: Int.self) { id in
+                ExpenseDetail(
+                    expenseId: id,
+                    expenses: expenses,
+                    onPay: { expense in
+                        pay(expense)
                     }
-                }
-                if isAdding {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            save()
-                        } label: {
-                            Text(verbatim: "Save")
-                        }
-                    }
-                } else {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            isAdding = true
-                        } label: {
-                            Label {
-                                Text("Add")
-                            } icon: {
-                                Image(systemName: "plus")
-                            }
-                        }
-                    }
-                }
+                )
+                .background(Color(red: 242 / 255, green: 242 / 255, blue: 247 / 255))
+                .navigationTitle(Text(verbatim: "Expense details"))
+                .toolbarTitleDisplayMode(.inline)
             }
         }
     }
@@ -168,6 +186,14 @@ struct Expenses: View {
         expenses.append(Expense(id: nextId, title: title.trimmed, amount: entered, isPaid: false))
         nextId += 1
         close()
+    }
+
+    private func pay(_ expense: Expense) {
+        expense.isPaid = true
+    }
+
+    private func openExpense(_ id: Int) {
+        path.append(id)
     }
 
     private func remove(_ expense: Expense) {

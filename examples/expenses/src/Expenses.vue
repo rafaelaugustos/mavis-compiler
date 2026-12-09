@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import ExpenseRow from './ExpenseRow.vue'
+import ExpenseDetail from './ExpenseDetail.vue'
 import type { Expense } from './models'
 
 const expenses = ref<Expense[]>([
@@ -8,6 +9,7 @@ const expenses = ref<Expense[]>([
   { id: 2, title: 'Groceries', amount: 82.4, isPaid: false },
   { id: 3, title: 'Train pass', amount: 49, isPaid: false },
 ])
+const path = ref<number[]>([])
 const nextId = ref(4)
 const title = ref('')
 const amount = ref('')
@@ -42,6 +44,14 @@ function save() {
   close()
 }
 
+function pay(expense: Expense) {
+  expense.isPaid = true
+}
+
+function openExpense(id: number) {
+  path.value.push(id)
+}
+
 function remove(expense: Expense) {
   const at = expenses.value.indexOf(expense)
   if (at !== -1) expenses.value.splice(at, 1)
@@ -49,7 +59,7 @@ function remove(expense: Expense) {
 </script>
 
 <template>
-  <Navigation>
+  <Navigation v-model="path">
     <Screen class="page">
       <Toolbar title="Expenses" large-title>
         <Action v-if="isAdding" action="close" placement="start" @click="close" />
@@ -68,6 +78,7 @@ function remove(expense: Expense) {
               v-for="expense in shown"
               :key="expense.id"
               :expense="expense"
+              @open="openExpense(expense.id)"
               @toggle="expense.isPaid = !expense.isPaid"
               @remove="remove(expense)"
             />
@@ -91,6 +102,10 @@ function remove(expense: Expense) {
           <Text col="1" class="figure due">{{ open.toFixed(2) }} to pay</Text>
         </Glass>
       </Box>
+    </Screen>
+    <Screen v-for="id in path" :key="id" class="page">
+      <Toolbar title="Expense details" />
+      <ExpenseDetail :expense-id="id" :expenses="expenses" @pay="pay" />
     </Screen>
   </Navigation>
 </template>

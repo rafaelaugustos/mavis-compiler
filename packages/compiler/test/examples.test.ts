@@ -56,6 +56,7 @@ describe.each<Platform>(['mobile', 'desktop'])('expenses for %s', (platform) => 
       `${app}/Sources/Expense.swift`,
       `${app}/Sources/Expenses.swift`,
       `${app}/Sources/ExpenseRow.swift`,
+      `${app}/Sources/ExpenseDetail.swift`,
     ])
     for (const file of files) {
       await expect(file.contents).toMatchFileSnapshot(join(example, folder, file.path))

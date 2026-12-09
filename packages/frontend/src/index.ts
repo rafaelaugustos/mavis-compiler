@@ -278,7 +278,7 @@ export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.C
     for (const inside of first ? [first, ...others] : []) {
       inside.diagnostics.push({
         code: 'unsupported-page',
-        message: `${each.declared.name} is a screen, which an app goes to and no component shows inside itself: going from one screen to another is not supported yet`,
+        message: `${each.declared.name} owns a screen. Place its content inside a destination Screen to show it from Navigation`,
         span: inside.span,
       })
     }

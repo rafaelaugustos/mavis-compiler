@@ -4,6 +4,7 @@ import 'models.dart';
 @Stylesheet('expense_row.css')
 class ExpenseRow extends Component {
   final Expense expense;
+  final void Function() onOpen;
   final void Function() onToggle;
   final void Function() onRemove;
 
@@ -12,6 +13,7 @@ class ExpenseRow extends Component {
     super.col,
     super.row,
     required this.expense,
+    required this.onOpen,
     required this.onToggle,
     required this.onRemove,
   });
@@ -33,7 +35,7 @@ class ExpenseRow extends Component {
                 Icon(name: 'circle', className: 'icon'),
             ],
           ),
-          Text(expense.title, col: 1, className: 'title'),
+          Button(expense.title, col: 1, className: 'title', onClick: onOpen),
           Text(fixed(expense.amount, 2), col: 2, className: 'amount'),
         ],
       ),

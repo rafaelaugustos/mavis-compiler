@@ -544,7 +544,51 @@ describe('a page', () => {
     expect(view).toMatchObject({ kind: 'navigation', root: { kind: 'screen' } })
   })
 
-  it('is all a frame holds', () => {
+  describe('a bound navigation path', () => {
+    const path = state('path', { kind: 'array', element: { kind: 'string' } })
+    const root = element('Screen', {}, label())
+    const id: ir.LocalReference = { kind: 'local', name: 'id', type: { kind: 'string' } }
+    const route = {
+      kind: 'each',
+      item: 'id',
+      items: path,
+      index: undefined,
+      key: id,
+      children: [root],
+      span,
+    } as const
+    function navigate(
+      changes: Partial<Extract<Node, { kind: 'each' }>> = {},
+      place: ir.ControlValue = path,
+    ) {
+      return resolve({
+        ...element('Navigation', {}, root, { ...route, children: [root], ...changes }),
+        model: { place, span },
+      })
+    }
+
+    it('binds a typed ID to the destination and accepts the implicit ID key', () => {
+      const { view, refused } = navigate({ key: undefined })
+      expect(refused).toEqual([])
+      expect(view).toMatchObject({
+        kind: 'navigation',
+        destination: { item: 'id', path, screen: { kind: 'screen' } },
+      })
+    })
+
+    it('requires IDs from the bound list and a single destination Screen', () => {
+      expect(navigate({ items: { ...path, name: 'other' } }).refused).toEqual(['unsupported-page'])
+      expect(navigate({ index: 'i' }).refused).toEqual(['unsupported-page'])
+      expect(navigate({ key: ir.text('constant') }).refused).toEqual(['unsupported-page'])
+      expect(navigate({ children: [label()] }).refused).toEqual(['unsupported-page'])
+      expect(navigate({}, state('flag', 'boolean')).refused).toEqual(['unsupported-model'])
+      expect(
+        navigate({}, state('flags', { kind: 'array', element: { kind: 'boolean' } })).refused,
+      ).toEqual(['unsupported-model'])
+    })
+  })
+
+  it('requires a path before accepting destinations', () => {
     expect(resolve(element('Navigation', {}, label())).refused).toEqual(['unsupported-page'])
     expect(resolve(element('Navigation')).refused).toEqual(['unsupported-page'])
     expect(

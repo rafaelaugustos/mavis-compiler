@@ -37,7 +37,11 @@ type Click = { onClick?: () => void }
 function primitive<Props extends object = Layout>(tag: string) {
   return (props: Props) => createElement(tag, props)
 }
-export const Navigation = primitive('Navigation')
+type NavigationProps<ID extends string | number> = Layout &
+  ({ path?: never; onChange?: never } | { path: ID[]; onChange: (path: ID[]) => void })
+export function Navigation<ID extends string | number>(props: NavigationProps<ID>) {
+  return createElement<NavigationProps<ID>>('Navigation', props)
+}
 export const Screen = primitive<Layout & { toolbarHidden?: boolean }>('Screen')
 export const Toolbar = primitive<Layout & { title?: string; largeTitle?: boolean }>('Toolbar')
 export const Action = primitive<

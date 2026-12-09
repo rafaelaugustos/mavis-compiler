@@ -2,7 +2,7 @@
 8:11 unsupported-value: toolbarHidden must be written as true or false
 9:5 unsupported-style: background-color is not supported on Toolbar yet
 9:27 unknown-attribute: flat is not supported on Toolbar yet
-10:7 unsupported-page: A BackButton names the button that goes back, and going from one screen to another is not supported yet: an Action with placement="start" is a button at that side
+10:7 unsupported-page: Navigation provides the Back button for a destination Screen
 11:15 unsupported-value: action must be written as done or cancel or edit or save or add or compose or reply or share or organize or bookmarks or search or refresh or stop or camera or trash or play or pause or rewind or fastForward or undo or redo or close
 12:7 unsupported-page: Unknown Typewing icon: res://plus
 13:7 unsupported-page: An Action needs text, an icon or a standard action
@@ -10,6 +10,6 @@
 15:7 unsupported-page: A Toolbar accepts Action children and a title attribute
 16:7 unsupported-page: A Toolbar accepts Action children and a title attribute
 18:5 unexpected-children: A Screen holds one Toolbar and one element: put the others in a layout
-20:7 unsupported-page: A Screen is a screen: it is the root of its component and of nothing else
-23:7 unsupported-page: A Navigation is where an app goes from one screen to another: it is the root of its component and of nothing else for now
+20:7 unsupported-page: Place a Screen at the root of a component or directly in Navigation
+23:7 unsupported-page: A Navigation must be the root of its component
 29:5 unexpected-children: A Screen holds one Toolbar and one element: put the others in a layout

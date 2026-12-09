@@ -26,7 +26,11 @@ export function layout(view: View): unknown {
         layout(view.content),
       ]
     case 'navigation':
-      return [view.kind, layout(view.root)]
+      return [
+        view.kind,
+        layout(view.root),
+        ...(view.destination ? [layout(view.destination.screen)] : []),
+      ]
     case 'when':
       return [view.kind, view.then.map(layout), view.else.map(layout)]
     case 'each': {

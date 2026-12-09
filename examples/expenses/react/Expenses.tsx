@@ -14,6 +14,7 @@ import {
   Toolbar,
 } from '@rafaelaugusto/typewing-react/ui'
 import ExpenseRow from './ExpenseRow'
+import ExpenseDetail from './ExpenseDetail'
 import type { Expense } from '../src/models'
 import './Expenses.css'
 
@@ -23,6 +24,7 @@ export default function Expenses() {
     { id: 2, title: 'Groceries', amount: 82.4, isPaid: false },
     { id: 3, title: 'Train pass', amount: 49, isPaid: false },
   ])
+  const [path, setPath] = useState<number[]>([])
   const [nextId, setNextId] = useState(4)
   const [title, setTitle] = useState('')
   const [amount, setAmount] = useState('')
@@ -53,11 +55,9 @@ export default function Expenses() {
     close()
   }
 
-  function toggle(id: number) {
+  function setPaid(id: number, paid: boolean) {
     setExpenses((previous) =>
-      previous.map((expense) =>
-        expense.id === id ? { ...expense, isPaid: !expense.isPaid } : expense,
-      ),
+      previous.map((expense) => (expense.id === id ? { ...expense, isPaid: paid } : expense)),
     )
   }
   function remove(id: number) {
@@ -65,7 +65,7 @@ export default function Expenses() {
   }
 
   return (
-    <Navigation>
+    <Navigation path={path} onChange={setPath}>
       <Screen className="page">
         <Toolbar title="Expenses" largeTitle>
           {isAdding && <Action action="close" placement="start" onClick={close} />}
@@ -89,7 +89,8 @@ export default function Expenses() {
                 <ExpenseRow
                   key={expense.id}
                   expense={expense}
-                  onToggle={() => toggle(expense.id)}
+                  onOpen={() => setPath((previous) => [...previous, expense.id])}
+                  onToggle={() => setPaid(expense.id, !expense.isPaid)}
                   onRemove={() => remove(expense.id)}
                 />
               ))}
@@ -130,6 +131,16 @@ export default function Expenses() {
           )}
         </Box>
       </Screen>
+      {path.map((id) => (
+        <Screen key={id} className="page">
+          <Toolbar title="Expense details" />
+          <ExpenseDetail
+            expenseId={id}
+            expenses={expenses}
+            onPay={(expense) => setPaid(expense.id, true)}
+          />
+        </Screen>
+      ))}
     </Navigation>
   )
 }

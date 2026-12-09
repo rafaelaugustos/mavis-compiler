@@ -360,7 +360,9 @@ class Narrowing {
     return {
       ...value,
       value: this.retype(value.value),
-      body: this.within([bind(value.parameter, false)]).statements(value.body),
+      body: this.within([bind(value.parameter, this.isIntegral(value.value))]).statements(
+        value.body,
+      ),
     }
   }
 
@@ -371,8 +373,17 @@ class Narrowing {
         return { ...node, children: this.views(node.children) }
       case 'scroll':
         return { ...node, content: this.view(node.content) }
-      case 'navigation':
-        return { ...node, root: this.screen(node.root) }
+      case 'navigation': {
+        const root = this.screen(node.root)
+        if (!node.destination) return { ...node, root }
+        const { path, item, screen } = node.destination
+        const inside = this.within([bind(item, this.isIntegral(ir.controlRead(path)))])
+        return {
+          ...node,
+          root,
+          destination: { path: this.control(path), item, screen: inside.screen(screen) },
+        }
+      }
       case 'screen':
         return this.screen(node)
       case 'image':

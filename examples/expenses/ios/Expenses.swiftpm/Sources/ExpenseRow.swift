@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ExpenseRow: View {
     let expense: Expense
+    var onOpen: () -> Void = {}
     var onToggle: () -> Void = {}
     var onRemove: () -> Void = {}
 
@@ -27,11 +28,14 @@ struct ExpenseRow: View {
                 }
                 .frame(maxHeight: .infinity)
                 .padding(.trailing, 12)
-                Text(verbatim: expense.title)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    onOpen()
+                } label: {
+                    Text(verbatim: expense.title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))
+                        .frame(maxWidth: .infinity)
+                }
                 Text(verbatim: expense.amount.fixed(2))
                     .font(.system(size: 17))
                     .foregroundStyle(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))

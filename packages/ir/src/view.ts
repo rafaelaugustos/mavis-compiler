@@ -92,6 +92,10 @@ export interface Button {
 export type ControlValue =
   Place | { kind: 'binding'; value: Expression; parameter: string; body: Statement[] }
 
+export function controlRead(control: ControlValue): Expression {
+  return control.kind === 'binding' ? control.value : control
+}
+
 /** One line of text that the user edits, kept in `text` as they type. */
 export interface TextInput {
   kind: 'input'
@@ -117,6 +121,8 @@ export interface Toggle {
 export interface Navigation {
   kind: 'navigation'
   root: Screen
+  /** The screen shown for each value pushed onto the two-way path. */
+  destination?: { path: ControlValue; item: string; screen: Screen }
   span: Span
 }
 

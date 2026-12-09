@@ -1,6 +1,6 @@
 # Expenses
 
-The Vue, React and Dart versions of Expenses share the same desktop interaction test. Each records expenses, marks them as paid, filters open items and shows both totals. See [Expenses.vue](src/Expenses.vue), [Expenses.tsx](react/Expenses.tsx) and [expenses.dart](dart/expenses.dart).
+The Vue, React and Dart versions of Expenses share the same desktop interaction test. Each records expenses, filters open items and shows both totals. Open **Groceries** from the filtered list, choose **Mark as paid**, then go back to see the remaining 49.00. See [Expenses.vue](src/Expenses.vue), [Expenses.tsx](react/Expenses.tsx) and [expenses.dart](dart/expenses.dart).
 
 | Build                       | Project                                    |
 | --------------------------- | ------------------------------------------ |

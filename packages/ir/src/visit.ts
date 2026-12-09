@@ -114,7 +114,13 @@ export function bodies(component: Component): Statement[][] {
     view(node) {
       if (node.kind === 'button') found.push(node.action)
       const control =
-        node.kind === 'input' ? node.text : node.kind === 'toggle' ? node.on : undefined
+        node.kind === 'input'
+          ? node.text
+          : node.kind === 'toggle'
+            ? node.on
+            : node.kind === 'navigation'
+              ? node.destination?.path
+              : undefined
       if (control?.kind === 'binding') found.push(control.body)
       if (node.kind === 'screen') found.push(...barItems(node).map(({ action }) => action))
       if (node.kind === 'instance') found.push(...node.handlers.map(({ body }) => body))
@@ -194,6 +200,14 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         break
       case 'navigation':
         visitViews([node.root], visitor)
+        if (node.destination) {
+          const { path, screen } = node.destination
+          if (path.kind === 'binding') {
+            read(path.value)
+            visitStatements(path.body, visitor)
+          } else read(path)
+          visitViews([screen], visitor)
+        }
         break
       case 'screen':
         if (node.bar) read(node.bar.title)

@@ -144,6 +144,13 @@ export class ElementReader {
     return this.take(this.element.events, name)?.action
   }
 
+  /** A navigation path is optional for a single-screen app. */
+  navigationPath(): Model | undefined {
+    const { model } = this.element
+    if (model) this.unread.delete(model)
+    return model
+  }
+
   /** Where `v-model` keeps the element's value, which the element needs and is of one kind. */
   model(kind: keyof typeof NEEDED): ir.ControlValue | undefined {
     const { tag, model, span } = this.element

@@ -58,8 +58,10 @@ class Style {
   });
 }
 
-class Navigation extends View {
+class Navigation<T> extends View {
   const Navigation({
+    List<T>? path,
+    void Function(List<T>)? onChange,
     List<View>? children,
     super.className,
     super.row,

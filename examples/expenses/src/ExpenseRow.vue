@@ -2,7 +2,7 @@
 import type { Expense } from './models'
 
 defineProps<{ expense: Expense }>()
-const emit = defineEmits<{ toggle: []; remove: [] }>()
+const emit = defineEmits<{ open: []; toggle: []; remove: [] }>()
 </script>
 
 <template>
@@ -12,7 +12,7 @@ const emit = defineEmits<{ toggle: []; remove: [] }>()
         <Icon v-if="expense.isPaid" name="check-circle" class="icon paid" />
         <Icon v-else name="circle" class="icon" />
       </Box>
-      <Text col="1" class="title">{{ expense.title }}</Text>
+      <Button col="1" class="title" @click="emit('open')">{{ expense.title }}</Button>
       <Text col="2" class="amount">{{ expense.amount.toFixed(2) }}</Text>
     </Grid>
     <Grid columns="1fr auto auto" class="actions">

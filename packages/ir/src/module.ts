@@ -4,7 +4,7 @@ import type { Statement } from './statement.js'
 import type { Type } from './type.js'
 import type { View } from './view.js'
 
-export const IR_VERSION = 13
+export const IR_VERSION = 14
 
 export interface Module {
   version: typeof IR_VERSION

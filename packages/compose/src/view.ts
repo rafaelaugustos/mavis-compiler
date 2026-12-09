@@ -112,6 +112,7 @@ export function view(
   scope: Scope,
   parent?: Parent,
   base = 'Modifier',
+  back?: string,
 ): void {
   const ctx = { ...scope, span: node.span }
   const read = (e: ir.Expression) => expr(e, ctx)
@@ -121,17 +122,28 @@ export function view(
     node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx.components) : ''
   const m = 'style' in node ? modifier(node.style, parent, base) + natural : base
   switch (node.kind) {
-    case 'navigation':
-      view(node.root, out, ctx, parent, base)
+    case 'navigation': {
+      const route = node.destination
+      if (!route) view(node.root, out, ctx, parent, base)
+      else {
+        out.line(`TwNavigation(${control(route.path, ctx)}, ${base}, root = {`)
+        out.indent(() => view(node.root, out, ctx))
+        out.block(`}) { ${name(route.item)}, __twBack ->`, () =>
+          view(route.screen, out, ctx, undefined, 'Modifier', '__twBack'),
+        )
+      }
       break
+    }
     case 'screen': {
       const background = node.background ? color(node.background) : 'Color.White'
       out.block(`Column(${base}.fillMaxSize().background(${background})) {`, () => {
         const bar = node.bar
-        if (bar) {
+        if (bar || back) {
           out.block(
             'Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {',
             () => {
+              if (back) out.line(`TwAction("Back", null, ${back})`)
+              if (!bar) return
               barItems(bar.items, 'leading', out, ctx)
               if (!bar.isLarge)
                 out.line(
@@ -141,7 +153,7 @@ export function view(
               barItems(bar.items, 'trailing', out, ctx)
             },
           )
-          if (bar.isLarge)
+          if (bar?.isLarge)
             out.line(
               `BasicText(${read(bar.title)}, Modifier.padding(16.dp), style = TwTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))`,
             )

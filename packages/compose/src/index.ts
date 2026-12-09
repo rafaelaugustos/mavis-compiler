@@ -225,7 +225,14 @@ export const compose: ir.Backend = {
     const helpers = new Set<Helper>()
     const components = new Map(module.components.map((c) => [c.name, c]))
     const files: ir.OutputFile[] = []
+    const hasDestinations = module.components.some(
+      (c) => c.view.kind === 'navigation' && c.view.destination,
+    )
     const reserved = new Set(libraryTypes)
+    if (hasDestinations) {
+      reserved.add('TwNavigation')
+      reserved.add('TypewingNavigation')
+    }
     for (const d of [...module.components, ...module.models]) {
       if (reserved.has(d.name) || d.name.startsWith('TypewingState_'))
         diagnostics.push({
@@ -260,6 +267,16 @@ export const compose: ir.Backend = {
       files.push({ path: `${m.name}.kt`, contents: out.toString() })
     }
     files.push({ path: 'TypewingControls.kt', contents: template('TypewingControls.kt') })
+    if (hasDestinations) {
+      const androidBack =
+        platform === 'mobile'
+          ? '    androidx.activity.compose.BackHandler(path.isNotEmpty(), goBack)\n'
+          : ''
+      files.push({
+        path: 'TypewingNavigation.kt',
+        contents: template('TypewingNavigation.kt').replace('    /* system back */\n', androidBack),
+      })
+    }
     if (helpers.size)
       files.push({ path: 'TypewingNumbers.kt', contents: template('TypewingNumbers.kt') })
     if (app) {

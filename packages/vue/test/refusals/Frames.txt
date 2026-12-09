@@ -1,2 +1,2 @@
 2:3 unsupported-page: A Navigation holds the Screen it starts with
-6:5 unexpected-children: A Navigation holds the Screen it starts with, and nothing else
+6:5 unexpected-children: A Navigation needs a bound path to show another Screen

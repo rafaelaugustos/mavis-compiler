@@ -1,6 +1,6 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
-import { escaped, handlerName, identifier, local } from '../swift.js'
+import { escaped, handlerName, identifier, local, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/typewing-ir'
 import { branches } from './branch.js'
 import { expression, primary, range } from './expression.js'
@@ -41,9 +41,24 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
     return
   }
   switch (node.kind) {
-    case 'navigation':
-      out.block('NavigationStack {', () => view(node.root, out, site))
+    case 'navigation': {
+      const route = node.destination
+      if (!route) {
+        out.block('NavigationStack {', () => view(node.root, out, site))
+        break
+      }
+      const pathType = ir.controlRead(route.path).type
+      if (pathType.kind !== 'array') throw new Error('Navigation paths must be arrays')
+      out.block(`NavigationStack(path: ${control(route.path, site)}) {`, () => {
+        // A stable, non-lazy host keeps the registration alive when the root content changes.
+        out.block('ZStack {', () => view(node.root, out, site))
+        out.block(
+          `.navigationDestination(for: ${typeName(pathType.element)}.self) { ${local(route.item, site)} in`,
+          () => screen(route.screen, out, binding(site, [route.item]), true),
+        )
+      })
       break
+    }
     case 'screen':
       screen(node, out, site)
       break
@@ -156,12 +171,12 @@ const BARS: Record<ir.Platform, { bar: string; leading: string; trailing: string
  * What a screen shows, with the title and the items that the navigation stack it is in draws. A
  * window on a Mac has one size of title.
  */
-function screen(node: ir.Screen, out: Writer, site: Site): void {
+function screen(node: ir.Screen, out: Writer, site: Site, destination = false): void {
   view(node.content, out, { ...site, within: undefined })
   const lines = () => {
     if (node.background) out.line(`.background(${color(node.background)})`)
     if (!node.bar) {
-      out.line(`.toolbar(.hidden, for: .${BARS[site.platform].bar})`)
+      out.line(`.toolbar(.${destination ? 'visible' : 'hidden'}, for: .${BARS[site.platform].bar})`)
       return
     }
     out.line(`.navigationTitle(${text(node.bar.title, site)})`)

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.*
 private class TypewingState_Expenses(
 ) {
     var expenses: List<Expense> by mutableStateOf(listOf<Expense>(Expense(id = 1L, title = "Rent", amount = 950.0, isPaid = true), Expense(id = 2L, title = "Groceries", amount = 82.4, isPaid = false), Expense(id = 3L, title = "Train pass", amount = 49.0, isPaid = false)))
+    var path: List<Long> by mutableStateOf(listOf<Long>())
     var nextId: Long by mutableStateOf(4L)
     var title: String by mutableStateOf("")
     var amount: String by mutableStateOf("")
@@ -44,6 +45,14 @@ private class TypewingState_Expenses(
         this.close()
     }
 
+    fun pay(expense: Expense): Unit {
+        expense.isPaid = true
+    }
+
+    fun openExpense(id: Long): Unit {
+        this.path += listOf(id)
+    }
+
     fun remove(expense: Expense): Unit {
         val at: Long = this.expenses.twIndexOf(expense) { a, b -> a == b }
         if ((at != -1L)) {
@@ -57,70 +66,92 @@ fun Expenses(
     __twModifier: Modifier = Modifier,
 ) {
     val __twState = remember { TypewingState_Expenses() }
-    Column(__twModifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (__twState.isAdding) {
-                TwAction("Close", "close") twClick@{
-                    __twState.close()
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            if (__twState.isAdding) {
-                TwAction("Save", null) twClick@{
-                    __twState.save()
-                }
-            }
-            else {
-                TwAction("Add", "add") twClick@{
-                    __twState.isAdding = true
-                }
-            }
-        }
-        BasicText("Expenses", Modifier.padding(16.dp), style = TwTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState())) {
-                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 14.dp).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                            BasicText("Only what is still to pay", modifier = Modifier.weight(1f).fillMaxWidth().fillMaxHeight(), style = TwTextStyle.current.merge(TextStyle(color = Color(0xFF1C1C1E), textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            TwToggle(__twState.onlyOpen, { __twState.onlyOpen = it }, Modifier.fillMaxHeight())
-                        }
-                        if ((__twState.shown.size.toLong() == 0L)) {
-                            BasicText("Nothing to show", modifier = Modifier.padding(start = 0.dp, top = 32.dp, end = 0.dp, bottom = 0.dp).fillMaxWidth(), style = TwTextStyle.current.merge(TextStyle(color = Color(0x993C3C43), textAlign = TextAlign.Center)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        __twState.shown.forEach { expense ->
-                            key(expense.id) {
-                                ExpenseRow(
-                                    __twModifier = Modifier,
-                                    expense = expense,
-                                    onToggle = twHandler@{
-                                        expense.isPaid = (!expense.isPaid)
-                                    },
-                                    onRemove = twHandler@{
-                                        __twState.remove(expense)
-                                    },
-                                )
-                            }
-                        }
+    TwNavigation(__twState.path, { __twState.path = it }, __twModifier, root = {
+        Column(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (__twState.isAdding) {
+                    TwAction("Close", "close") twClick@{
+                        __twState.close()
                     }
                 }
+                Spacer(Modifier.weight(1f))
                 if (__twState.isAdding) {
-                    Box(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = 0.90f)).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 10.dp).height(IntrinsicSize.Min), contentAlignment = Alignment.Center) {
-                        Column(Modifier.fillMaxWidth().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            TwInput(__twState.title, { __twState.title = it }, "What was it for?", Modifier.fillMaxWidth().padding(start = 0.dp, top = 10.dp, end = 0.dp, bottom = 10.dp), TwTextStyle.current)
-                            TwInput(__twState.amount, { __twState.amount = it }, "How much?", Modifier.fillMaxWidth().padding(start = 0.dp, top = 10.dp, end = 0.dp, bottom = 10.dp), TwTextStyle.current)
-                            if ((!__twState.canSave)) {
-                                BasicText("A name and an amount above zero", modifier = Modifier.fillMaxWidth().padding(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 8.dp), style = TwTextStyle.current.merge(TextStyle(fontSize = 13.sp, textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+                    TwAction("Save", null) twClick@{
+                        __twState.save()
                     }
                 }
                 else {
-                    Row(Modifier.align(Alignment.BottomCenter).padding(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 12.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.90f)).padding(start = 22.dp, top = 14.dp, end = 22.dp, bottom = 14.dp).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                        BasicText((twFixed(__twState.total, 2) + " in all"), modifier = Modifier.fillMaxHeight(), style = TwTextStyle.current.merge(TextStyle(fontWeight = FontWeight(600), textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText((twFixed(__twState.open, 2) + " to pay"), modifier = Modifier.padding(start = 16.dp, top = 0.dp, end = 0.dp, bottom = 0.dp).fillMaxHeight(), style = TwTextStyle.current.merge(TextStyle(color = Color(0xFFFF3B30), fontWeight = FontWeight(600), textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TwAction("Add", "add") twClick@{
+                        __twState.isAdding = true
                     }
                 }
+            }
+            BasicText("Expenses", Modifier.padding(16.dp), style = TwTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 14.dp).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                BasicText("Only what is still to pay", modifier = Modifier.weight(1f).fillMaxWidth().fillMaxHeight(), style = TwTextStyle.current.merge(TextStyle(color = Color(0xFF1C1C1E), textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                TwToggle(__twState.onlyOpen, { __twState.onlyOpen = it }, Modifier.fillMaxHeight())
+                            }
+                            if ((__twState.shown.size.toLong() == 0L)) {
+                                BasicText("Nothing to show", modifier = Modifier.padding(start = 0.dp, top = 32.dp, end = 0.dp, bottom = 0.dp).fillMaxWidth(), style = TwTextStyle.current.merge(TextStyle(color = Color(0x993C3C43), textAlign = TextAlign.Center)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            __twState.shown.forEach { expense ->
+                                key(expense.id) {
+                                    ExpenseRow(
+                                        __twModifier = Modifier,
+                                        expense = expense,
+                                        onOpen = twHandler@{
+                                            __twState.openExpense(expense.id)
+                                        },
+                                        onToggle = twHandler@{
+                                            expense.isPaid = (!expense.isPaid)
+                                        },
+                                        onRemove = twHandler@{
+                                            __twState.remove(expense)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (__twState.isAdding) {
+                        Box(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = 0.90f)).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 10.dp).height(IntrinsicSize.Min), contentAlignment = Alignment.Center) {
+                            Column(Modifier.fillMaxWidth().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                TwInput(__twState.title, { __twState.title = it }, "What was it for?", Modifier.fillMaxWidth().padding(start = 0.dp, top = 10.dp, end = 0.dp, bottom = 10.dp), TwTextStyle.current)
+                                TwInput(__twState.amount, { __twState.amount = it }, "How much?", Modifier.fillMaxWidth().padding(start = 0.dp, top = 10.dp, end = 0.dp, bottom = 10.dp), TwTextStyle.current)
+                                if ((!__twState.canSave)) {
+                                    BasicText("A name and an amount above zero", modifier = Modifier.fillMaxWidth().padding(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 8.dp), style = TwTextStyle.current.merge(TextStyle(fontSize = 13.sp, textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                    else {
+                        Row(Modifier.align(Alignment.BottomCenter).padding(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 12.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.90f)).padding(start = 22.dp, top = 14.dp, end = 22.dp, bottom = 14.dp).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                            BasicText((twFixed(__twState.total, 2) + " in all"), modifier = Modifier.fillMaxHeight(), style = TwTextStyle.current.merge(TextStyle(fontWeight = FontWeight(600), textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicText((twFixed(__twState.open, 2) + " to pay"), modifier = Modifier.padding(start = 16.dp, top = 0.dp, end = 0.dp, bottom = 0.dp).fillMaxHeight(), style = TwTextStyle.current.merge(TextStyle(color = Color(0xFFFF3B30), fontWeight = FontWeight(600), textAlign = TextAlign.Start)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }) { id, __twBack ->
+        Column(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TwAction("Back", null, __twBack)
+                BasicText("Expense details", Modifier.weight(1f), style = TwTextStyle.current.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                ExpenseDetail(
+                    __twModifier = Modifier,
+                    expenseId = id,
+                    expenses = __twState.expenses,
+                    onPay = twHandler@{ expense ->
+                        __twState.pay(expense)
+                    },
+                )
             }
         }
     }

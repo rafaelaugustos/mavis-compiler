@@ -1,5 +1,6 @@
 import 'package:typewing/typewing.dart';
 import 'expense_row.dart';
+import 'expense_detail.dart';
 import 'models.dart';
 
 @Stylesheet('expenses.css')
@@ -9,6 +10,7 @@ class Expenses extends Component {
     Expense(id: 2, title: 'Groceries', amount: 82.4, isPaid: false),
     Expense(id: 3, title: 'Train pass', amount: 49, isPaid: false),
   ];
+  List<int> path = [];
   int nextId = 4;
   String title = '';
   String amount = '';
@@ -49,7 +51,9 @@ class Expenses extends Component {
   }
 
   @override
-  View build() => Navigation(
+  View build() => Navigation<int>(
+    path: path,
+    onChange: (next) => path = next,
     children: [
       Screen(
         className: 'page',
@@ -99,6 +103,7 @@ class Expenses extends Component {
                         ExpenseRow(
                           key: expense.id,
                           expense: expense,
+                          onOpen: () => path.add(expense.id),
                           onToggle: () => expense.isPaid = !expense.isPaid,
                           onRemove: () => remove(expense),
                         ),
@@ -160,6 +165,19 @@ class Expenses extends Component {
           ),
         ],
       ),
+      for (final id in path)
+        Screen(
+          key: id,
+          className: 'page',
+          children: [
+            Toolbar(title: 'Expense details'),
+            ExpenseDetail(
+              expenseId: id,
+              expenses: expenses,
+              onPay: (expense) => expense.isPaid = true,
+            ),
+          ],
+        ),
     ],
   );
 }

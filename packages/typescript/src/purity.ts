@@ -74,6 +74,7 @@ function shown(node: ir.View): ir.Expression[] {
         ...ir.barItems(node).flatMap(({ label }) => label ?? []),
       ]
     case 'navigation':
+      return node.destination ? [ir.controlRead(node.destination.path)] : []
     case 'stack':
     case 'layers':
     case 'scroll':

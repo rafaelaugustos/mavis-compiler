@@ -1,12 +1,65 @@
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import typewing.generated.Expenses
+import typewing.generated.TwAction
+import typewing.generated.TwNavigation
 
 class ExpensesTest {
     @get:Rule val ui = createComposeRule()
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun payFromDetailsAndReturnToFilteredList() = with(ui) {
+        setContent { Expenses() }
+        onNode(isToggleable()).performClick()
+        onNodeWithText("Groceries").performClick()
+        onNodeWithText("Expense details").assertIsDisplayed()
+        onNodeWithText("82.40").assertIsDisplayed()
+        onNodeWithText("Mark as paid").performClick()
+        onNodeWithText("Paid").assertIsDisplayed()
+        onNodeWithText("Back").performClick()
+        onNode(isToggleable()).assertIsOn()
+        onNodeWithText("Groceries").assertDoesNotExist()
+        onNodeWithText("1081.40 in all").assertIsDisplayed()
+        onNodeWithText("49.00 to pay").assertIsDisplayed()
+        onNodeWithText("Train pass").performClick()
+        onNodeWithText("49.00").assertIsDisplayed()
+        onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+        onNodeWithText("Train pass").assertIsDisplayed()
+        onNodeWithText("Back").assertDoesNotExist()
+        Unit
+    }
+
+    @Test fun repeatedIdsKeepSeparateStateUntilPopped() = with(ui) {
+        setContent {
+            var path by remember { mutableStateOf(emptyList<String>()) }
+            TwNavigation(path, { path = it }, Modifier, root = {
+                TwAction("Open", null) { path = listOf("item") }
+            }) { id, back ->
+                var edits by remember { mutableIntStateOf(0) }
+                Column {
+                    TwAction("Edits $edits", null) { edits++ }
+                    TwAction("Push again", null) { path = path + id }
+                    TwAction("Go back", null, back)
+                }
+            }
+        }
+        onNodeWithText("Open").performClick()
+        onNodeWithText("Edits 0").performClick()
+        onNodeWithText("Push again").performClick()
+        onNodeWithText("Edits 0").assertIsDisplayed()
+        onNodeWithText("Go back").performClick()
+        onNodeWithText("Edits 1").assertIsDisplayed()
+        onNodeWithText("Go back").performClick()
+        onNodeWithText("Open").performClick()
+        onNodeWithText("Edits 0").assertIsDisplayed()
+        Unit
+    }
 
     @Test fun addPayFilterAndRemove() = with(ui) {
         setContent { Expenses() }
