@@ -37,6 +37,7 @@ struct Expenses: View {
                     VStack(spacing: 0) {
                         HStack(spacing: 0) {
                             Text(verbatim: "Only what is still to pay")
+                                .foregroundStyle(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))
                                 .lineLimit(1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Toggle(isOn: $onlyOpen) {}
@@ -80,7 +81,6 @@ struct Expenses: View {
                             if !canSave {
                                 Text(verbatim: "A name and an amount above zero")
                                     .font(.system(size: 13))
-                                    .foregroundStyle(Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.6))
                                     .lineLimit(1)
                                     .padding(.bottom, 8)
                                     .frame(maxWidth: .infinity, alignment: .leading)
