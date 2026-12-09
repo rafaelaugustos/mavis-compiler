@@ -154,7 +154,10 @@ export function view(
       break
     }
     case 'picture': {
-      const asset = ctx.assets?.get(node)
+      const asset =
+        node.source.kind === 'asset'
+          ? (ctx.assets?.get(node.source) ?? ctx.assets?.get(node))
+          : undefined
       if (
         (node.source.kind === 'asset' && !asset) ||
         (node.source.kind === 'assets' && node.source.choices.some((c) => !ctx.assets?.has(c)))
@@ -192,11 +195,11 @@ export function view(
       const background = node.background ? color(node.background) : 'Color.White'
       out.block(`Column(${base}.fillMaxSize().background(${background})) {`, () => {
         const bar = node.bar
-        if (bar || back) {
+        if (bar || (back && !node.backButtonHidden)) {
           out.block(
             'Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {',
             () => {
-              if (back)
+              if (back && !node.backButtonHidden)
                 out.line(
                   back.optional
                     ? `${back.name}?.let { TwAction("Back", null, it) }`

@@ -30,6 +30,8 @@ The reading-list example uses a keyed `List`, a `Picker`, a `Sheet` for entry an
 
 The [Messenger example](./examples/messenger) opens a thread through an accessible row, loads older messages with `request()`, and keeps the composer above the keyboard. [List anchors](https://typewing.rafaelaugusto.dev/guide/list-position) · [Messenger guide](https://typewing.rafaelaugusto.dev/guide/messenger)
 
+[Relay](./examples/relay/Relay.vue) recreates the offline comparison app with 2,000 chats, the 10,000-message Saturday Hike thread and the original Android splash. [Run it and reproduce the POCO measurements](./docs/guide/relay.md)
+
 The [Catalog example](./examples/catalog) loads and edits typed JSON in Vue, React and Dart. It shows native progress, pull to refresh and field validation. [HTTP reference](https://typewing.rafaelaugusto.dev/guide/http) · [Forms reference](https://typewing.rafaelaugusto.dev/guide/forms)
 
 The Library example adds tabs with independent history, screen search, multiline notes, disabled actions, a date picker and local or URI images. [Example and source in all three languages](https://typewing.rafaelaugusto.dev/guide/library)
@@ -844,31 +846,31 @@ Write the UI in Vue single-file components, React TSX or Dart classes. Typewing 
 
 The table describes Vue syntax and the shared TypeScript and UI features. The [React guide](./docs/guide/react.md) maps these features to JSX and hooks. The [Dart guide](./docs/guide/dart.md) covers Dart types, component classes and callbacks.
 
-| Area            | Supported                                                                                                                                                |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Components      | `.vue` files with `<script setup lang="ts">` and a template with one root, importing one another                                                         |
-| Props, events   | `defineProps<{ … }>()` with props that are always given, `defineEmits<{ name: [value: type] }>()`, `emit`, and `:prop`, `@event`, `$event` on a tag      |
-| State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                                    |
-| Objects         | `interface` and `type` with fields that are always there, in a component or in a `.ts` file that components import, and `ref({ … })`                     |
-| Computed values | `computed` with a function that only returns an expression                                                                                               |
-| Watchers        | `watch` on one source or several, each a ref, a computed value or a getter, with `immediate` and `deep`; `watchEffect`                                   |
-| Functions       | With parameters and a result; `function` declarations and arrow functions                                                                                |
-| Variables       | `const` and `let` with a first value, in a function, a handler, a watcher or an effect                                                                   |
-| Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state, a variable or a field, `++`, `--`, `if` and `else`, `return`, calls to the component's functions    |
-| Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`         |
-| Arrays          | `filter`, `map`, `some`, `every`, `findIndex`, `reduce` with a value to start from, `includes`, `indexOf`, `[...spread]`, `push`, `splice(start, count)` |
-| Strings         | `trim`, `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `.length`, `String(value)`, `toString()`                                     |
-| Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                            |
-| Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`           |
-| Elements        | `Column`, `Row`, `Stack`, `Box`, `Grid`, `Text` and `Button` with text children or `:text`, `Input` and `Toggle` with `v-model`                          |
-| Screens         | Typed `Navigation` paths, app-defined screens with Back, `Screen`, `Toolbar`, `Action`, `Scroll` and semantic icons                                      |
-| An app          | `--app` creates an Apple Swift package or a Gradle project for Android or desktop                                                                        |
-| Glass           | `Glass` and `GlassGroup` with a native Apple material and a Compose translucent fallback                                                                 |
-| Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font         |
+| Area            | Supported                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Components      | `.vue` files with `<script setup lang="ts">` and a template with one root, importing one another                                                                                                        |
+| Props, events   | `defineProps<{ … }>()` with props that are always given, `defineEmits<{ name: [value: type] }>()`, `emit`, and `:prop`, `@event`, `$event` on a tag                                                     |
+| State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                                                                                   |
+| Objects         | `interface` and `type` with fields that are always there, in a component or in a `.ts` file that components import, and `ref({ … })`                                                                    |
+| Computed values | `computed` with a function that only returns an expression                                                                                                                                              |
+| Watchers        | `watch` on one source or several, each a ref, a computed value or a getter, with `immediate` and `deep`; `watchEffect`                                                                                  |
+| Functions       | With parameters and a result; `function` declarations and arrow functions                                                                                                                               |
+| Variables       | `const` and `let` with a first value, in a function, a handler, a watcher or an effect                                                                                                                  |
+| Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state, a variable or a field, `++`, `--`, counted `for`, `if` and `else`, `return`, calls to the component's functions                                    |
+| Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * / %`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`                                                      |
+| Arrays          | `filter`, `map`, `some`, `every`, `findIndex`, `reduce` with a value to start from, `includes`, `indexOf`, `array[index]` with a known bound or fallback, `[...spread]`, `push`, `splice(start, count)` |
+| Strings         | `trim`, `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `.length`, `String(value)`, `toString()`                                                                                    |
+| Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                                                                           |
+| Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`                                                          |
+| Elements        | `Column`, `Row`, `Stack`, `Box`, `Grid`, `Text` and `Button` with text children or `:text`, `Input` and `Toggle` with `v-model`                                                                         |
+| Screens         | Typed `Navigation` paths, app-defined screens with Back, `Screen`, `Toolbar`, `Action`, `Scroll` and semantic icons                                                                                     |
+| An app          | `--app` creates an Apple Swift package or a Gradle project for Android or desktop                                                                                                                       |
+| Glass           | `Glass` and `GlassGroup` with a native Apple material and a Compose translucent fallback                                                                                                                |
+| Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font                                                        |
 
 ### Refused
 
-Everything else is refused, including loops, destructuring, the array, string and number methods not listed (`find`, `slice`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and the styles [listed above](./docs/guide/layout-and-style.md).
+Everything else is refused, including `while`, `for…of`, destructuring, the array, string and number methods not listed (`find`, `slice`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and the styles [listed above](./docs/guide/layout-and-style.md).
 
 See [platform behaviour](./docs/guide/differences.md) for host-specific details.
 

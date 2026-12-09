@@ -57,7 +57,9 @@ export const DatePicker = primitive<Layout & StringControl & { label: string }>(
 export const Image = primitive<
   Layout & { src: string; assets?: string[]; alt?: string; fit?: 'contain' | 'cover' }
 >('Image')
-export const Screen = primitive<Layout & { toolbarHidden?: boolean }>('Screen')
+export const Screen = primitive<Layout & { toolbarHidden?: boolean; backButtonHidden?: boolean }>(
+  'Screen',
+)
 export const Toolbar = primitive<Layout & { title?: string; largeTitle?: boolean }>('Toolbar')
 export const Action = primitive<
   Layout &
@@ -112,9 +114,9 @@ export const Alert = primitive<
   }
 >('Alert')
 export const Sheet = primitive<Presentation & { children: ReactNode }>('Sheet')
-export const Column = primitive('Column')
-export const Row = primitive('Row')
-export const Stack = primitive<Layout & Axis>('Stack')
+export const Column = primitive<Layout & { spacing?: Size }>('Column')
+export const Row = primitive<Layout & { spacing?: Size }>('Row')
+export const Stack = primitive<Layout & Axis & { spacing?: Size }>('Stack')
 export const Box = primitive('Box')
 export const Grid = primitive<Layout & Tracks>('Grid')
 export const Scroll = primitive<Layout & Axis>('Scroll')

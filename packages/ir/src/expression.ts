@@ -22,6 +22,8 @@ export type Expression =
   | ObjectLiteral
   | Member
   | Invocation
+  | ClockPart
+  | Subscript
   | Length
   | Interpolation
   | Conversion
@@ -70,7 +72,22 @@ export interface LocalReference {
   type: Type
 }
 
-export type ArithmeticOperator = '+' | '-' | '*' | '/'
+export interface ClockPart {
+  kind: 'clockPart'
+  part: 'year' | 'month' | 'day' | 'hour' | 'minute'
+  type: { kind: 'integer' }
+}
+
+export interface Subscript {
+  kind: 'subscript'
+  of: Expression
+  index: Expression
+  /** JS fallback is evaluated only when the index is absent. */
+  fallback?: Expression
+  type: Type
+}
+
+export type ArithmeticOperator = '+' | '-' | '*' | '/' | '%' | 'modulo'
 
 export interface Arithmetic {
   kind: 'arithmetic'

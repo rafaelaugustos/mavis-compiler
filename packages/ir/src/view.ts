@@ -271,6 +271,7 @@ export interface DestinationChoice extends When {
  */
 export interface Screen {
   kind: 'screen'
+  backButtonHidden?: true
   requests?: HttpRequest[]
   search?: { text: ControlValue; hint: Expression }
   presentations?: Presentation[]

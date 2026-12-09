@@ -57,6 +57,25 @@ private func clearDone() {
 
 `filter`, `map`, `some`, `every` and `findIndex` take a function written in place that returns one expression. It may ask for the position as well as the element. A position that is not found is -1, as in JavaScript, and an object is looked for by which object it is.
 
+## Counted loops and indexed reads
+
+Vue and React can build local data using a numeric counter. Typewing checks the condition before each iteration, including changes to the bound inside the body. The counter goes out of scope after the loop.
+
+```ts
+function labels(): string[] {
+  const names = ['Maya', 'Leo', 'Bea']
+  const rows: string[] = []
+  for (let i = 0; i < names.length; i++) {
+    rows.push(names[i])
+  }
+  return rows
+}
+```
+
+A direct `names[i]` works in this loop because the local literal has a fixed length and the counter visits its valid positions. You can also read a known position from a local array literal. For an arbitrary position, write `names[index] ?? 'Unknown'`. The fallback is evaluated only when the position is missing, including negative and fractional indices. Dart uses its usual `List` indexing and out-of-range failure.
+
+The initial value, condition and update are all required. The step can count down or change by a numeric amount. The [Relay example](/guide/relay) combines a counted loop with `i % 12` to choose locally bundled avatars for 2,000 conversations.
+
 ## Sums with reduce
 
 `reduce` takes such a function, which names what the elements before came to and the element, and the value to start from. It comes to a number, a string or a boolean:

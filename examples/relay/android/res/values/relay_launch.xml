@@ -1,0 +1,7 @@
+<resources>
+    <color name="relay_launch_background">#0B1713</color>
+    <style name="RelayLaunchTheme" parent="RelayHostTheme">
+        <item name="android:colorBackground">@color/relay_launch_background</item>
+        <item name="android:windowBackground">@drawable/relay_launch</item>
+    </style>
+</resources>

@@ -17,10 +17,16 @@ const PRECEDENCE: Record<Infix['operator'], number> = {
   '-': 4,
   '*': 5,
   '/': 5,
+  '%': 5,
+  modulo: 5,
 }
 
 export function expression(node: ir.Expression, site: Site): string {
   switch (node.kind) {
+    case 'clockPart': {
+      const value = `Calendar(identifier: .gregorian).component(.${node.part}, from: Date())`
+      return node.part === 'month' ? `(${value} - 1)` : value
+    }
     case 'freshIdentity':
       return 'Foundation.UUID().uuidString'
     case 'literal':
@@ -33,7 +39,23 @@ export function expression(node: ir.Expression, site: Site): string {
       return owned(node.name, site)
     case 'local':
       return identifier(node.name)
+    case 'subscript': {
+      if (!node.fallback) return `${primary(node.of, site)}[${expression(node.index, site)}]`
+      site.needs.add('subscript')
+      const fallback =
+        node.fallback.kind === 'conditional'
+          ? primary(node.fallback, site)
+          : expression(node.fallback, site)
+      return `(${primary(node.of, site)}.twAt(Double(${expression(node.index, site)})) ?? ${fallback})`
+    }
     case 'arithmetic':
+      if (node.operator === '%' && node.type.kind === 'double')
+        return `${primary(node.left, site)}.truncatingRemainder(dividingBy: ${expression(node.right, site)})`
+      if (node.operator === 'modulo') {
+        site.needs.add('modulo')
+        return `twModulo(${expression(node.left, site)}, ${expression(node.right, site)})`
+      }
+      return infix(node, site)
     case 'comparison':
     case 'logical':
       return infix(node, site)
@@ -241,6 +263,7 @@ export function primary(node: ir.Expression, site: Site): string {
 
 function isPrimary(node: ir.Expression): boolean {
   switch (node.kind) {
+    case 'clockPart':
     case 'freshIdentity':
       return true
     case 'literal':
@@ -250,6 +273,7 @@ function isPrimary(node: ir.Expression): boolean {
     case 'prop':
     case 'local':
     case 'array':
+    case 'subscript':
     case 'sequence':
     case 'object':
     case 'member':

@@ -2,7 +2,13 @@ import * as ir from '@rafaelaugusto/typewing-ir'
 import ts from 'typescript'
 import { recover } from '../refusal.js'
 import { declareLocal, refuse, type Context, type Emission } from './context.js'
-import { IN_PLACE, lowerArguments, lowerCondition, lowerExpression } from './expression.js'
+import {
+  IN_PLACE,
+  lowerArguments,
+  lowerCondition,
+  lowerExpression,
+  literalArrayLength,
+} from './expression.js'
 import { lowerRequest } from './http.js'
 import { conform, lowerType } from './type.js'
 
@@ -44,12 +50,119 @@ function lowerStatements(statements: readonly ts.Statement[], context: Context):
 function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
   if (ts.isVariableStatement(node)) return lowerVariables(node, context)
   if (ts.isExpressionStatement(node)) return [lowerEffect(node.expression, context)]
+  if (ts.isForStatement(node)) return [countedLoop(node, context)]
   if (ts.isIfStatement(node)) return [lowerIf(node, context)]
   if (ts.isReturnStatement(node)) {
     if (node.expression) return [giveBack(node.expression, node, context)]
     return [{ kind: 'return', value: undefined, span: context.span(node) }]
   }
   throw unsupported(node, context)
+}
+
+function countedLoop(node: ts.ForStatement, outer: Context): ir.CountedLoop {
+  const context: Context = {
+    ...outer,
+    locals: new Map(outer.locals),
+    variables: new Map(outer.variables),
+    checkedIndex: undefined,
+  }
+  const { initializer, condition, incrementor } = node
+  const decl =
+    initializer &&
+    ts.isVariableDeclarationList(initializer) &&
+    initializer.flags & ts.NodeFlags.Let &&
+    initializer.declarations.length === 1
+      ? initializer.declarations[0]
+      : undefined
+  if (!decl || !ts.isIdentifier(decl.name) || !condition || !incrementor) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-loop',
+      'Use a counted for loop with one let counter, condition and step',
+    )
+  }
+  const variable = lowerVariable(decl, context)
+  const step = lowerEffect(incrementor, context)
+  if (
+    !ir.isNumeric(variable.type) ||
+    step.kind !== 'assign' ||
+    step.target.kind !== 'local' ||
+    step.target.name !== variable.name
+  )
+    throw refuse(
+      context,
+      incrementor,
+      'unsupported-loop',
+      'The step must update the numeric loop counter',
+    )
+  if (variable.value.kind === 'literal' && variable.value.value === 0) {
+    context.checkedIndex = checkedLoopIndex(
+      decl.name,
+      condition,
+      incrementor,
+      node.statement,
+      context,
+    )
+  }
+  const body = lowerStatements(
+    ts.isBlock(node.statement) ? node.statement.statements : [node.statement],
+    context,
+  )
+  return {
+    kind: 'loop',
+    variable,
+    condition: lowerCondition(condition, context),
+    step,
+    body,
+    span: context.span(node),
+  }
+}
+
+/** The counter ranges from zero to a fixed local array's length, one item at a time. */
+function checkedLoopIndex(
+  counter: ts.Identifier,
+  condition: ts.Expression,
+  step: ts.Expression,
+  body: ts.Statement,
+  context: Context,
+): Context['checkedIndex'] {
+  if (
+    !(ts.isPostfixUnaryExpression(step) || ts.isPrefixUnaryExpression(step)) ||
+    step.operator !== ts.SyntaxKind.PlusPlusToken ||
+    !ts.isBinaryExpression(condition) ||
+    condition.operatorToken.kind !== ts.SyntaxKind.LessThanToken ||
+    !ts.isPropertyAccessExpression(condition.right) ||
+    condition.right.name.text !== 'length' ||
+    !ts.isIdentifier(condition.right.expression)
+  )
+    return undefined
+  const index = context.checker.getSymbolAtLocation(counter)
+  const array = context.checker.getSymbolAtLocation(condition.right.expression)
+  if (
+    !index ||
+    !array ||
+    context.checker.getSymbolAtLocation(condition.left) !== index ||
+    literalArrayLength(array, context) === undefined
+  )
+    return undefined
+  function changesIndex(n: ts.Node): boolean {
+    if (ts.isIdentifier(n) && context.checker.getSymbolAtLocation(n) === index) {
+      let operand: ts.Node = n
+      while (ts.isParenthesizedExpression(operand.parent)) operand = operand.parent
+      const parent = operand.parent
+      if (
+        ((ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
+          steps.has(parent.operator)) ||
+        (ts.isBinaryExpression(parent) &&
+          parent.left === operand &&
+          isAssignment(parent.operatorToken.kind))
+      )
+        return true
+    }
+    return ts.forEachChild(n, (child) => changesIndex(child) || undefined) ?? false
+  }
+  return changesIndex(body) ? undefined : { index, array }
 }
 
 function lowerVariables(node: ts.VariableStatement, context: Context): ir.Statement[] {

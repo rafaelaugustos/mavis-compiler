@@ -1,5 +1,5 @@
 import { http } from './http.js'
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 
 export interface Context {
   assets?: ir.ImageAssets
@@ -7,9 +7,11 @@ export interface Context {
   helpers: Set<Helper>
   diagnostics: ir.Diagnostic[]
   span: ir.Span
+  builders?: ReadonlySet<ir.Statement>
   owner: string
 }
-export type Helper = 'text' | 'parse' | 'fixed' | 'trim' | 'round' | 'splice' | 'index'
+export type Helper =
+  'text' | 'parse' | 'fixed' | 'trim' | 'round' | 'splice' | 'index' | 'collections'
 
 export function reject(ctx: Context, code: string, message: string): void {
   ctx.diagnostics.push({ code, message, span: ctx.span })
@@ -68,6 +70,16 @@ export function expr(e: ir.Expression, ctx: Context): string {
   const double = (v: ir.Expression) =>
     v.type.kind === 'integer' ? `${read(v)}.toDouble()` : read(v)
   switch (e.kind) {
+    case 'clockPart': {
+      const field = {
+        year: 'YEAR',
+        month: 'MONTH',
+        day: 'DAY_OF_MONTH',
+        hour: 'HOUR_OF_DAY',
+        minute: 'MINUTE',
+      }[e.part]
+      return `java.util.GregorianCalendar().get(java.util.Calendar.${field}).toLong()`
+    }
     case 'freshIdentity':
       return 'java.util.UUID.randomUUID().toString()'
     case 'literal': {
@@ -94,7 +106,19 @@ export function expr(e: ir.Expression, ctx: Context): string {
       return `${read(e.of)}.${name(e.name)}`
     case 'invoke':
       return `${ctx.owner}.${name(e.function)}(${e.arguments.map(read).join(', ')})`
+    case 'subscript':
+      if (e.fallback)
+        return needed(
+          ctx,
+          'collections',
+          `(${read(e.of)}.twAt(${double(e.index)}) ?: ${read(e.fallback)})`,
+        )
+      // Preserve out-of-bounds failures for Dart's 64-bit indices on every Android API.
+      return `${read(e.of)}[(${read(e.index)}).coerceIn(-1L, Int.MAX_VALUE.toLong()).toInt()]`
     case 'arithmetic':
+      if (e.operator === 'modulo')
+        return needed(ctx, 'collections', `twModulo(${read(e.left)}, ${read(e.right)})`)
+      return `(${read(e.left)} ${e.operator} ${read(e.right)})`
     case 'logical':
     case 'comparison': {
       const op =
@@ -189,12 +213,54 @@ export function expr(e: ir.Expression, ctx: Context): string {
   }
 }
 
+/** A fresh list that is only appended to before its final return never escapes while mutable. */
+export function listBuilders(body: ir.Statement[]): Set<ir.Statement> {
+  const builders = new Set<ir.Statement>()
+  const last = body.at(-1)
+  if (
+    last?.kind !== 'return' ||
+    last.value?.kind !== 'local' ||
+    !body.some((s) => s.kind === 'loop')
+  )
+    return builders
+  const name = last.value.name
+  const seed = body.find((s) => s.kind === 'let' && s.name === name)
+  if (
+    seed?.kind !== 'let' ||
+    seed.value.kind !== 'array' ||
+    seed.value.elements.length ||
+    seed.type.kind !== 'array'
+  )
+    return builders
+  const allowed = new Set<ir.Expression>([last.value])
+  let safe = true
+  ir.visitStatements(body, {
+    statement(s) {
+      if (s.kind === 'let' && s !== seed && s.name === name) safe = false
+      if (s.kind === 'append' && s.target.kind === 'local' && s.target.name === name) {
+        allowed.add(s.target)
+        builders.add(s)
+      }
+    },
+    expression(e) {
+      if (e.kind === 'local' && e.name === name && !allowed.has(e)) safe = false
+    },
+  })
+  if (safe) builders.add(seed)
+  else builders.clear()
+  return builders
+}
+
 export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, label = ''): void {
   for (const node of nodes) {
     const here = { ...ctx, span: node.span }
     const read = (e: ir.Expression) => expr(e, here)
     switch (node.kind) {
       case 'let':
+        if (ctx.builders?.has(node) && node.type.kind === 'array') {
+          out.line(`val ${name(node.name)} = mutableListOf<${type(node.type.element, ctx)}>()`)
+          break
+        }
         out.line(
           `${node.mutable ? 'var' : 'val'} ${name(node.name)}: ${type(node.type, ctx)} = ${read(node.value)}`,
         )
@@ -203,7 +269,11 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         out.line(`${read(node.target)} ${node.operator} ${read(node.value)}`)
         break
       case 'append':
-        out.line(`${read(node.target)} += listOf(${read(node.value)})`)
+        out.line(
+          ctx.builders?.has(node)
+            ? `${read(node.target)}.add(${read(node.value)})`
+            : `${read(node.target)} += listOf(${read(node.value)})`,
+        )
         break
       case 'remove':
         if (node.start.type.kind !== 'integer' || node.count.type.kind !== 'integer')
@@ -226,6 +296,17 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         break
       case 'return':
         out.line(`return${label ? '@' + label : ''}${node.value ? ' ' + read(node.value) : ''}`)
+        break
+      case 'loop':
+        out.block('run {', () => {
+          statements([node.variable], out, here, label)
+          out.block(`while (${read(node.condition)}) {`, () => {
+            if (ir.loopBodyShadowsStep(node))
+              out.block('run {', () => statements(node.body, out, here, label))
+            else statements(node.body, out, here, label)
+            statements([node.step], out, here, label)
+          })
+        })
         break
       case 'if':
         out.block(`if (${read(node.condition)}) {`, () => statements(node.then, out, here, label))

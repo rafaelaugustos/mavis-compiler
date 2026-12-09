@@ -28,6 +28,7 @@ internal fun twNumber(text: String): Double {
 internal fun twText(value: Double): String {
     if (value == 0.0) return "0"
     if (!value.isFinite()) return value.toString()
+    if (kotlin.math.abs(value) <= 9007199254740991.0 && value == value.toLong().toDouble()) return value.toLong().toString()
     val exact = BigDecimal(value)
     // Find the shortest decimal that round-trips, including subnormal JVM doubles.
     val shortest = (1..17).asSequence().map { exact.round(MathContext(it, RoundingMode.HALF_EVEN)) }

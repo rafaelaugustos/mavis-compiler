@@ -62,6 +62,7 @@ const operators = new Map<ts.SyntaxKind, Combine>([
   [ts.SyntaxKind.MinusToken, arithmetic('-')],
   [ts.SyntaxKind.AsteriskToken, arithmetic('*')],
   [ts.SyntaxKind.SlashToken, arithmetic('/')],
+  [ts.SyntaxKind.PercentToken, arithmetic('%')],
   [ts.SyntaxKind.EqualsEqualsEqualsToken, equality('==')],
   [ts.SyntaxKind.ExclamationEqualsEqualsToken, equality('!=')],
   [ts.SyntaxKind.LessThanToken, ordering('<')],
@@ -95,6 +96,14 @@ export function lowerExpression(
     return { kind: 'literal', value: node.kind === ts.SyntaxKind.TrueKeyword, type: BOOLEAN }
   }
   if (ts.isTemplateExpression(node)) return lowerTemplate(node, context)
+  if (ts.isElementAccessExpression(node)) return subscript(node, context)
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+    ts.isElementAccessExpression(node.left)
+  ) {
+    return subscript(node.left, context, node.right)
+  }
   if (ts.isBinaryExpression(node)) return lowerBinary(node, context)
   if (ts.isPrefixUnaryExpression(node)) return lowerUnary(node, context)
   if (ts.isConditionalExpression(node)) return lowerConditional(node, context)
@@ -118,6 +127,94 @@ export function lowerExpression(
     'unsupported-expression',
     `This expression is not supported yet (${ts.SyntaxKind[node.kind]})`,
   )
+}
+
+/** Plain reads are sound for a known literal position or a checked counted-loop index.
+ * Other dynamic reads spell out what happens when JavaScript would produce undefined. */
+function subscript(
+  node: ts.ElementAccessExpression,
+  context: Context,
+  otherwise?: ts.Expression,
+): ir.Subscript {
+  const of = lowerExpression(node.expression, context)
+  const at = node.argumentExpression
+  const index = lowerExpression(at, context)
+  if (of.type.kind !== 'array' || !ir.isNumeric(index.type))
+    throw refuse(context, node, 'unsupported-position', 'Use a numeric position to read an array')
+  const checked = context.checkedIndex
+  const inLoop =
+    checked &&
+    context.checker.getSymbolAtLocation(at) === checked.index &&
+    ts.isIdentifier(node.expression) &&
+    context.checker.getSymbolAtLocation(node.expression) === checked.array
+  if (!otherwise && !inLoop) {
+    const length =
+      of.kind === 'array'
+        ? of.elements.length
+        : ts.isIdentifier(node.expression)
+          ? literalArrayLength(context.checker.getSymbolAtLocation(node.expression), context)
+          : undefined
+    if (
+      length === undefined ||
+      index.kind !== 'literal' ||
+      typeof index.value !== 'number' ||
+      !Number.isInteger(index.value) ||
+      index.value < 0 ||
+      index.value >= length
+    )
+      throw refuse(
+        context,
+        node,
+        'unsupported-position',
+        'Use array[index] ?? fallback when the position can be outside the array',
+      )
+  }
+  const fallback =
+    otherwise &&
+    conform(
+      lowerExpression(otherwise, context, of.type.element),
+      of.type.element,
+      otherwise,
+      context,
+    )
+  return { kind: 'subscript', of, index, ...(fallback && { fallback }), type: of.type.element }
+}
+
+/** A fresh, function-local literal whose only uses read its length or its elements. */
+export function literalArrayLength(
+  symbol: ts.Symbol | undefined,
+  context: Context,
+): number | undefined {
+  if (!symbol || !context.variables.has(symbol)) return undefined
+  const decl = symbol.valueDeclaration
+  if (
+    !decl ||
+    !ts.isVariableDeclaration(decl) ||
+    !decl.initializer ||
+    !ts.isArrayLiteralExpression(decl.initializer) ||
+    decl.initializer.elements.some(ts.isSpreadElement) ||
+    !ts.isVariableDeclarationList(decl.parent) ||
+    !(decl.parent.flags & ts.NodeFlags.Const)
+  )
+    return undefined
+  const declarationName = decl.name
+  function escapes(node: ts.Node): boolean {
+    if (
+      ts.isIdentifier(node) &&
+      node !== declarationName &&
+      context.checker.getSymbolAtLocation(node) === symbol
+    ) {
+      const parent = node.parent
+      return !(
+        (ts.isElementAccessExpression(parent) && parent.expression === node) ||
+        (ts.isPropertyAccessExpression(parent) &&
+          parent.expression === node &&
+          parent.name.text === 'length')
+      )
+    }
+    return ts.forEachChild(node, (child) => escapes(child) || undefined) ?? false
+  }
+  return escapes(decl.parent.parent.parent) ? undefined : decl.initializer.elements.length
 }
 
 export function lowerCondition(node: ts.Expression, context: Context): ir.Expression {

@@ -38,7 +38,7 @@ export function imageAssets(module: Module, root: string) {
               }
               files.set(file, asset)
             }
-            assets.set(node.source.kind === 'asset' ? node : choice, asset)
+            assets.set(choice, asset)
           } catch (error) {
             diagnostics.push({
               code: 'invalid-image',

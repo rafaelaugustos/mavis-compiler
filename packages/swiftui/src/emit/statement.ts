@@ -1,5 +1,5 @@
 import { http } from './http.js'
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { handlerName, local, owned, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/typewing-ir'
@@ -59,6 +59,18 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
       out.line(`${owned(handlerName(node.event), site)}(${values.join(', ')})`)
       break
     }
+    case 'loop':
+      out.block('do {', () => {
+        statement(node.variable, out, site)
+        const inside = binding(site, [node.variable.name])
+        out.block(`while ${expression(node.condition, { ...inside, beforeBrace: true })} {`, () => {
+          if (ir.loopBodyShadowsStep(node))
+            out.block('do {', () => statements(node.body, out, inside))
+          else statements(node.body, out, inside)
+          statement(node.step, out, inside)
+        })
+      })
+      break
     case 'if':
       branches(
         node,

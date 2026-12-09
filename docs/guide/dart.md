@@ -44,7 +44,7 @@ Edit `lib/app.dart`. Pub resolves `package:typewing` from `node_modules/@rafaela
 
 A component file declares one concrete `Component` with a `build` method returning a view. Plain model classes can live alongside it or in an imported relative Dart file. Model constructors initialize required named fields. Component names come from the class declaration, so filenames can use Dart's `snake_case` convention.
 
-The value types are `bool`, `String`, `int`, `double`, lists and plain models. Collections support literals, spreads, `where`, `map`, `fold`, `any`, `every`, searches and append. Materialize derived lists with `toList()`. Use `range` for a one-based range and `mapIndexed` for an indexed mapping. Typewing's `parseNumber`, `fixed`, `numberText` and rounding helpers use the same numeric conventions as its other frontends.
+The value types are `bool`, `String`, `int`, `double`, lists and plain models. Collections support literals, spreads, `where`, `map`, `fold`, `any`, `every`, searches and append. Methods also support counted `for` loops, `list[index]` and Dart’s Euclidean `%`. Materialize derived lists with `toList()`. Use `range` for a one-based range and `mapIndexed` for an indexed mapping. Typewing's `parseNumber`, `fixed`, `numberText` and rounding helpers use the same numeric conventions as its other frontends.
 
 The compiler reports Dart static errors and unsupported constructs at the source location. Flutter widgets, async methods, arbitrary package imports, nullable state and custom constructor logic are outside the supported subset.
 

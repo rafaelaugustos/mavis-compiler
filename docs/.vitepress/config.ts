@@ -39,6 +39,7 @@ export default defineConfig({
           { text: 'The example app', link: '/guide/example' },
           { text: 'Reading list example', link: '/guide/reading-list' },
           { text: 'Messenger example', link: '/guide/messenger' },
+          { text: 'Relay benchmark', link: '/guide/relay' },
           { text: 'Library example', link: '/guide/library' },
         ],
       },

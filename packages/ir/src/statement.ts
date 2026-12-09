@@ -3,7 +3,17 @@ import type { Span } from './span.js'
 import type { Handler, HttpRequest } from './view.js'
 import type { Type } from './type.js'
 
-export type Statement = Let | Assignment | Append | Remove | Call | Emit | If | Return | HttpCall
+export type Statement =
+  Let | Assignment | Append | Remove | Call | Emit | If | Return | HttpCall | CountedLoop
+
+export interface CountedLoop {
+  kind: 'loop'
+  variable: Let
+  condition: Expression
+  step: Assignment
+  body: Statement[]
+  span: Span
+}
 
 /** A variable: a name for a value, in reach of the statements that follow it in its body. */
 export interface Let {

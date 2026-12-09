@@ -155,6 +155,14 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           node.arguments.forEach(reads)
           raised ??= node.event
           break
+        case 'loop': {
+          reads(node.variable.value)
+          const nested = new Map(inside)
+          nested.delete(node.variable.name)
+          reading(node.condition, nested, isWatched)
+          run([...node.body, node.step], nested, isWatched)
+          break
+        }
         case 'if':
           reads(node.condition)
           run(node.then, inside, isWatched)

@@ -103,11 +103,21 @@ extension Expressions on Lower {
         'operand': expr(n.operand),
         'type': t(),
       };
+    if (n is IndexExpression &&
+        !n.isNullAware &&
+        n.target?.staticType?.isDartCoreList == true) {
+      return {
+        'kind': 'subscript',
+        'of': expr(n.target!),
+        'index': expr(n.index),
+        'type': t(),
+      };
+    }
     if (n is BinaryExpression) {
       final op = n.operator.lexeme;
       var a = expr(n.leftOperand), b = expr(n.rightOperand);
       final kind = switch (op) {
-        '+' || '-' || '*' || '/' => 'arithmetic',
+        '+' || '-' || '*' || '/' || '%' => 'arithmetic',
         '==' || '!=' || '<' || '<=' || '>' || '>=' => 'comparison',
         '&&' || '||' => 'logical',
         _ => fail(n, 'Operator $op is unsupported.'),
@@ -122,7 +132,13 @@ extension Expressions on Lower {
       if (b['type']['kind'] == 'integer' &&
           (a['type']['kind'] == 'double' || op == '/'))
         b = asDouble(b);
-      return {'kind': kind, 'operator': op, 'left': a, 'right': b, 'type': t()};
+      return {
+        'kind': kind,
+        'operator': op == '%' ? 'modulo' : op,
+        'left': a,
+        'right': b,
+        'type': t(),
+      };
     }
     if (n is MethodInvocation) return invocation(n);
     return fail(

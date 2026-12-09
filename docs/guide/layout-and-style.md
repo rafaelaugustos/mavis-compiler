@@ -1,6 +1,6 @@
 # Layout and style
 
-`Column` and `Row` lay out children in order, with zero spacing by default. `Stack axis="horizontal"` is the explicit-axis variant. `Box` overlays its children. `Grid` supports a single row of columns or a single column of rows, with `auto`, fixed lengths and equal flexible tracks (`1fr`). Use `col` or `row` to assign a child to a track.
+`Column` and `Row` lay out children in order, with zero spacing by default. Set `spacing="6"` to leave six logical units between adjacent children. `Stack axis="horizontal"` is the explicit-axis variant. `Box` overlays its children. `Grid` supports a single row of columns or a single column of rows, with `auto`, fixed lengths and equal flexible tracks (`1fr`). Use `col` or `row` to assign a child to a track.
 
 ```vue
 <template>

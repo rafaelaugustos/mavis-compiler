@@ -211,11 +211,11 @@ describe('refusals', () => {
   it('reports every refused statement of a body', () => {
     expect(
       refusals('let count = 0\nfunction run() {\n  for (;;) {}\n  count %= 2\n  count++\n}'),
-    ).toEqual(['3:3 unsupported-statement', '4:9 unsupported-operator'])
+    ).toEqual(['3:3 unsupported-loop', '4:9 unsupported-operator'])
   })
 
   it('refuses operators and types outside the subset', () => {
-    expect(refusals('let count = 0\nlet rest = count % 2')).toEqual(['2:18 unsupported-operator'])
+    expect(refusals('let count = 0\nlet rest = count ** 2')).toEqual(['2:18 unsupported-operator'])
     expect(refusals("let pair: [number, string] = [1, 'a']")).toEqual(['1:5 unsupported-type'])
   })
 
@@ -721,5 +721,54 @@ let made = isNaN(size)`
       '13:16 unsupported-expression',
       '14:21 unsupported-operator',
     ])
+  })
+})
+
+describe('counted loops and positions', () => {
+  it('reads names[i] throughout a checked loop and a known local literal position', () => {
+    const statements = body(`function run(): string {
+      const names = ['Maya', 'Bea']
+      let result = names[1]
+      for (let i = 0; i < names.length; i++) { result += names[i] }
+      return result
+    }`)
+    expect(statements[1]).toMatchObject({ kind: 'let', value: { kind: 'subscript' } })
+    expect(statements[2]).toMatchObject({
+      kind: 'loop',
+      variable: { name: 'i', mutable: true },
+      step: { operator: '+=' },
+      body: [{ kind: 'assign', value: { kind: 'subscript', index: { name: 'i' } } }],
+    })
+  })
+  it('requires a fallback for an escaped array, a changed counter, or an unknown position', () => {
+    for (const snippet of [
+      'const save = names; for (let i=0;i<names.length;i++) { result += names[i] }',
+      'for (let i=0;i<names.length;i++) { ++i; result += names[i] }',
+      'result += names[names.length]',
+    ]) {
+      const source =
+        "function run():string { const names=['Maya']; let result=''; " +
+        snippet +
+        '; return result }'
+      expect(lower(source).diagnostics.map((d) => d.code)).toContain('unsupported-position')
+    }
+  })
+  it('lowers dynamic and fractional positions, a lazy fallback, remainder, and a descending step', () => {
+    const statements = body(`function run(): string {
+      const names = ['Maya']
+      let result=''
+      for(let i=3; i>=0; i-=1) { result += names[(i - 2.5) % 3] ?? 'outside' }
+      return result
+    }`)
+    expect(statements[2]).toMatchObject({
+      kind: 'loop',
+      step: { operator: '-=' },
+      body: [
+        {
+          kind: 'assign',
+          value: { kind: 'subscript', index: { operator: '%' }, fallback: { value: 'outside' } },
+        },
+      ],
+    })
   })
 })

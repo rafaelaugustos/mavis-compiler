@@ -1,0 +1,9 @@
+<resources>
+    <style name="RelayLaunchTheme" parent="RelayHostTheme">
+        <item name="android:colorBackground">@color/relay_launch_background</item>
+        <item name="android:windowBackground">@drawable/relay_launch</item>
+        <item name="android:windowSplashScreenBackground">@color/relay_launch_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/relay_mark</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
+</resources>
