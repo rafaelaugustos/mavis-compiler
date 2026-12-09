@@ -42,6 +42,7 @@ export function lower(source: string): Lowered {
   const functions = new Map<ts.Symbol | undefined, Signature>()
   const models = new Models(checker)
   const context: Context = {
+    program: project.program,
     checker,
     bindings: {
       read: (node) => states.get(symbol(node)),

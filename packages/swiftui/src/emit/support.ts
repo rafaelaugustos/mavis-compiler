@@ -1,0 +1,149 @@
+import type { Writer } from '../writer.js'
+
+/** What JavaScript has and Swift does not, which a file that uses it brings along. */
+export type Helper =
+  'splice' | 'trimmed' | 'includes' | 'text' | 'fixed' | 'parsing' | 'roundedHalfUp'
+
+/** A helper that is written with another: `toFixed` writes a number too large for it as any number is written. */
+const REQUIRED: Partial<Record<Helper, Helper>> = { fixed: 'text', parsing: 'trimmed' }
+
+/**
+ * The helpers a file asked for while it was written, each in an extension that is private to
+ * the file, so that the views of one app can each bring their own.
+ */
+export function support(asked: ReadonlySet<Helper>, out: Writer): void {
+  const needed = new Set(asked)
+  for (const helper of asked) {
+    const other = REQUIRED[helper]
+    if (other) needed.add(other)
+  }
+  for (const [extended, helpers] of EXTENSIONS) {
+    const written = helpers.filter(([helper]) => needed.has(helper))
+    if (written.length === 0) continue
+    out.line()
+    out.block(`private extension ${extended} {`, () => {
+      written.forEach(([, lines], position) => {
+        if (position > 0) out.line()
+        lines.forEach((line) => out.line(line))
+      })
+    })
+  }
+}
+
+type Helpers = [Helper, string[]][]
+
+const ARRAY: Helpers = [
+  [
+    'splice',
+    [
+      "/// JavaScript's `splice(start, count)`: a start below zero counts from the end, and",
+      '/// what falls outside the array is left out.',
+      'mutating func remove(from start: Int, count: Int) {',
+      '    let first = start < 0 ? Swift.max(self.count + start, 0) : Swift.min(start, self.count)',
+      '    removeSubrange(first..<first + Swift.min(Swift.max(count, 0), self.count - first))',
+      '}',
+    ],
+  ],
+]
+
+const STRING: Helpers = [
+  [
+    'trimmed',
+    [
+      "/// JavaScript's `trim`: a byte order mark is white space, and a next-line character is not.",
+      'var trimmed: String {',
+      '    var space = CharacterSet.whitespacesAndNewlines',
+      '    space.insert("\\u{FEFF}")',
+      '    space.remove("\\u{85}")',
+      '    return trimmingCharacters(in: space)',
+      '}',
+    ],
+  ],
+  [
+    'includes',
+    [
+      "/// JavaScript's `includes`: every string has the empty one in it.",
+      'func includes(_ other: String) -> Bool {',
+      '    other.isEmpty || contains(other)',
+      '}',
+    ],
+  ],
+]
+
+const DOUBLE: Helpers = [
+  [
+    'text',
+    [
+      '/// The number as JavaScript writes it: no `.0` on a whole one, and an exponent only from',
+      '/// 1e21 up and below 1e-6.',
+      'var text: String {',
+      '    if isNaN { return "NaN" }',
+      '    if isInfinite { return self < 0 ? "-Infinity" : "Infinity" }',
+      '    if self == 0 { return "0" }',
+      '    let written = "\\(magnitude)".split(separator: "e")',
+      '    let parts = written[0].split(separator: ".")',
+      '    var digits = parts.joined()',
+      '    var point = parts[0].count + (written.count > 1 ? Int(written[1])! : 0)',
+      '    while digits.hasPrefix("0") {',
+      '        digits.removeFirst()',
+      '        point -= 1',
+      '    }',
+      '    while digits.hasSuffix("0") { digits.removeLast() }',
+      '    let sign = self < 0 ? "-" : ""',
+      '    if point > 21 || point < -5 {',
+      '        let fraction = digits.count > 1 ? "." + digits.dropFirst() : ""',
+      '        return "\\(sign)\\(digits.prefix(1))\\(fraction)e\\(point > 0 ? "+" : "-")\\(abs(point - 1))"',
+      '    }',
+      '    if point <= 0 { return sign + "0." + String(repeating: "0", count: -point) + digits }',
+      '    if point >= digits.count {',
+      '        return sign + digits + String(repeating: "0", count: point - digits.count)',
+      '    }',
+      '    return "\\(sign)\\(digits.prefix(point)).\\(digits.dropFirst(point))"',
+      '}',
+    ],
+  ],
+  [
+    'fixed',
+    [
+      "/// JavaScript's `toFixed`: a number halfway between two results goes away from zero.",
+      'func fixed(_ digits: Int) -> String {',
+      '    guard isFinite, magnitude < 1e21 else { return text }',
+      '    let isHalfway = self != 0 && significandWidth - Int(exponent) == digits + 1',
+      '    let rounded = isHalfway ? (self < 0 ? nextDown : nextUp) : self',
+      '    return String(format: "%.\\(digits)f", rounded == 0 ? 0 : rounded)',
+      '}',
+    ],
+  ],
+  [
+    'parsing',
+    [
+      "/// The number that a string spells, as JavaScript's `Number()` reads one written in decimal.",
+      'init(parsing text: String) {',
+      '    let spelled = text.trimmed',
+      '    let isDecimal = spelled.allSatisfy { $0.isASCII && ($0.isNumber || "+-.eE".contains($0)) }',
+      '    switch spelled {',
+      '    case "": self = 0',
+      '    case "Infinity", "+Infinity": self = .infinity',
+      '    case "-Infinity": self = -.infinity',
+      '    default: self = (isDecimal ? Double(spelled) : nil) ?? .nan',
+      '    }',
+      '}',
+    ],
+  ],
+  [
+    'roundedHalfUp',
+    [
+      "/// JavaScript's `Math.round`: a number halfway between two whole ones goes up.",
+      'var roundedHalfUp: Double {',
+      '    let below = rounded(.down)',
+      '    return self - below < 0.5 ? below : below + 1',
+      '}',
+    ],
+  ],
+]
+
+const EXTENSIONS: [extended: string, helpers: Helpers][] = [
+  ['Array', ARRAY],
+  ['String', STRING],
+  ['Double', DOUBLE],
+]

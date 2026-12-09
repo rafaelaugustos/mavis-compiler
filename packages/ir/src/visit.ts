@@ -43,7 +43,18 @@ export function operands(node: Expression): Expression[] {
     case 'interpolation':
       return node.parts
     case 'convert':
+    case 'fixed':
       return [node.value]
+    case 'rewrite':
+      return [node.of]
+    case 'match':
+      return [node.of, node.value]
+    case 'parse':
+      return [node.text]
+    case 'isNaN':
+    case 'round':
+    case 'abs':
+      return [node.operand]
   }
 }
 

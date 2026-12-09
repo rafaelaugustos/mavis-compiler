@@ -1,5 +1,6 @@
 import * as ir from '@typewing/ir'
 import ts from 'typescript'
+import { lowerBuiltin } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
 import { commonType, conform, describeType, supportedType } from './type.js'
@@ -310,14 +311,14 @@ function lowerMember(node: ts.PropertyAccessExpression, context: Context): ir.Ex
 
 function lowerCall(node: ts.CallExpression, context: Context): ir.Expression {
   const callee = node.expression
-  const isMethod = ts.isPropertyAccessExpression(callee) && !context.bindings.function(callee)
+  if (context.bindings.function(callee)) return lowerInvocation(node, context)
   if (
-    isMethod &&
+    ts.isPropertyAccessExpression(callee) &&
     context.checker.isArrayType(context.checker.getTypeAtLocation(callee.expression))
   ) {
     return lowerArrayMethod(node, callee, context)
   }
-  return lowerInvocation(node, context)
+  return lowerBuiltin(node, context) ?? lowerInvocation(node, context)
 }
 
 function lowerArrayMethod(

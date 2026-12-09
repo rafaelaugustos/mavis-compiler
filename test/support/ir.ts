@@ -322,3 +322,35 @@ export function component(parts: Partial<ir.Component>): ir.Component {
 export function withoutSpans<T>(value: T): T {
   return JSON.parse(JSON.stringify(value, (key, inner) => (key === 'span' ? undefined : inner)))
 }
+
+export function rewrite(method: ir.Rewriting['method'], of: ir.Expression): ir.Rewriting {
+  return { kind: 'rewrite', method, of, type: { kind: 'string' } }
+}
+
+export function match(
+  method: ir.Match['method'],
+  of: ir.Expression,
+  value: ir.Expression,
+): ir.Match {
+  return { kind: 'match', method, of, value, type: { kind: 'boolean' } }
+}
+
+export function parse(text: ir.Expression): ir.Parse {
+  return { kind: 'parse', text, type: { kind: 'double' } }
+}
+
+export function fixed(value: ir.Expression, digits: number): ir.Fixed {
+  return { kind: 'fixed', value, digits, type: { kind: 'string' } }
+}
+
+export function isNaN(operand: ir.Expression): ir.IsNaN {
+  return { kind: 'isNaN', operand, type: { kind: 'boolean' } }
+}
+
+export function round(method: ir.RoundingMethod, operand: ir.Expression): ir.Rounding {
+  return { kind: 'round', method, operand, type: { kind: 'double' } }
+}
+
+export function abs(operand: ir.Expression, kind: Kind = 'double'): ir.Magnitude {
+  return { kind: 'abs', operand, type: { kind } }
+}

@@ -39,6 +39,7 @@ export function lowerSource(
   const scope = new TemplateScope(typed, project.checker)
   const bindings = new ComponentBindings(project.checker, scope)
   const context: Context = {
+    program: project.program,
     checker: project.checker,
     bindings,
     models: new Models(project.checker, shared),

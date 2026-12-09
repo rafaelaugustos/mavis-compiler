@@ -47,7 +47,7 @@ describe('refusals', () => {
 
   it('writes nothing when the backend refuses', () => {
     expect(refused('Fractions.vue')).toEqual([
-      'Fractions.vue:8:3: error: A number that may have a fraction cannot be turned into text yet [unsupported-number-text]',
+      'Fractions.vue:8:3: error: A number that may have a fraction cannot say how many times to repeat [unsupported-count]',
     ])
   })
 
@@ -74,7 +74,6 @@ describe('refusals', () => {
       'parts/Raising.vue:5:28: error: The change event is onChange in the view, which is already the name of something else [reserved-name]',
       'parts/Raising.vue:16:1: error: An effect that raises an event is not supported yet, and this one raises change: watch what it depends on [unsupported-effect]',
       'parts/Raising.vue:19:1: error: An effect that raises an event is not supported yet, and this one raises change: watch what it depends on [unsupported-effect]',
-      'parts/Raising.vue:26:3: error: A number that may have a fraction cannot be turned into text yet [unsupported-number-text]',
     ])
   })
 

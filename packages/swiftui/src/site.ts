@@ -1,4 +1,5 @@
 import type { Component, Diagnostic, Model, Span } from '@typewing/ir'
+import type { Helper } from './emit/support.js'
 
 /** Where emitted code comes from, for what the backend refuses there, and the names in reach. */
 export interface Site {
@@ -13,6 +14,8 @@ export interface Site {
   results: ReadonlySet<string>
   /** Whether a `{` is to follow, which a closure written after its call would be taken for. */
   beforeBrace: boolean
+  /** What the file being written turned out to use that Swift does not have. */
+  needs: Set<Helper>
 }
 
 /** What every file of a module is written against. */
@@ -20,7 +23,14 @@ export type Whole = Pick<Site, 'components' | 'models' | 'diagnostics'>
 
 /** Where a file starts, with nothing bound yet. */
 export function start(whole: Whole, span: Span, results: string[] = []): Site {
-  return { ...whole, span, locals: new Set(), results: new Set(results), beforeBrace: false }
+  return {
+    ...whole,
+    span,
+    locals: new Set(),
+    results: new Set(results),
+    beforeBrace: false,
+    needs: new Set(),
+  }
 }
 
 export function before(site: Site, beforeBrace: boolean): Site {

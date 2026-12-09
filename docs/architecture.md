@@ -67,6 +67,11 @@ listed there.
   `concat` of arrays. A position that is not found is -1 in the IR, as in JavaScript. `push` is an
   `append` and `splice` a `remove`, both statements, with JavaScript's rules for a start or a count
   outside the array.
+- **JavaScript's own functions are nodes.** `trim` and the two cases are a `rewrite`, `includes`,
+  `startsWith` and `endsWith` on a string a `match`, `Number(text)` a `parse`, `toFixed` a `fixed`
+  and `Math`'s ways to a whole number a `round`. Each means what the function does in JavaScript,
+  at the edges too, so a backend that has a function of the same name still has to check what its
+  own does with an empty string, a half or a string that spells no number.
 - **Functions have signatures.** A function declares its parameters and the type of its result. A
   call that uses the result is an `invoke` expression, and one that drops it is a `call` statement.
 - **Watchers and effects.** A watcher lists its sources and runs its body when any of them changes.
@@ -235,6 +240,13 @@ expression is written at says whether a brace follows, and the closure is then a
 `remove` calls `remove(from:count:)`, which Swift does not have: a file that needs it ends with a
 private extension of `Array` that counts as `splice` does, where Swift's own methods would stop the
 app on a position outside the array.
+
+That is one of the helpers in `src/emit/support.ts`. Each is what JavaScript has and Swift does not
+have, or has with another answer at the edges: a number as text, `toFixed`, `Number()`,
+`Math.round`, `trim`, `includes`. An expression that is written with one says so on the `Site`, and
+the file ends with the helpers it asked for, private to it, so that the views of an app can each
+bring their own. A helper is only worth having where Swift's own function differs.
+`test/support.test.ts` compiles them and compares each with what Node gives over a table of values.
 
 SwiftUI has to be told what an `onChange` depends on, and an effect does not say. `src/trace.ts`
 follows the body of an effect, through the functions it calls, and collects every state and field

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as ir from '@typewing/ir'
 import {
+  abs,
   accept,
   append,
   arithmetic,
@@ -19,22 +20,27 @@ import {
   each,
   effect,
   event,
+  fixed,
   giveBack,
   handle,
   input,
   integer,
   invoke,
+  isNaN,
   lengthOf,
   list,
+  literal,
   local,
   member,
   model,
   object,
   objectOf,
   parameter,
+  parse,
   prop,
   raise,
   remove,
+  round,
   search,
   sequence,
   show,
@@ -838,5 +844,49 @@ describe('models of the module', () => {
     })
     expect(narrowed.models).toEqual([model('Point', { x: 'double', y: 'integer' })])
     expect(narrowed.components[1]!.models).toEqual([model('Point', { x: 'integer', y: 'integer' })])
+  })
+})
+
+describe('what JavaScript itself gives', () => {
+  it('keeps a whole number whole when it is rounded or loses its sign', () => {
+    const narrowed = narrow(
+      component({
+        state: [declare('count', double(3)), declare('price', double(9.5))],
+        computed: [
+          derive('near', round('round', state('count'))),
+          derive('size', abs(arithmetic(state('count'), '-', double(5)))),
+          derive('whole', round('floor', state('price'))),
+        ],
+      }),
+    )
+    expect(kinds(narrowed.computed)).toEqual({ near: 'integer', size: 'integer', whole: 'double' })
+    expect(narrowed.computed.map(({ value }) => value)).toEqual([
+      state('count', 'integer'),
+      abs(arithmetic(state('count', 'integer'), '-', integer(5), 'integer'), 'integer'),
+      round('floor', state('price')),
+    ])
+  })
+
+  it('takes a number read from a string, and one that is asked about, for a double', () => {
+    const narrowed = narrow(
+      component({
+        state: [declare('count', double(3)), declare('draft', literal('3', 'string'))],
+        computed: [
+          derive('read', parse(state('draft', 'string'))),
+          derive('missing', isNaN(state('count'))),
+          derive('shown', fixed(state('count'), 1)),
+        ],
+      }),
+    )
+    expect(kinds(narrowed.state)).toEqual({ count: 'integer', draft: 'string' })
+    expect(kinds(narrowed.computed)).toEqual({
+      read: 'double',
+      missing: 'boolean',
+      shown: 'string',
+    })
+    expect(narrowed.computed.slice(1).map(({ value }) => value)).toEqual([
+      isNaN(toDouble(state('count', 'integer'))),
+      fixed(toDouble(state('count', 'integer')), 1),
+    ])
   })
 })

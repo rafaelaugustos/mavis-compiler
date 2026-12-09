@@ -1,6 +1,7 @@
 import * as ir from '@typewing/ir'
 import { describe, expect, it } from 'vitest'
 import {
+  abs,
   accept,
   append,
   arithmetic,
@@ -20,16 +21,19 @@ import {
   each,
   effect,
   event,
+  fixed,
   giveBack,
   handle,
   input,
   integer,
   invoke,
+  isNaN,
   lengthOf,
   list,
   literal,
   local,
   logical,
+  match,
   member,
   model,
   negate,
@@ -37,9 +41,12 @@ import {
   object,
   objectOf,
   parameter,
+  parse,
   prop,
   raise,
   remove,
+  rewrite,
+  round,
   search,
   sequence,
   show,
@@ -69,6 +76,7 @@ function emit(node: ir.Expression): string {
     locals: new Set(),
     results: new Set(),
     beforeBrace: false,
+    needs: new Set(),
   })
   expect(diagnostics).toEqual([])
   return swift
@@ -204,10 +212,7 @@ describe('expressions', () => {
 })
 
 describe('refusals', () => {
-  it('does not turn a double or an array into text yet', () => {
-    const price = declare('price', double(9.5))
-    const view = text(ir.interpolate([ir.text('Price: '), state('price')]))
-    expect(refusals(component({ state: [price], view }))).toEqual(['unsupported-number-text'])
+  it('does not turn an array into text yet', () => {
     expect(refusals(component({ view: text(ir.interpolate([names])) }))).toEqual([
       'unsupported-array-text',
     ])
@@ -1113,5 +1118,84 @@ describe('models of the module', () => {
     expect(emitted([model('Text', {})], component({})).diagnostics.map(({ code }) => code)).toEqual(
       ['reserved-name'],
     )
+  })
+})
+
+describe('what JavaScript itself gives', () => {
+  const name = state('name', 'string')
+  const price = state('price')
+
+  /** The extensions a file ends with: what each extends and the first line of each member. */
+  function helpers(...views: ir.Expression[]): string[] {
+    const { files, diagnostics } = swiftui.emit({
+      version: ir.IR_VERSION,
+      models: [],
+      components: [
+        component({ view: stack(...views.map((value) => text(ir.interpolate([value])))) }),
+      ],
+    })
+    expect(diagnostics).toEqual([])
+    const lines = files[0]!.contents.split('\n')
+    return lines
+      .slice(lines.indexOf('}') + 1)
+      .filter((line) => /^private extension|^    (var |func |init\()/.test(line))
+      .map((line) => line.trim().replace(/ \{$/, ''))
+  }
+
+  it('rewrites a string with the methods Swift has, in no language in particular', () => {
+    expect(emit(rewrite('toUpperCase', name))).toBe('name.uppercased(with: nil)')
+    expect(emit(rewrite('toLowerCase', rewrite('trim', name)))).toBe(
+      'name.trimmed.lowercased(with: nil)',
+    )
+  })
+
+  it('looks for a string at a start, at an end and anywhere', () => {
+    expect(emit(match('startsWith', name, ir.text('A')))).toBe('name.hasPrefix("A")')
+    expect(emit(match('endsWith', name, name))).toBe('name.hasSuffix(name)')
+    expect(emit(match('includes', name, ir.text('an')))).toBe('name.contains("an")')
+    expect(emit(match('includes', name, ir.text('')))).toBe('name.includes("")')
+    expect(emit(not(match('includes', name, name)))).toBe('!name.includes(name)')
+  })
+
+  it('reads and writes numbers through the helpers that count as JavaScript does', () => {
+    expect(emit(parse(name))).toBe('Double(parsing: name)')
+    expect(emit(isNaN(parse(name)))).toBe('Double(parsing: name).isNaN')
+    expect(emit(fixed(price, 2))).toBe('price.fixed(2)')
+    expect(emit(fixed(arithmetic(price, '*', double(2)), 0))).toBe('(price * 2.0).fixed(0)')
+    expect(emit(ir.interpolate([ir.text('Price: '), price, a]))).toBe(
+      '"Price: \\(price.text)\\(a)"',
+    )
+    expect(emit(ir.interpolate([arithmetic(price, '/', double(2))]))).toBe(
+      '"\\((price / 2.0).text)"',
+    )
+  })
+
+  it('rounds a double the way it is asked to', () => {
+    expect(emit(round('round', price))).toBe('price.roundedHalfUp')
+    expect(emit(round('floor', price))).toBe('price.rounded(.down)')
+    expect(emit(round('ceil', arithmetic(price, '+', double(1))))).toBe(
+      '(price + 1.0).rounded(.up)',
+    )
+    expect(emit(round('trunc', price))).toBe('price.rounded(.towardZero)')
+    expect(emit(abs(arithmetic(a, '-', b, 'integer'), 'integer'))).toBe('abs(a - b)')
+  })
+
+  it('ends a file with the helpers it used and the ones those are written with', () => {
+    expect(helpers(ir.text('plain'), a)).toEqual([])
+    expect(helpers(price)).toEqual(['private extension Double', 'var text: String'])
+    expect(helpers(fixed(price, 2))).toEqual([
+      'private extension Double',
+      'var text: String',
+      'func fixed(_ digits: Int) -> String',
+    ])
+    expect(helpers(parse(name), round('round', price), match('includes', name, name))).toEqual([
+      'private extension String',
+      'var trimmed: String',
+      'func includes(_ other: String) -> Bool',
+      'private extension Double',
+      'var text: String',
+      'init(parsing text: String)',
+      'var roundedHalfUp: Double',
+    ])
   })
 })

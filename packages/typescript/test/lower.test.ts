@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as ir from '@typewing/ir'
 import {
+  abs,
   append,
   arithmetic,
   arrayOf,
@@ -10,20 +11,26 @@ import {
   compare,
   concat,
   double,
+  fixed,
   giveBack,
   invoke,
+  isNaN,
   lengthOf,
   list,
   literal,
   local,
   logical,
+  match,
   member,
   model,
   negate,
   not,
   object,
   objectOf,
+  parse,
   remove,
+  rewrite,
+  round,
   search,
   span,
   state,
@@ -497,7 +504,7 @@ describe('functions', () => {
     expect(
       refusals('let count = 0\nfunction run() { count = reset() as never }\nfunction reset() {}'),
     ).toEqual(['2:26 unsupported-expression'])
-    expect(refusals('let count = 0\nfunction run() { count = Math.abs(count) }')).toEqual([
+    expect(refusals('let count = 0\nfunction run() { count = Math.hypot(count) }')).toEqual([
       '2:26 unsupported-expression',
     ])
   })
@@ -593,5 +600,84 @@ describe('types', () => {
     expect(initial("let filter: 'all' | 'done' = 'all'").type).toEqual({ kind: 'string' })
     expect(initial('let level: 1 | 2 | 3 = 1').type).toEqual({ kind: 'double' })
     expect(refusals("let mixed: 'all' | 1 = 1")).toEqual(['1:5 unsupported-type'])
+  })
+})
+
+describe('what JavaScript itself gives', () => {
+  const name = state('name', 'string')
+  const size = state('size')
+  const declared = "let name = 'Ana'\nlet size = 1.5\n"
+  const value = (written: string) => initial(`${declared}let made = ${written}`)
+
+  it('rewrites a string and looks for one in another', () => {
+    expect(value('name.trim().toUpperCase()')).toEqual(
+      rewrite('toUpperCase', rewrite('trim', name)),
+    )
+    expect(value("name.toLowerCase().includes('an')")).toEqual(
+      match('includes', rewrite('toLowerCase', name), ir.text('an')),
+    )
+    expect(value("name.startsWith('A') && name.endsWith(name)")).toEqual(
+      logical(match('startsWith', name, ir.text('A')), '&&', match('endsWith', name, name)),
+    )
+  })
+
+  it('reads a string as a number and tells when it spells none', () => {
+    expect(value('Number(name)')).toEqual(parse(name))
+    expect(value('Number(size)')).toEqual(size)
+    expect(value('isNaN(Number(name)) || Number.isNaN(size)')).toEqual(
+      logical(isNaN(parse(name)), '||', isNaN(size)),
+    )
+  })
+
+  it('writes a number as text, with the digits it is asked for', () => {
+    expect(value('size.toFixed(2)')).toEqual(fixed(size, 2))
+    expect(value('size.toFixed()')).toEqual(fixed(size, 0))
+    expect(value('String(size)')).toEqual(ir.interpolate([size]))
+    expect(value('size.toString() + name.toString()')).toEqual(ir.interpolate([size, name]))
+    expect(value('String(name)')).toEqual(name)
+  })
+
+  it('brings a number to a whole one and drops its sign', () => {
+    expect(value('Math.round(size) + Math.floor(size)')).toEqual(
+      arithmetic(round('round', size), '+', round('floor', size)),
+    )
+    expect(value('Math.abs(Math.ceil(size) - Math.trunc(size))')).toEqual(
+      abs(arithmetic(round('ceil', size), '-', round('trunc', size))),
+    )
+  })
+
+  it('calls a function of the component that has the name of one of them', () => {
+    const source = `${declared}function isNaN(given: number): boolean { return given > 1 }
+let made = isNaN(size)`
+    expect(initial(source)).toEqual(invoke('isNaN', [size], 'boolean'))
+  })
+
+  it('refuses what it does not have yet, and a call that asks for more than it gives', () => {
+    const source = `${declared}function run() {
+  const padded = name.padStart(4)
+  const parts = name.split(' ')
+  const from = name.includes('a', 1)
+  const digits = size.toFixed(size)
+  const many = size.toFixed(101)
+  const radix = size.toString(2)
+  const precise = size.toPrecision(2)
+  const float = parseFloat(name)
+  const flag = Number(true)
+  const most = Math.max(size, 1)
+  const maybe = name?.trim()
+}`
+    expect(refusals(source)).toEqual([
+      '4:23 unsupported-expression',
+      '5:22 unsupported-expression',
+      '6:16 unsupported-expression',
+      '7:31 unsupported-expression',
+      '8:29 unsupported-expression',
+      '9:17 unsupported-expression',
+      '10:24 unsupported-expression',
+      '11:17 unsupported-expression',
+      '12:16 unsupported-expression',
+      '13:16 unsupported-expression',
+      '14:21 unsupported-operator',
+    ])
   })
 })

@@ -23,6 +23,13 @@ export type Expression =
   | Length
   | Interpolation
   | Conversion
+  | Rewriting
+  | Match
+  | Parse
+  | Fixed
+  | IsNaN
+  | Rounding
+  | Magnitude
 
 export interface Literal {
   kind: 'literal'
@@ -205,5 +212,68 @@ export interface Interpolation {
 export interface Conversion {
   kind: 'convert'
   value: Expression
+  type: Type
+}
+
+/**
+ * A string as one of JavaScript's methods gives it back: without the white space at its ends, or
+ * with its letters in one case.
+ */
+export interface Rewriting {
+  kind: 'rewrite'
+  method: 'trim' | 'toUpperCase' | 'toLowerCase'
+  of: Expression
+  type: { kind: 'string' }
+}
+
+/** Whether a string has another in it, at its start or at its end. Every string has the empty one. */
+export interface Match {
+  kind: 'match'
+  method: 'includes' | 'startsWith' | 'endsWith'
+  of: Expression
+  value: Expression
+  type: { kind: 'boolean' }
+}
+
+/** The number that a string spells, as JavaScript's `Number()` reads it: NaN when it spells none. */
+export interface Parse {
+  kind: 'parse'
+  text: Expression
+  type: { kind: 'double' }
+}
+
+/** A number written with so many digits after the point, as `toFixed` writes it. */
+export interface Fixed {
+  kind: 'fixed'
+  value: Expression
+  /** From 0 to 100. */
+  digits: number
+  type: { kind: 'string' }
+}
+
+export interface IsNaN {
+  kind: 'isNaN'
+  operand: Expression
+  type: { kind: 'boolean' }
+}
+
+export type RoundingMethod = 'round' | 'floor' | 'ceil' | 'trunc'
+
+/**
+ * A number that may have a fraction brought to a whole one, as JavaScript's `Math` brings it:
+ * `round` takes a number halfway between two whole ones up. It stays a double, which holds what
+ * no integer does.
+ */
+export interface Rounding {
+  kind: 'round'
+  method: RoundingMethod
+  operand: Expression
+  type: { kind: 'double' }
+}
+
+/** A number without its sign. */
+export interface Magnitude {
+  kind: 'abs'
+  operand: Expression
   type: Type
 }

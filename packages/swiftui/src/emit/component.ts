@@ -6,6 +6,7 @@ import { effect } from './effect.js'
 import { expression } from './expression.js'
 import { model } from './model.js'
 import { statements } from './statement.js'
+import { support } from './support.js'
 import { endsOpen, view } from './view.js'
 import { watcher } from './watcher.js'
 
@@ -49,10 +50,7 @@ export function component(node: ir.Component, whole: Whole): string {
       declared(declaration, out, at(site, declaration.span))
     }
   })
-  if (removes(node)) {
-    out.line()
-    removal(out)
-  }
+  support(site.needs, out)
   return out.toString()
 }
 
@@ -76,30 +74,6 @@ function handlers(node: ir.Component, site: Site): string[] {
     const values = event.parameters.map(({ type }) => typeName(type))
     const ignored = values.length > 0 ? `{ ${values.map(() => '_').join(', ')} in }` : '{}'
     return `var ${name}: (${values.join(', ')}) -> Void = ${ignored}`
-  })
-}
-
-function removes(node: ir.Component): boolean {
-  let found = false
-  ir.visit(node, {
-    statement({ kind }) {
-      found ||= kind === 'remove'
-    },
-  })
-  return found
-}
-
-/** Private to the file, so that the views of one app can each bring their own. */
-function removal(out: Writer): void {
-  out.block('private extension Array {', () => {
-    out.line("/// JavaScript's `splice(start, count)`: a start below zero counts from the end, and")
-    out.line('/// what falls outside the array is left out.')
-    out.block('mutating func remove(from start: Int, count: Int) {', () => {
-      out.line(
-        'let first = start < 0 ? Swift.max(self.count + start, 0) : Swift.min(start, self.count)',
-      )
-      out.line('removeSubrange(first..<first + Swift.min(Swift.max(count, 0), self.count - first))')
-    })
   })
 }
 

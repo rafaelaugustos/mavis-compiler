@@ -74,7 +74,58 @@ export function expression(node: ir.Expression, site: Site): string {
       return node.type.kind === 'array'
         ? converted(primary(node.value, site), node.type)
         : converted(expression(node.value, site), node.type)
+    case 'rewrite':
+      if (node.method === 'trim') site.needs.add('trimmed')
+      return `${primary(node.of, site)}.${REWRITINGS[node.method]}`
+    case 'match':
+      return match(node, site)
+    case 'parse':
+      site.needs.add('parsing')
+      return `Double(parsing: ${expression(node.text, before(site, false))})`
+    case 'fixed':
+      site.needs.add('fixed')
+      return `${primary(node.value, site)}.fixed(${node.digits})`
+    case 'isNaN':
+      return `${primary(node.operand, site)}.isNaN`
+    case 'round':
+      return rounding(node, site)
+    case 'abs':
+      return `abs(${expression(node.operand, before(site, false))})`
   }
+}
+
+/** Without a locale, a case is the one that Unicode gives every language, as in JavaScript. */
+const REWRITINGS: Record<ir.Rewriting['method'], string> = {
+  trim: 'trimmed',
+  toUpperCase: 'uppercased(with: nil)',
+  toLowerCase: 'lowercased(with: nil)',
+}
+
+/**
+ * Every string has the empty one in it. Swift says so of a start and of an end, and says the
+ * opposite of the middle, so only a string written here and not empty is looked for as it is.
+ */
+function match(node: ir.Match, site: Site): string {
+  const of = primary(node.of, site)
+  const value = expression(node.value, before(site, false))
+  if (node.method === 'startsWith') return `${of}.hasPrefix(${value})`
+  if (node.method === 'endsWith') return `${of}.hasSuffix(${value})`
+  if (node.value.kind === 'literal' && node.value.value !== '') return `${of}.contains(${value})`
+  site.needs.add('includes')
+  return `${of}.includes(${value})`
+}
+
+function rounding(node: ir.Rounding, site: Site): string {
+  const operand = primary(node.operand, site)
+  if (node.method !== 'round') return `${operand}.rounded(${ROUNDINGS[node.method]})`
+  site.needs.add('roundedHalfUp')
+  return `${operand}.roundedHalfUp`
+}
+
+const ROUNDINGS: Record<Exclude<ir.RoundingMethod, 'round'>, string> = {
+  floor: '.down',
+  ceil: '.up',
+  trunc: '.towardZero',
 }
 
 export function invocation(name: string, values: ir.Expression[], site: Site): string {
@@ -192,6 +243,13 @@ function isPrimary(node: ir.Expression): boolean {
     case 'length':
     case 'interpolation':
     case 'convert':
+    case 'rewrite':
+    case 'parse':
+    case 'fixed':
+    case 'isNaN':
+    case 'abs':
+    case 'match':
+    case 'round':
       return true
     case 'concat':
       return node.parts.length === 1
@@ -241,12 +299,10 @@ function converted(value: string, type: ir.Type): string {
 function interpolated(part: ir.Expression, site: Site): string {
   if (part.kind === 'literal' && typeof part.value === 'string') return escaped(part.value)
   if (part.type.kind === 'double') {
-    refuse(
-      site,
-      'unsupported-number-text',
-      'A number that may have a fraction cannot be turned into text yet',
-    )
-  } else if (part.type.kind === 'array') {
+    site.needs.add('text')
+    return `\\(${primary(part, site)}.text)`
+  }
+  if (part.type.kind === 'array') {
     refuse(site, 'unsupported-array-text', 'An array cannot be turned into text yet')
   } else if (part.type.kind === 'object') {
     refuse(site, 'unsupported-object-text', 'An object cannot be turned into text yet')
