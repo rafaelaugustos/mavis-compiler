@@ -27,7 +27,7 @@
     "url": "git+https://github.com/rafaelaugustos/typewing.git",
     "directory": "packages/typescript"
   },
-  "homepage": "https://github.com/rafaelaugustos/typewing#readme",
+  "homepage": "https://typewing.rafaelaugusto.dev",
   "publishConfig": {
     "access": "public"
   },

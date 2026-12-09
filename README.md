@@ -9,6 +9,13 @@
 </p>
 
 <p align="center">
+  <a href="https://typewing.rafaelaugusto.dev"><b>Documentation</b></a> ·
+  <a href="https://typewing.rafaelaugusto.dev/guide/quick-start">Quick start</a> ·
+  <a href="https://typewing.rafaelaugusto.dev/guide/example">The example app</a> ·
+  <a href="https://typewing.rafaelaugusto.dev/guide/status">Status and limits</a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/status-experimental-e8604c" alt="Status: experimental">
   <img src="https://img.shields.io/badge/source-NativeScript--Vue-3b6fd4" alt="Source: NativeScript-Vue">
   <img src="https://img.shields.io/badge/target-SwiftUI-2f9e6b" alt="Target: SwiftUI">
@@ -1282,7 +1289,7 @@ examples/expenses/
 
 The suite builds both again and compares. On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
 
-The guide is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
+The guide is at [typewing.rafaelaugusto.dev](https://typewing.rafaelaugusto.dev). It is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
 
 ```sh
 npm run docs:dev     # the site, served while it is written
