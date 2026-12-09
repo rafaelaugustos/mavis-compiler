@@ -6,35 +6,58 @@ import { branches } from './branch.js'
 import { expression, primary, range } from './expression.js'
 import { projected } from './place.js'
 import { statements } from './statement.js'
+import { modifiers } from './style.js'
 
 export function view(node: ir.View, out: Writer, parent: Site): void {
   const site = at(parent, node.span)
   const views = (nodes: ir.View[], inside = site) => {
     for (const child of nodes) view(child, out, inside)
   }
+  const modified = (lines: string[], isOpen: boolean) => {
+    if (isOpen) out.indent(() => lines.forEach((line) => out.line(line)))
+    else lines.forEach((line) => out.line(line))
+  }
   switch (node.kind) {
     case 'stack': {
       const stack = node.axis === 'vertical' ? 'VStack' : 'HStack'
-      out.block(`${stack}(spacing: ${node.spacing}) {`, () => views(node.children))
+      const { inner, outer } = modifiers(node, site)
+      const open = `${stack}(spacing: ${node.spacing}) {`
+      if (node.children.length === 0) out.line(`${open}}`)
+      else out.block(open, () => views(node.children, { ...site, within: node.axis }))
+      modified([...inner, ...outer], false)
       break
     }
-    case 'text':
+    case 'text': {
+      const { inner, outer } = modifiers(node, site)
       out.line(text(node.content, site))
+      modified([...inner, ...outer], true)
       break
-    case 'button':
+    }
+    case 'button': {
+      const { inner, outer } = modifiers(node, site)
       out.line('Button {')
       out.indent(() => statements(node.action, out, site))
-      out.block('} label: {', () => out.line(text(node.label, site)))
+      out.block('} label: {', () => {
+        out.line(text(node.label, site))
+        modified(inner, true)
+      })
+      modified(outer, false)
       break
-    case 'input':
+    }
+    case 'input': {
+      const { inner, outer } = modifiers(node, site)
       out.block(`TextField(text: ${projected(node.text, site)}) {`, () =>
         out.line(text(node.hint, site)),
       )
+      modified([...inner, ...outer], false)
       break
-    case 'toggle':
+    }
+    case 'toggle': {
+      const { inner, outer } = modifiers(node, site)
       out.line(`Toggle(isOn: ${projected(node.on, site)}) {}`)
-      out.indent(() => out.line('.labelsHidden()'))
+      modified(['.labelsHidden()', ...inner, ...outer], true)
       break
+    }
     case 'instance':
       instance(node, out, site)
       break

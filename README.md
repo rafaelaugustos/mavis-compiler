@@ -86,6 +86,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Variables and arrays](#variables-and-arrays): `const` and `let`, and the methods a list lives on, from `filter` and `map` to `splice`.
 - [Components](#components): props become constants of the view, events become closures, and an import becomes a view inside another.
 - [Inputs](#inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
+- [Layout and style](#layout-and-style): layouts place their children as NativeScript does, and scoped CSS becomes modifiers.
 - [Computed values, watchers and effects](#computed-values-watchers-and-effects): `computed` becomes a computed property, `watch` and `watchEffect` become `onChange`.
 - [Checked by TypeScript](#type-checking): the script and the template, with errors reported at their line in the `.vue` file.
 - [Refusals instead of guesses](#refusals): what cannot be translated is named, with its file, line and column.
@@ -159,7 +160,7 @@ That writes `out/Counter.swift`, which can be added to any SwiftUI target. `buil
 | `watchEffect(() => { total.value = a.value })`     | `.onChange(of: a, initial: true) { total = a }`          |
 | `watch([a, b], () => { … })`                       | `.onChange(of: [a, b] as [AnyHashable]) { … }`           |
 
-[`fixtures/`](./fixtures) holds complete components with the Swift each one produces.
+A view is also written with the modifiers that size and place it as NativeScript does, which this table leaves out: see [Layout and style](#layout-and-style). [`fixtures/`](./fixtures) holds complete components with the Swift each one produces.
 
 ## Conditions and lists
 
@@ -543,6 +544,119 @@ ForEach(todos, id: \.id) { todo in
 
 A `TextField` takes a string and a `Switch` a boolean. Both need their `v-model` for now.
 
+## Layout and style
+
+A NativeScript layout and a SwiftUI stack do not place their children the same way, so every view is written with the modifiers that make it stand where NativeScript puts it. The styles come from the classes of a `<style scoped>` block, from rules for a tag, and from the element's own attributes.
+
+```vue
+<template>
+  <StackLayout class="screen">
+    <Label text="Team plan" class="title" />
+    <GridLayout columns="*, auto" class="card">
+      <Label col="0" text="Pay by the year" />
+      <Switch col="1" v-model="isYearly" />
+    </GridLayout>
+    <Button text="Continue" class="primary" @tap="confirm" />
+  </StackLayout>
+</template>
+
+<style scoped>
+.screen {
+  padding: 20;
+  background-color: #f2f2f7;
+}
+.title {
+  font-size: 30;
+  font-weight: bold;
+}
+.card {
+  background-color: white;
+  border-radius: 14;
+  padding: 10 16;
+  margin: 16 0;
+}
+.primary {
+  color: white;
+  background-color: #007aff;
+  border-radius: 12;
+  padding: 14 0;
+}
+</style>
+```
+
+```swift
+VStack(spacing: 0) {
+    Text(verbatim: "Team plan")
+        .font(.system(size: 30, weight: .bold))
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    HStack(spacing: 0) {
+        Text(verbatim: "Pay by the year")
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        Toggle(isOn: $isYearly) {}
+            .labelsHidden()
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(.white)
+    .clipShape(.rect(cornerRadius: 14))
+    .padding(.vertical, 16)
+    Button {
+        confirm()
+    } label: {
+        Text(verbatim: "Continue")
+            .foregroundStyle(.white)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity)
+            .background(Color(red: 0, green: 122 / 255, blue: 1))
+            .clipShape(.rect(cornerRadius: 12))
+    }
+}
+.padding(20)
+.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+.background(Color(red: 242 / 255, green: 242 / 255, blue: 247 / 255))
+```
+
+What NativeScript does without being asked is written out, since SwiftUI does something else:
+
+| NativeScript                                                     | SwiftUI                                                                 |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| A child stretches across its `StackLayout`                       | `.frame(maxWidth: .infinity, alignment: .leading)`                      |
+| `horizontalAlignment="right"`: as wide as it needs, at the right | `.frame(maxWidth: .infinity, alignment: .trailing)` around it           |
+| `width="120"`: that wide, in the middle                          | `.frame(width: 120)`, which the stack centers                           |
+| A `Label` is one line, cut at its end                            | `.lineLimit(1)`, left out with `textWrap="true"`                        |
+| A `Button` is pressed anywhere on it                             | its padding, frame and background are on its label                      |
+| A layout holds its children from its top, or from its left       | `alignment: .top` or `.leading` on its frame                            |
+| The root of a screen fills it                                    | `.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)`    |
+| A `*` column takes what the others leave                         | `.frame(maxWidth: .infinity)` in an `HStack`                            |
+| A row is as tall as its tallest child, which the others match    | `.fixedSize(horizontal: false, vertical: true)` on the row, when needed |
+
+A `GridLayout` is one row of columns or one column of rows, each `*`, `auto` or a number of points, with one child in each. That covers a row with something at its end, and a screen with a header, a body that takes the rest, and a footer.
+
+These properties are read, in a stylesheet or as an attribute of an element:
+
+| Stylesheet                                   | Attribute                                  | SwiftUI                                       |
+| -------------------------------------------- | ------------------------------------------ | --------------------------------------------- |
+| `width`, `height`                            | `width`, `height`                          | `.frame(width:height:)`                       |
+| `horizontal-align`, `vertical-align`         | `horizontalAlignment`, `verticalAlignment` | the alignment of a frame as large as the room |
+| `margin`, `margin-top` and the other sides   | `margin`, `marginTop`, …                   | `.padding()` outside the background           |
+| `padding`, `padding-top` and the other sides | `padding`, `paddingTop`, …                 | `.padding()` inside it                        |
+| `background-color`                           | `backgroundColor`                          | `.background()`                               |
+| `border-radius`                              | `borderRadius`                             | `.clipShape(.rect(cornerRadius:))`            |
+| `opacity`                                    | `opacity`                                  | `.opacity()`                                  |
+| `color`                                      | `color`                                    | `.foregroundStyle()`                          |
+| `font-size`, `font-weight`                   | `fontSize`, `fontWeight`                   | `.font(.system(size:weight:))`                |
+| `text-align`, on a `Label`                   | `textAlignment`                            | the alignment of its frame, and of its lines  |
+| `white-space`, on a `Label`                  | `textWrap`                                 | `.lineLimit(1)` or none                       |
+
+A length is a number of points, as NativeScript reads a number with no unit. A color is hexadecimal with three, four, six or eight digits, `rgb()`, `rgba()` or a basic name. The rules for a tag come first, the rules for its classes over them, and its attributes over both.
+
+A component is laid out for the room it has where it is shown: one that a `StackLayout` holds stretches across it, and one that nothing shows fills the screen. A component shown in two kinds of place, across a layout in one and along it in another, is refused for now.
+
+Refused, each at its line: a `<style>` block that is not `scoped` or not plain CSS, selectors other than a class or a tag, `@media` and other at-rules, a class with no rule in the component, `:class` and any style that is worked out, lengths in `px` or `%`, a `GridLayout` with both rows and columns or with children on top of one another, and the properties not listed.
+
 ## Computed values, watchers and effects
 
 A `computed` becomes a computed property of the view, and a `watch` becomes an `onChange` on its root:
@@ -832,11 +946,14 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Strings         | `trim`, `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `.length`, `String(value)`, `toString()`                                  |
 | Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                         |
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`        |
-| Elements        | `StackLayout` (`orientation`), `Label` (`text`), `Button` (`text`, `tap`), `TextField` (`v-model`, `hint`), `Switch` (`v-model`)                      |
+| Elements        | `StackLayout` (`orientation`), `GridLayout` (`rows` or `columns`), `Label` (`text`), `Button` (`text`, `tap`), `TextField`, `Switch` (`v-model`)      |
+| Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font      |
 
-Everything else is refused, including loops, destructuring, the array, string and number methods not listed (`find`, `reduce`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and CSS. What compiles still differs from the NativeScript app in these ways:
+Everything else is refused, including loops, destructuring, the array, string and number methods not listed (`find`, `reduce`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and the styles [listed above](#layout-and-style). What compiles still differs from the NativeScript app in these ways:
 
-- **Layout.** A `StackLayout` stretches its children and starts at the top. The `VStack` it becomes centers them. Alignment and sizing are not in the representation yet.
+- **Controls.** A `Button`, a `Switch` and a `TextField` are SwiftUI's, with their own size and look. A button's text that does not fit goes on to another line, where NativeScript cuts it in the middle.
+- **Left and right.** `left` and `right` are the leading and the trailing edge, which swap in a language written from right to left.
+- **Scoped styles.** Vue also applies the scoped rules of a component to the root of a component it shows. Typewing keeps a component's rules to its own elements.
 - **Integers.** A Swift `Int` traps on overflow where a JavaScript number loses precision. A `v-for` over a negative number is an error in both, and in Swift that error stops the app.
 - **Strings.** `===`, `includes`, `startsWith` and `endsWith` compare the UTF-16 code units of two strings. Swift's `==`, `contains`, `hasPrefix` and `hasSuffix` also take two spellings of the same character, such as `é` written as one code point or as two, for equal.
 - **Numbers in a string.** `Number()` reads a number written in decimal. `'0x1F'`, `'0b11'` and `'0o17'`, which JavaScript reads as 31, 3 and 15, are NaN.
@@ -845,7 +962,7 @@ Everything else is refused, including loops, destructuring, the array, string an
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
 - **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14.
 
-Next, one fixture at a time: layout and CSS, the screen around a component, then optional props and slots.
+Next, one fixture at a time: the screen around a component, sums over a list, then optional props and slots.
 
 ## Development
 

@@ -8,7 +8,7 @@ const count = ref(0)
   <Label :text="`Count: ${count}`" />
 </template>
 
-<style scoped>
+<style>
 Label {
   font-size: 20;
 }

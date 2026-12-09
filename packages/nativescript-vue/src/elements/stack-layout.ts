@@ -1,12 +1,33 @@
 import type * as ir from '@typewing/ir'
 import type { ElementReader } from './reader.js'
+import type { Room } from './room.js'
+
+const ROOMS: Record<ir.Axis, Room> = {
+  vertical: { width: 'room', height: 'content' },
+  horizontal: { width: 'content', height: 'room' },
+}
+
+const ALONG = {
+  vertical: { size: 'height', alignment: 'verticalAlignment' },
+  horizontal: { size: 'width', alignment: 'horizontalAlignment' },
+} as const
 
 export function stackLayout(element: ElementReader): ir.Stack {
+  const axis = element.constant('orientation', ['vertical', 'horizontal']) ?? 'vertical'
+  const { size, alignment } = ALONG[axis]
+  const stands = element.declared[alignment]
+  if (element.declared[size] !== undefined && (stands === 'center' || stands === 'end')) {
+    element.refuse(
+      'unsupported-style',
+      `A StackLayout with a ${size} that is told where to stand holds its children there too, which is not supported yet: leave out its ${size} or its ${alignment}`,
+    )
+  }
   return {
     kind: 'stack',
-    axis: element.constant('orientation', ['vertical', 'horizontal']) ?? 'vertical',
+    axis,
     spacing: 0,
-    children: element.children(),
+    style: element.box(),
+    children: element.children(ROOMS[axis]),
     span: element.span,
   }
 }

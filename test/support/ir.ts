@@ -145,6 +145,7 @@ export function button(label: string, ...action: ir.Statement[]): ir.Button {
     kind: 'button',
     label: { kind: 'literal', value: label, type: { kind: 'string' } },
     action,
+    style: {},
     span,
   }
 }
@@ -245,11 +246,17 @@ export function sequence(count: ir.Expression, element: Kind = 'double'): ir.Seq
 }
 
 export function input(place: ir.Place, hint = ''): ir.TextInput {
-  return { kind: 'input', text: place, hint: literal(hint, 'string'), span }
+  return {
+    kind: 'input',
+    text: place,
+    hint: literal(hint, 'string'),
+    style: { width: 'fill' },
+    span,
+  }
 }
 
 export function toggle(on: ir.Place): ir.Toggle {
-  return { kind: 'toggle', on, span }
+  return { kind: 'toggle', on, style: {}, span }
 }
 
 function typed(type: Kind | ir.Type): ir.Type {
@@ -273,11 +280,11 @@ export function derive(name: string, value: ir.Expression): ir.Computed {
 }
 
 export function text(content: ir.Expression): ir.Text {
-  return { kind: 'text', content, span }
+  return { kind: 'text', content, alignment: 'start', wraps: true, style: {}, span }
 }
 
 export function stack(...children: ir.View[]): ir.Stack {
-  return { kind: 'stack', axis: 'vertical', spacing: 0, children, span }
+  return { kind: 'stack', axis: 'vertical', spacing: 0, children, style: {}, span }
 }
 
 export function show(
@@ -353,4 +360,12 @@ export function round(method: ir.RoundingMethod, operand: ir.Expression): ir.Rou
 
 export function abs(operand: ir.Expression, kind: Kind = 'double'): ir.Magnitude {
   return { kind: 'abs', operand, type: { kind } }
+}
+
+export function styled<T extends ir.Boxed>(view: T, style: ir.Style): T {
+  return { ...view, style }
+}
+
+export function row(...children: ir.View[]): ir.Stack {
+  return { ...stack(...children), axis: 'horizontal' }
 }

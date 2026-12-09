@@ -16,8 +16,14 @@ struct Tally: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: banner)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: "Score: \(score) (best \(best))")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: "\(trend) after \(moves) moves")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
                 Button {
                     score -= 1
@@ -30,7 +36,9 @@ struct Tally: View {
                     Text(verbatim: "Win")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: score) { previous, value in
             moves += 1
             trend = value > previous ? "Up" : "Down"

@@ -6,6 +6,7 @@ export function button(element: ElementReader): ir.Button {
     kind: 'button',
     label: ir.interpolate([element.attribute('text') ?? ir.text('')]),
     action: element.event('tap') ?? [],
+    style: element.box(),
     span: element.span,
   }
 }

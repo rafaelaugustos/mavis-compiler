@@ -38,13 +38,18 @@ struct Todos: View {
                 add()
             } label: {
                 Text(verbatim: "Add")
+                    .frame(maxWidth: .infinity)
             }
             Text(verbatim: summary(remaining))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Toggle(isOn: $hideDone) {}
                 .labelsHidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(visible, id: \.id) { todo in
                 HStack(spacing: 0) {
                     Text(verbatim: todo.title)
+                        .lineLimit(1)
                     Button {
                         toggle(todo)
                     } label: {
@@ -56,15 +61,18 @@ struct Todos: View {
                         Text(verbatim: "Remove")
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if todos.contains(where: { todo in todo.done }) {
                 Button {
                     clearDone()
                 } label: {
                     Text(verbatim: "Clear done")
+                        .frame(maxWidth: .infinity)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func add() {

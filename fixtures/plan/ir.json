@@ -1,0 +1,1152 @@
+{
+  "version": 8,
+  "models": [],
+  "components": [
+    {
+      "name": "Plan",
+      "props": [],
+      "events": [],
+      "models": [],
+      "state": [
+        {
+          "name": "seats",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 3,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Plan.vue",
+            "start": {
+              "line": 5,
+              "column": 7
+            },
+            "end": {
+              "line": 5,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "isYearly",
+          "type": {
+            "kind": "boolean"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": false,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Plan.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 28
+            }
+          }
+        },
+        {
+          "name": "isConfirmed",
+          "type": {
+            "kind": "boolean"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": false,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Plan.vue",
+            "start": {
+              "line": 7,
+              "column": 7
+            },
+            "end": {
+              "line": 7,
+              "column": 31
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "price",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "conditional",
+            "condition": {
+              "kind": "state",
+              "name": "isYearly",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": {
+              "kind": "literal",
+              "value": 96,
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "else": {
+              "kind": "literal",
+              "value": 10,
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Plan.vue",
+            "start": {
+              "line": 9,
+              "column": 7
+            },
+            "end": {
+              "line": 9,
+              "column": 57
+            }
+          }
+        },
+        {
+          "name": "total",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "arithmetic",
+            "operator": "*",
+            "left": {
+              "kind": "state",
+              "name": "seats",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "computed",
+              "name": "price",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Plan.vue",
+            "start": {
+              "line": 10,
+              "column": 7
+            },
+            "end": {
+              "line": 10,
+              "column": 56
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "remove",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": ">",
+                "left": {
+                  "kind": "state",
+                  "name": "seats",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": 1,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "state",
+                    "name": "seats",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "operator": "-=",
+                  "value": {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Plan.vue",
+                    "start": {
+                      "line": 13,
+                      "column": 24
+                    },
+                    "end": {
+                      "line": 13,
+                      "column": 37
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Plan.vue",
+                "start": {
+                  "line": 13,
+                  "column": 3
+                },
+                "end": {
+                  "line": 13,
+                  "column": 37
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Plan.vue",
+            "start": {
+              "line": 12,
+              "column": 1
+            },
+            "end": {
+              "line": 14,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "effects": [],
+      "span": {
+        "file": "nativescript-vue/Plan.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 99,
+          "column": 1
+        }
+      },
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "style": {
+          "width": "fill",
+          "height": "fill",
+          "padding": {
+            "top": 20,
+            "trailing": 20,
+            "bottom": 20,
+            "leading": 20
+          },
+          "background": {
+            "red": 242,
+            "green": 242,
+            "blue": 247,
+            "alpha": 1
+          }
+        },
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "literal",
+              "value": "Team plan",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "width": "fill",
+              "fontSize": 30,
+              "fontWeight": 700
+            },
+            "span": {
+              "file": "nativescript-vue/Plan.vue",
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 45
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "literal",
+              "value": "Everything in Free, and shared projects for the whole team, with no limit on how many.",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "alignment": "start",
+            "wraps": true,
+            "style": {
+              "width": "fill",
+              "margin": {
+                "top": 4,
+                "trailing": 0,
+                "bottom": 20,
+                "leading": 0
+              },
+              "color": {
+                "red": 60,
+                "green": 60,
+                "blue": 67,
+                "alpha": 0.6
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Plan.vue",
+              "start": {
+                "line": 20,
+                "column": 5
+              },
+              "end": {
+                "line": 24,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "stack",
+            "axis": "vertical",
+            "spacing": 0,
+            "style": {
+              "width": "fill",
+              "padding": {
+                "top": 4,
+                "trailing": 16,
+                "bottom": 4,
+                "leading": 16
+              },
+              "background": {
+                "red": 255,
+                "green": 255,
+                "blue": 255,
+                "alpha": 1
+              },
+              "cornerRadius": 14
+            },
+            "children": [
+              {
+                "kind": "instance",
+                "component": "PlanRow",
+                "props": [
+                  {
+                    "name": "label",
+                    "value": {
+                      "kind": "literal",
+                      "value": "Seats",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "value",
+                    "value": {
+                      "kind": "interpolation",
+                      "parts": [
+                        {
+                          "kind": "state",
+                          "name": "seats",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  }
+                ],
+                "handlers": [],
+                "span": {
+                  "file": "nativescript-vue/Plan.vue",
+                  "start": {
+                    "line": 26,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 26,
+                    "column": 52
+                  }
+                }
+              },
+              {
+                "kind": "instance",
+                "component": "PlanRow",
+                "props": [
+                  {
+                    "name": "label",
+                    "value": {
+                      "kind": "literal",
+                      "value": "Each",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "value",
+                    "value": {
+                      "kind": "interpolation",
+                      "parts": [
+                        {
+                          "kind": "computed",
+                          "name": "price",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        },
+                        {
+                          "kind": "literal",
+                          "value": " a ",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "kind": "conditional",
+                          "condition": {
+                            "kind": "state",
+                            "name": "isYearly",
+                            "type": {
+                              "kind": "boolean"
+                            }
+                          },
+                          "then": {
+                            "kind": "literal",
+                            "value": "year",
+                            "type": {
+                              "kind": "string"
+                            }
+                          },
+                          "else": {
+                            "kind": "literal",
+                            "value": "month",
+                            "type": {
+                              "kind": "string"
+                            }
+                          },
+                          "type": {
+                            "kind": "string"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  }
+                ],
+                "handlers": [],
+                "span": {
+                  "file": "nativescript-vue/Plan.vue",
+                  "start": {
+                    "line": 27,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 27,
+                    "column": 84
+                  }
+                }
+              },
+              {
+                "kind": "stack",
+                "axis": "horizontal",
+                "spacing": 0,
+                "style": {
+                  "width": "fill",
+                  "padding": {
+                    "top": 10,
+                    "trailing": 0,
+                    "bottom": 10,
+                    "leading": 0
+                  }
+                },
+                "children": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "literal",
+                      "value": "Pay by the year",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "alignment": "start",
+                    "wraps": false,
+                    "style": {
+                      "width": "fill",
+                      "height": "fill"
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Plan.vue",
+                      "start": {
+                        "line": 29,
+                        "column": 9
+                      },
+                      "end": {
+                        "line": 29,
+                        "column": 49
+                      }
+                    }
+                  },
+                  {
+                    "kind": "toggle",
+                    "on": {
+                      "kind": "state",
+                      "name": "isYearly",
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "style": {
+                      "height": "fill"
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Plan.vue",
+                      "start": {
+                        "line": 30,
+                        "column": 9
+                      },
+                      "end": {
+                        "line": 30,
+                        "column": 46
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Plan.vue",
+                  "start": {
+                    "line": 28,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 31,
+                    "column": 20
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Plan.vue",
+              "start": {
+                "line": 25,
+                "column": 5
+              },
+              "end": {
+                "line": 32,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "stack",
+            "axis": "horizontal",
+            "spacing": 0,
+            "style": {
+              "horizontal": "center",
+              "margin": {
+                "top": 24,
+                "trailing": 0,
+                "bottom": 8,
+                "leading": 0
+              }
+            },
+            "children": [
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "-",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "call",
+                    "function": "remove",
+                    "arguments": [],
+                    "span": {
+                      "file": "nativescript-vue/Plan.vue",
+                      "start": {
+                        "line": 34,
+                        "column": 44
+                      },
+                      "end": {
+                        "line": 34,
+                        "column": 50
+                      }
+                    }
+                  }
+                ],
+                "style": {
+                  "width": 44,
+                  "height": 44,
+                  "vertical": "center",
+                  "background": {
+                    "red": 229,
+                    "green": 241,
+                    "blue": 255,
+                    "alpha": 1
+                  },
+                  "cornerRadius": 22,
+                  "color": {
+                    "red": 0,
+                    "green": 122,
+                    "blue": 255,
+                    "alpha": 1
+                  },
+                  "fontSize": 22
+                },
+                "span": {
+                  "file": "nativescript-vue/Plan.vue",
+                  "start": {
+                    "line": 34,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 34,
+                    "column": 54
+                  }
+                }
+              },
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "state",
+                      "name": "seats",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "alignment": "center",
+                "wraps": false,
+                "style": {
+                  "width": 64,
+                  "height": "fill",
+                  "fontSize": 22,
+                  "fontWeight": 600
+                },
+                "span": {
+                  "file": "nativescript-vue/Plan.vue",
+                  "start": {
+                    "line": 35,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 35,
+                    "column": 49
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "+",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "assign",
+                    "target": {
+                      "kind": "state",
+                      "name": "seats",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "operator": "+=",
+                    "value": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Plan.vue",
+                      "start": {
+                        "line": 36,
+                        "column": 44
+                      },
+                      "end": {
+                        "line": 36,
+                        "column": 51
+                      }
+                    }
+                  }
+                ],
+                "style": {
+                  "width": 44,
+                  "height": 44,
+                  "vertical": "center",
+                  "background": {
+                    "red": 229,
+                    "green": 241,
+                    "blue": 255,
+                    "alpha": 1
+                  },
+                  "cornerRadius": 22,
+                  "color": {
+                    "red": 0,
+                    "green": 122,
+                    "blue": 255,
+                    "alpha": 1
+                  },
+                  "fontSize": 22
+                },
+                "span": {
+                  "file": "nativescript-vue/Plan.vue",
+                  "start": {
+                    "line": 36,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 36,
+                    "column": 55
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Plan.vue",
+              "start": {
+                "line": 33,
+                "column": 5
+              },
+              "end": {
+                "line": 37,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "computed",
+                  "name": "total",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " in all",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "alignment": "center",
+            "wraps": false,
+            "style": {
+              "width": "fill",
+              "margin": {
+                "top": 0,
+                "trailing": 0,
+                "bottom": 20,
+                "leading": 0
+              },
+              "color": {
+                "red": 60,
+                "green": 60,
+                "blue": 67,
+                "alpha": 1
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Plan.vue",
+              "start": {
+                "line": 38,
+                "column": 5
+              },
+              "end": {
+                "line": 38,
+                "column": 54
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Continue",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "assign",
+                "target": {
+                  "kind": "state",
+                  "name": "isConfirmed",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "operator": "=",
+                "value": {
+                  "kind": "literal",
+                  "value": true,
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Plan.vue",
+                  "start": {
+                    "line": 39,
+                    "column": 51
+                  },
+                  "end": {
+                    "line": 39,
+                    "column": 69
+                  }
+                }
+              }
+            ],
+            "style": {
+              "width": "fill",
+              "padding": {
+                "top": 14,
+                "trailing": 0,
+                "bottom": 14,
+                "leading": 0
+              },
+              "background": {
+                "red": 0,
+                "green": 122,
+                "blue": 255,
+                "alpha": 1
+              },
+              "cornerRadius": 12,
+              "color": {
+                "red": 255,
+                "green": 255,
+                "blue": 255,
+                "alpha": 1
+              },
+              "fontWeight": 600
+            },
+            "span": {
+              "file": "nativescript-vue/Plan.vue",
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 39,
+                "column": 73
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "state",
+              "name": "isConfirmed",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "Thank you",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "horizontal": "end",
+                  "margin": {
+                    "top": 12,
+                    "trailing": 0,
+                    "bottom": 0,
+                    "leading": 0
+                  },
+                  "opacity": 0.6
+                },
+                "span": {
+                  "file": "nativescript-vue/Plan.vue",
+                  "start": {
+                    "line": 40,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 40,
+                    "column": 93
+                  }
+                }
+              }
+            ],
+            "else": [],
+            "span": {
+              "file": "nativescript-vue/Plan.vue",
+              "start": {
+                "line": 40,
+                "column": 5
+              },
+              "end": {
+                "line": 40,
+                "column": 93
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Plan.vue",
+          "start": {
+            "line": 18,
+            "column": 3
+          },
+          "end": {
+            "line": 41,
+            "column": 17
+          }
+        }
+      }
+    },
+    {
+      "name": "PlanRow",
+      "props": [
+        {
+          "name": "label",
+          "type": {
+            "kind": "string"
+          },
+          "span": {
+            "file": "nativescript-vue/PlanRow.vue",
+            "start": {
+              "line": 2,
+              "column": 15
+            },
+            "end": {
+              "line": 2,
+              "column": 29
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": {
+            "kind": "string"
+          },
+          "span": {
+            "file": "nativescript-vue/PlanRow.vue",
+            "start": {
+              "line": 2,
+              "column": 30
+            },
+            "end": {
+              "line": 2,
+              "column": 43
+            }
+          }
+        }
+      ],
+      "events": [],
+      "models": [],
+      "state": [],
+      "computed": [],
+      "functions": [],
+      "watchers": [],
+      "effects": [],
+      "span": {
+        "file": "nativescript-vue/PlanRow.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 23,
+          "column": 1
+        }
+      },
+      "view": {
+        "kind": "stack",
+        "axis": "horizontal",
+        "spacing": 0,
+        "style": {
+          "width": "fill",
+          "padding": {
+            "top": 12,
+            "trailing": 0,
+            "bottom": 12,
+            "leading": 0
+          }
+        },
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "prop",
+              "name": "label",
+              "type": {
+                "kind": "string"
+              },
+              "span": {
+                "file": "nativescript-vue/PlanRow.vue",
+                "start": {
+                  "line": 2,
+                  "column": 15
+                },
+                "end": {
+                  "line": 2,
+                  "column": 29
+                }
+              }
+            },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "width": "fill",
+              "height": "fill",
+              "fontSize": 17
+            },
+            "span": {
+              "file": "nativescript-vue/PlanRow.vue",
+              "start": {
+                "line": 7,
+                "column": 5
+              },
+              "end": {
+                "line": 7,
+                "column": 36
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "prop",
+              "name": "value",
+              "type": {
+                "kind": "string"
+              },
+              "span": {
+                "file": "nativescript-vue/PlanRow.vue",
+                "start": {
+                  "line": 2,
+                  "column": 30
+                },
+                "end": {
+                  "line": 2,
+                  "column": 43
+                }
+              }
+            },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "height": "fill",
+              "color": {
+                "red": 142,
+                "green": 142,
+                "blue": 147,
+                "alpha": 1
+              },
+              "fontSize": 17
+            },
+            "span": {
+              "file": "nativescript-vue/PlanRow.vue",
+              "start": {
+                "line": 8,
+                "column": 5
+              },
+              "end": {
+                "line": 8,
+                "column": 50
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/PlanRow.vue",
+          "start": {
+            "line": 6,
+            "column": 3
+          },
+          "end": {
+            "line": 9,
+            "column": 16
+          }
+        }
+      }
+    }
+  ]
+}

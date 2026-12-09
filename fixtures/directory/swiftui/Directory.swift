@@ -24,18 +24,26 @@ struct Directory: View {
                 Text(verbatim: "Search or add")
             }
             Text(verbatim: "\(found.count) of \(people.count), \(first) under A")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if query.hasSuffix(" ") {
                 Text(verbatim: "The space at the end is ignored")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             ForEach(found, id: \.self) { name in
                 Text(verbatim: name.contains("ana") ? name.uppercased(with: nil) : name)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button {
                 add()
             } label: {
                 Text(verbatim: "Add")
+                    .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func add() {

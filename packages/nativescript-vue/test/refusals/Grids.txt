@@ -1,0 +1,13 @@
+11:5 unsupported-grid: A GridLayout is one row of columns or one column of rows for now: rows and columns together, and children on top of one another, are not supported yet
+15:5 unsupported-grid: A GridLayout is one row of columns or one column of rows for now: rows and columns together, and children on top of one another, are not supported yet
+18:5 unsupported-grid: 3x is not a column: it is *, auto or a number of points
+18:5 unsupported-grid: The * columns of a GridLayout share its width equally for now
+22:5 unsupported-grid: A * column shares the width of its GridLayout, and this one is only as large as what it holds: let it stretch or give it a width
+27:7 unsupported-style: Label takes the whole of its column for now: width and horizontalAlignment are not supported in a column that is * or a number of points
+28:7 unsupported-grid: Two children in column 0: one on top of another is not supported yet
+29:7 unsupported-grid: col is the number of one of the 3 columns, from 0
+30:7 unsupported-grid: A child of a GridLayout cannot be under v-if or v-for yet
+31:7 unsupported-grid: A child of a GridLayout cannot be under v-if or v-for yet
+32:7 unsupported-style: Label takes the whole of its column for now: width and horizontalAlignment are not supported in a column that is * or a number of points
+34:5 unsupported-grid: A * row shares the height of its GridLayout, and this one is only as large as what it holds: let it stretch or give it a height
+38:26 unknown-prop: col is not a prop of Badge

@@ -41,22 +41,32 @@ struct Profile: View {
             }
             Toggle(isOn: $form.newsletter) {}
                 .labelsHidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: greeting)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: "\(edits) edits, \(address.notes.count) notes")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if saved {
                 Text(verbatim: "Saved")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button {
                 save()
             } label: {
                 Text(verbatim: "Save")
+                    .frame(maxWidth: .infinity)
             }
             Button {
                 clear()
             } label: {
                 Text(verbatim: "Clear")
+                    .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: [form.name, address.city] as [AnyHashable]) {
             let name = form.name
             let city = address.city

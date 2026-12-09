@@ -23,36 +23,50 @@ struct Ledger: View {
             if isOpen {
                 VStack(spacing: 0) {
                     Text(verbatim: isLong ? "\(title), in full" : title)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: "\(entries) entries, \(visits) visits")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(amounts.enumerated()), id: \.offset) { _, amount in
                         Text(verbatim: "Amount \(amount)")
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ForEach(Array(amounts.enumerated()), id: \.element) { position, amount in
                         Text(verbatim: "\(position): \(amount)")
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                         HStack(spacing: 0) {
                             ForEach(row, id: \.self) { cell in
                                 Text(verbatim: "\(cell)")
+                                    .lineLimit(1)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Button {
                         copy()
                     } label: {
                         Text(verbatim: "Copy")
+                            .frame(maxWidth: .infinity)
                     }
                     Button {
                         isOpen = false
                     } label: {
                         Text(verbatim: "Close")
+                            .frame(maxWidth: .infinity)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 Button {
                     isOpen = true
                 } label: {
                     Text(verbatim: "Open")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }

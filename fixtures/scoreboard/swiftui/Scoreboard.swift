@@ -10,7 +10,11 @@ struct Scoreboard: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: title)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: "Total: \(home + away)")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
                 Button {
                     home += 1
@@ -23,12 +27,15 @@ struct Scoreboard: View {
                     Text(verbatim: "Away \(away)")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 reset()
             } label: {
                 Text(verbatim: "Reset")
+                    .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func reset() {

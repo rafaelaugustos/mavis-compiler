@@ -15,11 +15,15 @@ struct InboxRow: View {
         HStack(spacing: 0) {
             if !message.sender.isKnown {
                 Text(verbatim: "?")
+                    .lineLimit(1)
             }
             Text(verbatim: message.sender.name)
+                .lineLimit(1)
             Text(verbatim: message.subject)
+                .lineLimit(1)
             if minutes > 1.0 {
                 Text(verbatim: "Long read")
+                    .lineLimit(1)
             }
             Toggle(isOn: Bindable(message).isRead) {}
                 .labelsHidden()
@@ -34,5 +38,6 @@ struct InboxRow: View {
                 Text(verbatim: "Archive")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

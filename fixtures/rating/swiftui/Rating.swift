@@ -19,16 +19,23 @@ struct Rating: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array((1...3).enumerated()), id: \.offset) { index, step in
                 Text(verbatim: "Step \(step) comes at \(index)")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text(verbatim: "\(rating) of \(stars), after \(votes) votes")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 stars += 1
             } label: {
                 Text(verbatim: "More stars")
+                    .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: history) {
             votes = history.count
         }

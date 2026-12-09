@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "models": [],
   "components": [
     {
@@ -673,10 +673,25 @@
           }
         }
       ],
+      "span": {
+        "file": "nativescript-vue/Profile.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 44,
+          "column": 1
+        }
+      },
       "view": {
         "kind": "stack",
         "axis": "vertical",
         "spacing": 0,
+        "style": {
+          "width": "fill",
+          "height": "fill"
+        },
         "children": [
           {
             "kind": "input",
@@ -701,6 +716,9 @@
               "type": {
                 "kind": "string"
               }
+            },
+            "style": {
+              "width": "fill"
             },
             "span": {
               "file": "nativescript-vue/Profile.vue",
@@ -738,6 +756,9 @@
                 "kind": "string"
               }
             },
+            "style": {
+              "width": "fill"
+            },
             "span": {
               "file": "nativescript-vue/Profile.vue",
               "start": {
@@ -767,6 +788,9 @@
                 "kind": "boolean"
               }
             },
+            "style": {
+              "width": "fill"
+            },
             "span": {
               "file": "nativescript-vue/Profile.vue",
               "start": {
@@ -787,6 +811,11 @@
               "type": {
                 "kind": "string"
               }
+            },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "width": "fill"
             },
             "span": {
               "file": "nativescript-vue/Profile.vue",
@@ -855,6 +884,11 @@
                 "kind": "string"
               }
             },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "width": "fill"
+            },
             "span": {
               "file": "nativescript-vue/Profile.vue",
               "start": {
@@ -885,6 +919,11 @@
                   "type": {
                     "kind": "string"
                   }
+                },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "width": "fill"
                 },
                 "span": {
                   "file": "nativescript-vue/Profile.vue",
@@ -939,6 +978,9 @@
                 }
               }
             ],
+            "style": {
+              "width": "fill"
+            },
             "span": {
               "file": "nativescript-vue/Profile.vue",
               "start": {
@@ -978,6 +1020,9 @@
                 }
               }
             ],
+            "style": {
+              "width": "fill"
+            },
             "span": {
               "file": "nativescript-vue/Profile.vue",
               "start": {
@@ -1001,17 +1046,6 @@
             "line": 42,
             "column": 17
           }
-        }
-      },
-      "span": {
-        "file": "nativescript-vue/Profile.vue",
-        "start": {
-          "line": 1,
-          "column": 1
-        },
-        "end": {
-          "line": 44,
-          "column": 1
         }
       }
     }

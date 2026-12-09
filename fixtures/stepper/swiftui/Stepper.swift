@@ -22,14 +22,24 @@ struct Stepper: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: "Quantity: \(quantity)")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if isLocked {
                 Text(verbatim: "Locked")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else if isFull {
                 Text(verbatim: "No more room")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else if remaining == 1 {
                 Text(verbatim: "One left")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(verbatim: "\(remaining) left")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 0) {
                 Button {
@@ -43,16 +53,23 @@ struct Stepper: View {
                     Text(verbatim: "+")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 toggle()
             } label: {
                 Text(verbatim: isLocked ? "Unlock" : "Lock")
+                    .frame(maxWidth: .infinity)
             }
             if Double(quantity) >= Double(limit) / 2.0 && !isFull {
                 Text(verbatim: "Past the middle")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(verbatim: "Limit: \(limit)")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func add() {

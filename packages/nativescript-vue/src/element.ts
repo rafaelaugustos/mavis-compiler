@@ -4,7 +4,7 @@ import type * as ir from '@typewing/ir'
  * What a template says, before any of its tags is given a meaning. A tag that names another
  * component already has one.
  */
-export type Node = Element | ir.Instance | When | Each
+export type Node = Element | Instance | When | Each
 
 export interface Element {
   kind: 'element'
@@ -14,6 +14,17 @@ export interface Element {
   /** What `v-model` keeps the element's value in. */
   model: Model | undefined
   children: Node[]
+  span: ir.Span
+}
+
+/**
+ * A component shown here. Its attributes are the ones its component has no prop for, which only
+ * a layout around it can have a use for.
+ */
+export interface Instance {
+  kind: 'instance'
+  shown: ir.Instance
+  attributes: Attribute[]
   span: ir.Span
 }
 

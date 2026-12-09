@@ -1,5 +1,6 @@
 import type * as ir from '@typewing/ir'
 import type { AuthoredFile } from '@typewing/typescript'
+import { readSheet, type Sheet } from '../style/sheet.js'
 import { readOutline, type Outline } from './outline.js'
 import { readSfc } from './sfc.js'
 import { readTemplate, type TemplateNode } from './template-tree.js'
@@ -12,6 +13,7 @@ export interface Source {
   outline: Outline
   template: TemplateNode
   module: VirtualModule
+  sheet: Sheet
 }
 
 export function readSource(
@@ -22,7 +24,8 @@ export function readSource(
   const sfc = readSfc(file)
   const outline = readOutline(file, sfc.script, diagnostics)
   const template = readTemplate(sfc.template, file, diagnostics)
+  const sheet = readSheet(sfc.styles, file, diagnostics)
   if (!template || diagnostics.length > 0) return undefined
   const module = buildVirtualModule(file, path, sfc.script, template, outline)
-  return { file, path, outline, template, module }
+  return { file, path, outline, template, module, sheet }
 }

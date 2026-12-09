@@ -1,0 +1,11 @@
+10:3 unsupported-style: border-width is not supported yet
+11:3 unsupported-style: !important is not supported yet
+13:1 unsupported-style: .page > Label is not supported: a selector is a class or an element for now
+14:1 unsupported-style: Label:highlighted is not supported: a selector is a class or an element for now
+15:1 unsupported-style: #title is not supported: a selector is a class or an element for now
+18:1 unsupported-style: @media is not supported in a stylesheet yet
+24:3 unsupported-style: opacity takes a number from 0 to 1
+25:3 unsupported-style: font-size takes a number of points, as in 16
+26:3 unsupported-style: white-space takes normal, wrap or nowrap in a stylesheet, and true or false on an element
+27:3 unsupported-style: margin takes one to four numbers of points, as in 8 16
+28:3 unsupported-style: A rule inside a rule is not supported yet

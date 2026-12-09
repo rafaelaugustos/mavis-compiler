@@ -19,40 +19,55 @@ struct Guests: View {
         VStack(spacing: 0) {
             if isEmpty {
                 Text(verbatim: "Nobody yet")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(verbatim: "\(count) invited")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(Array(guests.enumerated()), id: \.offset) { index, guest in
                     Text(verbatim: "\(index + 1). \(guest)")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             Button {
                 invite()
             } label: {
                 Text(verbatim: "Invite")
+                    .frame(maxWidth: .infinity)
             }
             Button {
                 clear()
             } label: {
                 Text(verbatim: "Clear")
+                    .frame(maxWidth: .infinity)
             }
             ForEach(waiting, id: \.self) { name in
                 HStack(spacing: 0) {
                     Text(verbatim: name)
+                        .lineLimit(1)
                     Button {
                         guests.append(name)
                     } label: {
                         Text(verbatim: "Seat")
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             ForEach(Array(tables.enumerated()), id: \.offset) { position, seats in
                 if position == 0 {
                     Text(verbatim: "Smallest table: \(seats)")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(verbatim: "Table for \(seats)")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func invite() {

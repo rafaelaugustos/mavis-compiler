@@ -23,18 +23,26 @@ struct ChecklistSummary: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: "\(title): \(left) of \(total) left")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: "\(longest) long, \(renames) renamed, \(changes) changes")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if isDone {
                 Text(verbatim: "All packed")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if total > 0 {
                 Button {
                     onClear()
                 } label: {
                     Text(verbatim: "Clear")
+                        .frame(maxWidth: .infinity)
                 }
             }
         }
+        .frame(maxWidth: .infinity)
         .onChange(of: left) {
             changes += 1
         }
