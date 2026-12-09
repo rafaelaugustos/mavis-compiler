@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import { refuse, start, type Whole } from '../site.js'
 import { identifier } from '../swift.js'
 import { Writer } from '../writer.js'

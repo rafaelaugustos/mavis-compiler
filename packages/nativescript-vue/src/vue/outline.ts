@@ -1,5 +1,5 @@
-import type * as ir from '@typewing/ir'
-import type { AuthoredFile, Range } from '@typewing/typescript'
+import type * as ir from '@rafaelaugusto/typewing-ir'
+import type { AuthoredFile, Range } from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
 import { isVueModule } from './imports.js'
 import { macros } from './macros.js'

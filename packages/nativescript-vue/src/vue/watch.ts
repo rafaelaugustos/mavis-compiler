@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import {
   declareLocal,
   getterResult,
@@ -7,7 +7,7 @@ import {
   lowerType,
   refuse,
   type Context,
-} from '@typewing/typescript'
+} from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
 

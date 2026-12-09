@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 
 /** What running some statements reads and changes, through the functions that they call. */
 export interface Trace {

@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import type ts from 'typescript'
 import { Refusal } from '../refusal.js'
 import type { Models } from './models.js'

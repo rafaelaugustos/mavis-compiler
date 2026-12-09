@@ -34,8 +34,8 @@ const { version } = JSON.parse(
 
 export const HELP = `Create Typewing: a project that compiles to SwiftUI
 
-  npm create typewing@latest
-  npm create typewing@latest my-app -- --platforms mobile,desktop
+  npm create @rafaelaugusto/typewing@latest
+  npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop
 
   --platforms mobile,desktop   where it runs: an iPhone and an iPad, a Mac, or both.
                                Mobile, when it is not said
@@ -156,7 +156,9 @@ async function made(argv: string[], io: IO): Promise<number> {
 /** What a project is when nothing is asked: what was said, and the rest as the help says. */
 function assumed(given: Given): Answers {
   if (given.name === undefined) {
-    throw new Misuse('Say what the project is called, as in: create-typewing my-app')
+    throw new Misuse(
+      'Say what the project is called, as in: npm create @rafaelaugusto/typewing my-app',
+    )
   }
   return {
     name: given.name,

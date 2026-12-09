@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compile, describeApp } from '@typewing/compiler'
+import { compile, describeApp } from '@rafaelaugusto/typewing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import {
@@ -109,7 +109,7 @@ describe('a project', () => {
   it('builds with the compiler of its creator and what its sources import', () => {
     const root = read(join(repository, 'package.json'))
     expect(JSON.parse(file(project(choices(), '1.2.3'), 'package.json')).devDependencies).toEqual({
-      '@typewing/compiler': '^1.2.3',
+      '@rafaelaugusto/typewing': '^1.2.3',
       'nativescript-vue': root.devDependencies['nativescript-vue'],
     })
   })

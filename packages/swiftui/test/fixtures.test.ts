@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Module, Platform } from '@typewing/ir'
+import type { Module, Platform } from '@rafaelaugusto/typewing-ir'
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../../../test/support/fixtures.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'

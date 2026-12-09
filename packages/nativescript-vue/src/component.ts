@@ -1,5 +1,10 @@
-import type * as ir from '@typewing/ir'
-import { Refusal, type AuthoredFile, type Models, type Project } from '@typewing/typescript'
+import type * as ir from '@rafaelaugusto/typewing-ir'
+import {
+  Refusal,
+  type AuthoredFile,
+  type Models,
+  type Project,
+} from '@rafaelaugusto/typewing-typescript'
 import type { Node } from './element.js'
 import { resolveView, type Placing } from './elements/index.js'
 import { lowerSource } from './vue/component.js'

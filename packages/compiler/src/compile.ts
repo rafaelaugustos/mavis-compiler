@@ -1,7 +1,14 @@
 import { resolve } from 'node:path'
-import type { App, Backend, Diagnostic, Frontend, OutputFile, Platform } from '@typewing/ir'
-import { nativescriptVue } from '@typewing/nativescript-vue'
-import { swiftui } from '@typewing/swiftui'
+import type {
+  App,
+  Backend,
+  Diagnostic,
+  Frontend,
+  OutputFile,
+  Platform,
+} from '@rafaelaugusto/typewing-ir'
+import { nativescriptVue } from '@rafaelaugusto/typewing-nativescript-vue'
+import { swiftui } from '@rafaelaugusto/typewing-swiftui'
 
 export interface CompileOptions {
   /** Diagnostics and generated files name sources relative to this directory. */

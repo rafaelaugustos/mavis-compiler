@@ -18,14 +18,14 @@ With N sources and M targets there are N frontends and M backends to write, not 
 
 ## Packages
 
-| Package                      | What it holds                                                                 | May import         |
-| ---------------------------- | ----------------------------------------------------------------------------- | ------------------ |
-| `@typewing/ir`               | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts            | nothing            |
-| `@typewing/typescript`       | Typed TypeScript lowered to IR, for any frontend written in it                | `ir`               |
-| `@typewing/nativescript-vue` | Frontend: NativeScript-Vue components                                         | `ir`, `typescript` |
-| `@typewing/swiftui`          | Backend: SwiftUI                                                              | `ir`               |
-| `@typewing/compiler`         | The pipeline and the command line                                             | all of the above   |
-| `create-typewing`            | What `npm create typewing` runs: the questions, and what a project is made of | nothing            |
+| Package                                    | What it holds                                                                                | May import         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------ |
+| `@rafaelaugusto/typewing-ir`               | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                           | nothing            |
+| `@rafaelaugusto/typewing-typescript`       | Typed TypeScript lowered to IR, for any frontend written in it                               | `ir`               |
+| `@rafaelaugusto/typewing-nativescript-vue` | Frontend: NativeScript-Vue components                                                        | `ir`, `typescript` |
+| `@rafaelaugusto/typewing-swiftui`          | Backend: SwiftUI                                                                             | `ir`               |
+| `@rafaelaugusto/typewing`                  | The pipeline and the command line                                                            | all of the above   |
+| `@rafaelaugusto/create-typewing`           | What `npm create @rafaelaugusto/typewing` runs: the questions, and what a project is made of | nothing            |
 
 `test/layers.test.ts` fails when a package imports one it may not, and when a new package is not
 listed there.
@@ -116,7 +116,7 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 
 ## A frontend
 
-`@typewing/nativescript-vue` has three parts, and the first does not import the others:
+`@rafaelaugusto/typewing-nativescript-vue` has three parts, and the first does not import the others:
 
 - `src/vue/` is the syntax: single-file components, `ref`, `computed`, `watch`, `watchEffect`,
   `defineProps`, `defineEmits`, templates and their directives. It ends in a tree of nodes
@@ -209,7 +209,7 @@ that expects a function of the event's values, so the checker reports a wrong on
 written. A name that the component does not declare is typed `any` there and refused afterwards,
 by name.
 
-`@typewing/typescript` lowers the nodes. It does not know Vue: the frontend gives it `Bindings`,
+`@rafaelaugusto/typewing-typescript` lowers the nodes. It does not know Vue: the frontend gives it `Bindings`,
 which say which nodes read state, a computed value or a prop (`count.value` and `props.title` in
 the script, `count` and `title` in the template), which name a function, and which calls raise an
 event. Locals are declared by whoever lowers the construct that binds
@@ -269,7 +269,7 @@ conversion, also inside a comparison.
 
 ## A backend
 
-`@typewing/swiftui` walks the IR and writes Swift, one file per component. `src/emit/` has one
+`@rafaelaugusto/typewing-swiftui` walks the IR and writes Swift, one file per component. `src/emit/` has one
 module per IR family (component, model, view, statement, expression, place, watcher, effect);
 `src/swift.ts` holds what is about Swift itself: names, keywords, literals, escaping.
 
@@ -376,7 +376,7 @@ writes it in `packages/swiftui/src/emit/style.ts`.
 with the room it offers them. If no IR view fits, add one to `packages/ir/src/view.ts` first;
 the compiler then points at each backend that has to handle it.
 
-**A source framework.** Add a package that exports a `Frontend`. Use `@typewing/typescript` if the
+**A source framework.** Add a package that exports a `Frontend`. Use `@rafaelaugusto/typewing-typescript` if the
 source is TypeScript. List the package in `test/layers.test.ts`.
 
-**A target.** Add a package that exports a `Backend` and imports only `@typewing/ir`.
+**A target.** Add a package that exports a `Backend` and imports only `@rafaelaugusto/typewing-ir`.

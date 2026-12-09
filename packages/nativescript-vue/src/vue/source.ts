@@ -1,5 +1,5 @@
-import type * as ir from '@typewing/ir'
-import type { AuthoredFile } from '@typewing/typescript'
+import type * as ir from '@rafaelaugusto/typewing-ir'
+import type { AuthoredFile } from '@rafaelaugusto/typewing-typescript'
 import { readSheet, type Sheet } from '../style/sheet.js'
 import { readOutline, type Outline } from './outline.js'
 import { readSfc } from './sfc.js'

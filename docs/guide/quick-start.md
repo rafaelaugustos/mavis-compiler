@@ -6,7 +6,7 @@ description: 'npm create typewing asks three questions and writes a project that
 # Quick start
 
 ```sh
-npm create typewing@latest
+npm create @rafaelaugusto/typewing@latest
 ```
 
 It asks what the project is called, where it runs and what it is written in, and writes it:
@@ -35,7 +35,7 @@ npm run mac   # writes the app into macos/ and runs it on this Mac
 
 Mobile is an iPhone and an iPad, and desktop is a Mac: a project runs on one of them or on both. It is written in Vue, with NativeScript-Vue. React and Flutter are in the list as planned, and cannot be chosen yet.
 
-`pnpm create typewing`, `yarn create typewing` and `bun create typewing` do the same, and the project is then run with the one that made it. It needs Node.js 22 or later, and Xcode to run what it writes.
+`pnpm create @rafaelaugusto/typewing`, `yarn create @rafaelaugusto/typewing` and `bunx @rafaelaugusto/create-typewing` do the same, and the project is then run with the one that made it. It needs Node.js 22 or later, and Xcode to run what it writes.
 
 ## What is in a project
 
@@ -55,7 +55,7 @@ my-app/
 ## Without the questions
 
 ```sh
-npm create typewing@latest my-app -- --platforms mobile,desktop --no-install
+npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop --no-install
 ```
 
 | Flag                                     | What it says                                                      |
@@ -72,7 +72,7 @@ Where there is nobody to ask, as in CI, it asks nothing and wants the name. A fo
 ## In a project that is already there
 
 ```sh
-npm install --save-dev @typewing/compiler
+npm install --save-dev @rafaelaugusto/typewing
 npx typewing build src/Home.vue --out ios
 ```
 

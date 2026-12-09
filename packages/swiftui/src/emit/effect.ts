@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import { at, refuse, type Site } from '../site.js'
 import { trace } from '../trace.js'
 import type { Writer } from '../writer.js'

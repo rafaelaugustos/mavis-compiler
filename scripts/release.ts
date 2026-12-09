@@ -7,6 +7,7 @@ export interface Manifest {
   name: string
   version: string
   dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
 }
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -17,11 +18,12 @@ const read = (folder: string): Manifest =>
 
 export const manifests = (): Manifest[] => folders().map(read)
 
-/** The packages of this repository that one of them depends on. */
+/** What a package names, to run or to be tested, with the range it names each at. */
+const pins = (manifest: Manifest) => ({ ...manifest.devDependencies, ...manifest.dependencies })
+
+/** The packages of this repository that one of them names. */
 function internal(manifest: Manifest, all: Manifest[]): string[] {
-  return Object.keys(manifest.dependencies ?? {}).filter((name) =>
-    all.some((each) => each.name === name),
-  )
+  return Object.keys(pins(manifest)).filter((name) => all.some((each) => each.name === name))
 }
 
 /** Each package after the ones it depends on, so that a release that stops halfway leaves none that cannot be installed. */
@@ -52,8 +54,8 @@ export function refuseTag(tag: string, all: Manifest[]): string[] {
   return all.flatMap((manifest) => [
     ...(manifest.version === version ? [] : [`${manifest.name} is at ${manifest.version}`]),
     ...internal(manifest, all)
-      .filter((name) => manifest.dependencies![name] !== version)
-      .map((name) => `${manifest.name} depends on ${name}@${manifest.dependencies![name]}`),
+      .filter((name) => pins(manifest)[name] !== version)
+      .map((name) => `${manifest.name} depends on ${name}@${pins(manifest)[name]}`),
   ])
 }
 
@@ -65,11 +67,18 @@ export function withVersion<Each extends Manifest>(
   version: string,
   all: Manifest[],
 ): Each {
-  const pinned = Object.fromEntries(internal(manifest, all).map((name) => [name, version]))
+  const pinned = (dependencies: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(dependencies).map(([name, range]) => [
+        name,
+        all.some((each) => each.name === name) ? version : range,
+      ]),
+    )
   return {
     ...manifest,
     version,
-    ...(manifest.dependencies && { dependencies: { ...manifest.dependencies, ...pinned } }),
+    ...(manifest.dependencies && { dependencies: pinned(manifest.dependencies) }),
+    ...(manifest.devDependencies && { devDependencies: pinned(manifest.devDependencies) }),
   }
 }
 

@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import type { Holder, Site } from '../site.js'
 
 /** What is written after a view to size it, place it and draw it, one modifier to a line. */

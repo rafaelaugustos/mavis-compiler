@@ -1,4 +1,9 @@
-import { byPosition, type Backend, type Diagnostic, type OutputFile } from '@typewing/ir'
+import {
+  byPosition,
+  type Backend,
+  type Diagnostic,
+  type OutputFile,
+} from '@rafaelaugusto/typewing-ir'
 import { packaged } from './emit/app.js'
 import { component } from './emit/component.js'
 import { sharedModel } from './emit/model.js'

@@ -22,7 +22,7 @@ describe('a release', () => {
         }
       }
     }
-    expect(order.at(-1)).toBe('create-typewing')
+    expect(order.at(-1)).toBe('@rafaelaugusto/create-typewing')
   })
 
   it('refuses packages that depend on each other', () => {
@@ -36,21 +36,27 @@ describe('a release', () => {
     expect(refuseTag(version, all)).toEqual([`${version} is not a version tag, as v0.1.0`])
     expect(refuseTag('v9.9.9', all)).toEqual(
       expect.arrayContaining([
-        `@typewing/compiler is at ${version}`,
-        `create-typewing is at ${version}`,
+        `@rafaelaugusto/typewing is at ${version}`,
+        `@rafaelaugusto/create-typewing is at ${version}`,
       ]),
     )
   })
 
   it('refuses a package that names another at a version that is not its own', () => {
-    const ir = { name: '@typewing/ir', version: '1.0.0' }
+    const ir = { name: '@rafaelaugusto/typewing-ir', version: '1.0.0' }
     const loose = {
-      name: '@typewing/swiftui',
+      name: '@rafaelaugusto/typewing-swiftui',
       version: '1.0.0',
-      dependencies: { '@typewing/ir': '^1.0.0', vue: '^3.5.0' },
+      dependencies: { '@rafaelaugusto/typewing-ir': '^1.0.0', vue: '^3.5.0' },
     }
-    expect(refuseTag('v1.0.0', [ir, loose])).toEqual([
-      '@typewing/swiftui depends on @typewing/ir@^1.0.0',
+    const tested = {
+      name: '@rafaelaugusto/create-typewing',
+      version: '1.0.0',
+      devDependencies: { '@rafaelaugusto/typewing-ir': '0.9.0' },
+    }
+    expect(refuseTag('v1.0.0', [ir, loose, tested])).toEqual([
+      '@rafaelaugusto/typewing-swiftui depends on @rafaelaugusto/typewing-ir@^1.0.0',
+      '@rafaelaugusto/create-typewing depends on @rafaelaugusto/typewing-ir@0.9.0',
     ])
   })
 
@@ -62,9 +68,9 @@ describe('a release', () => {
   it('moves every package and the pins between them to the next version, and nothing else', () => {
     const next = all.map((manifest) => withVersion(manifest, '0.2.0', all))
     expect(refuseTag('v0.2.0', next)).toEqual([])
-    const compiler = next.find(({ name }) => name === '@typewing/compiler')! as Manifest &
+    const compiler = next.find(({ name }) => name === '@rafaelaugusto/typewing')! as Manifest &
       Record<string, unknown>
-    const before = all.find(({ name }) => name === '@typewing/compiler')! as Manifest &
+    const before = all.find(({ name }) => name === '@rafaelaugusto/typewing')! as Manifest &
       Record<string, unknown>
     expect({ ...compiler, version, dependencies: before.dependencies }).toEqual(before)
   })

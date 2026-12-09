@@ -68,7 +68,7 @@ useMotion((motion) => {
     </div>
     <p class="hero-command">
       <span aria-hidden="true">$</span>
-      <code>npm create typewing@latest</code>
+      <code>npm create @rafaelaugusto/typewing@latest</code>
     </p>
   </section>
 </template>

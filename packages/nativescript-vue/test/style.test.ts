@@ -1,11 +1,11 @@
-import { AuthoredFile } from '@typewing/typescript'
+import { AuthoredFile } from '@rafaelaugusto/typewing-typescript'
 import { describe, expect, it } from 'vitest'
 import { span } from '../../../test/support/ir.js'
 import type { Element } from '../src/element.js'
 import { cascade } from '../src/style/cascade.js'
 import { readColor } from '../src/style/color.js'
 import { readSheet, type Sheet } from '../src/style/sheet.js'
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 
 function sheet(css: string): Sheet {
   const diagnostics: ir.Diagnostic[] = []

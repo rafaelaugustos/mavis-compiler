@@ -1,5 +1,5 @@
-import type * as ir from '@typewing/ir'
-import type { AuthoredFile } from '@typewing/typescript'
+import type * as ir from '@rafaelaugusto/typewing-ir'
+import type { AuthoredFile } from '@rafaelaugusto/typewing-typescript'
 import postcss, { CssSyntaxError, type ChildNode, type Declaration } from 'postcss'
 import { PROPERTIES, type Declared } from './declared.js'
 

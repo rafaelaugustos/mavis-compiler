@@ -1,4 +1,9 @@
-import { MappedText, type AuthoredFile, type Origin, type Range } from '@typewing/typescript'
+import {
+  MappedText,
+  type AuthoredFile,
+  type Origin,
+  type Range,
+} from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
 import { installedVue } from './imports.js'
 import type { Outline } from './outline.js'
