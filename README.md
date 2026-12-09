@@ -951,18 +951,18 @@ function visit() {
 
 <template>
   <StackLayout>
-    <Label :text="`Visits: ${visits}`" fontSize="20" />
+    <Label :text="`Visits: ${visits}`" letterSpacing="2" />
     <Button text="Visit" @tap="visit" />
   </StackLayout>
 </template>
 ```
 
 ```
-src/Profile.vue:7:18: error: Only the functions of the component can be called for now [unsupported-expression]
-src/Profile.vue:13:40: error: fontSize is not supported on Label yet [unknown-attribute]
+src/Profile.vue:7:18: error: Math.min is not supported yet [unsupported-expression]
+src/Profile.vue:13:40: error: letterSpacing is not supported on Label yet [unknown-attribute]
 ```
 
-One build reports every refusal of a component, and no file is written for it. An attribute Typewing does not know is refused like any other code. It is never dropped, because a view that silently loses its font size is a different view.
+One build reports every refusal of a component, and no file is written for it. An attribute Typewing does not know is refused like any other code. It is never dropped, because a view that silently loses its letter spacing is a different view.
 
 ## Numbers
 
@@ -1183,6 +1183,13 @@ examples/expenses/
 ```
 
 The suite builds it again and compares. On a Mac with Xcode it also type-checks the sources of the app together for iOS, and its manifest against the one Xcode reads packages with.
+
+The guide is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
+
+```sh
+npm run docs:dev     # the site, served while it is written
+npm run docs:build   # the site as a host would serve it, in docs/.vitepress/dist
+```
 
 ## Prior art
 

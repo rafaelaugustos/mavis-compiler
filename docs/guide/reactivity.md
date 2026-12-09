@@ -1,0 +1,88 @@
+---
+title: 'Computed values, watchers and effects'
+description: 'computed becomes a computed property, and watch and watchEffect become onChange.'
+---
+
+# Computed values, watchers and effects
+
+A `computed` becomes a computed property of the view, and a `watch` becomes an `onChange` on its root:
+
+```ts
+const score = ref(0)
+const best = ref(0)
+const trend = ref('Steady')
+
+const isWinning = computed(() => score.value >= 3)
+
+watch(score, (value, previous) => {
+  trend.value = value > previous ? 'Up' : 'Down'
+  if (value > best.value) best.value = value
+})
+```
+
+```swift
+@State private var score: Int = 0
+@State private var best: Int = 0
+@State private var trend: String = "Steady"
+
+private var isWinning: Bool {
+    score >= 3
+}
+
+var body: some View {
+    VStack(spacing: 0) {
+        …
+    }
+    .onChange(of: score) { previous, value in
+        trend = value > previous ? "Up" : "Down"
+        if value > best {
+            best = value
+        }
+    }
+}
+```
+
+## Watchers
+
+`watch` takes a ref, a computed value or a getter, and `{ immediate: true }` becomes `initial: true`. `onChange` hands its closure the previous value first, so the two names change places. An array is watched with `{ deep: true }`, which is the only way Vue sees a `push`.
+
+## Several sources
+
+Several sources become one `onChange`, so that the callback runs once however many of them changed together. A `watchEffect` is an `onChange` of everything its function reads, run once at the start:
+
+```ts
+watchEffect(() => {
+  greeting.value = form.value.newsletter ? `${form.value.name}, subscribed` : form.value.name
+})
+
+watch([() => form.value.name, () => address.value.city], ([name, city]) => {
+  saved.value = false
+  address.value.notes.push(`${name} in ${city}`)
+})
+```
+
+```swift
+.onChange(of: [form.name, address.city] as [AnyHashable]) {
+    let name = form.name
+    let city = address.city
+    saved = false
+    address.notes.append("\(name) in \(city)")
+}
+.onChange(of: [form.newsletter, form.name] as [AnyHashable], initial: true) {
+    greeting = form.newsletter ? "\(form.name), subscribed" : form.name
+}
+```
+
+## Effects
+
+Vue finds out what an effect reads while it runs, and SwiftUI has to be told beforehand, so the effect is given everything it could read. That makes it run at least as often as in Vue, and running again changes nothing unless the effect changes what it reads. One that does is refused:
+
+```ts
+watchEffect(() => {
+  count.value++
+})
+```
+
+```
+src/Counter.vue:6:1: error: An effect that changes what it reads is not supported yet, and this one changes count [unsupported-effect]
+```

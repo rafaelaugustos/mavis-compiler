@@ -1,0 +1,41 @@
+---
+title: 'Development'
+description: 'The scripts, the fixtures, the refusal cases and the example that the test suite keeps honest.'
+---
+
+# Development
+
+```sh
+npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift for iOS
+npm run typecheck   # sources and tests
+npm run build
+npm run format
+```
+
+Every fixture is one app at each stage of the pipeline:
+
+```
+fixtures/counter/
+  nativescript-vue/Counter.vue   the source
+  ir.json                        what the frontend makes of it
+  swiftui/Counter.swift          what the backend writes
+```
+
+The frontend is tested from the source to `ir.json`, the backend from `ir.json` to Swift, and the compiler from end to end. Refusals have their own cases under `packages/*/test/refusals/`: a source file next to the report it must produce. After an intended change, `npx vitest run -u` rewrites the expected files.
+
+An example is a whole app, kept with what `--app` writes from it:
+
+```
+examples/expenses/
+  src/                   the app in NativeScript-Vue
+  ios/Expenses.swiftpm   the app in SwiftUI, to read and to open in Xcode
+```
+
+The suite builds it again and compares. On a Mac with Xcode it also type-checks the sources of the app together for iOS, and its manifest against the one Xcode reads packages with.
+
+The guide is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
+
+```sh
+npm run docs:dev     # the site, served while it is written
+npm run docs:build   # the site as a host would serve it, in docs/.vitepress/dist
+```

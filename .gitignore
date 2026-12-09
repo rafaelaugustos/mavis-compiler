@@ -5,3 +5,5 @@ packages/*/dist/
 .build/
 .swiftpm/
 xcuserdata/
+docs/.vitepress/dist/
+docs/.vitepress/cache/

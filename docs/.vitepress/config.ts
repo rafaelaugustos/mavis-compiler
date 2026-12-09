@@ -1,0 +1,90 @@
+import { defineConfig } from 'vitepress'
+import { withStatus } from './navigation-status'
+
+const repository = 'https://github.com/rafaelaugustos/typewing'
+const description =
+  'An experimental compiler that turns NativeScript-Vue components into the SwiftUI views a developer would have written by hand.'
+
+export default defineConfig({
+  title: 'Typewing',
+  description,
+  lang: 'en',
+  cleanUrls: true,
+  lastUpdated: true,
+  head: [
+    ['link', { rel: 'icon', type: 'image/png', href: '/logo.png' }],
+    ['meta', { name: 'theme-color', content: '#17753f' }],
+    ['meta', { property: 'og:title', content: 'Typewing' }],
+    ['meta', { property: 'og:description', content: description }],
+  ],
+  markdown: {
+    theme: { light: 'github-light', dark: 'github-dark' },
+  },
+  themeConfig: {
+    logo: { src: '/logo.png', alt: '' },
+    nav: [
+      { text: 'Guide', link: '/guide/', activeMatch: '^/guide/(?!status|example)' },
+      { text: 'Example', link: '/guide/example' },
+      { text: 'Status', link: '/guide/status' },
+      { text: 'Architecture', link: '/architecture' },
+    ],
+    sidebar: withStatus([
+      {
+        text: 'Start',
+        items: [
+          { text: 'What Typewing is', link: '/guide/' },
+          { text: 'Quick start', link: '/guide/quick-start' },
+          { text: 'An app that runs', link: '/guide/app' },
+          { text: 'The example app', link: '/guide/example' },
+        ],
+      },
+      {
+        text: 'Writing components',
+        items: [
+          { text: 'Views and state', link: '/guide/views' },
+          { text: 'Conditions and lists', link: '/guide/conditions-and-lists' },
+          { text: 'Objects and functions', link: '/guide/objects-and-functions' },
+          { text: 'Variables and arrays', link: '/guide/variables-and-arrays' },
+          { text: 'Components', link: '/guide/components' },
+          { text: 'Inputs', link: '/guide/inputs' },
+          { text: 'Computed, watchers, effects', link: '/guide/reactivity' },
+        ],
+      },
+      {
+        text: 'Looking native',
+        items: [
+          { text: 'Layout and style', link: '/guide/layout-and-style' },
+          { text: 'Screens and bars', link: '/guide/screens' },
+          { text: 'Liquid Glass', link: '/guide/glass' },
+        ],
+      },
+      {
+        text: 'What to expect',
+        items: [
+          { text: 'Type checking', link: '/guide/type-checking' },
+          { text: 'Refusals', link: '/guide/refusals' },
+          { text: 'Numbers', link: '/guide/numbers' },
+          { text: 'Strings and numbers', link: '/guide/strings-and-numbers' },
+          { text: 'Differences from NativeScript', link: '/guide/differences' },
+          { text: 'Status and limits', link: '/guide/status' },
+        ],
+      },
+      {
+        text: 'Inside',
+        items: [
+          { text: 'How it works', link: '/guide/how-it-works' },
+          { text: 'Architecture', link: '/architecture' },
+          { text: 'Development', link: '/guide/development' },
+        ],
+      },
+    ]),
+    outline: { level: [2, 3] },
+    search: { provider: 'local' },
+    socialLinks: [{ icon: 'github', link: repository }],
+    editLink: { pattern: `${repository}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
+    footer: {
+      message: 'Released under the MIT License.',
+      copyright: 'Typewing is an experiment. This site moves with Jolt.',
+    },
+  },
+})

@@ -1,0 +1,74 @@
+<script setup lang="ts">
+import { withBase } from 'vitepress'
+import { ref } from 'vue'
+import { useMotion } from '../motion'
+import { tokens } from './highlight'
+
+/** Rows of the table in the guide, as they are written there. */
+const pairs: [source: string, written: string][] = [
+  ['const count = ref(0)', '@State private var count: Int = 0'],
+  ['const isFull = computed(() => left.value === 0)', 'private var isFull: Bool { left == 0 }'],
+  ['interface Todo { id: number; title: string }', '@Observable final class Todo { … }'],
+  ['<Label v-for="todo in todos" :key="todo.id" … />', 'ForEach(todos, id: \\.id) { todo in … }'],
+  [
+    '<TextField v-model="draft" hint="Name" />',
+    'TextField(text: $draft) { Text(verbatim: "Name") }',
+  ],
+  [
+    'items.value.reduce((sum, item) => sum + item.price, 0)',
+    'items.reduce(0) { sum, item in sum + item.price }',
+  ],
+  ['watch(score, (value, previous) => { … })', '.onChange(of: score) { previous, value in … }'],
+  [
+    '<ActionItem ios.systemIcon="24" @tap="close" />',
+    'ToolbarItem(placement: .topBarLeading) { Button { … } }',
+  ],
+]
+
+const root = ref<HTMLElement>()
+
+useMotion((motion) => {
+  const rows = [...root.value!.querySelectorAll<HTMLElement>('.pair')]
+  motion.viewportEnter(rows, {
+    keyframes: { y: [30, 0], opacity: [0, 1] },
+    transition: { duration: 620, ease: 'easeOut', stagger: 70 },
+    threshold: 0.15,
+  })
+  rows.forEach((row) => motion.press(row, { scale: 0.985 }, { transition: 'snappy' }))
+})
+</script>
+
+<template>
+  <section ref="root" class="band pairs" aria-labelledby="pairs-title">
+    <header class="band-head">
+      <p class="band-kicker">What becomes what</p>
+      <h2 id="pairs-title">The Swift you would have written.</h2>
+      <p>
+        A <code>ref</code> becomes <code>@State</code>, a <code>computed</code> a computed property,
+        an interface a class, the template <code>body</code>. No JavaScript engine is left at run
+        time, and nothing of NativeScript.
+      </p>
+    </header>
+    <ul class="pair-list">
+      <li v-for="[source, written] in pairs" :key="source" class="pair">
+        <code class="pair-source"
+          ><span v-for="(token, index) in tokens(source, 'vue')" :key="index" :class="token.kind">{{
+            token.text
+          }}</span></code
+        >
+        <svg class="pair-arrow" viewBox="0 0 40 16" aria-hidden="true">
+          <path d="M1 8h36M30 2l7 6-7 6" />
+        </svg>
+        <code class="pair-written"
+          ><span
+            v-for="(token, index) in tokens(written, 'swift')"
+            :key="index"
+            :class="token.kind"
+            >{{ token.text }}</span
+          ></code
+        >
+      </li>
+    </ul>
+    <a class="band-link" :href="withBase('/guide/views')">The whole table</a>
+  </section>
+</template>
