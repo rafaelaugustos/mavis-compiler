@@ -14,12 +14,15 @@ describe('public documentation', () => {
     )
   })
 
-  it.each(['http', 'forms'])('links the %s reference with examples for all frontends', (page) => {
-    expect(read('docs/.vitepress/config.ts')).toContain(`link: '/guide/${page}'`)
-    const guide = read(`docs/guide/${page}.md`)
-    for (const lang of ['[Vue]', '[React]', '[Dart]']) expect(guide).toContain(lang)
-    expect(read('docs/guide/native-components.md')).toContain(`/guide/${page}`)
-  })
+  it.each(['http', 'forms', 'pressable', 'list-position'])(
+    'links the %s reference with examples for all frontends',
+    (page) => {
+      expect(read('docs/.vitepress/config.ts')).toContain(`link: '/guide/${page}'`)
+      const guide = read(`docs/guide/${page}.md`)
+      for (const lang of ['[Vue]', '[React]', '[Dart]']) expect(guide).toContain(lang)
+      expect(read('docs/guide/native-components.md')).toContain(`/guide/${page}`)
+    },
+  )
 
   it('links storage as a reference and includes each source language', () => {
     expect(read('docs/.vitepress/config.ts')).toContain("link: '/guide/storage'")

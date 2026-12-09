@@ -112,7 +112,7 @@ export function packaged(
           path: 'src/main/AndroidManifest.xml',
           contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${needsInternet ? '\n    <uses-permission android:name="android.permission.INTERNET" />' : ''}
     <application android:label="${app.name}" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name="typewing.generated.TypewingActivity" android:exported="true">
+        <activity android:name="typewing.generated.TypewingActivity"${files.some((f) => f.path === 'TypewingInteraction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

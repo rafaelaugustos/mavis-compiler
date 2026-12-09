@@ -60,6 +60,7 @@ export function modifiers(node: ir.Boxed, site: Site): Modifiers {
     ...(style.cornerRadius ? [`.clipShape(.rect(cornerRadius: ${style.cornerRadius}))`] : []),
   ]
   const outer = [
+    ...(style.maxWidth === undefined ? [] : [`.modifier(TwMaxWidth(fraction: ${style.maxWidth}))`]),
     ...(style.opacity === undefined ? [] : [`.opacity(${style.opacity})`]),
     ...padding(style.margin),
     ...frame(slots.map(infinite), only(style, slots)),
@@ -140,7 +141,10 @@ export function alone(node: ir.Layers): ir.Boxed | undefined {
  */
 function fitted(node: ir.Boxed, site: Site): string[] {
   const hugs = (axis: ir.Axis) => node.style[EXTENT[axis]] === undefined
-  const fixed = (axes: ir.Axis[]) => {
+  const fixed = (requested: ir.Axis[]) => {
+    const axes = requested.filter(
+      (axis) => axis !== 'horizontal' || node.style.maxWidth === undefined,
+    )
     if (axes.length === 0) return []
     const flags = AXES.map((axis) => `${axis}: ${axes.includes(axis)}`)
     return [axes.length === AXES.length ? '.fixedSize()' : `.fixedSize(${flags.join(', ')})`]

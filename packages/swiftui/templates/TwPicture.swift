@@ -30,6 +30,7 @@ struct TwPicture: View {
         let url: URL?
         switch source {
         case .asset(let name):
+            guard !name.isEmpty else { return nil }
             let bundle = /* asset bundle */
             url = bundle.url(forResource: name, withExtension: nil)
                 ?? bundle.url(forResource: name, withExtension: nil, subdirectory: "Resources")

@@ -5,6 +5,25 @@ export function textField(element: ElementReader): ir.TextInput | undefined {
   const text = element.model('string')
   const hint = ir.interpolate([element.attribute('placeholder') ?? ir.text('')])
   const single = element.tag === 'Input'
+  const focused = element.attribute('focused')
+  if (focused && focused.type.kind !== 'boolean')
+    element.refuse('unsupported-value', 'focused needs a boolean')
+  const focus = element.event('focus'),
+    blur = element.event('blur')
+  const lines = (name: string) => {
+    const v = single ? undefined : element.attribute(name)
+    if (!v) return undefined
+    const n = v.kind === 'literal' && /^(?:[1-9]\d*)$/.test(String(v.value)) ? Number(v.value) : 0
+    if (!Number.isSafeInteger(n) || n < 1 || n > 2147483647) {
+      element.refuse('unsupported-value', name + ' needs a positive integer literal')
+      return undefined
+    }
+    return n
+  }
+  const minLines = lines('minLines'),
+    maxLines = lines('maxLines')
+  if (minLines && maxLines && minLines > maxLines)
+    element.refuse('unsupported-value', 'minLines cannot exceed maxLines')
   const secure = single && element.boolean('secure')
   const keyboard = single && element.constant('keyboard', ['text', 'email', 'number', 'decimal'])
   const submitLabel =
@@ -18,6 +37,11 @@ export function textField(element: ElementReader): ir.TextInput | undefined {
     text && {
       kind: 'input',
       ...(element.tag === 'TextArea' && { multiline: true }),
+      ...(focused && { focused }),
+      ...(focus && { focus }),
+      ...(blur && { blur }),
+      ...(minLines && { minLines }),
+      ...(maxLines && { maxLines }),
       ...(secure && { secure }),
       ...(keyboard && { keyboard }),
       ...(submitLabel && { submitLabel }),

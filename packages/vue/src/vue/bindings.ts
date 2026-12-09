@@ -94,7 +94,9 @@ export class ComponentBindings implements Bindings {
   }
 
   private named(names: Names, node: ts.Node): string | undefined {
-    const symbol = this.checker.getSymbolAtLocation(node)
+    const symbol = ts.isShorthandPropertyAssignment(node.parent)
+      ? this.checker.getShorthandAssignmentValueSymbol(node.parent)
+      : this.checker.getSymbolAtLocation(node)
     return symbol && names.get(symbol)
   }
 }

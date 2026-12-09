@@ -3,6 +3,7 @@ import ts from 'typescript'
 import { recover } from '../refusal.js'
 import { declareLocal, refuse, type Context, type Emission } from './context.js'
 import { IN_PLACE, lowerArguments, lowerCondition, lowerExpression } from './expression.js'
+import { lowerRequest } from './http.js'
 import { conform, lowerType } from './type.js'
 
 const assignments = new Map<ts.SyntaxKind, ir.AssignmentOperator>([
@@ -151,6 +152,8 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     )
   }
   if (ts.isCallExpression(node)) {
+    const request = lowerRequest(node, context)
+    if (request) return request
     const update = context.bindings.update?.(node, context)
     if (update) return update
     const changed = lowerInPlace(node, context)

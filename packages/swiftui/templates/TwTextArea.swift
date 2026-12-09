@@ -1,12 +1,13 @@
 import SwiftUI
 
-struct TwTextArea: View {
-    @Binding var value: String
+struct TwTextArea<Field: View>: View {
+    let value: String
     let hint: String
+    @ViewBuilder var field: () -> Field
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            TextEditor(text: $value)
+            field()
                 .accessibilityLabel(Text(verbatim: hint))
             if value.isEmpty {
                 Text(verbatim: hint)

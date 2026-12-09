@@ -30,3 +30,23 @@ A literal file path is relative to the component that declares it. Supply a PNG 
 Use a literal URI or bind a string containing one. HTTPS, readable `file:` URLs and Base64 `data:image/...` URLs work on all four destinations. Android also accepts `content:` URIs the app can read. Network loading follows the host's transport policy, including restrictions on plain HTTP. The generated Android app declares internet access for network and dynamic URI sources.
 
 A change of URI starts a new load. An unavailable or undecodable image leaves the frame empty and retains its accessibility label. For built-in interface symbols, use `Icon`. [Symbol names](/guide/screens) · [Library example](/guide/library)
+
+## Choosing a bundled image per item
+
+Bind `src` to the row value and declare every eligible relative path in a literal `assets` array. Paths are relative to the component file. The compiler reads each PNG or JPEG at build time and packages identical bytes once. The generated app matches the complete source string to that set. An unmatched value displays the empty image placeholder with its supplied accessibility label. It never becomes a network request.
+
+::: code-group
+
+```vue [Vue]
+<Image :src="person.avatar" :assets="['./mara.png', './jules.png']" width="40" height="40" />
+```
+
+```tsx [React]
+<Image src={person.avatar} assets={['./mara.png', './jules.png']} width={40} height={40} />
+```
+
+```dart [Dart]
+Image(src: person.avatar, assets: ['./mara.png', './jules.png'], style: Style(width: 40, height: 40))
+```
+
+:::

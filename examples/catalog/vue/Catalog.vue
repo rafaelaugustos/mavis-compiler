@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { request } from '@rafaelaugusto/typewing/http'
 
 interface Book {
   id: string
@@ -14,7 +15,6 @@ const books = ref<Book[]>([])
 const path = ref<string[]>([])
 const query = ref('')
 const revision = ref(0)
-const createCount = ref(0)
 const editCount = ref(0)
 const deleteCount = ref(0)
 const loading = ref(false)
@@ -54,7 +54,15 @@ function created() {
   revision.value++
 }
 function submitNew() {
-  if (!creating.value) createCount.value++
+  if (!creating.value)
+    request(endpoint.value, {
+      method: 'POST',
+      body: newBook.value,
+      onStart: startCreate,
+      onSuccess: created,
+      onError: createFailed,
+      onFieldError: newFieldError,
+    })
 }
 function submitEdit() {
   if (!writing.value) editCount.value++
@@ -100,16 +108,6 @@ function open(book: Book) {
         @start="startRead"
         @success="loading = false"
         @error="readFailed"
-      />
-      <Request
-        method="POST"
-        :url="endpoint"
-        :body="newBook"
-        :trigger="createCount"
-        @start="startCreate"
-        @success="created"
-        @error="createFailed"
-        @field-error="newFieldError"
       />
       <Form>
         <Section title="Catalog">

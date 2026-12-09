@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { request } from '@rafaelaugusto/typewing/http'
 import {
   Navigation,
   Screen,
@@ -28,7 +29,6 @@ export default function Catalog() {
   const [path, setPath] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [revision, reload] = useState(0)
-  const [createCount, create] = useState(0)
   const [editCount, edit] = useState(0)
   const [deleteCount, remove] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -69,7 +69,15 @@ export default function Catalog() {
     reload((n) => n + 1)
   }
   function submitNew() {
-    if (!creating) create((n) => n + 1)
+    if (!creating)
+      request(endpoint, {
+        method: 'POST',
+        body: newBook,
+        onStart: startCreate,
+        onSuccess: created,
+        onError: createFailed,
+        onFieldError: newFieldError,
+      })
   }
   function submitEdit() {
     if (!writing) edit((n) => n + 1)
@@ -116,16 +124,6 @@ export default function Catalog() {
           onStart={startRead}
           onSuccess={() => setLoading(false)}
           onError={readFailed}
-        />
-        <Request
-          method="POST"
-          url={endpoint}
-          body={newBook}
-          trigger={createCount}
-          onStart={startCreate}
-          onSuccess={created}
-          onError={createFailed}
-          onFieldError={newFieldError}
         />
         <Form>
           <Section title="Catalog">

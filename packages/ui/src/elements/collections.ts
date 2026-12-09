@@ -31,7 +31,31 @@ export function nativeList(element: ElementReader): ir.NativeList | undefined {
     return
   }
   const rows = element.place(loop, { width: 'room', height: 'content' })
-  return rows?.kind === 'each' ? { kind: 'list', rows, style, span: element.span } : undefined
+  const initialAnchor = element.constant('initialAnchor', ['start', 'end'])
+  const followEnd = element.boolean('followEnd')
+  const scrollTo = element.attribute('scrollTo')
+  const scrollAlign = element.constant('scrollAlign', ['start', 'center', 'end'])
+  const scrollTrigger = element.attribute('scrollTrigger')
+  if (
+    scrollTo &&
+    scrollTo.type.kind !== loop.key.type.kind &&
+    !(ir.isNumeric(scrollTo.type) && ir.isNumeric(loop.key.type))
+  )
+    element.refuse('unsupported-key', 'scrollTo must have the same type as the list key')
+  if ((scrollAlign || scrollTrigger) && !scrollTo)
+    element.refuse('unsupported-layout', 'scrollAlign and scrollTrigger require scrollTo')
+  if (scrollTrigger && !ir.isNumeric(scrollTrigger.type))
+    element.refuse('unsupported-value', 'scrollTrigger needs a number')
+  const position = {
+    ...(initialAnchor && { initialAnchor }),
+    ...(followEnd && { followEnd: true as const }),
+    ...(scrollTo && { scrollTo }),
+    ...(scrollAlign && { scrollAlign }),
+    ...(scrollTrigger && { scrollTrigger }),
+  }
+  return rows?.kind === 'each'
+    ? { kind: 'list', rows, ...position, style, span: element.span }
+    : undefined
 }
 
 export function picker(element: ElementReader): ir.Picker | undefined {

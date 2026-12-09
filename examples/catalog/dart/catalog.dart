@@ -18,7 +18,6 @@ class Catalog extends Component {
   List<String> path = [];
   String query = '';
   int revision = 0;
-  int createCount = 0;
   int editCount = 0;
   int deleteCount = 0;
   bool loading = false;
@@ -63,7 +62,16 @@ class Catalog extends Component {
   }
 
   void submitNew() {
-    if (!creating) createCount++;
+    if (!creating)
+      request<void>(
+        endpoint,
+        method: 'POST',
+        body: newBook,
+        onStart: startCreate,
+        onSuccess: created,
+        onError: createFailed,
+        onFieldError: newFieldError,
+      );
   }
 
   void submitEdit() {
@@ -126,16 +134,6 @@ class Catalog extends Component {
             onStart: startRead,
             onSuccess: () => loading = false,
             onError: readFailed,
-          ),
-          Request(
-            method: 'POST',
-            url: endpoint,
-            body: newBook,
-            trigger: createCount,
-            onStart: startCreate,
-            onSuccess: created,
-            onError: createFailed,
-            onFieldError: newFieldError,
           ),
           Form(
             children: [

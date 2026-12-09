@@ -15,6 +15,7 @@ import {
   refuse,
   supportedType,
   storedInitial,
+  HTTP_MODULE,
   STORAGE_MODULE,
   type Context,
   type PendingModel,
@@ -255,7 +256,7 @@ export function lowerScript(
         isVueModule(statement.moduleSpecifier) ||
         isComponent(statement) ||
         (ts.isStringLiteral(statement.moduleSpecifier) &&
-          statement.moduleSpecifier.text === STORAGE_MODULE)
+          [STORAGE_MODULE, HTTP_MODULE].includes(statement.moduleSpecifier.text))
       if (isKnown || importsTypes(statement, checker)) return
       throw refuse(context, statement, 'unsupported-import', IMPORTS)
     }

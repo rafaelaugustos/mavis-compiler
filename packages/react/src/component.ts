@@ -14,6 +14,7 @@ import {
   refuse,
   supportedType,
   storedInitial,
+  HTTP_MODULE,
   STORAGE_MODULE,
   type Context,
   type PendingModel,
@@ -78,6 +79,7 @@ function componentFunction(
         from === 'react' ||
         from === UI ||
         from === STORAGE_MODULE ||
+        from === HTTP_MODULE ||
         c?.isTypeOnly ||
         (!c && from.startsWith('.') && from.endsWith('.css')) ||
         (c?.name && imports.has(c.name.text))

@@ -28,6 +28,8 @@ Write a native screen as a Vue single-file component, a React function component
 
 The reading-list example uses a keyed `List`, a `Picker`, a `Sheet` for entry and an `Alert` for deletion. Books and the selected filter survive closing the app. [Storage API](https://typewing.rafaelaugusto.dev/guide/storage) · [Vue, React and Dart sources](./examples/reading-list) · [Guide](https://typewing.rafaelaugusto.dev/guide/reading-list)
 
+The [Messenger example](./examples/messenger) opens a thread through an accessible row, loads older messages with `request()`, and keeps the composer above the keyboard. [List anchors](https://typewing.rafaelaugusto.dev/guide/list-position) · [Messenger guide](https://typewing.rafaelaugusto.dev/guide/messenger)
+
 The [Catalog example](./examples/catalog) loads and edits typed JSON in Vue, React and Dart. It shows native progress, pull to refresh and field validation. [HTTP reference](https://typewing.rafaelaugusto.dev/guide/http) · [Forms reference](https://typewing.rafaelaugusto.dev/guide/forms)
 
 The Library example adds tabs with independent history, screen search, multiline notes, disabled actions, a date picker and local or URI images. [Example and source in all three languages](https://typewing.rafaelaugusto.dev/guide/library)

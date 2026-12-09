@@ -37,6 +37,35 @@ export function picture(element: ElementReader): ir.Picture | undefined {
     element.refuse('unsupported-image', `Unsupported image URI scheme: ${scheme}`)
     return
   }
+  const assets = element.attribute('assets')
+  if (assets) {
+    if (
+      assets.kind !== 'array' ||
+      !assets.elements.length ||
+      !assets.elements.every(
+        (v) =>
+          v.kind === 'literal' &&
+          typeof v.value === 'string' &&
+          v.value.trim() &&
+          !/^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(v.value),
+      )
+    ) {
+      element.refuse(
+        'unsupported-image',
+        'Image assets must be a nonempty literal list of relative file paths',
+      )
+      return
+    }
+    const paths = new Set(assets.elements.map((v) => String((v as ir.Literal).value)))
+    return {
+      kind: 'picture',
+      source: { kind: 'assets', choices: [...paths].map((path) => ({ path })), value: src },
+      alt,
+      fit,
+      style,
+      span: element.span,
+    }
+  }
   const source: ir.Picture['source'] =
     path !== undefined && !scheme ? { kind: 'asset', path } : { kind: 'uri', value: src }
   return { kind: 'picture', source, alt, fit, style, span: element.span }

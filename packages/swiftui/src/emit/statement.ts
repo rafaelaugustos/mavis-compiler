@@ -1,3 +1,4 @@
+import { http } from './http.js'
 import type * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { handlerName, local, owned, typeName } from '../swift.js'
@@ -45,6 +46,9 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
       out.line(`${expression(node.target, site)}.remove(from: ${from}, count: ${count})`)
       break
     }
+    case 'http':
+      http(node, out, site)
+      break
     case 'call': {
       const call = invocation(node.function, node.arguments, site)
       out.line(site.results.has(node.function) ? `_ = ${call}` : call)

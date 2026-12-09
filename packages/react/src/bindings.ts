@@ -89,6 +89,10 @@ export class ReactBindings implements Bindings {
     return event && { event, values: node.arguments }
   }
 
+  setter(node: ts.Expression) {
+    return this.lookup(this.setters, node)
+  }
+
   update(node: ts.CallExpression, context: Context): ir.Assignment | undefined {
     const target = this.lookup(this.setters, node.expression)
     if (!target) return undefined

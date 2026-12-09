@@ -3,35 +3,39 @@ import SwiftUI
 
 @MainActor
 struct TwRequest: ViewModifier {
-    let method: String
-    let url: String
-    let query: String?
+    let operation: Operation
     let trigger: Double
     let refreshable: Bool
-    let bodyData: () throws -> Data?
-    let receive: (Data) throws -> Void
-    let start: () -> Void
-    let success: () -> Void
-    let fieldError: (String, String) -> Void
-    let error: (String) -> Void
-
     @State private var owner = Owner()
+
+    struct Operation {
+        let method: String
+        let url: String
+        let query: String?
+        let bodyData: () throws -> Data?
+        let receive: (Data) throws -> Void
+        let start: () -> Void
+        let success: () -> Void
+        let fieldError: (String, String) -> Void
+        let error: (String) -> Void
+    }
 
     init(method: String, url: String, query: String?, trigger: Double, refreshable: Bool,
          bodyData: @escaping () throws -> Data?, receive: @escaping (Data) throws -> Void,
          start: @escaping () -> Void, success: @escaping () -> Void,
          fieldError: @escaping (String, String) -> Void, error: @escaping (String) -> Void) {
-        self.method = method
-        self.url = url
-        self.query = query
         self.trigger = trigger
         self.refreshable = refreshable
-        self.bodyData = bodyData
-        self.receive = receive
-        self.start = start
-        self.success = success
-        self.fieldError = fieldError
-        self.error = error
+        operation = Operation(method: method, url: url, query: query, bodyData: bodyData, receive: receive,
+                              start: start, success: success, fieldError: fieldError, error: error)
+    }
+
+    // A call snapshots its arguments before user callbacks can edit the model.
+    static func bodyData<T: Encodable>(_ value: T) -> () throws -> Data? {
+        let captured: Result<Data, Error>
+        do { captured = .success(try JSONEncoder().encode(value)) }
+        catch { captured = .failure(error) }
+        return { try captured.get() }
     }
 
     struct Key: Equatable {
@@ -48,18 +52,26 @@ struct TwRequest: ViewModifier {
 
         deinit { task?.cancel() }
 
-        func observe(_ next: Key, _ request: TwRequest) {
+        func cancel() {
+            generation += 1
+            task?.cancel()
+            task = nil
+        }
+
+        func observe(_ next: Key, _ request: Operation) {
             guard next != key else { return }
             let initial = key == nil
             key = next
             if !initial || request.method == "GET" { _ = run(request) }
         }
 
-        func run(_ request: TwRequest) -> Task<Void, Never>? {
+        @discardableResult
+        func run(_ request: Operation) -> Task<Void, Never>? {
             generation += 1
             task?.cancel()
             let issued = generation
             request.start()
+            guard generation == issued else { return nil }
             let message: URLRequest
             do {
                 guard var parts = URLComponents(string: request.url),
@@ -95,15 +107,18 @@ struct TwRequest: ViewModifier {
                         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
                         if let fields = json?["errors"] as? [String: Any] {
                             for key in fields.keys.sorted() {
+                                guard self?.generation == issued else { return }
                                 if let text = fields[key] as? String { fieldError(key, text) }
                                 else if let first = (fields[key] as? [Any])?.first as? String { fieldError(key, first) }
                             }
                         }
+                        guard self?.generation == issued else { return }
                         failure(json?["message"] as? String ?? "HTTP \(http.statusCode)")
                         return
                     }
                     do { try receive(data) }
                     catch { failure("The response does not match the declared JSON type."); return }
+                    guard self?.generation == issued else { return }
                     success()
                 } catch {
                     guard self?.generation == issued, !Task.isCancelled else { return }
@@ -115,10 +130,10 @@ struct TwRequest: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let key = Key(url: method == "GET" ? url : nil, query: query, trigger: trigger)
-        let observed = content.onChange(of: key, initial: true) { _, next in owner.observe(next, self) }
+        let key = Key(url: operation.method == "GET" ? operation.url : nil, query: operation.query, trigger: trigger)
+        let observed = content.onChange(of: key, initial: true) { _, next in owner.observe(next, operation) }
         if refreshable {
-            observed.refreshable { await owner.run(self)?.value }
+            observed.refreshable { await owner.run(operation)?.value }
         } else {
             observed
         }

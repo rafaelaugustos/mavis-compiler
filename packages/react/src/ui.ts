@@ -6,6 +6,7 @@ type Edges = Partial<
   Record<`${'margin' | 'padding'}${'' | 'Top' | 'Right' | 'Bottom' | 'Left'}`, Size>
 >
 interface Style extends Edges {
+  maxWidth?: string
   width?: Size
   height?: Size
   horizontalAlignment?: string
@@ -42,17 +43,20 @@ type NavigationProps<Route extends string | number | object> = Layout &
 export function Navigation<Route extends string | number | object>(props: NavigationProps<Route>) {
   return createElement<NavigationProps<Route>>('Navigation', props)
 }
+type Focus = { focused?: boolean; onFocus?: () => void; onBlur?: () => void }
 type StringControl = { value: string; onChange: (value: string) => void }
 export const Tabs = primitive<Layout & (StringControl | { value?: never; onChange?: never })>(
   'Tabs',
 )
 export const Tab = primitive<Layout & { id: string; title: string; icon?: SymbolName }>('Tab')
-export const TextArea = primitive<Layout & StringControl & { placeholder?: string }>('TextArea')
+export const TextArea = primitive<
+  Layout & StringControl & Focus & { placeholder?: string; minLines?: number; maxLines?: number }
+>('TextArea')
 export const Search = primitive<StringControl & { placeholder?: string }>('Search')
 export const DatePicker = primitive<Layout & StringControl & { label: string }>('DatePicker')
-export const Image = primitive<Layout & { src: string; alt?: string; fit?: 'contain' | 'cover' }>(
-  'Image',
-)
+export const Image = primitive<
+  Layout & { src: string; assets?: string[]; alt?: string; fit?: 'contain' | 'cover' }
+>('Image')
 export const Screen = primitive<Layout & { toolbarHidden?: boolean }>('Screen')
 export const Toolbar = primitive<Layout & { title?: string; largeTitle?: boolean }>('Toolbar')
 export const Action = primitive<
@@ -60,7 +64,15 @@ export const Action = primitive<
     Caption &
     Click & { action?: StandardAction; icon?: SymbolName; placement?: 'start' | 'end' }
 >('Action')
-export const List = primitive('List')
+export const List = primitive<
+  Layout & {
+    initialAnchor?: 'start' | 'end'
+    followEnd?: boolean
+    scrollTo?: string | number
+    scrollAlign?: 'start' | 'center' | 'end'
+    scrollTrigger?: number
+  }
+>('List')
 export const Picker = primitive<
   Layout & { label: string; options: string[]; value: string; onChange: (value: string) => void }
 >('Picker')
@@ -118,11 +130,15 @@ export const Glass = primitive<
 >('Glass')
 export const GlassGroup = primitive<Layout & Tracks & { spacing?: Size }>('GlassGroup')
 export const Text = primitive<Layout & Caption>('Text')
+export const Pressable = primitive<
+  Layout & Click & { accessibilityLabel: string; children: ReactNode }
+>('Pressable')
 export const Button = primitive<Layout & Caption & Click>('Button')
 export const Icon = primitive<Layout & { name: SymbolName }>('Icon')
 export const Input = primitive<
   Layout &
-    StringControl & {
+    StringControl &
+    Focus & {
       placeholder?: string
       secure?: boolean
       keyboard?: 'text' | 'email' | 'number' | 'decimal'

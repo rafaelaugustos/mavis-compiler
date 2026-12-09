@@ -1,8 +1,9 @@
 import type { Expression, Place } from './expression.js'
 import type { Span } from './span.js'
+import type { Handler, HttpRequest } from './view.js'
 import type { Type } from './type.js'
 
-export type Statement = Let | Assignment | Append | Remove | Call | Emit | If | Return
+export type Statement = Let | Assignment | Append | Remove | Call | Emit | If | Return | HttpCall
 
 /** A variable: a name for a value, in reach of the statements that follow it in its body. */
 export interface Let {
@@ -72,5 +73,17 @@ export interface If {
 export interface Return {
   kind: 'return'
   value: Expression | undefined
+  span: Span
+}
+
+/** Starts one native exchange immediately, scoped to this call site and component instance. */
+export interface HttpCall {
+  kind: 'http'
+  method: HttpRequest['method']
+  url: Expression
+  query?: Expression
+  body?: Expression
+  result?: Type
+  handlers: Handler[]
   span: Span
 }

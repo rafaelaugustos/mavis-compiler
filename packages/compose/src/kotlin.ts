@@ -1,3 +1,4 @@
+import { http } from './http.js'
 import type * as ir from '@rafaelaugusto/typewing-ir'
 
 export interface Context {
@@ -211,6 +212,9 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         out.line(
           `${read(node.target)} = ${read(node.target)}.twRemove(${read(node.start)}, ${read(node.count)})`,
         )
+        break
+      case 'http':
+        http(node, out, here)
         break
       case 'emit':
         out.line(

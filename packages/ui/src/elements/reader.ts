@@ -12,6 +12,7 @@ type Side = 'Top' | 'Right' | 'Bottom' | 'Left'
 
 const BOX = [
   'width',
+  'maxWidth',
   'height',
   'horizontalAlignment',
   'verticalAlignment',
@@ -222,6 +223,7 @@ export class ElementReader {
       return Object.values(all).some((points) => points > 0) ? all : undefined
     }
     const style: ir.Style = {
+      maxWidth: declared.maxWidth,
       width: across.extent,
       height: down.extent,
       horizontal: across.position,
@@ -333,7 +335,9 @@ export class ElementReader {
     const offer = this.reading.room[axis]
     const size = this.declared[axis]
     const { alignment, track } = AXES[axis]
-    const told: Alignment = this.declared[alignment] ?? 'stretch'
+    const told: Alignment =
+      this.declared[alignment] ??
+      (axis === 'width' && this.declared.maxWidth !== undefined ? 'start' : 'stretch')
     if (offer === 'content') return { extent: size }
     if (offer === 'room') {
       if (size !== undefined)

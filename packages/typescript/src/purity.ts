@@ -1,6 +1,6 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 
-type Doing = 'changes state' | 'raises an event' | 'reads a mutable ref'
+type Doing = 'starts an HTTP request' | 'changes state' | 'raises an event' | 'reads a mutable ref'
 
 /**
  * A computed value, what a view shows and the function given to an array method are read as
@@ -57,12 +57,18 @@ function shown(node: ir.View): ir.Expression[] {
   switch (node.kind) {
     case 'text':
       return [node.content]
+    case 'pressable':
     case 'button':
       return node.disabled ? [node.label, node.disabled] : [node.label]
     case 'input':
-      return [node.hint, ...(node.error ? [node.error] : []), ir.controlRead(node.text)]
+      return [
+        node.hint,
+        ...(node.focused ? [node.focused] : []),
+        ...(node.error ? [node.error] : []),
+        ir.controlRead(node.text),
+      ]
     case 'picture':
-      return node.source.kind === 'uri' ? [node.alt, node.source.value] : [node.alt]
+      return node.source.kind !== 'asset' ? [node.alt, node.source.value] : [node.alt]
     case 'datePicker':
       return [node.label, ir.controlRead(node.value)]
     case 'tabs':
@@ -76,8 +82,12 @@ function shown(node: ir.View): ir.Expression[] {
       return [node.label]
     case 'section':
       return [node.title]
-    case 'form':
     case 'list':
+      return [
+        ...(node.scrollTo ? [node.scrollTo] : []),
+        ...(node.scrollTrigger ? [node.scrollTrigger] : []),
+      ]
+    case 'form':
       return []
     case 'instance':
       return node.props.map(({ value }) => value)
@@ -135,6 +145,7 @@ function changingFunctions(
     ir.visitStatements(body, {
       statement(node) {
         if (node.kind === 'call') called.add(node.function)
+        if (node.kind === 'http') changing.set(name, 'starts an HTTP request')
         if (node.kind === 'emit') changing.set(name, changing.get(name) ?? 'raises an event')
         const changes = node.kind === 'assign' || node.kind === 'append' || node.kind === 'remove'
         if (changes && node.target.kind !== 'local') changing.set(name, 'changes state')

@@ -33,7 +33,7 @@ internal fun TwPicture(source: String, asset: Boolean, alt: String, fill: Boolea
         val bitmap by produceState<ImageBitmap?>(null) {
             value = withContext(Dispatchers.IO) {
                 try {
-                    val stream = if (asset) openLocal(source, true) else {
+                    val stream = if (asset) source.takeIf { it.isNotEmpty() }?.let { openLocal(it, true) } else {
                         val uri = URI(source)
                         when (uri.scheme?.lowercase()) {
                             "http", "https" -> {
