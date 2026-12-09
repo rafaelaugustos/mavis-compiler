@@ -443,12 +443,20 @@ class Narrowing {
       case 'sequence':
       case 'length':
         return true
+      case 'round':
+      case 'abs':
+        return this.isIntegral(node.operand)
       case 'object':
       case 'comparison':
       case 'logical':
       case 'not':
       case 'interpolation':
       case 'convert':
+      case 'rewrite':
+      case 'match':
+      case 'parse':
+      case 'fixed':
+      case 'isNaN':
         return false
     }
   }
@@ -511,6 +519,18 @@ class Narrowing {
         return { ...node, parts: node.parts.map((part) => this.retype(part)) }
       case 'convert':
         return { ...node, value: this.retype(node.value) }
+      case 'rewrite':
+        return { ...node, of: this.retype(node.of) }
+      case 'match':
+        return { ...node, of: this.retype(node.of), value: this.retype(node.value) }
+      case 'parse':
+        return { ...node, text: this.retype(node.text) }
+      case 'fixed':
+        return { ...node, value: this.widen(node.value) }
+      case 'isNaN':
+      case 'round':
+      case 'abs':
+        return { ...node, operand: this.widen(node.operand) }
     }
   }
 
@@ -565,12 +585,21 @@ class Narrowing {
         return { ...node, count: this.retype(node.count), type: arrayOf(node.type, 'integer') }
       case 'length':
         return { ...node, of: this.retype(node.of) }
+      case 'round':
+        return this.asInteger(node.operand)
+      case 'abs':
+        return { ...node, operand: this.asInteger(node.operand), type: INTEGER }
       case 'object':
       case 'comparison':
       case 'logical':
       case 'not':
       case 'interpolation':
       case 'convert':
+      case 'rewrite':
+      case 'match':
+      case 'parse':
+      case 'fixed':
+      case 'isNaN':
         return node
     }
   }

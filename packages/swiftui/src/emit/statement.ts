@@ -41,6 +41,7 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
       }
       const from = expression(node.start, site)
       const count = expression(node.count, site)
+      site.needs.add('splice')
       out.line(`${expression(node.target, site)}.remove(from: ${from}, count: ${count})`)
       break
     }

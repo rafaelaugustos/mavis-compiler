@@ -21,6 +21,7 @@ export interface Bindings {
 }
 
 export interface Context {
+  program: ts.Program
   checker: ts.TypeChecker
   bindings: Bindings
   models: Models

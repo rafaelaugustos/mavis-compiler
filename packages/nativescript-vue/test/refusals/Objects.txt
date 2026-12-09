@@ -10,5 +10,4 @@
 37:20 unsupported-expression: An object is written with a value for each of its fields, for now
 38:3 unsupported-assignment: Only component state, a variable and the fields of an object can be assigned
 39:22 unsupported-operator: ?. is not supported yet
-45:19 unsupported-expression: Only the functions of the component can be called for now
 46:38 unsupported-expression: An object is written with a value for each of its fields, for now

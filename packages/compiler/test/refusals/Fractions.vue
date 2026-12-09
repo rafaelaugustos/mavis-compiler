@@ -5,5 +5,5 @@ const price = ref(9.5)
 </script>
 
 <template>
-  <Label :text="`Price: ${price}`" />
+  <Label v-for="n in price" :key="n" :text="`Price: ${price}`" />
 </template>

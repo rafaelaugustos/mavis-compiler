@@ -91,6 +91,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Refusals instead of guesses](#refusals): what cannot be translated is named, with its file, line and column.
 - [`Int` where the code allows it](#numbers): a number that only ever holds integers is not held as a `Double`.
 - [Text exactly as written](#text): no localization lookup, Markdown or number formatting added on the way.
+- [Strings and numbers as JavaScript has them](#strings-and-numbers): `trim`, `includes`, `Number()`, `toFixed` and `Math.round` give in Swift what they give in JavaScript.
 - [Sources and targets apart](#how-it-works): one representation between them, as plain data.
 - [Swift that compiles](#development): the expected output of every fixture is type-checked with `swiftc` in the test suite.
 
@@ -726,6 +727,54 @@ private func add() {
 
 A string literal given to SwiftUI's `Text` is a localization key and is read as Markdown, and a number interpolated into it is formatted for the locale: `Text("\(2026)")` shows `2,026`. None of that is in the source, so Typewing emits `Text(verbatim:)`, which shows the string as it is.
 
+## Strings and numbers
+
+The methods a form and a search live on keep what they do in JavaScript:
+
+```ts
+const bill = ref('')
+const percent = ref(15)
+
+const amount = computed(() => Number(bill.value))
+const isValid = computed(() => bill.value.trim() !== '' && !isNaN(amount.value))
+const tip = computed(() => (amount.value * percent.value) / 100)
+```
+
+```vue
+<Label :text="`Tip ${tip.toFixed(2)} at ${percent}%, on ${amount}`" />
+```
+
+```swift
+private var amount: Double {
+    Double(parsing: bill)
+}
+
+private var isValid: Bool {
+    bill.trimmed != "" && !amount.isNaN
+}
+
+private var tip: Double {
+    amount * Double(percent) / 100.0
+}
+
+Text(verbatim: "Tip \(tip.fixed(2)) at \(percent)%, on \(amount.text)")
+```
+
+Swift's own functions answer differently at the edges, so a file that needs one of these ends with it, in an extension that is private to that file:
+
+| JavaScript            | Swift                   | Where Swift alone would differ                                               |
+| --------------------- | ----------------------- | ---------------------------------------------------------------------------- |
+| `` `${amount}` ``     | `amount.text`           | `86.0` for `86`, `1e-07` for `1e-7`, an exponent from 1e16 up                |
+| `amount.toFixed(2)`   | `amount.fixed(2)`       | `0.12` for `(0.125).toFixed(2)`, which is `0.13`: a half goes to the even    |
+| `Number(text)`        | `Double(parsing: text)` | no number for `''` and for `' 12 '`, which are 0 and 12, and one for `'nan'` |
+| `Math.round(amount)`  | `amount.roundedHalfUp`  | `-3` for `Math.round(-2.5)`, which is `-2`                                   |
+| `text.trim()`         | `text.trimmed`          | a byte order mark kept, and a next-line character taken out                  |
+| `text.includes(part)` | `text.includes(part)`   | `false` when `part` is empty                                                 |
+
+`toUpperCase` and `toLowerCase` are `uppercased(with: nil)` and `lowercased(with: nil)`, in no language in particular, as in JavaScript. `startsWith` and `endsWith` are `hasPrefix` and `hasSuffix`, `Math.floor`, `Math.ceil` and `Math.trunc` are `rounded(.down)`, `rounded(.up)` and `rounded(.towardZero)`, and `Math.abs` is `abs`. A test compiles the helpers and compares each with what Node gives over a table of values, the rounding cases among them.
+
+A number that only ever holds integers is still an `Int`, and is written as text and rounded with nothing added.
+
 ## How it works
 
 ```
@@ -780,21 +829,23 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state, a variable or a field, `++`, `--`, `if` and `else`, `return`, calls to the component's functions |
 | Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`      |
 | Arrays          | `filter`, `map`, `some`, `every`, `findIndex`, `includes`, `indexOf`, `[...spread]`, `push`, `splice(start, count)`                                   |
+| Strings         | `trim`, `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `.length`, `String(value)`, `toString()`                                  |
+| Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                         |
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`        |
 | Elements        | `StackLayout` (`orientation`), `Label` (`text`), `Button` (`text`, `tap`), `TextField` (`v-model`, `hint`), `Switch` (`v-model`)                      |
 
-Everything else is refused, including loops, destructuring, the array methods not listed (`find`, `reduce`, `sort`, `pop` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and CSS. What compiles still differs from the NativeScript app in these ways:
+Everything else is refused, including loops, destructuring, the array, string and number methods not listed (`find`, `reduce`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and CSS. What compiles still differs from the NativeScript app in these ways:
 
 - **Layout.** A `StackLayout` stretches its children and starts at the top. The `VStack` it becomes centers them. Alignment and sizing are not in the representation yet.
 - **Integers.** A Swift `Int` traps on overflow where a JavaScript number loses precision. A `v-for` over a negative number is an error in both, and in Swift that error stops the app.
-- **Fractions in text.** A `Double` shown as text is refused until Typewing formats it as JavaScript does.
-- **Strings.** `===` compares the UTF-16 code units of two strings, and Swift's `==` also takes two spellings of the same character, such as `é` written as one code point or as two, for equal.
+- **Strings.** `===`, `includes`, `startsWith` and `endsWith` compare the UTF-16 code units of two strings. Swift's `==`, `contains`, `hasPrefix` and `hasSuffix` also take two spellings of the same character, such as `é` written as one code point or as two, for equal.
+- **Numbers in a string.** `Number()` reads a number written in decimal. `'0x1F'`, `'0b11'` and `'0o17'`, which JavaScript reads as 31, 3 and 15, are NaN.
 - **Hidden views.** An element whose `v-show` is false leaves the view and comes back as a new one, so what the control itself was keeping, such as which field has the focus, starts again.
 - **Arrays that are watched.** A watcher on an array runs when what the array holds changes. Vue also runs it when the array is replaced by an equal one.
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
 - **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14.
 
-Next, one fixture at a time: text and number formatting, layout and CSS, then optional props and slots.
+Next, one fixture at a time: layout and CSS, the screen around a component, then optional props and slots.
 
 ## Development
 
