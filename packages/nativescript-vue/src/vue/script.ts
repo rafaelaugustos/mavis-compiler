@@ -10,7 +10,7 @@ import {
 } from '@typewing/typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
-import { importedFromVue } from './imports.js'
+import { importedFromVue, isVueModule } from './imports.js'
 import { lowerWatcher } from './watch.js'
 
 export interface Script {
@@ -113,9 +113,13 @@ export function lowerScript(
 
   const declare = (statement: ts.Statement) => {
     if (ts.isImportDeclaration(statement)) {
-      const source = statement.moduleSpecifier
-      if (ts.isStringLiteral(source) && source.text === 'vue') return
-      throw refuse(context, statement, 'unsupported-import', 'Only vue can be imported for now')
+      if (isVueModule(statement.moduleSpecifier)) return
+      throw refuse(
+        context,
+        statement,
+        'unsupported-import',
+        'Only vue and nativescript-vue can be imported for now',
+      )
     }
     if (ts.isFunctionDeclaration(statement) && statement.name) {
       return declareFunction(statement.name, statement, statement)

@@ -1,4 +1,4 @@
-3:1 unsupported-import: Only vue can be imported for now
+3:1 unsupported-import: Only vue and nativescript-vue can be imported for now
 6:7 unsupported-type: The type string | null is not supported yet
 7:15 unsupported-state: A ref needs one initial value
 8:18 unsupported-initializer: An initial value cannot read state or computed values yet
