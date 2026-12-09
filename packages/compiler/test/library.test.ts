@@ -148,60 +148,72 @@ it.skipIf(!hasSwift)(
   },
 )
 
-it('reports invalid tab, search, control and image declarations at the source', () => {
+it.each([
+  ['<Tabs><Text>x</Text></Tabs>', 'unsupported-page'],
+  [
+    '<Tabs><Tab id="x" title="One"><Screen><Text>A</Text></Screen></Tab><Tab id="x" title="Two"><Screen><Text>B</Text></Screen></Tab></Tabs>',
+    'unsupported-page',
+  ],
+  [
+    '<Screen><Search v-model="query" /><Search v-model="query" /><Text>x</Text></Screen>',
+    'unsupported-page',
+  ],
+  ['<Screen><Column><Search v-model="query" /></Column></Screen>', 'unknown-element'],
+  ['<DatePicker v-model="flag" label="Day" />', 'unsupported-model'],
+  ['<Button text="Save" :disabled="query" />', 'unsupported-value'],
+  ['<Image src="ftp://example.org/cover.png" />', 'unsupported-image'],
+  ['<Image src="./missing.png" />', 'invalid-image'],
+  ['<Image src="./document.txt" />', 'invalid-image'],
+])('reports %s with %s at the source', { timeout: 30_000 }, (template, code) => {
   const dir = mkdtempSync(join(root, 'node_modules/.typewing-library-'))
   try {
     const entry = join(dir, 'App.vue')
-    const cases = [
-      ['<Tabs><Text>x</Text></Tabs>', 'unsupported-page'],
-      [
-        '<Tabs><Tab id="x" title="One"><Screen><Text>A</Text></Screen></Tab><Tab id="x" title="Two"><Screen><Text>B</Text></Screen></Tab></Tabs>',
-        'unsupported-page',
-      ],
-      [
-        '<Screen><Search v-model="query" /><Search v-model="query" /><Text>x</Text></Screen>',
-        'unsupported-page',
-      ],
-      ['<Screen><Column><Search v-model="query" /></Column></Screen>', 'unknown-element'],
-      ['<DatePicker v-model="flag" label="Day" />', 'unsupported-model'],
-      ['<Button text="Save" :disabled="query" />', 'unsupported-value'],
-      ['<Image src="ftp://example.org/cover.png" />', 'unsupported-image'],
-      ['<Image src="./missing.png" />', 'invalid-image'],
-      ['<Image src="./document.txt" />', 'invalid-image'],
-    ]
     writeFileSync(join(dir, 'document.txt'), 'This is text.')
-    for (const [template, code] of cases) {
-      writeFileSync(
-        entry,
-        `<script setup lang="ts">\nimport { ref } from 'vue'\nconst query = ref('')\nconst flag = ref(false)\n</script>\n<template>${template}</template>`,
-      )
-      const result = compile({ root: dir, files: [entry] })
-      expect(result.diagnostics, template).toContainEqual(
-        expect.objectContaining({ code, span: expect.objectContaining({ file: 'App.vue' }) }),
-      )
-      expect(result.files).toEqual([])
-    }
-    // A tab component can own its own stack. Assets resolve next to that child.
-    mkdirSync(join(dir, 'detail'))
-    writeFileSync(join(dir, 'detail', 'cover.png'), readFileSync(join(example, 'assets/cover.png')))
-    writeFileSync(
-      join(dir, 'detail', 'Detail.vue'),
-      '<template><Navigation><Screen><Image src="./cover.png" /></Screen></Navigation></template>',
-    )
     writeFileSync(
       entry,
-      `<script setup lang="ts">\nimport Detail from './detail/Detail.vue'\n</script><template><Tabs><Tab id="detail" title="Detail"><Detail /></Tab></Tabs></template>`,
+      `<script setup lang="ts">\nimport { ref } from 'vue'\nconst query = ref('')\nconst flag = ref(false)\n</script>\n<template>${template}</template>`,
     )
-    for (const target of ['swiftui', 'compose'] as const) {
-      const result = compile({ root: dir, files: [entry], target, app: describeApp('Tabs') })
-      expect(result.diagnostics).toEqual([])
-      expect(result.files.filter((f) => f.path.endsWith('.png'))).toHaveLength(1)
-      if (target === 'compose')
-        expect(
-          result.files.find((f) => f.path.endsWith('AndroidManifest.xml'))!.contents,
-        ).not.toContain('android.permission.INTERNET')
-    }
+    const result = compile({ root: dir, files: [entry] })
+    expect(result.diagnostics, template).toContainEqual(
+      expect.objectContaining({ code, span: expect.objectContaining({ file: 'App.vue' }) }),
+    )
+    expect(result.files).toEqual([])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it(
+  'packages an asset relative to an imported tab with its own navigation',
+  { timeout: 30_000 },
+  () => {
+    const dir = mkdtempSync(join(root, 'node_modules/.typewing-library-'))
+    try {
+      const entry = join(dir, 'App.vue')
+      mkdirSync(join(dir, 'detail'))
+      writeFileSync(
+        join(dir, 'detail', 'cover.png'),
+        readFileSync(join(example, 'assets/cover.png')),
+      )
+      writeFileSync(
+        join(dir, 'detail', 'Detail.vue'),
+        '<template><Navigation><Screen><Image src="./cover.png" /></Screen></Navigation></template>',
+      )
+      writeFileSync(
+        entry,
+        `<script setup lang="ts">\nimport Detail from './detail/Detail.vue'\n</script><template><Tabs><Tab id="detail" title="Detail"><Detail /></Tab></Tabs></template>`,
+      )
+      for (const target of ['swiftui', 'compose'] as const) {
+        const result = compile({ root: dir, files: [entry], target, app: describeApp('Tabs') })
+        expect(result.diagnostics).toEqual([])
+        expect(result.files.filter((f) => f.path.endsWith('.png'))).toHaveLength(1)
+        if (target === 'compose')
+          expect(
+            result.files.find((f) => f.path.endsWith('AndroidManifest.xml'))!.contents,
+          ).not.toContain('android.permission.INTERNET')
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
