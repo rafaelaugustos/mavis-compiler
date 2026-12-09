@@ -1,8 +1,19 @@
 import type { Writer } from '../writer.js'
 
-/** What JavaScript has and Swift does not, which a file that uses it brings along. */
+/**
+ * What the source has and Swift does not have, or has only on the newest systems, which a file
+ * that uses it brings along.
+ */
 export type Helper =
-  'splice' | 'trimmed' | 'includes' | 'text' | 'fixed' | 'parsing' | 'roundedHalfUp'
+  | 'splice'
+  | 'trimmed'
+  | 'includes'
+  | 'text'
+  | 'fixed'
+  | 'parsing'
+  | 'roundedHalfUp'
+  | 'glass'
+  | 'glassGroup'
 
 /** A helper that is written with another: `toFixed` writes a number too large for it as any number is written. */
 const REQUIRED: Partial<Record<Helper, Helper>> = { fixed: 'text', parsing: 'trimmed' }
@@ -27,6 +38,10 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
         lines.forEach((line) => out.line(line))
       })
     })
+  }
+  if (needed.has('glassGroup')) {
+    out.line()
+    GLASS_GROUP.forEach((line) => out.line(line))
   }
 }
 
@@ -142,8 +157,48 @@ const DOUBLE: Helpers = [
   ],
 ]
 
+const VIEW: Helpers = [
+  [
+    'glass',
+    [
+      '/// Liquid Glass where the system has it, and the blur it had before where it does not.',
+      '@ViewBuilder',
+      'func glass(',
+      '    cornerRadius: CGFloat? = nil,',
+      '    tint: Color? = nil,',
+      '    isClear: Bool = false,',
+      '    isInteractive: Bool = false',
+      ') -> some View {',
+      '    let shape = cornerRadius.map { AnyShape(.rect(cornerRadius: $0)) } ?? AnyShape(.capsule)',
+      '    if #available(iOS 26.0, macOS 26.0, *) {',
+      '        glassEffect((isClear ? Glass.clear : .regular).tint(tint).interactive(isInteractive), in: shape)',
+      '    } else {',
+      '        background(.regularMaterial, in: shape)',
+      '    }',
+      '}',
+    ],
+  ],
+]
+
+const GLASS_GROUP = [
+  '/// Glass that joins other glass near it, where the system has Liquid Glass.',
+  'private struct GlassGroup<Content: View>: View {',
+  '    let spacing: CGFloat',
+  '    @ViewBuilder let content: Content',
+  '',
+  '    var body: some View {',
+  '        if #available(iOS 26.0, macOS 26.0, *) {',
+  '            GlassEffectContainer(spacing: spacing) { content }',
+  '        } else {',
+  '            content',
+  '        }',
+  '    }',
+  '}',
+]
+
 const EXTENSIONS: [extended: string, helpers: Helpers][] = [
   ['Array', ARRAY],
   ['String', STRING],
   ['Double', DOUBLE],
+  ['View', VIEW],
 ]

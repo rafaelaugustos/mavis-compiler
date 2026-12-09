@@ -107,6 +107,7 @@ export function bodies(component: Component): Statement[][] {
   visitViews([component.view], {
     view(node) {
       if (node.kind === 'button') found.push(node.action)
+      if (node.kind === 'screen') found.push(...(node.bar?.items ?? []).map(({ action }) => action))
       if (node.kind === 'instance') found.push(...node.handlers.map(({ body }) => body))
     },
   })
@@ -158,7 +159,24 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
     const read = (value: Expression) => visitExpression(value, node.span, visitor)
     switch (node.kind) {
       case 'stack':
+      case 'layers':
         visitViews(node.children, visitor)
+        break
+      case 'scroll':
+        visitViews([node.content], visitor)
+        break
+      case 'navigation':
+        visitViews([node.root], visitor)
+        break
+      case 'screen':
+        if (node.bar) read(node.bar.title)
+        for (const item of node.bar?.items ?? []) {
+          if (item.label) visitExpression(item.label, item.span, visitor)
+          visitStatements(item.action, visitor)
+        }
+        visitViews([node.content], visitor)
+        break
+      case 'image':
         break
       case 'text':
         read(node.content)

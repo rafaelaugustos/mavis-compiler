@@ -23,6 +23,7 @@ export interface Declared {
   fontWeight?: ir.FontWeight
   textAlignment?: ir.Placement
   textWrap?: boolean
+  tintColor?: ir.Color
 }
 
 export type Alignment = ir.Placement | 'stretch'
@@ -39,6 +40,7 @@ export interface Property {
 type Reader<T> = (value: string) => T | undefined
 
 const LENGTH = 'a number of points, as in 16'
+const COLOR = 'a color, as in #336699, rgb(51, 102, 153) or white'
 
 function length(value: string): number | undefined {
   const [, points] = /^(\d*\.?\d+)(?:dip)?$/.exec(value) ?? []
@@ -162,15 +164,11 @@ export const PROPERTIES: Property[] = [
   ),
   ...sides('margin'),
   ...sides('padding'),
-  property(
-    'background-color',
-    'backgroundColor',
-    'a color, as in #336699, rgb(51, 102, 153) or white',
-    readColor,
-  ),
+  property('background-color', 'backgroundColor', COLOR, readColor),
   property('border-radius', 'borderRadius', LENGTH, length),
   property('opacity', 'opacity', 'a number from 0 to 1', within(0, 1)),
-  property('color', 'color', 'a color, as in #336699, rgb(51, 102, 153) or white', readColor),
+  property('color', 'color', COLOR, readColor),
+  property('tint-color', 'tintColor', COLOR, readColor),
   property('font-size', 'fontSize', LENGTH, length),
   property('font-weight', 'fontWeight', 'normal, bold or a hundred from 100 to 900', weight),
   property('text-align', 'textAlignment', listed(TEXT), oneOf(TEXT), 'textAlignment'),

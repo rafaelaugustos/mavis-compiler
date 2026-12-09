@@ -2,10 +2,15 @@ import type * as ir from '@typewing/ir'
 import type { Node } from '../element.js'
 import type { Sheet } from '../style/sheet.js'
 import { button } from './button.js'
+import { frame } from './frame.js'
+import { glassContainer, glassView } from './glass.js'
 import { gridLayout } from './grid-layout.js'
+import { image } from './image.js'
 import { label } from './label.js'
+import { page } from './page.js'
 import { ElementReader } from './reader.js'
 import type { Room } from './room.js'
+import { scrollView } from './scroll-view.js'
 import { stackLayout } from './stack-layout.js'
 import { switchElement } from './switch.js'
 import { textField } from './text-field.js'
@@ -13,9 +18,15 @@ import { textField } from './text-field.js'
 type Definition = (element: ElementReader) => ir.View | undefined
 
 const definitions = new Map<string, Definition>([
+  ['Frame', frame],
+  ['Page', page],
+  ['ScrollView', scrollView],
   ['StackLayout', stackLayout],
   ['GridLayout', gridLayout],
+  ['GlassContainer', glassContainer],
+  ['GlassView', glassView],
   ['Label', label],
+  ['Image', image],
   ['Button', button],
   ['TextField', textField],
   ['Switch', switchElement],
@@ -27,12 +38,15 @@ export interface Placing {
   sheet: Sheet
   /** What the views being resolved are offered by what holds them. */
   room: Room
+  /** Whether what is being resolved is the root of its component. */
+  isRoot: boolean
   /** Told of every component that is shown, since its views are laid out for the room it has. */
   shows(instance: ir.Instance, room: Room): void
 }
 
 export function resolveView(node: Node, placing: Placing): ir.View | undefined {
-  const all = (nodes: Node[]) => nodes.flatMap((child) => resolveView(child, placing) ?? [])
+  const inside = { ...placing, isRoot: false }
+  const all = (nodes: Node[]) => nodes.flatMap((child) => resolveView(child, inside) ?? [])
   if (node.kind === 'when') return { ...node, then: all(node.then), else: all(node.else) }
   if (node.kind === 'each') return { ...node, children: all(node.children) }
   if (node.kind === 'instance') {
@@ -58,7 +72,7 @@ export function resolveView(node: Node, placing: Placing): ir.View | undefined {
   }
   const reader = new ElementReader(node, {
     ...placing,
-    resolve: (child, room) => resolveView(child, { ...placing, room }),
+    resolve: (child, room, isRoot = false) => resolveView(child, { ...placing, room, isRoot }),
   })
   const view = definition(reader)
   reader.finish()

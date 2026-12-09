@@ -7,6 +7,7 @@ import {
   arithmetic,
   arrayOf,
   assign,
+  barItem,
   button,
   call,
   compare,
@@ -33,6 +34,7 @@ import {
   local,
   member,
   model,
+  navigation,
   object,
   objectOf,
   parameter,
@@ -41,6 +43,7 @@ import {
   raise,
   remove,
   round,
+  screen,
   search,
   sequence,
   show,
@@ -124,6 +127,21 @@ describe('state', () => {
       }),
     )
     expect(kinds(narrowed.state)).toEqual({ ratio: 'double' })
+  })
+
+  it('counts a write made from the bar of a screen, and types what the bar shows', () => {
+    const halve = barItem({ action: [assign(state('ratio'), '/=', double(2))] })
+    const add = barItem({ action: [assign(state('count'), '+=', double(1))] })
+    const narrowed = narrow(
+      component({
+        state: [declare('ratio', double(1)), declare('count', double(0))],
+        view: navigation(screen(stack(), ir.interpolate([state('count')]), halve, add)),
+      }),
+    )
+    expect(kinds(narrowed.state)).toEqual({ ratio: 'double', count: 'integer' })
+    expect(narrowed.view).toMatchObject({
+      root: { bar: { title: { parts: [{ type: { kind: 'integer' } }] } } },
+    })
   })
 
   it('converts an integer where it meets a double', () => {

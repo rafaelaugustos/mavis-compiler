@@ -1,0 +1,939 @@
+{
+  "version": 9,
+  "models": [],
+  "components": [
+    {
+      "name": "Journal",
+      "props": [],
+      "events": [],
+      "models": [],
+      "state": [
+        {
+          "name": "entries",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "string"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "literal",
+                "value": "Morning run",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": "Called the bank",
+                "type": {
+                  "kind": "string"
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Journal.vue",
+            "start": {
+              "line": 4,
+              "column": 7
+            },
+            "end": {
+              "line": 4,
+              "column": 56
+            }
+          }
+        },
+        {
+          "name": "draft",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Journal.vue",
+            "start": {
+              "line": 5,
+              "column": 7
+            },
+            "end": {
+              "line": 5,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "isOpen",
+          "type": {
+            "kind": "boolean"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": true,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Journal.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 25
+            }
+          }
+        }
+      ],
+      "computed": [],
+      "functions": [
+        {
+          "name": "add",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "let",
+              "name": "written",
+              "type": {
+                "kind": "string"
+              },
+              "value": {
+                "kind": "rewrite",
+                "method": "trim",
+                "of": {
+                  "kind": "state",
+                  "name": "draft",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "mutable": false,
+              "span": {
+                "file": "nativescript-vue/Journal.vue",
+                "start": {
+                  "line": 9,
+                  "column": 9
+                },
+                "end": {
+                  "line": 9,
+                  "column": 37
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": "==",
+                "left": {
+                  "kind": "length",
+                  "of": {
+                    "kind": "local",
+                    "name": "written",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": 0,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "return",
+                  "span": {
+                    "file": "nativescript-vue/Journal.vue",
+                    "start": {
+                      "line": 10,
+                      "column": 29
+                    },
+                    "end": {
+                      "line": 10,
+                      "column": 35
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Journal.vue",
+                "start": {
+                  "line": 10,
+                  "column": 3
+                },
+                "end": {
+                  "line": 10,
+                  "column": 35
+                }
+              }
+            },
+            {
+              "kind": "append",
+              "target": {
+                "kind": "state",
+                "name": "entries",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "value": {
+                "kind": "local",
+                "name": "written",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Journal.vue",
+                "start": {
+                  "line": 11,
+                  "column": 3
+                },
+                "end": {
+                  "line": 11,
+                  "column": 30
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "draft",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": "",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Journal.vue",
+                "start": {
+                  "line": 12,
+                  "column": 3
+                },
+                "end": {
+                  "line": 12,
+                  "column": 19
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Journal.vue",
+            "start": {
+              "line": 8,
+              "column": 1
+            },
+            "end": {
+              "line": 13,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "effects": [],
+      "span": {
+        "file": "nativescript-vue/Journal.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 85,
+          "column": 1
+        }
+      },
+      "view": {
+        "kind": "navigation",
+        "root": {
+          "kind": "screen",
+          "bar": {
+            "title": {
+              "kind": "literal",
+              "value": "Journal",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "isLarge": true,
+            "items": [
+              {
+                "label": {
+                  "kind": "literal",
+                  "value": "Close",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "icon": {
+                  "kind": "standard",
+                  "action": "close"
+                },
+                "placement": "leading",
+                "action": [
+                  {
+                    "kind": "assign",
+                    "target": {
+                      "kind": "state",
+                      "name": "isOpen",
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "operator": "=",
+                    "value": {
+                      "kind": "literal",
+                      "value": false,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Journal.vue",
+                      "start": {
+                        "line": 20,
+                        "column": 80
+                      },
+                      "end": {
+                        "line": 20,
+                        "column": 94
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Journal.vue",
+                  "start": {
+                    "line": 20,
+                    "column": 9
+                  },
+                  "end": {
+                    "line": 20,
+                    "column": 98
+                  }
+                }
+              },
+              {
+                "label": {
+                  "kind": "literal",
+                  "value": "Clear",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "placement": "trailing",
+                "action": [
+                  {
+                    "kind": "assign",
+                    "target": {
+                      "kind": "state",
+                      "name": "entries",
+                      "type": {
+                        "kind": "array",
+                        "element": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "operator": "=",
+                    "value": {
+                      "kind": "array",
+                      "elements": [],
+                      "type": {
+                        "kind": "array",
+                        "element": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Journal.vue",
+                      "start": {
+                        "line": 21,
+                        "column": 61
+                      },
+                      "end": {
+                        "line": 21,
+                        "column": 73
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Journal.vue",
+                  "start": {
+                    "line": 21,
+                    "column": 9
+                  },
+                  "end": {
+                    "line": 21,
+                    "column": 77
+                  }
+                }
+              },
+              {
+                "label": {
+                  "kind": "literal",
+                  "value": "Write",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "icon": {
+                  "kind": "symbol",
+                  "name": "square.and.pencil"
+                },
+                "placement": "trailing",
+                "action": [
+                  {
+                    "kind": "call",
+                    "function": "add",
+                    "arguments": [],
+                    "span": {
+                      "file": "nativescript-vue/Journal.vue",
+                      "start": {
+                        "line": 22,
+                        "column": 92
+                      },
+                      "end": {
+                        "line": 22,
+                        "column": 95
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Journal.vue",
+                  "start": {
+                    "line": 22,
+                    "column": 9
+                  },
+                  "end": {
+                    "line": 22,
+                    "column": 99
+                  }
+                }
+              }
+            ]
+          },
+          "background": {
+            "red": 242,
+            "green": 242,
+            "blue": 247,
+            "alpha": 1
+          },
+          "content": {
+            "kind": "layers",
+            "style": {
+              "width": "fill",
+              "height": "fill"
+            },
+            "children": [
+              {
+                "kind": "scroll",
+                "axis": "vertical",
+                "content": {
+                  "kind": "stack",
+                  "axis": "vertical",
+                  "spacing": 0,
+                  "style": {
+                    "width": "fill",
+                    "padding": {
+                      "top": 16,
+                      "trailing": 16,
+                      "bottom": 96,
+                      "leading": 16
+                    }
+                  },
+                  "children": [
+                    {
+                      "kind": "when",
+                      "condition": {
+                        "kind": "not",
+                        "operand": {
+                          "kind": "state",
+                          "name": "isOpen",
+                          "type": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "type": {
+                          "kind": "boolean"
+                        }
+                      },
+                      "then": [
+                        {
+                          "kind": "text",
+                          "content": {
+                            "kind": "literal",
+                            "value": "Closed for today",
+                            "type": {
+                              "kind": "string"
+                            }
+                          },
+                          "alignment": "start",
+                          "wraps": false,
+                          "style": {
+                            "width": "fill",
+                            "margin": {
+                              "top": 0,
+                              "trailing": 0,
+                              "bottom": 12,
+                              "leading": 0
+                            },
+                            "color": {
+                              "red": 60,
+                              "green": 60,
+                              "blue": 67,
+                              "alpha": 0.6
+                            }
+                          },
+                          "span": {
+                            "file": "nativescript-vue/Journal.vue",
+                            "start": {
+                              "line": 27,
+                              "column": 13
+                            },
+                            "end": {
+                              "line": 27,
+                              "column": 74
+                            }
+                          }
+                        }
+                      ],
+                      "else": [],
+                      "span": {
+                        "file": "nativescript-vue/Journal.vue",
+                        "start": {
+                          "line": 27,
+                          "column": 13
+                        },
+                        "end": {
+                          "line": 27,
+                          "column": 74
+                        }
+                      }
+                    },
+                    {
+                      "kind": "each",
+                      "items": {
+                        "kind": "state",
+                        "name": "entries",
+                        "type": {
+                          "kind": "array",
+                          "element": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "item": "entry",
+                      "children": [
+                        {
+                          "kind": "stack",
+                          "axis": "horizontal",
+                          "spacing": 0,
+                          "style": {
+                            "width": "fill",
+                            "padding": {
+                              "top": 14,
+                              "trailing": 16,
+                              "bottom": 14,
+                              "leading": 16
+                            },
+                            "margin": {
+                              "top": 0,
+                              "trailing": 0,
+                              "bottom": 10,
+                              "leading": 0
+                            },
+                            "background": {
+                              "red": 255,
+                              "green": 255,
+                              "blue": 255,
+                              "alpha": 1
+                            },
+                            "cornerRadius": 14
+                          },
+                          "children": [
+                            {
+                              "kind": "image",
+                              "source": {
+                                "kind": "symbol",
+                                "name": "bookmark.fill"
+                              },
+                              "tint": {
+                                "red": 255,
+                                "green": 149,
+                                "blue": 0,
+                                "alpha": 1
+                              },
+                              "style": {
+                                "width": 18,
+                                "height": 18,
+                                "vertical": "center",
+                                "margin": {
+                                  "top": 0,
+                                  "trailing": 12,
+                                  "bottom": 0,
+                                  "leading": 0
+                                }
+                              },
+                              "span": {
+                                "file": "nativescript-vue/Journal.vue",
+                                "start": {
+                                  "line": 29,
+                                  "column": 15
+                                },
+                                "end": {
+                                  "line": 29,
+                                  "column": 71
+                                }
+                              }
+                            },
+                            {
+                              "kind": "text",
+                              "content": {
+                                "kind": "local",
+                                "name": "entry",
+                                "type": {
+                                  "kind": "string"
+                                }
+                              },
+                              "alignment": "start",
+                              "wraps": true,
+                              "style": {
+                                "width": "fill",
+                                "height": "fill"
+                              },
+                              "span": {
+                                "file": "nativescript-vue/Journal.vue",
+                                "start": {
+                                  "line": 30,
+                                  "column": 15
+                                },
+                                "end": {
+                                  "line": 30,
+                                  "column": 62
+                                }
+                              }
+                            }
+                          ],
+                          "span": {
+                            "file": "nativescript-vue/Journal.vue",
+                            "start": {
+                              "line": 28,
+                              "column": 13
+                            },
+                            "end": {
+                              "line": 31,
+                              "column": 26
+                            }
+                          }
+                        }
+                      ],
+                      "span": {
+                        "file": "nativescript-vue/Journal.vue",
+                        "start": {
+                          "line": 28,
+                          "column": 13
+                        },
+                        "end": {
+                          "line": 31,
+                          "column": 26
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "file": "nativescript-vue/Journal.vue",
+                    "start": {
+                      "line": 26,
+                      "column": 11
+                    },
+                    "end": {
+                      "line": 32,
+                      "column": 25
+                    }
+                  }
+                },
+                "style": {
+                  "width": "fill",
+                  "height": "fill"
+                },
+                "span": {
+                  "file": "nativescript-vue/Journal.vue",
+                  "start": {
+                    "line": 25,
+                    "column": 9
+                  },
+                  "end": {
+                    "line": 33,
+                    "column": 22
+                  }
+                }
+              },
+              {
+                "kind": "stack",
+                "axis": "horizontal",
+                "spacing": 0,
+                "style": {
+                  "width": "fill",
+                  "vertical": "end",
+                  "margin": {
+                    "top": 0,
+                    "trailing": 16,
+                    "bottom": 12,
+                    "leading": 16
+                  },
+                  "glassSpacing": 16
+                },
+                "children": [
+                  {
+                    "kind": "layers",
+                    "style": {
+                      "width": "fill",
+                      "height": "fill",
+                      "padding": {
+                        "top": 12,
+                        "trailing": 18,
+                        "bottom": 12,
+                        "leading": 18
+                      },
+                      "glass": {
+                        "variant": "regular",
+                        "isInteractive": false
+                      }
+                    },
+                    "children": [
+                      {
+                        "kind": "input",
+                        "text": {
+                          "kind": "state",
+                          "name": "draft",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        "hint": {
+                          "kind": "literal",
+                          "value": "What happened?",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        "style": {
+                          "width": "fill",
+                          "height": "fill"
+                        },
+                        "span": {
+                          "file": "nativescript-vue/Journal.vue",
+                          "start": {
+                            "line": 36,
+                            "column": 13
+                          },
+                          "end": {
+                            "line": 36,
+                            "column": 64
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/Journal.vue",
+                      "start": {
+                        "line": 35,
+                        "column": 11
+                      },
+                      "end": {
+                        "line": 37,
+                        "column": 23
+                      }
+                    }
+                  },
+                  {
+                    "kind": "layers",
+                    "style": {
+                      "height": "fill",
+                      "padding": {
+                        "top": 12,
+                        "trailing": 20,
+                        "bottom": 12,
+                        "leading": 20
+                      },
+                      "margin": {
+                        "top": 0,
+                        "trailing": 0,
+                        "bottom": 0,
+                        "leading": 8
+                      },
+                      "glass": {
+                        "variant": "regular",
+                        "isInteractive": true,
+                        "tint": {
+                          "red": 0,
+                          "green": 122,
+                          "blue": 255,
+                          "alpha": 1
+                        }
+                      }
+                    },
+                    "children": [
+                      {
+                        "kind": "button",
+                        "label": {
+                          "kind": "literal",
+                          "value": "Add",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        "action": [
+                          {
+                            "kind": "call",
+                            "function": "add",
+                            "arguments": [],
+                            "span": {
+                              "file": "nativescript-vue/Journal.vue",
+                              "start": {
+                                "line": 39,
+                                "column": 50
+                              },
+                              "end": {
+                                "line": 39,
+                                "column": 53
+                              }
+                            }
+                          }
+                        ],
+                        "style": {
+                          "width": "fill",
+                          "height": "fill",
+                          "color": {
+                            "red": 255,
+                            "green": 255,
+                            "blue": 255,
+                            "alpha": 1
+                          },
+                          "fontWeight": 600
+                        },
+                        "span": {
+                          "file": "nativescript-vue/Journal.vue",
+                          "start": {
+                            "line": 39,
+                            "column": 13
+                          },
+                          "end": {
+                            "line": 39,
+                            "column": 57
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/Journal.vue",
+                      "start": {
+                        "line": 38,
+                        "column": 11
+                      },
+                      "end": {
+                        "line": 40,
+                        "column": 23
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Journal.vue",
+                  "start": {
+                    "line": 34,
+                    "column": 9
+                  },
+                  "end": {
+                    "line": 41,
+                    "column": 26
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Journal.vue",
+              "start": {
+                "line": 24,
+                "column": 7
+              },
+              "end": {
+                "line": 42,
+                "column": 20
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Journal.vue",
+            "start": {
+              "line": 18,
+              "column": 5
+            },
+            "end": {
+              "line": 43,
+              "column": 12
+            }
+          }
+        },
+        "span": {
+          "file": "nativescript-vue/Journal.vue",
+          "start": {
+            "line": 17,
+            "column": 3
+          },
+          "end": {
+            "line": 44,
+            "column": 11
+          }
+        }
+      }
+    }
+  ]
+}

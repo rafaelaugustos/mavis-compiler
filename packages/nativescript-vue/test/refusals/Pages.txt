@@ -1,0 +1,14 @@
+8:3 unsupported-style: color is not supported on Page yet
+8:9 unsupported-value: actionBarHidden must be written as true or false
+9:5 unsupported-style: background-color is not supported on ActionBar yet
+9:29 unknown-attribute: flat is not supported on ActionBar yet
+10:7 unsupported-page: A NavigationButton names the button that goes back, and going from one screen to another is not supported yet: an ActionItem with ios.position="left" is a button at that side
+11:7 unsupported-page: ios.systemIcon is the number of a bar item of UIKit, and 99 is none
+12:7 unsupported-page: The icon of an ActionItem is a symbol of the system for now, as in icon="sys://plus"
+13:7 unsupported-page: An ActionItem needs a text, an icon or an ios.systemIcon
+14:31 unknown-attribute: android.position is not supported on ActionItem yet
+15:7 unsupported-page: An ActionBar holds ActionItems for now, with its title in title
+17:5 unexpected-children: A Page holds one ActionBar and one element: put the others in a layout
+19:7 unsupported-page: A Page is a screen: it is the root of its component and of nothing else
+22:7 unsupported-page: A Frame is where an app goes from one screen to another: it is the root of its component and of nothing else for now
+28:5 unexpected-children: A Page holds one ActionBar and one element: put the others in a layout

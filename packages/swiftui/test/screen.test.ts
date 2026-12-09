@@ -1,0 +1,175 @@
+import * as ir from '@typewing/ir'
+import { describe, expect, it } from 'vitest'
+import {
+  assign,
+  barItem,
+  component,
+  declare,
+  integer,
+  literal,
+  navigation,
+  screen,
+  stack,
+  state,
+  styled,
+  text,
+  watch,
+} from '../../../test/support/ir.js'
+import { swiftui } from '../src/index.js'
+
+function body(parts: Partial<ir.Component>): string[] {
+  const { files, diagnostics } = swiftui.emit({
+    version: ir.IR_VERSION,
+    models: [],
+    components: [component(parts)],
+  })
+  expect(diagnostics).toEqual([])
+  const lines = files[0]!.contents.split('\n')
+  const start = lines.indexOf('    var body: some View {')
+  return lines.slice(start + 1, lines.indexOf('    }', start)).map((line) => line.slice(8))
+}
+
+const hello = text(literal('Hello', 'string'))
+const whole = styled(hello, { width: 'fill', height: 'fill' })
+const count = state('count', 'integer')
+const add = assign(count, '+=', integer(1))
+
+/** The label of the one item of a bar. */
+function labelOf(item: Partial<ir.BarItem>): string[] {
+  const lines = body({ view: screen(whole, 'Home', barItem(item)) })
+  const start = lines.findIndex((line) => line.trim() === '} label: {')
+  const end = lines.indexOf(lines[start]!.replace('} label: {', '}'), start)
+  return lines.slice(start + 1, end).map((line) => line.trim())
+}
+
+describe('a screen', () => {
+  it('gives its title to the navigation it is in, which is small until it is said to be large', () => {
+    expect(body({ view: screen(whole, 'Home') })).toEqual([
+      'Text(verbatim: "Hello")',
+      '    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)',
+      '    .navigationTitle(Text(verbatim: "Home"))',
+      '    .toolbarTitleDisplayMode(.inline)',
+    ])
+    const large = screen(whole, 'Home')
+    expect(body({ view: { ...large, bar: { ...large.bar!, isLarge: true } } }).at(-1)).toBe(
+      '    .toolbarTitleDisplayMode(.large)',
+    )
+  })
+
+  it('has its title worked out from what it shows', () => {
+    const view = screen(whole, ir.interpolate([count, ir.text(' taps')]))
+    expect(
+      body({
+        state: [declare('count', integer(0))],
+        view,
+      }),
+    ).toContain('    .navigationTitle(Text(verbatim: "\\(count) taps"))')
+  })
+
+  it('writes what it is drawn over and its bar under what it holds, whatever that ends on', () => {
+    const sky = { red: 0, green: 122, blue: 255, alpha: 1 }
+    const view = {
+      ...screen(styled(stack(hello), { width: 'fill', height: 'fill' }), 'Home'),
+      background: sky,
+    }
+    expect(body({ view })).toEqual([
+      'VStack(spacing: 0) {',
+      '    Text(verbatim: "Hello")',
+      '}',
+      '.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)',
+      '.background(Color(red: 0, green: 122 / 255, blue: 1))',
+      '.navigationTitle(Text(verbatim: "Home"))',
+      '.toolbarTitleDisplayMode(.inline)',
+    ])
+  })
+
+  it('hides the bar it has none of', () => {
+    expect(body({ view: { ...screen(whole), bar: undefined } }).at(-1)).toBe(
+      '    .toolbar(.hidden, for: .navigationBar)',
+    )
+  })
+
+  it('is in the navigation that its component starts, when it starts one', () => {
+    expect(body({ view: navigation(screen(whole, 'Home')) })).toEqual([
+      'NavigationStack {',
+      '    Text(verbatim: "Hello")',
+      '        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)',
+      '        .navigationTitle(Text(verbatim: "Home"))',
+      '        .toolbarTitleDisplayMode(.inline)',
+      '}',
+    ])
+  })
+
+  it('is watched from outside the navigation', () => {
+    const watched = body({
+      view: navigation(screen(whole, 'Home')),
+      watchers: [watch({ source: count, body: [add] })],
+    })
+    expect(watched[5]).toBe('}')
+    expect(watched[6]).toMatch(/^\.onChange\(of: count\)/)
+  })
+})
+
+describe('the items of a bar', () => {
+  it('are buttons at the side they are put, in the order they are written', () => {
+    const view = screen(
+      whole,
+      'Home',
+      barItem({ label: literal('Edit', 'string'), action: [add] }),
+      barItem({ label: literal('Save', 'string'), placement: 'trailing' }),
+    )
+    expect(body({ view }).slice(4)).toEqual([
+      '    .toolbar {',
+      '        ToolbarItem(placement: .topBarLeading) {',
+      '            Button {',
+      '                count += 1',
+      '            } label: {',
+      '                Text(verbatim: "Edit")',
+      '            }',
+      '        }',
+      '        ToolbarItem(placement: .topBarTrailing) {',
+      '            Button {',
+      '            } label: {',
+      '                Text(verbatim: "Save")',
+      '            }',
+      '        }',
+      '    }',
+    ])
+  })
+
+  it('show a symbol, and say what it is called when it is called something', () => {
+    expect(labelOf({ icon: { kind: 'symbol', name: 'gear' } })).toEqual([
+      'Image(systemName: "gear")',
+    ])
+    expect(
+      labelOf({ icon: { kind: 'symbol', name: 'plus' }, label: literal('New', 'string') }),
+    ).toEqual(['Label {', 'Text(verbatim: "New")', '} icon: {', 'Image(systemName: "plus")', '}'])
+  })
+
+  it('show for a standard action what UIKit shows, under a name the app can translate', () => {
+    expect(labelOf({ icon: { kind: 'standard', action: 'close' } })).toEqual([
+      'Label {',
+      'Text("Close")',
+      '} icon: {',
+      'Image(systemName: "xmark")',
+      '}',
+    ])
+    expect(labelOf({ icon: { kind: 'standard', action: 'edit' } })).toEqual(['Text("Edit")'])
+    expect(labelOf({ icon: { kind: 'standard', action: 'done' } })).toEqual([
+      'Text("Done")',
+      '.fontWeight(.semibold)',
+    ])
+  })
+
+  it('are called what the screen calls them, which a standard action leaves to it', () => {
+    expect(
+      labelOf({ icon: { kind: 'standard', action: 'add' }, label: literal('New entry', 'string') }),
+    ).toEqual([
+      'Label {',
+      'Text(verbatim: "New entry")',
+      '} icon: {',
+      'Image(systemName: "plus")',
+      '}',
+    ])
+  })
+})

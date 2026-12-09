@@ -8,10 +8,6 @@ const names = ref(['Ana'])
 
 <template>
   <StackLayout>
-    <GridLayout>
-      <Label text="One" />
-      <Label text="Over" />
-    </GridLayout>
     <GridLayout columns="*, auto" rows="auto, auto">
       <Label text="Both" />
     </GridLayout>
