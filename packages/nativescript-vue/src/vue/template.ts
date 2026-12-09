@@ -117,15 +117,16 @@ export function lowerTemplate(
       if (!first || !symbol || !mentions(listener.body, symbol, context.checker)) {
         return answer([], lowerBody(listener.body, context))
       }
-      if (repeated.includes(first.name)) {
+      const name = [first.name, 'event'].find((candidate) => !repeated.includes(candidate))
+      if (name === undefined) {
         throw new Refusal({
           code: 'unsupported-handler',
-          message: `$event is ${first.name} in ${shown.name}, a name that a v-for already uses here: write the handler as a function that names the value`,
+          message: `$event is ${first.name} in ${shown.name}, or else event, and a v-for already uses both names here: write the handler as a function that names the value`,
           span: prop.span,
         })
       }
-      context.locals.set(symbol, { kind: 'local', ...first })
-      return answer([first.name], lowerBody(listener.body, context))
+      context.locals.set(symbol, { kind: 'local', name, type: first.type })
+      return answer([name], lowerBody(listener.body, context))
     }
     const { written } = listener
     const named = context.bindings.function(written)

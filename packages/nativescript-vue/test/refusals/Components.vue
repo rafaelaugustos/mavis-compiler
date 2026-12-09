@@ -17,7 +17,7 @@ const tags = ref<string[]>([])
     <Row v-model="count" label="A" :count="count" :tags="tags" />
     <Row label="A" :count="count" :tags="tags"><Label text="Inside" /></Row>
     <Row
-      v-for="count in names"
+      v-for="(count, event) in names"
       :key="count"
       :label="count"
       :count="1"

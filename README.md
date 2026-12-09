@@ -290,6 +290,65 @@ It is a class and not a struct because a JavaScript object is shared by whatever
 
 TypeScript takes an object for any type that asks for no more than it has. A class is only taken as itself, so an object of one interface where another is expected is refused. So are optional fields, methods, and an interface that extends another.
 
+An interface that several components use goes in a `.ts` file that they import, and becomes a Swift file of its own:
+
+```ts
+// models.ts
+export interface Message {
+  id: number
+  subject: string
+  isRead: boolean
+}
+```
+
+```vue
+<script setup lang="ts">
+import type { Message } from './models'
+
+const props = defineProps<{ message: Message }>()
+const emit = defineEmits<{ archive: [message: Message] }>()
+</script>
+
+<template>
+  <StackLayout orientation="horizontal">
+    <Label :text="message.subject" />
+    <Switch v-model="message.isRead" />
+    <Button text="Archive" @tap="emit('archive', message)" />
+  </StackLayout>
+</template>
+```
+
+```swift
+// Message.swift
+@Observable
+final class Message {
+    var id: Int
+    var subject: String
+    var isRead: Bool
+}
+
+// InboxRow.swift
+struct InboxRow: View {
+    let message: Message
+    var onArchive: (Message) -> Void = { _ in }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(verbatim: message.subject)
+            Toggle(isOn: Bindable(message).isRead) {}
+                .labelsHidden()
+            Button {
+                onArchive(message)
+            } label: {
+                Text(verbatim: "Archive")
+            }
+        }
+    }
+}
+```
+
+The row holds the same message as the list that gave it, so the switch changes the message that the list counts. Only the interfaces that a component uses are read from the file: whatever else it holds is left alone, and importing a value from it is refused for now. An interface declared in a component stays that component's own, and an object of it cannot be a prop.
+
 ## Variables and arrays
 
 A `const` or a `let` inside a function becomes a `let`, or a `var` when it is given another value later. The array methods that a list lives on become the ones Swift has:
@@ -453,11 +512,11 @@ ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
 }
 ```
 
-A handler is statements, a function written in place, or the name of a function of the script. In statements, `$event` is the first value of the event, under the name the component gave it. TypeScript checks what is given against what the component declares: a prop of the wrong type, or a handler that takes a string for a number, is an error at its line.
+A handler is statements, a function written in place, or the name of a function of the script. In statements, `$event` is the first value of the event, under the name the component gave it, or `event` where a `v-for` already uses that name. TypeScript checks what is given against what the component declares: a prop of the wrong type, or a handler that takes a string for a number, is an error at its line.
 
 `build` follows imports, so `Checklist.vue` alone brings `ChecklistItem.vue` with it. Compile the components of an app together: `position` is an `Int` because every `:position` that is given is one, and what `toggle` hands over is typed by every `emit`.
 
-Props and events are declared with their types. A prop that may be missing, a default, an object as a prop or as the value of an event, slots and `v-model` on a component are refused for now. So is a `watchEffect` that raises an event: it would raise it again whenever anything it could read changes, which is more often than Vue does. A `watch` raises it exactly when its source changes.
+Props and events are declared with their types. An object is a prop, or the value of an event, when its interface is in [a file that both components import](#objects-and-functions). A prop that may be missing, a default, slots and `v-model` on a component are refused for now. So is a `watchEffect` that raises an event: it would raise it again whenever anything it could read changes, which is more often than Vue does. A `watch` raises it exactly when its source changes.
 
 ## Inputs
 
@@ -713,7 +772,7 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Components      | `.vue` files with `<script setup lang="ts">` and a template with one root, importing one another                                                      |
 | Props, events   | `defineProps<{ … }>()` with props that are always given, `defineEmits<{ name: [value: type] }>()`, `emit`, and `:prop`, `@event`, `$event` on a tag   |
 | State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                                 |
-| Objects         | `interface` and `type` with fields that are always there, and `ref({ … })`                                                                            |
+| Objects         | `interface` and `type` with fields that are always there, in a component or in a `.ts` file that components import, and `ref({ … })`                  |
 | Computed values | `computed` with a function that only returns an expression                                                                                            |
 | Watchers        | `watch` on one source or several, each a ref, a computed value or a getter, with `immediate` and `deep`; `watchEffect`                                |
 | Functions       | With parameters and a result; `function` declarations and arrow functions                                                                             |
@@ -724,7 +783,7 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`        |
 | Elements        | `StackLayout` (`orientation`), `Label` (`text`), `Button` (`text`, `tap`), `TextField` (`v-model`, `hint`), `Switch` (`v-model`)                      |
 
-Everything else is refused, including loops, destructuring, the array methods not listed (`find`, `reduce`, `sort`, `pop` among them), `v-for` over an object, `reactive`, slots, optional props, objects as props, imports other than Vue's and components, and CSS. What compiles still differs from the NativeScript app in these ways:
+Everything else is refused, including loops, destructuring, the array methods not listed (`find`, `reduce`, `sort`, `pop` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and CSS. What compiles still differs from the NativeScript app in these ways:
 
 - **Layout.** A `StackLayout` stretches its children and starts at the top. The `VStack` it becomes centers them. Alignment and sizing are not in the representation yet.
 - **Integers.** A Swift `Int` traps on overflow where a JavaScript number loses precision. A `v-for` over a negative number is an error in both, and in Swift that error stops the app.
@@ -735,7 +794,7 @@ Everything else is refused, including loops, destructuring, the array methods no
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
 - **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14.
 
-Next, one fixture at a time: objects shared between components, optional props and slots, then layout and CSS.
+Next, one fixture at a time: text and number formatting, layout and CSS, then optional props and slots.
 
 ## Development
 

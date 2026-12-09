@@ -1,7 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type * as ir from '@typewing/ir'
-import { AuthoredFile, createProject, recover } from '@typewing/typescript'
+import {
+  AuthoredFile,
+  createProject,
+  declareShared,
+  Models,
+  recover,
+  type Project,
+  type SharedModel,
+  type Typing,
+} from '@typewing/typescript'
+import type ts from 'typescript'
 import { componentName, lowerComponent } from './component.js'
 import { virtualPath } from './vue/component.js'
 import { readSource, type Source } from './vue/source.js'
@@ -34,9 +44,12 @@ export function readApp(root: string, files: string[]): Unit[] {
   return all
 }
 
+function shownPath(root: string, path: string): string {
+  return relative(root, path).split(sep).join('/')
+}
+
 function readUnit(root: string, path: string): Unit {
-  const shown = relative(root, path).split(sep).join('/')
-  const file = new AuthoredFile(shown, readFileSync(path, 'utf8'))
+  const file = new AuthoredFile(shownPath(root, path), readFileSync(path, 'utf8'))
   const diagnostics: ir.Diagnostic[] = []
   const name = recover(diagnostics, () => componentName(file))
   const source = recover(diagnostics, () => readSource(file, path, diagnostics))
@@ -103,18 +116,26 @@ export interface Lowered {
   isWhole: boolean
 }
 
+export interface LoweredApp {
+  components: Lowered[]
+  /** The models of the files that the components import their types from. */
+  shared: SharedModel[]
+}
+
 /**
  * Lowers every component after the ones it shows, since it is lowered against what they declare.
  * What shows a refused component is left out there without a word: the refusal is said already.
  */
-export function lowerApp(units: Unit[]): Lowered[] {
+export function lowerApp(root: string, units: Unit[]): LoweredApp {
   const readable = (unit: Unit) => unit.source !== undefined && unit.diagnostics.length === 0
-  const project = createProject(
-    units.map((unit) => ({
-      path: virtualPath(unit.path),
-      text: unit.source && readable(unit) ? unit.source.module.text : UNREADABLE,
-    })),
-  )
+  const modules = units.map((unit) => ({
+    path: virtualPath(unit.path),
+    text: unit.source && readable(unit) ? unit.source.module.text : UNREADABLE,
+  }))
+  const project = createProject(modules)
+  const models = new Models(project.checker)
+  const written = new Set(modules.map(({ path }) => path))
+  const shared = declareShared(typeFiles(root, project, models, written))
   const byPath = new Map(units.map((unit) => [unit.path, unit]))
   const lowered = new Map<Unit, Lowered | undefined>()
 
@@ -131,7 +152,7 @@ export function lowerApp(units: Unit[]): Lowered[] {
       }),
     )
     const component = recover(diagnostics, () =>
-      lowerComponent(name, source, project, imported, diagnostics),
+      lowerComponent(name, source, project, models, imported, diagnostics),
     )
     const isWhole = diagnostics.length === 0 && [...imported.values()].every(Boolean)
     const found = component && { component, isWhole }
@@ -139,5 +160,30 @@ export function lowerApp(units: Unit[]): Lowered[] {
     return found
   }
 
-  return units.flatMap((unit) => lower(unit) ?? [])
+  return { components: units.flatMap((unit) => lower(unit) ?? []), shared }
+}
+
+/**
+ * The files of the app that TypeScript read on its way from the components and that are not one
+ * of them: where they import their types from.
+ */
+function typeFiles(
+  root: string,
+  { program, checker }: Project,
+  models: Models,
+  components: ReadonlySet<string>,
+): [ts.SourceFile, Typing][] {
+  return program
+    .getSourceFiles()
+    .filter(
+      (source) =>
+        !source.isDeclarationFile &&
+        !components.has(source.fileName) &&
+        !program.isSourceFileFromExternalLibrary(source),
+    )
+    .map((source) => {
+      const file = new AuthoredFile(shownPath(root, source.fileName), source.text)
+      const span = (node: ts.Node) => file.span(node.getStart(), node.getEnd())
+      return [source, { checker, models, span }]
+    })
 }

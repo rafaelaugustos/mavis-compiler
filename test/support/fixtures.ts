@@ -8,7 +8,8 @@ export interface Fixture {
   name: string
   root: string
   ir: string
-  sources(frontend: string): string[]
+  /** The files of a frontend's directory that are components, which is what a frontend is given. */
+  sources(frontend: string, extension: string): string[]
   expected(backend: string): string
 }
 
@@ -20,8 +21,9 @@ export const fixtures: Fixture[] = readdirSync(directory, { withFileTypes: true 
       name,
       root,
       ir: join(root, 'ir.json'),
-      sources: (frontend) =>
+      sources: (frontend, extension) =>
         readdirSync(join(root, frontend))
+          .filter((file) => file.endsWith(extension))
           .sort()
           .map((file) => join(root, frontend, file)),
       expected: (backend) => join(root, backend),

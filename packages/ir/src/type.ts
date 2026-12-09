@@ -11,7 +11,7 @@ export interface ArrayType {
   element: Type
 }
 
-/** An object of one of the component's models, named here. */
+/** An object of a model, named here: one of the component's own or one of the module's. */
 export interface ObjectType {
   kind: 'object'
   name: string
@@ -21,9 +21,15 @@ export function isNumeric(type: Type): boolean {
   return type.kind === 'integer' || type.kind === 'double'
 }
 
+/** The model of the objects that a value of the type is or has in it, when it has any. */
+export function modelOf(type: Type): string | undefined {
+  if (type.kind === 'array') return modelOf(type.element)
+  return type.kind === 'object' ? type.name : undefined
+}
+
 /** Whether a value of the type is an object or has objects in it. */
 export function holdsObjects(type: Type): boolean {
-  return type.kind === 'array' ? holdsObjects(type.element) : type.kind === 'object'
+  return modelOf(type) !== undefined
 }
 
 /** Whether two types hold the same values, an integer being a number like a double. */

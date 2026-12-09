@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import * as ir from '@typewing/ir'
 import type ts from 'typescript'
 
 interface Declared {
@@ -7,15 +7,20 @@ interface Declared {
 }
 
 /**
- * The models a component declares. TypeScript's types are structural and a framework may hand
- * one back rewritten, so a type is a model's when its properties were all declared where the
- * model was and it takes the same values.
+ * The models declared in one place: by a component, or by the files that components import
+ * their types from, which are the ones they share. TypeScript's types are structural and a
+ * framework may hand one back rewritten, so a type is a model's when its properties were all
+ * declared where the model was and it takes the same values.
  */
 export class Models {
   private readonly declared = new Map<ts.Node, Declared>()
   private readonly found = new Map<ts.Type, ir.Model | undefined>()
 
-  constructor(private readonly checker: ts.TypeChecker) {}
+  constructor(
+    private readonly checker: ts.TypeChecker,
+    /** The models that every component knows, when these are one component's own. */
+    private readonly shared?: Models,
+  ) {}
 
   get all(): ir.Model[] {
     return [...this.declared.values()].map(({ model }) => model)
@@ -26,13 +31,27 @@ export class Models {
     this.found.clear()
   }
 
-  named(name: string): ir.Model | undefined {
-    return this.all.find((model) => model.name === name)
+  owns(name: string): boolean {
+    return this.all.some((model) => model.name === name)
   }
 
+  named(name: string): ir.Model | undefined {
+    return this.all.find((model) => model.name === name) ?? this.shared?.named(name)
+  }
+
+  /** A shared model is out of reach where one of these has its name, which is all a type says. */
   of(type: ts.Type): ir.Model | undefined {
     if (!this.found.has(type)) this.found.set(type, this.find(type))
-    return this.found.get(type)
+    const own = this.found.get(type)
+    if (own) return own
+    const shared = this.shared?.of(type)
+    return shared && !this.owns(shared.name) ? shared : undefined
+  }
+
+  /** The model in a type that only whoever declared these knows, when there is one. */
+  kept(type: ir.Type): string | undefined {
+    const name = ir.modelOf(type)
+    return name !== undefined && this.owns(name) ? name : undefined
   }
 
   private find(type: ts.Type): ir.Model | undefined {

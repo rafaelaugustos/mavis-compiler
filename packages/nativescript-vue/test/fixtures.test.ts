@@ -6,7 +6,7 @@ describe.each(fixtures)('$name', (fixture) => {
   it('lowers to the expected IR', async () => {
     const { module, diagnostics } = nativescriptVue.lower({
       root: fixture.root,
-      files: fixture.sources(nativescriptVue.name),
+      files: fixture.sources(nativescriptVue.name, '.vue'),
     })
     expect(diagnostics).toEqual([])
     await expect(JSON.stringify(module, null, 2) + '\n').toMatchFileSnapshot(fixture.ir)

@@ -1,5 +1,5 @@
 import type * as ir from '@typewing/ir'
-import { Refusal, type AuthoredFile, type Project } from '@typewing/typescript'
+import { Refusal, type AuthoredFile, type Models, type Project } from '@typewing/typescript'
 import { resolveView } from './elements/index.js'
 import { lowerSource } from './vue/component.js'
 import type { Source } from './vue/source.js'
@@ -9,10 +9,11 @@ export function lowerComponent(
   name: string,
   source: Source,
   project: Project,
+  shared: Models,
   imported: Imported,
   diagnostics: ir.Diagnostic[],
 ): ir.Component | undefined {
-  const lowered = lowerSource(source, project, imported, diagnostics)
+  const lowered = lowerSource(source, project, shared, imported, diagnostics)
   if (!lowered) return undefined
   const { root, ...script } = lowered
   const view = resolveView(root, diagnostics)

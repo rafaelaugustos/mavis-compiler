@@ -19,6 +19,7 @@ export function virtualPath(path: string): string {
 export function lowerSource(
   source: Source,
   project: Project,
+  shared: Models,
   imported: Imported,
   diagnostics: ir.Diagnostic[],
 ): VueComponent | undefined {
@@ -40,7 +41,7 @@ export function lowerSource(
   const context: Context = {
     checker: project.checker,
     bindings,
-    models: new Models(project.checker),
+    models: new Models(project.checker, shared),
     locals: new Map(),
     variables: new Map(),
     diagnostics,

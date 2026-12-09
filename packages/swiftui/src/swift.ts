@@ -81,12 +81,23 @@ export function viewName(name: string, site: Site): string {
   return identifier(name)
 }
 
-/** A name that a closure or a declaration binds, which hides whatever else has that name. */
-export function local(name: string, site: Site): string {
+/**
+ * The name of a model. One that a view declares for itself may hide a model of the module, which
+ * is then out of that view's reach.
+ */
+export function modelName(name: string, site: Site): string {
   if (site.components.has(name)) {
     refuse(site, 'reserved-name', `${name} is also the name of a component`)
   }
   return viewName(name, site)
+}
+
+/** A name that a closure or a declaration binds, which hides whatever else has that name. */
+export function local(name: string, site: Site): string {
+  if (site.models.has(name)) {
+    refuse(site, 'reserved-name', `${name} is also the name of a kind of object`)
+  }
+  return modelName(name, site)
 }
 
 /** The closure a view calls for an event: `onChange` for `change`, `onItemRemoved` for `item-removed`. */
