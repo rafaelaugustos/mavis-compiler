@@ -13,6 +13,7 @@
     { "path": "packages/typescript" },
     { "path": "packages/nativescript-vue" },
     { "path": "packages/swiftui" },
-    { "path": "packages/compiler" }
+    { "path": "packages/compiler" },
+    { "path": "packages/create-typewing" }
   ]
 }

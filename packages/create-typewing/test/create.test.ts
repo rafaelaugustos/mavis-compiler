@@ -1,0 +1,327 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { compile, describeApp } from '@typewing/compiler'
+import { afterEach, describe, expect, it } from 'vitest'
+import { hasSwift, typecheck } from '../../../test/support/swift.js'
+import {
+  detectManager,
+  parseFramework,
+  parsePlatforms,
+  refuseName,
+  type Choices,
+  type Platform,
+} from '../src/choices.js'
+import { create, type IO } from '../src/create.js'
+import { appName, project, title } from '../src/project.js'
+import type { Answers, Given } from '../src/wizard.js'
+
+const repository = fileURLToPath(new URL('../../../', import.meta.url))
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
+
+const choices = (parts: Partial<Choices> = {}): Choices => ({
+  name: 'my-app',
+  platforms: ['mobile'],
+  framework: 'vue',
+  manager: 'npm',
+  ...parts,
+})
+
+describe('the name of a project', () => {
+  it('is lowercase letters, digits and dashes, starting with a letter', () => {
+    for (const name of ['notes', 'my-app', 'app2', 'a-1-b'])
+      expect(refuseName(name)).toBeUndefined()
+    for (const name of [
+      '',
+      'My App',
+      'MyApp',
+      '2go',
+      '-app',
+      'app-',
+      'my--app',
+      'my_app',
+      'café',
+    ]) {
+      expect(refuseName(name)).toContain('lowercase letters')
+    }
+  })
+
+  it('is what the app is called in Swift and in its bar', () => {
+    expect(appName('my-app')).toBe('MyApp')
+    expect(title('my-app')).toBe('My App')
+    expect(appName('notes2')).toBe('Notes2')
+    expect(() => describeApp(appName('a-1-b'))).not.toThrow()
+  })
+})
+
+describe('what the command line says', () => {
+  it('names the platforms once each, in one order', () => {
+    expect(parsePlatforms('desktop')).toEqual(['desktop'])
+    expect(parsePlatforms('desktop, mobile,desktop')).toEqual(['mobile', 'desktop'])
+    for (const given of ['', 'tv', 'mobile,tv']) {
+      expect(() => parsePlatforms(given)).toThrow('mobile, desktop or both')
+    }
+  })
+
+  it('says of a framework that is planned that it is not there yet', () => {
+    expect(parseFramework('vue')).toBe('vue')
+    expect(() => parseFramework('react')).toThrow('React is planned and not there yet')
+    expect(() => parseFramework('angular')).toThrow('--framework is vue, and not angular')
+  })
+
+  it('takes the package manager from the one that started it', () => {
+    expect(detectManager('pnpm/10.26.0 npm/? node/v22.16.0 darwin arm64')).toBe('pnpm')
+    expect(detectManager('bun/1.2.0 npm/? node/v22.16.0')).toBe('bun')
+    expect(detectManager('deno/2.0.0')).toBe('npm')
+    expect(detectManager('')).toBe('npm')
+  })
+})
+
+describe('a project', () => {
+  const file = (made: ReturnType<typeof project>, path: string) =>
+    made.find((each) => each.path === path)!.contents
+
+  it('is a manifest, a guide to itself, and the sources of its framework', () => {
+    const made = project(choices(), '1.2.3')
+    expect(made.map(({ path }) => path)).toEqual([
+      'package.json',
+      'README.md',
+      '.gitignore',
+      'src/App.vue',
+      'src/TaskRow.vue',
+      'src/models.ts',
+      'tsconfig.json',
+    ])
+    expect(file(made, 'src/App.vue')).toContain('<ActionBar title="My App">')
+    expect(made.map(({ contents }) => contents).join('')).not.toMatch(/__[A-Z]+__/)
+  })
+
+  it('builds with the compiler of its creator and what its sources import', () => {
+    const root = read(join(repository, 'package.json'))
+    expect(JSON.parse(file(project(choices(), '1.2.3'), 'package.json')).devDependencies).toEqual({
+      '@typewing/compiler': '^1.2.3',
+      'nativescript-vue': root.devDependencies['nativescript-vue'],
+    })
+  })
+
+  it('has a script for each platform it runs on, and keeps what they write out of git', () => {
+    const build = 'typewing build src/App.vue --out'
+    const mobile = project(choices(), '1.2.3')
+    expect(JSON.parse(file(mobile, 'package.json')).scripts).toEqual({
+      build: `${build} ios --app MyApp`,
+      ios: `${build} ios --app MyApp && open ios/MyApp.swiftpm`,
+    })
+    expect(file(mobile, '.gitignore').split('\n')).toContain('ios/')
+    expect(file(mobile, '.gitignore')).not.toContain('macos/')
+    expect(file(mobile, 'README.md')).not.toContain('mac')
+
+    const both = project(choices({ platforms: ['mobile', 'desktop'], manager: 'pnpm' }), '1.2.3')
+    const desktop = `${build} macos --app MyApp --platform desktop`
+    expect(JSON.parse(file(both, 'package.json')).scripts).toEqual({
+      build: `${build} ios --app MyApp && ${desktop}`,
+      ios: `${build} ios --app MyApp && open ios/MyApp.swiftpm`,
+      mac: `${desktop} && swift run --package-path macos/MyApp`,
+    })
+    expect(file(both, '.gitignore').split('\n')).toEqual(expect.arrayContaining(['ios/', 'macos/']))
+    expect(file(both, 'README.md')).toContain('pnpm ios')
+    expect(file(both, 'README.md')).toContain('pnpm mac')
+  })
+})
+
+describe('the creator', () => {
+  const made: string[] = []
+  afterEach(() => made.splice(0).forEach((directory) => rmSync(directory, { recursive: true })))
+
+  /** Somewhere to make projects in, with what the creator said and did there. */
+  function workplace(parts: Partial<IO> = {}) {
+    const cwd = mkdtempSync(join(tmpdir(), 'create-typewing-'))
+    made.push(cwd)
+    const said = { out: [] as string[], err: [] as string[], installs: [] as string[] }
+    const io: IO = {
+      cwd,
+      userAgent: '',
+      isInteractive: false,
+      out: (line) => said.out.push(line),
+      err: (line) => said.err.push(line),
+      report: (heading, lines) => said.out.push(heading, ...lines),
+      ask: () => Promise.reject(new Error('Nothing was to be asked')),
+      install(manager, directory) {
+        said.installs.push(`${manager} in ${directory}`)
+        return true
+      },
+      ...parts,
+    }
+    return { cwd, io, said }
+  }
+
+  it('makes a project for an iPhone in Vue when it is given a name and nothing else', async () => {
+    const { cwd, io, said } = workplace()
+    expect(await create(['notes'], io)).toBe(0)
+    expect(readdirSync(join(cwd, 'notes')).sort()).toEqual([
+      '.gitignore',
+      'README.md',
+      'package.json',
+      'src',
+      'tsconfig.json',
+    ])
+    expect(Object.keys(read(join(cwd, 'notes/package.json')).scripts)).toEqual(['build', 'ios'])
+    expect(said.out).toEqual(['notes is ready', 'cd notes', 'npm install', 'npm run ios'])
+    expect(said.installs).toEqual([])
+  })
+
+  it('says how its scripts are run with the package manager that started it', async () => {
+    const { io, said } = workplace({ userAgent: 'yarn/4.5.0 npm/? node/v22.16.0' })
+    expect(await create(['notes', '--platforms', 'desktop'], io)).toBe(0)
+    expect(said.out).toEqual(['notes is ready', 'cd notes', 'yarn install', 'yarn mac'])
+  })
+
+  it('shows the files and writes none when it is asked to', async () => {
+    const { cwd, io, said } = workplace()
+    expect(await create(['notes', '--dry-run'], io)).toBe(0)
+    expect(readdirSync(cwd)).toEqual([])
+    expect(said.out).toContain('src/App.vue')
+  })
+
+  it('never writes into a folder that is there', async () => {
+    const { cwd, io, said } = workplace()
+    mkdirSync(join(cwd, 'notes'))
+    expect(await create(['notes'], io)).toBe(2)
+    expect(readdirSync(join(cwd, 'notes'))).toEqual([])
+    expect(said.err).toEqual(['There is already a folder called that here: notes'])
+  })
+
+  it.each([
+    [['My App'], 'lowercase letters'],
+    [[], 'Say what the project is called'],
+    [['notes', 'other'], 'One project at a time'],
+    [['notes', '--framework', 'react'], 'React is planned'],
+    [['notes', '--platforms', 'watch'], '--platforms is mobile, desktop'],
+    [['notes', '--package-manager', 'deno'], '--package-manager is npm, pnpm, yarn, bun'],
+    [['notes', '--template', 'x'], "Unknown option '--template'"],
+  ])('refuses %j', async (argv, message) => {
+    const { cwd, io, said } = workplace()
+    expect(await create(argv, io)).toBe(2)
+    expect(said.err.join('\n')).toContain(message)
+    expect(readdirSync(cwd)).toEqual([])
+  })
+
+  it('asks for what was not said when there is someone to ask', async () => {
+    const asked: Given[] = []
+    const { cwd, io } = workplace({
+      isInteractive: true,
+      userAgent: 'pnpm/10.26.0',
+      ask(given, refuse) {
+        asked.push(given)
+        expect(refuse('My App')).toContain('lowercase letters')
+        expect(refuse('notes')).toBeUndefined()
+        const answers: Answers = {
+          ...given,
+          name: 'notes',
+          platforms: given.platforms ?? ['mobile'],
+          framework: 'vue',
+          install: false,
+        }
+        return Promise.resolve(answers)
+      },
+    })
+    expect(await create(['--platforms', 'mobile,desktop'], io)).toBe(0)
+    expect(asked).toEqual([
+      {
+        name: undefined,
+        platforms: ['mobile', 'desktop'],
+        framework: undefined,
+        manager: 'pnpm',
+        install: undefined,
+      },
+    ])
+    expect(Object.keys(read(join(cwd, 'notes/package.json')).scripts)).toEqual([
+      'build',
+      'ios',
+      'mac',
+    ])
+  })
+
+  it('writes nothing when the questions are left', async () => {
+    const { cwd, io } = workplace({ isInteractive: true, ask: () => Promise.resolve(undefined) })
+    expect(await create([], io)).toBe(1)
+    expect(readdirSync(cwd)).toEqual([])
+  })
+
+  it('asks nothing with --yes, even of someone who is there', async () => {
+    const { cwd, io } = workplace({ isInteractive: true })
+    expect(await create(['notes', '--yes'], io)).toBe(0)
+    expect(existsSync(join(cwd, 'notes/src/App.vue'))).toBe(true)
+  })
+
+  it('installs the packages when it is told to, and says so when that fails', async () => {
+    const installed = workplace()
+    expect(await create(['notes', '--install'], installed.io)).toBe(0)
+    expect(installed.said.installs).toEqual([`npm in ${join(installed.cwd, 'notes')}`])
+    expect(installed.said.out).toEqual(['notes is ready', 'cd notes', 'npm run ios'])
+
+    const failed = workplace({ install: () => false })
+    expect(await create(['notes', '--install'], failed.io)).toBe(1)
+    expect(failed.said.err.join('\n')).toContain('npm install did not finish')
+    expect(failed.said.out).toContain('npm install')
+    expect(existsSync(join(failed.cwd, 'notes/package.json'))).toBe(true)
+  })
+})
+
+describe.each<Platform>(['mobile', 'desktop'])('what is made for %s', (platform) => {
+  /** The project in a folder of its own, where it finds its packages as it would once installed. */
+  function built() {
+    const directory = mkdtempSync(join(tmpdir(), 'create-typewing-'))
+    for (const file of project(choices({ platforms: [platform] }), '1.2.3')) {
+      const path = join(directory, file.path)
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, file.contents)
+    }
+    symlinkSync(join(repository, 'node_modules'), join(directory, 'node_modules'))
+    const result = compile({
+      root: directory,
+      files: [join(directory, 'src/App.vue')],
+      app: describeApp(appName('my-app')),
+      platform,
+    })
+    return { directory, ...result }
+  }
+
+  it('compiles with nothing refused', { timeout: 30_000 }, () => {
+    const { directory, files, diagnostics } = built()
+    rmSync(directory, { recursive: true })
+    expect(diagnostics).toEqual([])
+    expect(files.map(({ path }) => path.split('/').at(-1))).toEqual([
+      'Package.swift',
+      'MyAppApp.swift',
+      'Task.swift',
+      'App.swift',
+      'TaskRow.swift',
+    ])
+  })
+
+  it.skipIf(!hasSwift)('is Swift that type-checks as one app', { timeout: 120_000 }, () => {
+    const { directory, files } = built()
+    const sources = files
+      .filter(({ path }) => !path.endsWith('Package.swift'))
+      .map((file) => {
+        const path = join(directory, 'written', file.path)
+        mkdirSync(dirname(path), { recursive: true })
+        writeFileSync(path, file.contents)
+        return path
+      })
+    const swiftc = typecheck(sources, platform)
+    rmSync(directory, { recursive: true })
+    expect(swiftc.stderr).toBe('')
+    expect(swiftc.status).toBe(0)
+  })
+})

@@ -1,0 +1,6 @@
+node_modules/
+.build/
+.swiftpm/
+xcuserdata/
+.DS_Store
+__BUILDS__
