@@ -15,6 +15,7 @@ import {
   type Signature,
 } from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
+import { requestParameters } from '@rafaelaugusto/typewing-ui'
 import type {
   Attribute,
   Each,
@@ -111,7 +112,7 @@ export function lowerTemplate(
   }
 
   /** `$event` is the first value of the event, under the name its component gives that value. */
-  const answered = (prop: WrittenProp, event: ir.Event, shown: Shown): ir.Handler => {
+  const answered = (prop: WrittenProp, event: ir.Event, shown: Pick<Shown, 'name'>): ir.Handler => {
     const listener = scope.listener(embedded(prop.written, prop.span))
     if (!listener) throw unreadable(prop.span)
     const answer = (parameters: string[], body: ir.Statement[]): ir.Handler => ({
@@ -289,7 +290,14 @@ export function lowerTemplate(
           model = { place: undefined, span }
           model.place = lowerPlace(expression(prop.written, span), context)
         } else {
-          events.push({ name, action: handler(prop), span })
+          if (node.tag === 'Request') {
+            const parameters = requestParameters(name).map((name) => ({
+              name,
+              type: { kind: 'string' } as const,
+            }))
+            const callback = answered(prop, { name, parameters, span }, { name: node.tag })
+            events.push({ name, parameters: callback.parameters, action: callback.body, span })
+          } else events.push({ name, action: handler(prop), span })
         }
       })
     }

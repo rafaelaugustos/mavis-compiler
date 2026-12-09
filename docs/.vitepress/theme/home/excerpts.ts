@@ -5,7 +5,7 @@ import vueSwift from '../../../../examples/expenses/ios/Expenses.swiftpm/Sources
 import vueKotlin from '../../../../examples/expenses/android/Expenses/src/main/kotlin/typewing/generated/Expenses.kt?raw'
 import reactOutput from './generated/react.json'
 import dartOutput from './generated/dart.json'
-import { lines, nativeExcerpts, type Part } from './excerpt-lines'
+import { lines, through, nativeExcerpts, type Part } from './excerpt-lines'
 
 export type { Part }
 export const languages = { vue: 'Vue', react: 'React', dart: 'Dart' } as const
@@ -46,7 +46,7 @@ export function note(part: Part, source: Language) {
 
 export const source: Record<Language, Record<Part, string>> = {
   vue: {
-    bar: lines(vue, '<Toolbar title="Expenses"', 5),
+    bar: through(vue, '<Toolbar title="Expenses"', '</Toolbar>'),
     list: lines(vue, '<ExpenseRow', 8),
     filter: [lines(vue, 'const shown = computed', 1), lines(vue, '<Toggle col="1"', 1)].join(
       '\n\n',
@@ -58,7 +58,7 @@ export const source: Record<Language, Record<Part, string>> = {
     ].join('\n\n'),
   },
   react: {
-    bar: lines(react, '<Toolbar title="Expenses"', 9),
+    bar: through(react, '<Toolbar title="Expenses"', '</Toolbar>'),
     list: lines(react, '{shown.map', 10),
     filter: [lines(react, 'const shown = useMemo', 4), lines(react, '<Toggle col={1}', 1)].join(
       '\n\n',
@@ -70,7 +70,7 @@ export const source: Record<Language, Record<Part, string>> = {
     ].join('\n\n'),
   },
   dart: {
-    bar: lines(dart, 'Toolbar(', 9),
+    bar: through(dart, 'Toolbar(', '),'),
     list: lines(dart, 'for (final expense in shown)', 8),
     filter: [lines(dart, 'List<Expense> get shown', 2), lines(dart, 'Toggle(', 5)].join('\n\n'),
     form: lines(dart, 'Input(', 12),

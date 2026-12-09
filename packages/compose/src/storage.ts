@@ -22,21 +22,23 @@ export function modelCodec(m: ir.Model, klass: string, ctx: Context, out: ir.Wri
   out.block('companion object {', () => {
     out.line(`internal val __twCodec = TwCodec<${klass}>(`)
     out.indent(() => {
-      out.line('{ value -> kotlinx.serialization.json.buildJsonObject {')
+      out.line('{ value, strict -> kotlinx.serialization.json.buildJsonObject {')
       out.indent(() =>
         m.fields.forEach((f) =>
-          out.line(`put(${quote(f.name)}, ${codec(f.type, ctx)}.encode(value.${name(f.name)}))`),
+          out.line(
+            `put(${quote(f.name)}, ${codec(f.type, ctx)}.encode(value.${name(f.name)}, strict))`,
+          ),
         ),
       )
       out.line('} },')
-      out.line('{ json ->')
+      out.line('{ json, strict ->')
       out.indent(() => {
         out.line('val fields = json as kotlinx.serialization.json.JsonObject')
         out.line(`${klass}(`)
         out.indent(() => {
           for (const field of m.fields) {
             const value = `fields.getValue(${quote(field.name)})`
-            out.line(`${name(field.name)} = ${codec(field.type, ctx)}.decode(${value}),`)
+            out.line(`${name(field.name)} = ${codec(field.type, ctx)}.decode(${value}, strict),`)
           }
         })
         out.line(')')

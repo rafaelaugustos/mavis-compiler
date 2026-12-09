@@ -142,6 +142,7 @@ export function bodies(component: Component): Statement[][] {
           record(node.selection)
           break
         case 'input':
+          if (node.submit) found.push(node.submit)
           record(node.text)
           break
         case 'toggle':
@@ -154,6 +155,10 @@ export function bodies(component: Component): Statement[][] {
           record(node.value)
           break
         case 'screen':
+          for (const request of node.requests ?? []) {
+            record(request.response)
+            found.push(...request.handlers.map((h) => h.body))
+          }
           record(node.search?.text)
           break
       }
@@ -251,6 +256,14 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         read(node.alt)
         if (node.source.kind === 'uri') read(node.source.value)
         break
+      case 'progress':
+        read(node.label)
+        break
+      case 'section':
+        read(node.title)
+        visitViews(node.children, visitor)
+        break
+      case 'form':
       case 'stack':
       case 'layers':
         visitViews(node.children, visitor)
@@ -279,6 +292,14 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         }
         break
       case 'screen':
+        for (const r of node.requests ?? []) {
+          read(r.url)
+          if (r.query) read(r.query)
+          if (r.trigger) read(r.trigger)
+          if (r.body) read(r.body)
+          if (r.response) binding(r.response)
+          for (const h of r.handlers) visitStatements(h.body, visitor)
+        }
         if (node.search) {
           binding(node.search.text)
           read(node.search.hint)
@@ -319,6 +340,8 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
           read(node.text.value)
           visitStatements(node.text.body, visitor)
         } else read(node.text)
+        if (node.submit) visitStatements(node.submit, visitor)
+        if (node.error) read(node.error)
         read(node.hint)
         break
       case 'toggle':

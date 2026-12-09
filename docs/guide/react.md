@@ -40,3 +40,5 @@ Use typed function components, one root view, unconditional top-level hooks and 
 The compiler reports the file and source position for unsupported constructs. Current limits include optional props, custom hooks, context, effect cleanup, render props, DOM elements and React Native components. For a newly derived array used as a hook dependency, memoize its calculation or list the scalar values the hook observes. Each build takes its components from one authoring frontend.
 
 The [navigation example](/guide/screens#opening-a-detail-screen) shows how to bind a path, pass a typed ID to a detail screen and return with Back.
+
+[HTTP and typed JSON](/guide/http) · [Forms, keyboard actions and validation](/guide/forms)

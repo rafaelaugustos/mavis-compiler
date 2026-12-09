@@ -66,9 +66,9 @@ extension Views on Lower {
     }
     Json? model;
     if (native &&
-        name == 'Tabs' &&
+        {'Tabs', 'Request'}.contains(name) &&
         args.containsKey('value') != args.containsKey('onChange'))
-      fail(n, 'Give Tabs both value and onChange, or neither.');
+      fail(n, 'Give $name both value and onChange, or neither.');
     for (final entry in args.entries) {
       final k = entry.key, v = entry.value;
       if (k == 'key') continue;
@@ -95,10 +95,23 @@ extension Views on Lower {
         for (final e in v.elements) {
           children.addAll(views(e));
         }
-      } else if (k == 'onClick' || k == 'onConfirm') {
+      } else if ({
+        'onClick',
+        'onConfirm',
+        'onSubmit',
+        'onStart',
+        'onSuccess',
+        'onError',
+        'onFieldError',
+      }.contains(k)) {
+        final callback = handler(v, [
+          if (k == 'onError' || k == 'onFieldError') string,
+          if (k == 'onFieldError') string,
+        ]);
         events.add({
-          'name': k == 'onConfirm' ? 'confirm' : 'click',
-          'action': handler(v, [])['body'],
+          'name': eventName(k, v),
+          'parameters': callback['parameters'],
+          'action': callback['body'],
           'span': span(v),
         });
       } else if (k == 'value' ||

@@ -3,7 +3,7 @@ import {
   visitViews,
   byPosition,
   destinationComponents,
-  storagePlan,
+  serializationPlan,
   type Backend,
   type Diagnostic,
   type OutputFile,
@@ -17,7 +17,7 @@ import type { Whole } from './site.js'
 export const swiftui: Backend = {
   name: 'swiftui',
   emit(module, { platform = 'mobile', app, assets } = {}) {
-    const storage = storagePlan(module)
+    const storage = serializationPlan(module)
     const diagnostics: Diagnostic[] = [...storage.diagnostics]
     if (storage.enabled) {
       for (const node of [
@@ -53,6 +53,8 @@ export const swiftui: Backend = {
       })),
     ]
     const native = new Set<string>()
+    if (storage.models.size) native.add('TwJSONField')
+    if (storage.http) native.add('TwRequest')
     for (const c of module.components)
       visitViews([c.view], {
         view(node) {

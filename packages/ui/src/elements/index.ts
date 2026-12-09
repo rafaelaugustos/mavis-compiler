@@ -15,6 +15,7 @@ import { SCREEN, type Room } from './room.js'
 import { scrollView } from './scroll-view.js'
 import { stackLayout } from './stack-layout.js'
 import { switchElement } from './switch.js'
+import { form, progress } from './form.js'
 import { textField } from './text-field.js'
 
 type Definition = (element: ElementReader) => ir.View | undefined
@@ -25,6 +26,8 @@ const definitions = new Map<string, Definition>([
   ['Screen', page],
   ['Scroll', scrollView],
   ['List', nativeList],
+  ['Form', form],
+  ['Progress', progress],
   ['Picker', picker],
   ['Stack', stackLayout],
   ['Column', (el) => stackLayout(el, 'vertical')],

@@ -159,6 +159,20 @@
   color: var(--vp-c-text-1);
 }
 
+.hero-options {
+  max-width: 100%;
+  margin-top: 8px;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+}
+.hero-options summary {
+  cursor: pointer;
+}
+.hero-options pre {
+  overflow-x: auto;
+  padding: 8px 0;
+  font-family: var(--vp-font-family-mono);
+}
 .stage {
   position: relative;
   display: grid;
@@ -268,7 +282,9 @@
 .code-body pre {
   margin: 0;
   padding: 0 24px;
-  overflow-x: auto;
+  max-height: 19rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
   font-family: var(--vp-font-family-mono);
   font-size: 13px;
   line-height: 1.7;
@@ -838,10 +854,6 @@
   }
 }
 @media (max-width: 719px) {
-  .code-body pre {
-    max-height: 19rem;
-    overflow: auto;
-  }
   .code-line {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

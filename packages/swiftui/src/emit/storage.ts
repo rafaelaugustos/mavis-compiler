@@ -5,14 +5,6 @@ export function storageSource(identifier?: string): string {
 import CryptoKit
 
 enum TypewingStorage {
-    struct Field: CodingKey {
-        let stringValue: String
-        var intValue: Int? { nil }
-        init(_ name: String) { stringValue = name }
-        init?(stringValue: String) { self.init(stringValue) }
-        init?(intValue: Int) { return nil }
-    }
-
     private static func file(_ key: String) throws -> URL {
         let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                appropriateFor: nil, create: true)

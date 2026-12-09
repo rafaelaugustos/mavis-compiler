@@ -6,35 +6,6 @@ import java.io.IOException
 import java.security.MessageDigest
 import kotlinx.serialization.json.*
 
-internal class TwCodec<T>(val encode: (T) -> JsonElement, val decode: (JsonElement) -> T)
-
-internal object TwCodecs {
-    val string = TwCodec<String>({ JsonPrimitive(it) }) { json ->
-        require(json.jsonPrimitive.isString)
-        json.jsonPrimitive.content
-    }
-    val boolean = TwCodec<Boolean>({ JsonPrimitive(it) }) { json ->
-        require(!json.jsonPrimitive.isString)
-        json.jsonPrimitive.boolean
-    }
-    val integer = TwCodec<Long>({ JsonPrimitive(it) }) { json ->
-        require(!json.jsonPrimitive.isString)
-        json.jsonPrimitive.long
-    }
-    val number = TwCodec<Double>(
-        { if (it.isFinite()) JsonPrimitive(it) else JsonPrimitive(it.toString()) },
-        { json ->
-            val number = json.jsonPrimitive.double
-            require(!json.jsonPrimitive.isString || !number.isFinite())
-            number
-        },
-    )
-    fun <T> list(item: TwCodec<T>) = TwCodec<List<T>>(
-        { values -> JsonArray(values.map(item.encode)) },
-        { json -> json.jsonArray.map(item.decode) },
-    )
-}
-
 internal class TwStore(private val directory: File) {
     private fun file(key: String): File {
         val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))

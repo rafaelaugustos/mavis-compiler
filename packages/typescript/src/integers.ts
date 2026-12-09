@@ -14,6 +14,28 @@ export function narrowIntegers({ models, components }: ir.Parts): ir.Parts {
     ...components.flatMap(holders),
     ...models.flatMap(fields).map((field) => within(MODULE, field)),
   ])
+  // Network responses are external inputs. A seed of 0 or [] says nothing about their precision.
+  for (const component of components) {
+    ir.visitViews([component.view], {
+      view(node) {
+        if (node.kind !== 'screen') return
+        for (const r of node.requests ?? []) {
+          if (!r.response) continue
+          const read = ir.controlRead(r.response)
+          if (read.kind === 'state') integers.delete(within(component.name, read.name))
+          if (read.kind === 'member' && read.of.type.kind === 'object') {
+            const model = read.of.type.name
+            const scope = component.models.some((m) => m.name === model) ? component.name : MODULE
+            integers.delete(within(scope, owner(read)))
+          }
+          for (const model of ir.modelsForType(read.type, [...models, ...component.models])) {
+            const scope = component.models.includes(model) ? component.name : MODULE
+            for (const field of fields(model)) integers.delete(within(scope, field))
+          }
+        }
+      },
+    })
+  }
   const declared = new Map(components.map((component) => [component.name, component]))
   const against = components.map((component): Whole => {
     const hidden = new Set(component.models.map(({ name }) => name))
@@ -351,6 +373,20 @@ class Narrowing {
   private screen(node: ir.Screen): ir.Screen {
     return {
       ...node,
+      ...(node.requests && {
+        requests: node.requests.map((r) => ({
+          ...r,
+          url: this.retype(r.url),
+          query: r.query && this.retype(r.query),
+          trigger: r.trigger && this.retype(r.trigger),
+          body: r.body && this.retype(r.body),
+          response: r.response && this.control(r.response, true),
+          handlers: r.handlers.map((h) => ({
+            ...h,
+            body: this.within(h.parameters.map((p) => bind(p, false))).statements(h.body),
+          })),
+        })),
+      }),
       ...(node.search && {
         search: { text: this.control(node.search.text), hint: this.retype(node.search.hint) },
       }),
@@ -404,19 +440,25 @@ class Narrowing {
     return nodes.map((node) => this.view(node))
   }
 
-  private control(value: ir.ControlValue): ir.ControlValue {
+  private control(value: ir.ControlValue, fromNetwork = false): ir.ControlValue {
     if (value.kind !== 'binding') return this.place(value)
+    const externalNumber = fromNetwork && leaf(value.value.type).kind === 'double'
     return {
       ...value,
-      value: this.retype(value.value),
-      body: this.within([bind(value.parameter, this.isIntegral(value.value))]).statements(
-        value.body,
-      ),
+      value: externalNumber ? this.widen(value.value) : this.retype(value.value),
+      body: this.within([
+        bind(value.parameter, !externalNumber && this.isIntegral(value.value)),
+      ]).statements(value.body),
     }
   }
 
   private view(node: ir.View): ir.View {
     switch (node.kind) {
+      case 'progress':
+        return { ...node, label: this.retype(node.label) }
+      case 'section':
+        return { ...node, title: this.retype(node.title), children: this.views(node.children) }
+      case 'form':
       case 'stack':
       case 'layers':
         return { ...node, children: this.views(node.children) }
@@ -462,7 +504,13 @@ class Narrowing {
           action: this.statements(node.action),
         }
       case 'input':
-        return { ...node, text: this.control(node.text), hint: this.retype(node.hint) }
+        return {
+          ...node,
+          text: this.control(node.text),
+          hint: this.retype(node.hint),
+          ...(node.error && { error: this.retype(node.error) }),
+          ...(node.submit && { submit: this.statements(node.submit) }),
+        }
       case 'toggle':
         return { ...node, on: this.control(node.on) }
       case 'instance':

@@ -74,13 +74,15 @@ export function packaged(
   app: App,
   platform: Platform,
   assets: OutputFile[] = [],
-  networkImages = false,
+  needsInternet = false,
 ): OutputFile[] {
   const android = platform === 'mobile'
   const extra: string[] = []
   const presentations = files.some((file) => file.path === 'TypewingPresentations.kt')
-  const material3 = files.some(
-    (f) => f.path === 'TypewingFields.kt' || f.path === 'TypewingTabs.kt',
+  const material3 = files.some((f) =>
+    ['TypewingFields.kt', 'TypewingTabs.kt', 'TypewingForms.kt', 'TypewingHTTP.kt'].includes(
+      f.path,
+    ),
   )
   if (material3)
     extra.push(
@@ -90,7 +92,9 @@ export function packaged(
     )
   if (presentations && (!android || !material3))
     extra.push(android ? '"androidx.compose.material3:material3:1.4.0"' : 'compose.material')
-  if (files.some((file) => file.path === 'TypewingStorage.kt'))
+  if (files.some((file) => file.path === 'TypewingHTTP.kt'))
+    extra.push('"com.squareup.okhttp3:okhttp:4.12.0"')
+  if (files.some((file) => file.path === 'TypewingJSON.kt'))
     extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
   const dependencies = extra.map((dependency) => `\n    implementation(${dependency})`).join('')
   const src = 'src/main/kotlin/typewing/generated/'
@@ -106,7 +110,7 @@ export function packaged(
         },
         {
           path: 'src/main/AndroidManifest.xml',
-          contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${networkImages ? '\n    <uses-permission android:name="android.permission.INTERNET" />' : ''}
+          contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${needsInternet ? '\n    <uses-permission android:name="android.permission.INTERNET" />' : ''}
     <application android:label="${app.name}" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="typewing.generated.TypewingActivity" android:exported="true">
             <intent-filter>

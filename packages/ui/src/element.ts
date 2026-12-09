@@ -46,8 +46,16 @@ export interface Attribute {
 
 export interface Event {
   name: string
+  parameters?: string[]
   action: ir.Statement[]
   span: ir.Span
+}
+
+/** Parameters delivered by native HTTP events in declaration order. */
+export function requestParameters(event: string): string[] {
+  if (event === 'error') return ['message']
+  if (event === 'fieldError') return ['field', 'message']
+  return []
 }
 
 /** Elements whose children may form a single interpolated label. */

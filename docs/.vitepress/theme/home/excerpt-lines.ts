@@ -10,13 +10,36 @@ export function lines(file: string, start: string, count: number, before = 0): s
   return taken.map((s) => s.slice(indent)).join('\n')
 }
 
+/** Include a complete native block, including its closing line at the original indentation. */
+function block(file: string, start: string, opening = start): string {
+  const rows = file.split('\n')
+  const first = rows.findIndex((line) => line.includes(start))
+  const open = rows.findIndex((line, at) => at >= first && line.includes(opening))
+  if (first < 0 || open < 0) throw new Error(`Missing Expenses block: ${opening}`)
+  const indent = rows[open]!.match(/^\s*/)![0]
+  const end = rows.findIndex((line, at) => at > open && line === indent + '}')
+  if (end < 0) throw new Error(`Unclosed Expenses block: ${opening}`)
+  return lines(file, start, end - first + 1)
+}
+
+/** A source construct such as Toolbar(...), with its matching closing line. */
+export function through(file: string, start: string, ending: string): string {
+  const rows = file.split('\n')
+  const first = rows.findIndex((line) => line.includes(start))
+  if (first < 0) throw new Error(`Missing Expenses source: ${start}`)
+  const indent = rows[first]!.match(/^\s*/)![0]
+  const end = rows.findIndex((line, at) => at >= first && line === indent + ending)
+  if (end < 0) throw new Error(`Unclosed Expenses source: ${start}`)
+  return lines(file, start, end - first + 1)
+}
+
 export function nativeExcerpts(swift: string, kotlin: string) {
   const s = (start: string, count = 1) => lines(swift, start, count)
   const k = (start: string, count = 1) => lines(kotlin, start, count)
   return {
     swift: {
-      bar: s('.navigationTitle(Text(verbatim: "Expenses"))', 9),
-      list: s('ForEach(shown', 8),
+      bar: block(swift, '.navigationTitle(Text(verbatim: "Expenses"))', '.toolbar {'),
+      list: block(swift, 'ForEach(shown'),
       filter: [
         s('private var shown', 3),
         s('Toggle(isOn:', swift.includes('Toggle(isOn: Binding') ? 4 : 2),
@@ -33,8 +56,8 @@ export function nativeExcerpts(swift: string, kotlin: string) {
       ].join('\n\n'),
     },
     kotlin: {
-      bar: k('TwAction("Add"', 3),
-      list: k('__twState.shown.forEach', 8),
+      bar: block(kotlin, 'Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)'),
+      list: block(kotlin, '__twState.shown.forEach'),
       filter: [
         k('val shown: List'),
         k(

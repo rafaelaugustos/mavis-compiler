@@ -70,7 +70,11 @@ useMotion((motion) => {
     </div>
     <p class="hero-command">
       <span aria-hidden="true">$</span>
-      <code>typewing build src/App.vue --target compose --out android</code>
+      <code>pnpm create @rafaelaugusto/create-typewing</code>
     </p>
+    <details class="hero-options">
+      <summary>Vue for iOS and Android</summary>
+      <pre><code>pnpm create @rafaelaugusto/typewing my-app --framework vue --platforms mobile,android --yes</code></pre>
+    </details>
   </section>
 </template>

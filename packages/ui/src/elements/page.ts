@@ -1,6 +1,7 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 import type { Element, Node } from '../element.js'
 import type { ElementReader } from './reader.js'
+import { request } from './request.js'
 import { isSymbol } from './image.js'
 import { isScreenView, screenView } from './frame.js'
 import { SCREEN } from './room.js'
@@ -43,6 +44,16 @@ export function page(element: ElementReader): ir.Screen | undefined {
   const tagged = (child: Node): child is Element =>
     child.kind === 'element' && child.tag === 'Toolbar'
   const nodes = element.nodes()
+  const isRequest = (child: Node): child is Element =>
+    child.kind === 'element' && child.tag === 'Request'
+  const requests = nodes.filter(isRequest).flatMap((child) => {
+    const part = element.part(child)
+    const result = request(part)
+    part.finish()
+    return result ?? []
+  })
+  if (requests.filter((r) => r.refreshable).length > 1)
+    element.refuse('invalid-request', 'A Screen has one pull-to-refresh GET')
   const bars = nodes.filter(tagged)
   const modal = (child: Node): child is Element =>
     child.kind === 'element' && (child.tag === 'Alert' || child.tag === 'Sheet')
@@ -66,7 +77,7 @@ export function page(element: ElementReader): ir.Screen | undefined {
     reader.finish()
   }
   const [content, ...others] = nodes.filter(
-    (child) => !tagged(child) && !modal(child) && !isSearch(child),
+    (child) => !tagged(child) && !modal(child) && !isSearch(child) && !isRequest(child),
   )
   for (const extra of [...bars.slice(1), ...others]) {
     element.report({
@@ -84,6 +95,7 @@ export function page(element: ElementReader): ir.Screen | undefined {
   return (
     held && {
       kind: 'screen',
+      ...(requests.length && { requests }),
       ...(search && { search }),
       ...(presentations.length ? { presentations } : {}),
       bar: isShown ? bar : undefined,

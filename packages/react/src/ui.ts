@@ -64,6 +64,31 @@ export const List = primitive('List')
 export const Picker = primitive<
   Layout & { label: string; options: string[]; value: string; onChange: (value: string) => void }
 >('Picker')
+type ResponseBinding<T> = { value: T; onChange: (value: T) => void }
+type Write = { trigger: number } & (
+  { method: 'POST' | 'PATCH'; body: unknown } | { method: 'DELETE'; body?: never }
+)
+type RequestProps<T> = {
+  url: string
+  onStart?: () => void
+  onSuccess?: () => void
+  onError?: (message: string) => void
+  onFieldError?: (field: string, message: string) => void
+} & (
+  | ({
+      method?: 'GET'
+      query?: string
+      trigger?: number
+      refreshable?: boolean
+    } & ResponseBinding<T>)
+  | (Write & (ResponseBinding<T> | { value?: never; onChange?: never }))
+)
+export function Request<T>(props: RequestProps<T>) {
+  return createElement<RequestProps<T>>('Request', props)
+}
+export const Form = primitive('Form')
+export const Section = primitive<Layout & { title: string }>('Section')
+export const Progress = primitive<Layout & { label?: string }>('Progress')
 type Presentation = { open: boolean; onChange: (open: boolean) => void }
 export const Alert = primitive<
   Presentation & {
@@ -96,7 +121,15 @@ export const Text = primitive<Layout & Caption>('Text')
 export const Button = primitive<Layout & Caption & Click>('Button')
 export const Icon = primitive<Layout & { name: SymbolName }>('Icon')
 export const Input = primitive<
-  Layout & { value: string; onChange: (value: string) => void; placeholder?: string }
+  Layout &
+    StringControl & {
+      placeholder?: string
+      secure?: boolean
+      keyboard?: 'text' | 'email' | 'number' | 'decimal'
+      submitLabel?: 'done' | 'go' | 'next' | 'search' | 'send'
+      onSubmit?: () => void
+      error?: string
+    }
 >('Input')
 export const Toggle = primitive<
   Layout & { checked: boolean; onChange: (checked: boolean) => void }

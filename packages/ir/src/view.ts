@@ -7,6 +7,9 @@ export type View = Boxed | Screen | Navigation | Tabs | Instance | When | Each
 
 /** A view that takes up room of its own, with a `style` that says how. */
 export type Boxed =
+  | Form
+  | Section
+  | Progress
   | Stack
   | Layers
   | Scroll
@@ -19,6 +22,40 @@ export type Boxed =
   | Button
   | TextInput
   | Toggle
+
+export interface Form {
+  kind: 'form'
+  children: View[]
+  style: Style
+  span: Span
+}
+
+export interface Section {
+  kind: 'section'
+  title: Expression
+  children: View[]
+  style: Style
+  span: Span
+}
+
+export interface Progress {
+  kind: 'progress'
+  label: Expression
+  style: Style
+  span: Span
+}
+
+export interface HttpRequest {
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  url: Expression
+  query?: Expression
+  trigger?: Expression
+  body?: Expression
+  response?: ControlValue
+  refreshable: boolean
+  handlers: Handler[]
+  span: Span
+}
 
 export type Axis = 'vertical' | 'horizontal'
 
@@ -167,6 +204,11 @@ export function controlRead(control: ControlValue): Expression {
 export interface TextInput {
   kind: 'input'
   multiline?: true
+  secure?: true
+  keyboard?: 'text' | 'email' | 'number' | 'decimal'
+  submitLabel?: 'done' | 'go' | 'next' | 'search' | 'send'
+  submit?: Statement[]
+  error?: Expression
   text: ControlValue
   /** What it shows while it is empty. */
   hint: Expression
@@ -210,6 +252,7 @@ export interface DestinationChoice extends When {
  */
 export interface Screen {
   kind: 'screen'
+  requests?: HttpRequest[]
   search?: { text: ControlValue; hint: Expression }
   presentations?: Presentation[]
   /** Absent when it is shown with no bar. */

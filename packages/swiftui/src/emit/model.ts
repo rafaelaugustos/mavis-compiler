@@ -27,7 +27,7 @@ export function model(node: ir.Model, out: Writer, parent: Site): void {
       if (persistent) {
         out.block('convenience init(from decoder: Swift.Decoder) throws {', () => {
           if (fields.length)
-            out.line('let values = try decoder.container(keyedBy: TypewingStorage.Field.self)')
+            out.line('let values = try decoder.container(keyedBy: TwJSONField.self)')
           const args = fields.map(
             (f, i) =>
               `${f.name}: try values.decode(${f.type}.self, forKey: .init("${escaped(node.fields[i]!.name)}"))`,
@@ -36,7 +36,7 @@ export function model(node: ir.Model, out: Writer, parent: Site): void {
         })
         out.block('func encode(to encoder: Swift.Encoder) throws {', () => {
           out.line(
-            `${fields.length ? 'var values' : 'let _'} = encoder.container(keyedBy: TypewingStorage.Field.self)`,
+            `${fields.length ? 'var values' : 'let _'} = encoder.container(keyedBy: TwJSONField.self)`,
           )
           fields.forEach((f, i) =>
             out.line(
