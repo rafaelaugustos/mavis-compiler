@@ -16,6 +16,8 @@ const lines = computed(() =>
   items.value.map((item, index) => `${index + 1}. ${item.quantity} x ${item.name}`),
 )
 const isEmpty = computed(() => items.value.every((item) => item.quantity === 0))
+const total = computed(() => items.value.reduce((sum, item) => sum + item.price * item.quantity, 0))
+const pieces = computed(() => items.value.reduce((count, item) => count + item.quantity, 0))
 
 function add(name: string) {
   const at = items.value.findIndex((item) => item.name === name)
@@ -68,6 +70,7 @@ function redeem() {
     <template v-else>
       <Label v-for="line in lines" :key="line" :text="line" />
       <Label :text="`${units()} units`" />
+      <Label :text="`${pieces} pieces for ${total}`" />
       <Button text="Drop the first" @tap="dropFirst" />
     </template>
     <TextField v-model="code" hint="Coupon" />

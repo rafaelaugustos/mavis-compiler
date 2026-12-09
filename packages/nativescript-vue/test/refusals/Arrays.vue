@@ -11,7 +11,10 @@ const sizes = ref([1, 2])
 const kept = ref<number[]>([])
 const count = ref(0)
 
-const total = computed(() => sizes.value.reduce((sum, size) => sum + size, 0))
+const total = computed(() => sizes.value.reduce((sum, size) => sum + size))
+const spread = computed(() => sizes.value.reduce((sum, size, at) => sum + size * at, 0))
+const copied = computed(() => sizes.value.reduce((all, size) => [...all, size], kept.value))
+const rest = computed(() => sizes.value.slice(1))
 const fresh = computed(() => sizes.value.map((size) => size + bump()))
 
 function bump(): number {

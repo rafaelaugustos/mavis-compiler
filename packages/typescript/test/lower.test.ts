@@ -12,6 +12,7 @@ import {
   concat,
   double,
   fixed,
+  fold,
   giveBack,
   invoke,
   isNaN,
@@ -383,6 +384,47 @@ describe('arrays', () => {
     ).toEqual(traverse('map', { of: big, item: 'big', body: twice }))
   })
 
+  it('folds the elements into what they come to, from the value it is given to start from', () => {
+    const sum = local('sum')
+    expect(initial(`${SIZES}let total = sizes.reduce((sum, size) => sum + size, 0)`)).toEqual(
+      fold({
+        of: sizes,
+        initial: double(0),
+        total: 'sum',
+        item: 'size',
+        body: arithmetic(sum, '+', size),
+      }),
+    )
+    const all = local('all', 'string')
+    expect(
+      initial(`${SIZES}let all = sizes.reduce((all, size) => \`\${all}\${size} \`, '')`),
+    ).toEqual(
+      fold({
+        of: sizes,
+        initial: ir.text(''),
+        total: 'all',
+        item: 'size',
+        body: ir.interpolate([all, size, ir.text(' ')]),
+      }),
+    )
+  })
+
+  it('refuses a fold with nothing to start from, or that comes to more than one value', () => {
+    const source = `let sizes = [1, 2]
+function run() {
+  const first = sizes.reduce((sum, size) => sum + size)
+  const placed = sizes.reduce((sum, size, at) => sum + size * at, 0)
+  const kept = sizes.reduce((all, size) => [...all, size], [0])
+  const long = sizes.reduce((sum, size) => { const twice = size * 2; return sum + twice }, 0)
+}`
+    expect(refusals(source)).toEqual([
+      '3:17 unsupported-expression',
+      '4:31 unsupported-expression',
+      '5:60 unsupported-expression',
+      '6:29 unsupported-expression',
+    ])
+  })
+
   it('looks for a value among the elements', () => {
     expect(initial(`${SIZES}let has = sizes.includes(2)`)).toEqual(
       search('includes', sizes, double(2)),
@@ -416,7 +458,7 @@ describe('arrays', () => {
 let rows = [[1]]
 function big(size: number) { return size > 1 }
 function run() {
-  const sum = sizes.reduce((total, size) => total + size, 0)
+  const sum = sizes.slice(1)
   const named = sizes.filter(big)
   const long = sizes.map((size) => { const twice = size * 2; return twice })
   const spread = sizes.map((...all) => all.length)

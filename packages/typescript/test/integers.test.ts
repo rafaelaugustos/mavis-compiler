@@ -22,6 +22,7 @@ import {
   effect,
   event,
   fixed,
+  fold,
   giveBack,
   handle,
   input,
@@ -663,6 +664,72 @@ describe('array methods', () => {
         ),
       }),
     )
+  })
+
+  it('folds whole numbers into a whole one, from a whole number to start from', () => {
+    const loose = { sizes: state('sizes', arrayOf('double')), size: local('size') }
+    const sum = derived(
+      fold({
+        of: loose.sizes,
+        initial: double(0),
+        total: 'sum',
+        item: 'size',
+        body: arithmetic(local('sum'), '+', loose.size),
+      }),
+    )
+    expect(sum.type).toEqual({ kind: 'integer' })
+    expect(sum.value).toEqual(
+      fold({
+        of: sizes,
+        initial: integer(0),
+        total: 'sum',
+        item: 'size',
+        body: arithmetic(local('sum', 'integer'), '+', size, 'integer'),
+      }),
+    )
+  })
+
+  it('folds into a double once a step or the start has a fraction, and converts what is whole', () => {
+    const loose = { sizes: state('sizes', arrayOf('double')), size: local('size') }
+    const halved = derived(
+      fold({
+        of: loose.sizes,
+        initial: double(0),
+        total: 'sum',
+        item: 'size',
+        body: arithmetic(local('sum'), '+', arithmetic(loose.size, '/', double(2))),
+      }),
+    )
+    expect(halved.type).toEqual({ kind: 'double' })
+    expect(halved.value).toMatchObject({
+      of: sizes,
+      initial: double(0),
+      body: { left: local('sum'), right: { left: toDouble(size), right: double(2) } },
+    })
+
+    const started = derived(
+      fold({
+        of: loose.sizes,
+        initial: double(0.5),
+        total: 'sum',
+        item: 'size',
+        body: arithmetic(local('sum'), '+', loose.size),
+      }),
+    )
+    expect(started.type).toEqual({ kind: 'double' })
+    expect(started.value).toMatchObject({ body: { left: local('sum'), right: toDouble(size) } })
+
+    const priced = derived(
+      fold({
+        of: prices,
+        initial: double(0),
+        total: 'sum',
+        item: 'price',
+        body: arithmetic(local('sum'), '+', local('price')),
+      }),
+    )
+    expect(priced.type).toEqual({ kind: 'double' })
+    expect(priced.value).toMatchObject({ initial: double(0), body: { right: local('price') } })
   })
 
   it('counts a position as an integer, found or not', () => {

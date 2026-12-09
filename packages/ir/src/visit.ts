@@ -31,6 +31,8 @@ export function operands(node: Expression): Expression[] {
       return [node.count]
     case 'traverse':
       return [node.of, node.body]
+    case 'fold':
+      return [node.of, node.initial, node.body]
     case 'search':
       return [node.of, node.value]
     case 'object':

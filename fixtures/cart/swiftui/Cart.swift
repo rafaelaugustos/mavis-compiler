@@ -29,6 +29,14 @@ struct Cart: View {
         items.allSatisfy { item in item.quantity == 0 }
     }
 
+    private var total: Int {
+        items.reduce(0) { sum, item in sum + item.price * item.quantity }
+    }
+
+    private var pieces: Int {
+        items.reduce(0) { count, item in count + item.quantity }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
@@ -52,6 +60,9 @@ struct Cart: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Text(verbatim: "\(units()) units")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: "\(pieces) pieces for \(total)")
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {

@@ -63,7 +63,8 @@ listed there.
   a variable, or a `member` of an object, however deep.
 - **Array methods are few nodes.** `filter`, `map`, `some`, `every` and `findIndex` are one
   `traverse`: an array, the names of the element and of its position, and the expression worked
-  out for each. `includes` and `indexOf` are a `search`, and an array literal with a spread is a
+  out for each. `reduce` is a `fold`, which also names what the elements before came to and has
+  the value it starts from. `includes` and `indexOf` are a `search`, and an array literal with a spread is a
   `concat` of arrays. A position that is not found is -1 in the IR, as in JavaScript. `push` is an
   `append` and `splice` a `remove`, both statements, with JavaScript's rules for a start or a count
   outside the array.
@@ -256,8 +257,9 @@ by every object written and every assignment to it, a parameter by every call, a
 component that shows its own, and a value of an event by every `emit`. A field of a model of the
 module is given its values by all the components. That is why a module is narrowed as a whole. A
 variable that is never assigned again is no holder, it has the type of its first value. An array is narrowed by its elements, and the item of an `each`
-or of a `traverse` follows its array. A length, a position and the item of a counted `each` are
-integers from the start.
+or of a `traverse` follows its array. What a `fold` comes to is an integer when it starts from one
+and every step gives one, taking the steps before for integers. A length, a position and the item
+of a counted `each` are integers from the start.
 
 One holder depends on another, as when a state is assigned a computed value, so the pass starts
 from the guess that every number is an integer, rewrites the component, drops the holders that the
@@ -320,7 +322,7 @@ then written with nothing to fill, since the layers are as large as it is.
 SwiftUI has to be told what an `onChange` depends on, and an effect does not say. `src/trace.ts`
 follows the body of an effect, through the functions it calls, and collects every state and field
 it could read and every one it could change. A variable that names an object which state holds is
-followed back to it, and the element of a `traverse` stands for every element of its array, so a
+followed back to it, and the element of a `traverse` or a `fold` stands for every element of its array, so a
 field read on it is watched across the array. The reads become the value the `onChange` watches,
 with `initial: true`. That is a superset of what one run reads, so the effect runs at least as
 often as it would in Vue, which is only safe when running it again changes nothing: an effect whose

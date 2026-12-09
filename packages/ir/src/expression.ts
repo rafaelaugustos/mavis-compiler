@@ -16,6 +16,7 @@ export type Expression =
   | Concatenation
   | Sequence
   | Traversal
+  | Fold
   | Search
   | ObjectLiteral
   | Member
@@ -149,6 +150,23 @@ export interface Traversal {
   /** The local that holds the element's position, counted from 0. */
   index: string | undefined
   /** What the function gives back for one element. */
+  body: Expression
+  type: Type
+}
+
+/**
+ * JavaScript's `reduce` with a value to start from: what the elements of an array come to, taken
+ * in order, each with what the ones before it came to. It is that first value for an empty array.
+ */
+export interface Fold {
+  kind: 'fold'
+  of: Expression
+  initial: Expression
+  /** The local that holds what the elements before came to. */
+  total: string
+  /** The local that holds the element. */
+  item: string
+  /** What the function gives back for one element, which is the total for the next. */
   body: Expression
   type: Type
 }
