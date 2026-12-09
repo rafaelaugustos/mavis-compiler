@@ -222,6 +222,15 @@ class Narrowing {
     return this.within([bind(node.item, this.isIntegral(node.of)), bind(node.index, true)])
   }
 
+  /** A fold comes to a whole number when it starts from one and every step gives one. */
+  private folding(node: ir.Fold): { inside: Narrowing; whole: boolean } {
+    const item = bind(node.item, this.isIntegral(node.of))
+    const whole =
+      this.isIntegral(node.initial) &&
+      this.within([bind(node.total, true), item]).isIntegral(node.body)
+    return { inside: this.within([bind(node.total, whole), item]), whole }
+  }
+
   /** A variable holds what its first value is, unless other values are to follow. */
   private declaring(node: ir.Let): Narrowing {
     const whole = node.mutable ? this.holds(node) : this.isIntegral(node.value)
@@ -463,6 +472,8 @@ class Narrowing {
         if (node.method === 'filter') return this.isIntegral(node.of)
         if (node.method === 'map') return this.traversing(node).isIntegral(node.body)
         return node.method === 'findIndex'
+      case 'fold':
+        return this.folding(node).whole
       case 'search':
         return node.method === 'indexOf'
       case 'sequence':
@@ -536,6 +547,8 @@ class Narrowing {
         return { ...node, parts: node.parts.map((part) => this.widen(part)) }
       case 'traverse':
         return this.traversed(node)
+      case 'fold':
+        return this.folded(node)
       case 'search':
         return this.searched(node)
       case 'sequence':
@@ -604,6 +617,8 @@ class Narrowing {
         }
       case 'traverse':
         return this.traversed(node)
+      case 'fold':
+        return this.folded(node)
       case 'search':
         return this.searched(node)
       case 'sequence':
@@ -636,6 +651,17 @@ class Narrowing {
       of: this.retype(node.of),
       body: this.traversing(node).retype(node.body),
       type: this.isIntegral(node) ? withNumbers(node.type, 'integer') : node.type,
+    }
+  }
+
+  private folded(node: ir.Fold): ir.Fold {
+    const { inside, whole } = this.folding(node)
+    return {
+      ...node,
+      of: this.retype(node.of),
+      initial: whole ? this.asInteger(node.initial) : this.widen(node.initial),
+      body: whole ? inside.asInteger(node.body) : inside.widen(node.body),
+      type: whole ? INTEGER : node.type,
     }
   }
 

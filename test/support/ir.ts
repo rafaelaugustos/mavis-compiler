@@ -123,6 +123,12 @@ export function traverse(
   return { kind: 'traverse', method, index, ...parts, type }
 }
 
+type Folding = Pick<ir.Fold, 'of' | 'initial' | 'total' | 'item' | 'body'>
+
+export function fold(parts: Folding): ir.Fold {
+  return { kind: 'fold', ...parts, type: parts.initial.type }
+}
+
 export function search(
   method: ir.Search['method'],
   of: ir.Expression,

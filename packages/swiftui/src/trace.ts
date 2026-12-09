@@ -57,7 +57,7 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
   const reading = (node: ir.Expression, names: Names, isWatched: boolean): void => {
     if (node.kind === 'local') return
     if (node.kind === 'invoke') enter(node.function, isWatched)
-    if (node.kind === 'traverse') return traversing(node, names, isWatched)
+    if (node.kind === 'traverse' || node.kind === 'fold') return traversing(node, names, isWatched)
     fields(node)
     const located = locate(node, names)
     if (located) {
@@ -72,11 +72,13 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
   }
 
   /** The element stands for all of them, when they are objects of an array that state holds. */
-  const traversing = (node: ir.Traversal, names: Names, isWatched: boolean) => {
+  const traversing = (node: ir.Traversal | ir.Fold, names: Names, isWatched: boolean) => {
     reading(node.of, names, isWatched)
+    if (node.kind === 'fold') reading(node.initial, names, isWatched)
     const inside = new Map(names)
+    const others = node.kind === 'fold' ? node.total : node.index
     inside.delete(node.item)
-    if (node.index !== undefined) inside.delete(node.index)
+    if (others !== undefined) inside.delete(others)
     const array = elements(node.of, names)
     const type = node.of.type.kind === 'array' ? node.of.type.element : undefined
     if (array && type?.kind === 'object') inside.set(node.item, element(array, node.item, type))

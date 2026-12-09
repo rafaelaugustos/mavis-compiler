@@ -83,7 +83,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Readable SwiftUI](#what-you-write-and-what-you-get): one `View` per component, with the names you gave your state and functions.
 - [Conditions and lists](#conditions-and-lists): `v-if`, `v-else`, `v-show` and `v-for` become `if`, `else` and `ForEach`.
 - [Objects and functions](#objects-and-functions): an interface becomes an observable class, and a function keeps its parameters and its result.
-- [Variables and arrays](#variables-and-arrays): `const` and `let`, and the methods a list lives on, from `filter` and `map` to `splice`.
+- [Variables and arrays](#variables-and-arrays): `const` and `let`, and the methods a list lives on, from `filter`, `map` and `reduce` to `splice`.
 - [Components](#components): props become constants of the view, events become closures, and an import becomes a view inside another.
 - [Inputs](#inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
 - [Layout and style](#layout-and-style): layouts place their children as NativeScript does, and scoped CSS becomes modifiers.
@@ -113,59 +113,60 @@ That writes `out/Counter.swift`, which can be added to any SwiftUI target. `buil
 
 ## What you write and what you get
 
-| NativeScript-Vue                                   | SwiftUI                                                   |
-| -------------------------------------------------- | --------------------------------------------------------- |
-| `const count = ref(0)`                             | `@State private var count: Int = 0`                       |
-| `const title = ref('Scoreboard')`                  | `@State private var title: String = "Scoreboard"`         |
-| `function increment() { count.value++ }`           | `private func increment() { count += 1 }`                 |
-| `const reset = () => { home.value = 0 }`           | `private func reset() { home = 0 }`                       |
-| `<StackLayout>`                                    | `VStack(spacing: 0) { … }`                                |
-| `<StackLayout orientation="horizontal">`           | `HStack(spacing: 0) { … }`                                |
-| `<Label :text="title" />`                          | `Text(verbatim: title)`                                   |
-| ``<Label :text="`Count: ${count}`" />``            | `Text(verbatim: "Count: \(count)")`                       |
-| `<Label :text="'Total: ' + (home + away)" />`      | `Text(verbatim: "Total: \(home + away)")`                 |
-| `<Button text="Reset" @tap="reset" />`             | `Button { reset() } label: { Text(verbatim: "Reset") }`   |
-| `@tap="home++"`                                    | `home += 1`                                               |
-| `const names = ref<string[]>([])`                  | `@State private var names: [String] = []`                 |
-| `names.value.push(name)`                           | `names.append(name)`                                      |
-| `names.value.length`                               | `names.count`                                             |
-| `const isFull = computed(() => left.value === 0)`  | `private var isFull: Bool { left == 0 }`                  |
-| `watch(score, (value, previous) => { … })`         | `.onChange(of: score) { previous, value in … }`           |
-| `if (count.value > 9) { … } else { … }`            | `if count > 9 { … } else { … }`                           |
-| `ready && !busy ? 'Go' : 'Wait'`                   | `ready && !busy ? "Go" : "Wait"`                          |
-| `<Label v-if="isFull" … />`, `v-else-if`, `v-else` | `if isFull { … } else if … { … } else { … }`              |
-| `<Label v-for="name in names" :key="name" … />`    | `ForEach(names, id: \.self) { name in … }`                |
-| `<Label v-for="todo in todos" :key="todo.id" … />` | `ForEach(todos, id: \.id) { todo in … }`                  |
-| `<Label v-for="row in rows" … />`, `rows` a number | `ForEach(1..<rows + 1, id: \.self) { row in … }`          |
-| `<Label v-show="saved" … />`                       | `if saved { … }`                                          |
-| `interface Todo { id: number; title: string }`     | `@Observable final class Todo { … }`                      |
-| `todos.value.push({ id: 1, title: 'Milk' })`       | `todos.append(Todo(id: 1, title: "Milk"))`                |
-| `function toggle(todo: Todo) { … }`                | `private func toggle(_ todo: Todo) { … }`                 |
-| `function label(count: number): string { … }`      | `private func label(_ count: Int) -> String { … }`        |
-| `const title = draft.value`                        | `let title = draft`                                       |
-| `let sum = 0`, given another value later           | `var sum = 0`                                             |
-| `todos.value.filter((todo) => !todo.done)`         | `todos.filter { todo in !todo.done }`                     |
-| `items.value.map((item, index) => …)`              | `items.enumerated().map { index, item in … }`             |
-| `todos.value.some((todo) => todo.done)`            | `todos.contains { todo in todo.done }`                    |
-| `items.value.every((item) => item.left === 0)`     | `items.allSatisfy { item in item.left == 0 }`             |
-| `coupons.value.includes(code)`                     | `coupons.contains(code)`                                  |
-| `todos.value.indexOf(todo)`                        | `todos.firstIndex { $0 === todo } ?? -1`                  |
-| `[...items.value, item]`                           | `items + [item]`                                          |
-| `todos.value.splice(index, 1)`                     | `todos.remove(from: index, count: 1)`                     |
-| `defineProps<{ title: string }>()`                 | `let title: String`                                       |
-| `defineEmits<{ change: [value: number] }>()`       | `var onChange: (Int) -> Void = { _ in }`                  |
-| `emit('change', props.value + 1)`                  | `onChange(value + 1)`                                     |
-| `<Row :title="name" @change="total = $event" />`   | `Row(title: name, onChange: { value in total = value })`  |
-| `<TextField v-model="draft" hint="Name" />`        | `TextField(text: $draft) { Text(verbatim: "Name") }`      |
-| `<Switch v-model="form.newsletter" />`             | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`        |
-| `<Frame><Page>…</Page></Frame>`                    | `NavigationStack { … }`                                   |
-| `<ActionBar title="Journal" />`                    | `.navigationTitle(Text(verbatim: "Journal"))`             |
-| `<ActionItem ios.systemIcon="24" @tap="close" />`  | `ToolbarItem(placement: .topBarLeading) { Button { … } }` |
-| `<ScrollView>`                                     | `ScrollView { … }`                                        |
-| `<Image src="sys://star.fill" />`                  | `Image(systemName: "star.fill")`                          |
-| `<GlassView>`                                      | `.glass()`, Liquid Glass from iOS 26                      |
-| `watchEffect(() => { total.value = a.value })`     | `.onChange(of: a, initial: true) { total = a }`           |
-| `watch([a, b], () => { … })`                       | `.onChange(of: [a, b] as [AnyHashable]) { … }`            |
+| NativeScript-Vue                                         | SwiftUI                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------- |
+| `const count = ref(0)`                                   | `@State private var count: Int = 0`                       |
+| `const title = ref('Scoreboard')`                        | `@State private var title: String = "Scoreboard"`         |
+| `function increment() { count.value++ }`                 | `private func increment() { count += 1 }`                 |
+| `const reset = () => { home.value = 0 }`                 | `private func reset() { home = 0 }`                       |
+| `<StackLayout>`                                          | `VStack(spacing: 0) { … }`                                |
+| `<StackLayout orientation="horizontal">`                 | `HStack(spacing: 0) { … }`                                |
+| `<Label :text="title" />`                                | `Text(verbatim: title)`                                   |
+| ``<Label :text="`Count: ${count}`" />``                  | `Text(verbatim: "Count: \(count)")`                       |
+| `<Label :text="'Total: ' + (home + away)" />`            | `Text(verbatim: "Total: \(home + away)")`                 |
+| `<Button text="Reset" @tap="reset" />`                   | `Button { reset() } label: { Text(verbatim: "Reset") }`   |
+| `@tap="home++"`                                          | `home += 1`                                               |
+| `const names = ref<string[]>([])`                        | `@State private var names: [String] = []`                 |
+| `names.value.push(name)`                                 | `names.append(name)`                                      |
+| `names.value.length`                                     | `names.count`                                             |
+| `const isFull = computed(() => left.value === 0)`        | `private var isFull: Bool { left == 0 }`                  |
+| `watch(score, (value, previous) => { … })`               | `.onChange(of: score) { previous, value in … }`           |
+| `if (count.value > 9) { … } else { … }`                  | `if count > 9 { … } else { … }`                           |
+| `ready && !busy ? 'Go' : 'Wait'`                         | `ready && !busy ? "Go" : "Wait"`                          |
+| `<Label v-if="isFull" … />`, `v-else-if`, `v-else`       | `if isFull { … } else if … { … } else { … }`              |
+| `<Label v-for="name in names" :key="name" … />`          | `ForEach(names, id: \.self) { name in … }`                |
+| `<Label v-for="todo in todos" :key="todo.id" … />`       | `ForEach(todos, id: \.id) { todo in … }`                  |
+| `<Label v-for="row in rows" … />`, `rows` a number       | `ForEach(1..<rows + 1, id: \.self) { row in … }`          |
+| `<Label v-show="saved" … />`                             | `if saved { … }`                                          |
+| `interface Todo { id: number; title: string }`           | `@Observable final class Todo { … }`                      |
+| `todos.value.push({ id: 1, title: 'Milk' })`             | `todos.append(Todo(id: 1, title: "Milk"))`                |
+| `function toggle(todo: Todo) { … }`                      | `private func toggle(_ todo: Todo) { … }`                 |
+| `function label(count: number): string { … }`            | `private func label(_ count: Int) -> String { … }`        |
+| `const title = draft.value`                              | `let title = draft`                                       |
+| `let sum = 0`, given another value later                 | `var sum = 0`                                             |
+| `todos.value.filter((todo) => !todo.done)`               | `todos.filter { todo in !todo.done }`                     |
+| `items.value.map((item, index) => …)`                    | `items.enumerated().map { index, item in … }`             |
+| `todos.value.some((todo) => todo.done)`                  | `todos.contains { todo in todo.done }`                    |
+| `items.value.every((item) => item.left === 0)`           | `items.allSatisfy { item in item.left == 0 }`             |
+| `items.value.reduce((sum, item) => sum + item.price, 0)` | `items.reduce(0) { sum, item in sum + item.price }`       |
+| `coupons.value.includes(code)`                           | `coupons.contains(code)`                                  |
+| `todos.value.indexOf(todo)`                              | `todos.firstIndex { $0 === todo } ?? -1`                  |
+| `[...items.value, item]`                                 | `items + [item]`                                          |
+| `todos.value.splice(index, 1)`                           | `todos.remove(from: index, count: 1)`                     |
+| `defineProps<{ title: string }>()`                       | `let title: String`                                       |
+| `defineEmits<{ change: [value: number] }>()`             | `var onChange: (Int) -> Void = { _ in }`                  |
+| `emit('change', props.value + 1)`                        | `onChange(value + 1)`                                     |
+| `<Row :title="name" @change="total = $event" />`         | `Row(title: name, onChange: { value in total = value })`  |
+| `<TextField v-model="draft" hint="Name" />`              | `TextField(text: $draft) { Text(verbatim: "Name") }`      |
+| `<Switch v-model="form.newsletter" />`                   | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`        |
+| `<Frame><Page>…</Page></Frame>`                          | `NavigationStack { … }`                                   |
+| `<ActionBar title="Journal" />`                          | `.navigationTitle(Text(verbatim: "Journal"))`             |
+| `<ActionItem ios.systemIcon="24" @tap="close" />`        | `ToolbarItem(placement: .topBarLeading) { Button { … } }` |
+| `<ScrollView>`                                           | `ScrollView { … }`                                        |
+| `<Image src="sys://star.fill" />`                        | `Image(systemName: "star.fill")`                          |
+| `<GlassView>`                                            | `.glass()`, Liquid Glass from iOS 26                      |
+| `watchEffect(() => { total.value = a.value })`           | `.onChange(of: a, initial: true) { total = a }`           |
+| `watch([a, b], () => { … })`                             | `.onChange(of: [a, b] as [AnyHashable]) { … }`            |
 
 A view is also written with the modifiers that size and place it as NativeScript does, which this table leaves out: see [Layout and style](#layout-and-style). [`fixtures/`](./fixtures) holds complete components with the Swift each one produces.
 
@@ -411,6 +412,20 @@ private func clearDone() {
 ```
 
 `filter`, `map`, `some`, `every` and `findIndex` take a function written in place that returns one expression. It may ask for the position as well as the element. A position that is not found is -1, as in JavaScript, and an object is looked for by which object it is.
+
+`reduce` takes such a function, which names what the elements before came to and the element, and the value to start from. It comes to a number, a string or a boolean:
+
+```ts
+const total = computed(() => items.value.reduce((sum, item) => sum + item.price * item.quantity, 0))
+```
+
+```swift
+private var total: Int {
+    items.reduce(0) { sum, item in sum + item.price * item.quantity }
+}
+```
+
+The sum is an `Int` when it starts from a whole number and every step gives one, and a `Double` otherwise, written `reduce(0.0)`. Without a value to start from, `reduce` throws on an empty array in JavaScript, so it is asked for one.
 
 `splice(start, count)` takes elements out as JavaScript does: a start below zero counts from the end, and a start or a count past the end takes out what there is. Swift's own `remove(at:)` stops the app there, so a file that uses `splice` ends with a small extension of `Array`, private to that file, where `remove(from:count:)` comes from.
 
@@ -1065,7 +1080,7 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Variables       | `const` and `let` with a first value, in a function, a handler, a watcher or an effect                                                                                                                       |
 | Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state, a variable or a field, `++`, `--`, `if` and `else`, `return`, calls to the component's functions                                                        |
 | Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`                                                             |
-| Arrays          | `filter`, `map`, `some`, `every`, `findIndex`, `includes`, `indexOf`, `[...spread]`, `push`, `splice(start, count)`                                                                                          |
+| Arrays          | `filter`, `map`, `some`, `every`, `findIndex`, `reduce` with a value to start from, `includes`, `indexOf`, `[...spread]`, `push`, `splice(start, count)`                                                     |
 | Strings         | `trim`, `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `.length`, `String(value)`, `toString()`                                                                                         |
 | Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                                                                                |
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`                                                               |
@@ -1074,7 +1089,7 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Glass           | Jolt's `GlassView` (`glassStyle`, `glassRadius`, `glassTint`, `glassInteractive`) and `GlassContainer` (`glassSpacing`)                                                                                      |
 | Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font                                                             |
 
-Everything else is refused, including loops, destructuring, the array, string and number methods not listed (`find`, `reduce`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and the styles [listed above](#layout-and-style). What compiles still differs from the NativeScript app in these ways:
+Everything else is refused, including loops, destructuring, the array, string and number methods not listed (`find`, `slice`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, components and types, and the styles [listed above](#layout-and-style). What compiles still differs from the NativeScript app in these ways:
 
 - **Controls.** A `Button`, a `Switch` and a `TextField` are SwiftUI's, with their own size and look. A button's text that does not fit goes on to another line, where NativeScript cuts it in the middle.
 - **Left and right.** `left` and `right` are the leading and the trailing edge, which swap in a language written from right to left.
@@ -1091,7 +1106,7 @@ Everything else is refused, including loops, destructuring, the array, string an
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
 - **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14. A screen with a bar is written for iOS: the size of its title and the places of its buttons are not on a Mac.
 
-Next, one fixture at a time: sums over a list, an app that runs, going from one screen to another, then optional props and slots.
+Next, one fixture at a time: an app that runs, going from one screen to another, then optional props and slots.
 
 ## Development
 

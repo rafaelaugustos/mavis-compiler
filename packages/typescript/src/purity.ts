@@ -33,7 +33,7 @@ export function changingReads(component: ir.Component): ir.Diagnostic[] {
       for (const read of shown(node)) check(read, node.span)
     },
     expression(node, span) {
-      if (node.kind === 'traverse') check(node.body, span)
+      if (node.kind === 'traverse' || node.kind === 'fold') check(node.body, span)
     },
   })
   return [...found.values()]

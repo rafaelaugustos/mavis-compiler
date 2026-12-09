@@ -336,6 +336,7 @@ function lowerArrayMethod(
   if (TRAVERSALS.has(method)) {
     return lowerTraversal(method as ir.TraversalMethod, of, of.type, node, context)
   }
+  if (method === 'reduce') return lowerFold(of, of.type, node, context)
   if (method === 'includes' || method === 'indexOf') {
     return lowerSearch(method, of, of.type, node, context)
   }
@@ -383,6 +384,64 @@ function lowerTraversal(
           ? INTEGER
           : BOOLEAN
   return { kind: 'traverse', method, of, item: bound.name, index: position?.name, body, type }
+}
+
+/**
+ * Without a value to start from, `reduce` starts from the first element and throws on an empty
+ * array, so it is asked for one.
+ */
+function lowerFold(
+  of: ir.Expression,
+  { element }: ir.ArrayType,
+  node: ts.CallExpression,
+  context: Context,
+): ir.Fold {
+  const [given, first, extra] = node.arguments
+  const written = inlineFunction(given)
+  const result = written && soleResult(written)
+  const names = (written?.parameters ?? []).map((parameter) =>
+    !parameter.initializer && !parameter.dotDotDotToken && ts.isIdentifier(parameter.name)
+      ? parameter.name
+      : undefined,
+  )
+  const [total, item] = names
+  if (!result || !total || !item || names.length !== 2 || extra) {
+    throw refuse(
+      context,
+      given ?? node,
+      'unsupported-expression',
+      'reduce takes a function written here that names what the elements before came to and the element, and only returns an expression, and then the value to start from, for now',
+    )
+  }
+  if (!first || ts.isSpreadElement(first)) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-expression',
+      'reduce needs the value to start from, which is what it gives for an empty array: without one it throws there',
+    )
+  }
+  const initial = lowerExpression(first, context)
+  if (initial.type.kind === 'array' || initial.type.kind === 'object') {
+    throw refuse(
+      context,
+      first,
+      'unsupported-expression',
+      `reduce comes to a number, a string or a boolean for now, and this starts from ${describeType(initial.type)}`,
+    )
+  }
+  const before = declareLocal(context, total, initial.type)
+  const bound = declareLocal(context, item, element)
+  const body = conform(lowerExpression(result, context), initial.type, result, context)
+  return {
+    kind: 'fold',
+    of,
+    initial,
+    total: before.name,
+    item: bound.name,
+    body,
+    type: initial.type,
+  }
 }
 
 function lowerSearch(

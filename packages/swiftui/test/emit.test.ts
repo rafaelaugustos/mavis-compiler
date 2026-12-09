@@ -22,6 +22,7 @@ import {
   effect,
   event,
   fixed,
+  fold,
   giveBack,
   handle,
   input,
@@ -611,6 +612,44 @@ describe('array methods', () => {
     ])
     expect(body({ view: when(traverse('some', big), [text(ir.text('Big'))]) })[0]).toBe(
       'if sizes.contains(where: { size in size > 1 }) {',
+    )
+  })
+
+  it('folds with reduce, from the value to start from', () => {
+    const sum = local('sum', 'integer')
+    const total = fold({
+      of: sizes,
+      initial: integer(0),
+      total: 'sum',
+      item: 'size',
+      body: arithmetic(sum, '+', size, 'integer'),
+    })
+    expect(emit(total)).toBe('sizes.reduce(0) { sum, size in sum + size }')
+    expect(emit(arithmetic(total, '*', integer(2), 'integer'))).toBe(
+      'sizes.reduce(0) { sum, size in sum + size } * 2',
+    )
+    expect(emit(fold({ ...total, of: traverse('filter', big) }))).toBe(
+      'sizes.filter { size in size > 1 }.reduce(0) { sum, size in sum + size }',
+    )
+    const part = local('sum')
+    const halves = fold({
+      ...total,
+      initial: double(0),
+      body: arithmetic(part, '+', arithmetic(toDouble(size), '/', double(2))),
+    })
+    expect(emit(halves)).toBe('sizes.reduce(0.0) { sum, size in sum + Double(size) / 2.0 }')
+  })
+
+  it('gives reduce its closure in parentheses before a brace', () => {
+    const total = fold({
+      of: sizes,
+      initial: integer(0),
+      total: 'sum',
+      item: 'size',
+      body: arithmetic(local('sum', 'integer'), '+', size, 'integer'),
+    })
+    expect(body({ view: when(compare(total, '>', integer(9)), [text(ir.text('Many'))]) })[0]).toBe(
+      'if sizes.reduce(0, { sum, size in sum + size }) > 9 {',
     )
   })
 

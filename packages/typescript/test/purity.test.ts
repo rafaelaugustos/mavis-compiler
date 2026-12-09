@@ -12,6 +12,7 @@ import {
   declareFunction,
   derive,
   double,
+  fold,
   giveBack,
   invoke,
   local,
@@ -84,6 +85,14 @@ describe('reads', () => {
     const sizes = state('sizes', arrayOf('double'))
     const fresh = traverse('map', { of: sizes, item: 'size', body: invoke('next', []) })
     const store = declareFunction('store', { body: [assign(sizes, '=', fresh)] })
+    const summed = fold({
+      of: sizes,
+      initial: double(0),
+      total: 'sum',
+      item: 'size',
+      body: invoke('next', []),
+    })
+    expect(refused({ computed: [derive('sum', summed)] })).toEqual([changes('next')])
     expect(refused({ state: [declare('count', double(0))], functions: [store] })).toEqual([
       changes('next'),
     ])

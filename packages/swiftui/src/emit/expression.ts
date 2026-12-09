@@ -54,6 +54,8 @@ export function expression(node: ir.Expression, site: Site): string {
       return `Array(${range(node, site)})`
     case 'traverse':
       return traversal(node, site)
+    case 'fold':
+      return fold(node, site)
     case 'search':
       return search(node, site)
     case 'object': {
@@ -190,6 +192,14 @@ function traversal(node: ir.Traversal, site: Site): string {
   }
 }
 
+function fold(node: ir.Fold, site: Site): string {
+  const names = [node.total, node.item].map((name) => local(name, site))
+  const inside = before(binding(site, [node.total, node.item]), false)
+  const closure = `{ ${names.join(', ')} in ${expression(node.body, inside)} }`
+  const start = `${primary(node.of, site)}.reduce(${expression(node.initial, before(site, false))}`
+  return site.beforeBrace ? `${start}, ${closure})` : `${start}) ${closure}`
+}
+
 /** Swift's `==` on two objects is not there to use: they are told apart by `===`. */
 function search(node: ir.Search, site: Site): string {
   const of = primary(node.of, site)
@@ -250,6 +260,7 @@ function isPrimary(node: ir.Expression): boolean {
     case 'abs':
     case 'match':
     case 'round':
+    case 'fold':
       return true
     case 'concat':
       return node.parts.length === 1
