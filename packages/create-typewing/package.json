@@ -4,7 +4,7 @@
   "description": "Start a project that Typewing compiles to SwiftUI, for an iPhone and an iPad or for a Mac.",
   "type": "module",
   "bin": {
-    "create-typewing": "./dist/cli.js"
+    "create-typewing": "dist/cli.js"
   },
   "files": [
     "dist",

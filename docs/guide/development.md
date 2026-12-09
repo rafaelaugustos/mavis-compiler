@@ -49,4 +49,4 @@ npm test
 npm publish --workspaces
 ```
 
-`@typewing/*` are public packages of the `typewing` organization on npm, and `create-typewing` is what `npm create typewing` runs.
+`@typewing/*` are public packages of the `typewing` organization on npm, and `create-typewing` is what `npm create typewing` runs. The account that publishes has to be a member of that organization: npm answers `404 Not Found` to a package of a scope that does not exist or that the account cannot publish to. `npm publish --workspaces` stops at the first package it cannot publish, and the ones before it stay published.
