@@ -7,7 +7,11 @@ export const EDITION = '2026.12'
 
 /** What changed in what Typewing compiles, by page. Reviewed at each edition, not at each edit. */
 const marks: Record<string, { status: Status; edition: string; what: string }> = {
-  app: { status: 'new', edition: '2026.12', what: 'build --app writes an app that Xcode opens' },
+  app: {
+    status: 'new',
+    edition: '2026.12',
+    what: 'build --app writes an app that Xcode opens, or one for a Mac',
+  },
   example: { status: 'new', edition: '2026.12', what: 'A whole app, with what is written from it' },
   'layout-and-style': {
     status: 'new',
@@ -32,7 +36,11 @@ const marks: Record<string, { status: Status; edition: string; what: string }> =
   },
   components: { status: 'updated', edition: '2026.12', what: 'Objects and arrays as props' },
   'variables-and-arrays': { status: 'updated', edition: '2026.12', what: 'reduce' },
-  differences: { status: 'updated', edition: '2026.12', what: 'Bars, scrolled content and glass' },
+  differences: {
+    status: 'updated',
+    edition: '2026.12',
+    what: 'Bars, scrolled content, glass and a Mac',
+  },
   status: { status: 'updated', edition: '2026.12', what: 'Screens, glass, an app' },
 }
 

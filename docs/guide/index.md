@@ -21,7 +21,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Inputs](/guide/inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
 - [Layout and style](/guide/layout-and-style): layouts place their children as NativeScript does, and scoped CSS becomes modifiers.
 - [Screens](/guide/screens) and [glass](/guide/glass): a `Page` and its `ActionBar` become a navigation bar with its title and buttons, and Liquid Glass comes with a fallback.
-- [An app that runs](/guide/app): `--app` writes a package that Xcode opens as an app, with no project file to keep.
+- [An app that runs](/guide/app): `--app` writes a package that Xcode opens as an app for an iPhone and an iPad, or one that runs on a Mac, with no project file to keep.
 - [Computed values, watchers and effects](/guide/reactivity): `computed` becomes a computed property, `watch` and `watchEffect` become `onChange`.
 - [Checked by TypeScript](/guide/type-checking): the script and the template, with errors reported at their line in the `.vue` file.
 - [Refusals instead of guesses](/guide/refusals): what cannot be translated is named, with its file, line and column.

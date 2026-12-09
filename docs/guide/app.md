@@ -1,6 +1,6 @@
 ---
 title: 'An app that runs'
-description: 'build --app writes a Swift package that Xcode opens as an app, with no project file to keep.'
+description: 'build --app writes a Swift package that Xcode opens as an app, or one that runs on a Mac, with no project file to keep.'
 ---
 
 # An app that runs
@@ -43,3 +43,35 @@ Every build writes the whole package again, `Package.swift` included, so what is
 ## Refused
 
 A first file whose component has props, and a component or a shared interface called `<Name>App`, which is what the app is called in Swift.
+
+## On a Mac
+
+`--platform desktop` writes the views for a Mac, and with `--app` a package that runs there:
+
+```sh
+node ../../packages/compiler/dist/cli.js build src/Expenses.vue --out macos --app Expenses --platform desktop
+swift run --package-path macos/Expenses
+```
+
+```
+Expenses/
+  Package.swift          what the app is called, for macOS 14
+  Sources/
+    ExpensesApp.swift    where it starts, and where it says that it is an app
+    Expenses.swift       the same components, written for a Mac
+    ExpenseRow.swift
+    Expense.swift
+```
+
+The views are the ones written for an iPhone, except where a Mac would show something else:
+
+| In the source                  | For an iPhone and an iPad                | For a Mac                                                     |
+| ------------------------------ | ---------------------------------------- | ------------------------------------------------------------- |
+| An `ActionItem`, left or right | `.topBarLeading`, `.topBarTrailing`      | `.navigation`, `.primaryAction`, in the toolbar of the window |
+| `iosLargeTitle="true"`         | `.toolbarTitleDisplayMode(.large)`       | nothing: a window has one size of title                       |
+| A `Page` with no bar           | `.toolbar(.hidden, for: .navigationBar)` | `.toolbar(.hidden, for: .windowToolbar)`                      |
+| `Button`                       | a `Button`                               | with `.buttonStyle(.link)`: a Mac draws a bezel around it     |
+| `TextField`                    | a `TextField`                            | with `.textFieldStyle(.plain)`: a Mac draws a border in it    |
+| `Switch`                       | a `Toggle`                               | with `.toggleStyle(.switch)`: a Mac draws a checkbox          |
+
+The package is run as it is, with `swift run` or from Xcode. It is not an app to hand to someone: it has no bundle, no icon and no identifier, so `--id` is refused with it. Started from a terminal, its window can open behind the terminal's.

@@ -37,8 +37,17 @@ export interface App {
   identifier: string
 }
 
+/** Where what is written runs: in the hand or on a desk. A backend says what each is for it. */
+export type Platform = 'mobile' | 'desktop'
+
+export interface EmitOptions {
+  /** Mobile, when it is not said. */
+  platform?: Platform
+  /** With an app, the files are a project of the target, which opens on the app's component. */
+  app?: App
+}
+
 export interface Backend {
   name: string
-  /** With an app, the files are a project of the target, which opens on the app's component. */
-  emit(module: Module, app?: App): BackendResult
+  emit(module: Module, options?: EmitOptions): BackendResult
 }

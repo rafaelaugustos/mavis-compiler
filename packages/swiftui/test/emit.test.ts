@@ -72,6 +72,7 @@ function emit(node: ir.Expression): string {
   const swift = expression(node, {
     span,
     diagnostics,
+    platform: 'mobile',
     components: new Map(),
     models: new Map(),
     locals: new Set(),

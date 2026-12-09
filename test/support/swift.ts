@@ -1,23 +1,28 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Platform } from '@typewing/ir'
 
-/** The views are for iOS, and a bar has places there that a Mac has not. */
-const IOS = ['--sdk', 'iphonesimulator']
-const TARGET = 'arm64-apple-ios17.0-simulator'
+/** What the views of each platform are checked against: iOS 17 and its equal on a Mac. */
+const SDKS: Record<Platform, { sdk: string; target: string }> = {
+  mobile: { sdk: 'iphonesimulator', target: 'arm64-apple-ios17.0-simulator' },
+  desktop: { sdk: 'macosx', target: 'arm64-apple-macos14.0' },
+}
 
-export const hasSwift = spawnSync('xcrun', [...IOS, '--find', 'swiftc']).status === 0
+export const hasSwift =
+  spawnSync('xcrun', ['--sdk', SDKS.mobile.sdk, '--find', 'swiftc']).status === 0
 
 export interface Checked {
   status: number | null
   stderr: string
 }
 
-/** Type-checks Swift files together, as the sources of one app for iOS. */
-export function typecheck(paths: string[]): Checked {
+/** Type-checks Swift files together, as the sources of one app. */
+export function typecheck(paths: string[], platform: Platform = 'mobile'): Checked {
+  const { sdk, target } = SDKS[platform]
   return spawnSync(
     'xcrun',
-    [...IOS, 'swiftc', '-typecheck', '-parse-as-library', '-target', TARGET, ...paths],
+    ['--sdk', sdk, 'swiftc', '-typecheck', '-parse-as-library', '-target', target, ...paths],
     { encoding: 'utf8' },
   )
 }

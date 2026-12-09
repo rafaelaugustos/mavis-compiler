@@ -49,9 +49,11 @@ const emit = defineEmits<{ toggle: []; remove: [] }>()
 .title {
   font-size: 17;
   font-weight: 600;
+  color: #1c1c1e;
 }
 .amount {
   font-size: 17;
+  color: #1c1c1e;
 }
 .actions {
   margin-top: 6;

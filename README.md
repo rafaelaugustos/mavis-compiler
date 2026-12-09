@@ -88,7 +88,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Inputs](#inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
 - [Layout and style](#layout-and-style): layouts place their children as NativeScript does, and scoped CSS becomes modifiers.
 - [Screens and glass](#screens-and-glass): a `Page` and its `ActionBar` become a navigation bar with its title and buttons, and Liquid Glass comes with a fallback.
-- [An app that runs](#an-app-that-runs): `--app` writes a package that Xcode opens as an app, with no project file to keep.
+- [An app that runs](#an-app-that-runs): `--app` writes a package that Xcode opens as an app for an iPhone and an iPad, or one that runs on a Mac, with no project file to keep.
 - [Computed values, watchers and effects](#computed-values-watchers-and-effects): `computed` becomes a computed property, `watch` and `watchEffect` become `onChange`.
 - [Checked by TypeScript](#type-checking): the script and the template, with errors reported at their line in the `.vue` file.
 - [Refusals instead of guesses](#refusals): what cannot be translated is named, with its file, line and column.
@@ -840,6 +840,38 @@ Every build writes the whole package again, `Package.swift` included, so what is
 
 Refused: a first file whose component has props, and a component or a shared interface called `<Name>App`, which is what the app is called in Swift.
 
+### On a Mac
+
+`--platform desktop` writes the views for a Mac, and with `--app` a package that runs there:
+
+```sh
+node ../../packages/compiler/dist/cli.js build src/Expenses.vue --out macos --app Expenses --platform desktop
+swift run --package-path macos/Expenses
+```
+
+```
+Expenses/
+  Package.swift          what the app is called, for macOS 14
+  Sources/
+    ExpensesApp.swift    where it starts, and where it says that it is an app
+    Expenses.swift       the same components, written for a Mac
+    ExpenseRow.swift
+    Expense.swift
+```
+
+The views are the ones written for an iPhone, except where a Mac would show something else:
+
+| In the source                  | For an iPhone and an iPad                | For a Mac                                                     |
+| ------------------------------ | ---------------------------------------- | ------------------------------------------------------------- |
+| An `ActionItem`, left or right | `.topBarLeading`, `.topBarTrailing`      | `.navigation`, `.primaryAction`, in the toolbar of the window |
+| `iosLargeTitle="true"`         | `.toolbarTitleDisplayMode(.large)`       | nothing: a window has one size of title                       |
+| A `Page` with no bar           | `.toolbar(.hidden, for: .navigationBar)` | `.toolbar(.hidden, for: .windowToolbar)`                      |
+| `Button`                       | a `Button`                               | with `.buttonStyle(.link)`: a Mac draws a bezel around it     |
+| `TextField`                    | a `TextField`                            | with `.textFieldStyle(.plain)`: a Mac draws a border in it    |
+| `Switch`                       | a `Toggle`                               | with `.toggleStyle(.switch)`: a Mac draws a checkbox          |
+
+The package is run as it is, with `swift run` or from Xcode. It is not an app to hand to someone: it has no bundle, no icon and no identifier, so `--id` is refused with it. Started from a terminal, its window can open behind the terminal's.
+
 ## Computed values, watchers and effects
 
 A `computed` becomes a computed property of the view, and a `watch` becomes an `onChange` on its root:
@@ -1131,7 +1163,7 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`                                                               |
 | Elements        | `StackLayout` (`orientation`), `GridLayout` (`rows` or `columns`), `Label` (`text`), `Button` (`text`, `tap`), `TextField`, `Switch` (`v-model`)                                                             |
 | Screens         | `Frame`, `Page` (`actionBarHidden`), `ActionBar` (`title`, `iosLargeTitle`), `ActionItem` (`text`, `icon`, `ios.systemIcon`, `ios.position`, `tap`), `ScrollView` (`orientation`), `Image` (`src="sys://…"`) |
-| An app          | `--app <Name>` writes a Swift package that Xcode opens as an app for iOS 17, which opens on a component with no props                                                                                        |
+| An app          | `--app <Name>` writes a Swift package that Xcode opens as an app for iOS 17, or with `--platform desktop` one that runs on macOS 14. It opens on a component with no props                                   |
 | Glass           | Jolt's `GlassView` (`glassStyle`, `glassRadius`, `glassTint`, `glassInteractive`) and `GlassContainer` (`glassSpacing`)                                                                                      |
 | Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font                                                             |
 
@@ -1150,14 +1182,15 @@ Everything else is refused, including loops, destructuring, the array, string an
 - **Hidden views.** An element whose `v-show` is false leaves the view and comes back as a new one, so what the control itself was keeping, such as which field has the focus, starts again.
 - **Arrays that are watched.** A watcher on an array runs when what the array holds changes. Vue also runs it when the array is replaced by an equal one.
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
-- **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14. A screen with a bar is written for iOS: the size of its title and the places of its buttons are not on a Mac.
+- **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14. What is written for one does not build for the other, since a bar has other places on a Mac: `--platform` says which it is for.
+- **On a Mac.** The app is the one NativeScript shows on an iPhone, in a window that can be any size. Its bar is the toolbar of the window, with one size of title, and a button in it is drawn as the Mac draws its own.
 
 Next, one fixture at a time: going from one screen to another, then optional props and slots.
 
 ## Development
 
 ```sh
-npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift for iOS
+npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift for iOS and macOS
 npm run typecheck   # sources and tests
 npm run build
 npm run format
@@ -1180,9 +1213,10 @@ An example is a whole app, kept with what `--app` writes from it:
 examples/expenses/
   src/                   the app in NativeScript-Vue
   ios/Expenses.swiftpm   the app in SwiftUI, to read and to open in Xcode
+  macos/Expenses         the same app for a Mac, to read and to run
 ```
 
-The suite builds it again and compares. On a Mac with Xcode it also type-checks the sources of the app together for iOS, and its manifest against the one Xcode reads packages with.
+The suite builds both again and compares. On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
 
 The guide is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
 

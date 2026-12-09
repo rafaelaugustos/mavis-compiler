@@ -20,4 +20,5 @@ Typewing refuses what it cannot translate faithfully. What it does translate sti
 - **Hidden views.** An element whose `v-show` is false leaves the view and comes back as a new one, so what the control itself was keeping, such as which field has the focus, starts again.
 - **Arrays that are watched.** A watcher on an array runs when what the array holds changes. Vue also runs it when the array is replaced by an equal one.
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
-- **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14. A screen with a bar is written for iOS: the size of its title and the places of its buttons are not on a Mac.
+- **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14. What is written for one does not build for the other, since a bar has other places on a Mac: `--platform` says which it is for.
+- **On a Mac.** The app is the one NativeScript shows on an iPhone, in a window that can be any size. Its bar is the toolbar of the window, with one size of title, and a button in it is drawn as the Mac draws its own.

@@ -29,10 +29,12 @@ struct ExpenseRow: View {
                 .padding(.trailing, 12)
                 Text(verbatim: expense.title)
                     .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(verbatim: expense.amount.fixed(2))
                     .font(.system(size: 17))
+                    .foregroundStyle(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))
                     .lineLimit(1)
             }
             .fixedSize(horizontal: false, vertical: true)

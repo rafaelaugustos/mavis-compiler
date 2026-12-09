@@ -79,7 +79,7 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
         out.line(text(node.label, site))
         modified(inner, true)
       })
-      modified(outer, false)
+      modified([...onDesktop(site, '.buttonStyle(.link)'), ...outer], false)
       break
     }
     case 'input': {
@@ -87,13 +87,16 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
       out.block(`TextField(text: ${projected(node.text, site)}) {`, () =>
         out.line(text(node.hint, site)),
       )
-      modified([...inner, ...outer], false)
+      modified([...onDesktop(site, '.textFieldStyle(.plain)'), ...inner, ...outer], false)
       break
     }
     case 'toggle': {
       const { inner, outer } = modifiers(node, site)
       out.line(`Toggle(isOn: ${projected(node.on, site)}) {}`)
-      modified(['.labelsHidden()', ...inner, ...outer], true)
+      modified(
+        ['.labelsHidden()', ...onDesktop(site, '.toggleStyle(.switch)'), ...inner, ...outer],
+        true,
+      )
       break
     }
     case 'instance':
@@ -110,6 +113,14 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
   }
 }
 
+/**
+ * What only a Mac has to be told for a control to be drawn as it is in the hand: there a button
+ * has a bezel around whatever it shows, a field has a border, and a toggle is a checkbox.
+ */
+function onDesktop(site: Site, modifier: string): string[] {
+  return site.platform === 'desktop' ? [modifier] : []
+}
+
 /** Whether a view ends on a line that a modifier is indented under, not on what closes it. */
 export function endsOpen(node: ir.View): boolean {
   if (node.kind === 'instance') return node.handlers.length === 0
@@ -118,17 +129,28 @@ export function endsOpen(node: ir.View): boolean {
   return node.kind === 'text' || node.kind === 'toggle' || node.kind === 'image'
 }
 
-/** What a screen shows, with the title and the items that the navigation stack it is in draws. */
+/** What the bar of a screen is, and where its two sides are: on a Mac it is the window's. */
+const BARS: Record<ir.Platform, { bar: string; leading: string; trailing: string }> = {
+  mobile: { bar: 'navigationBar', leading: 'topBarLeading', trailing: 'topBarTrailing' },
+  desktop: { bar: 'windowToolbar', leading: 'navigation', trailing: 'primaryAction' },
+}
+
+/**
+ * What a screen shows, with the title and the items that the navigation stack it is in draws. A
+ * window on a Mac has one size of title.
+ */
 function screen(node: ir.Screen, out: Writer, site: Site): void {
   view(node.content, out, { ...site, within: undefined })
   const lines = () => {
     if (node.background) out.line(`.background(${color(node.background)})`)
     if (!node.bar) {
-      out.line('.toolbar(.hidden, for: .navigationBar)')
+      out.line(`.toolbar(.hidden, for: .${BARS[site.platform].bar})`)
       return
     }
     out.line(`.navigationTitle(${text(node.bar.title, site)})`)
-    out.line(`.toolbarTitleDisplayMode(${node.bar.isLarge ? '.large' : '.inline'})`)
+    if (site.platform === 'mobile') {
+      out.line(`.toolbarTitleDisplayMode(${node.bar.isLarge ? '.large' : '.inline'})`)
+    }
     const { items } = node.bar
     if (items.length === 0) return
     out.block('.toolbar {', () => barEntries(items, out, site))
@@ -175,8 +197,7 @@ function barEntries(entries: ir.BarEntry[], out: Writer, site: Site): void {
 }
 
 function barItem(node: ir.BarItem, out: Writer, site: Site): void {
-  const placement = node.placement === 'leading' ? 'topBarLeading' : 'topBarTrailing'
-  out.block(`ToolbarItem(placement: .${placement}) {`, () => {
+  out.block(`ToolbarItem(placement: .${BARS[site.platform][node.placement]}) {`, () => {
     out.line('Button {')
     out.indent(() => statements(node.action, out, site))
     out.block('} label: {', () => barLabel(node, out, site))

@@ -6,12 +6,13 @@ import type { Whole } from './site.js'
 
 export const swiftui: Backend = {
   name: 'swiftui',
-  emit(module, app) {
+  emit(module, { platform = 'mobile', app } = {}) {
     const diagnostics: Diagnostic[] = []
     const whole: Whole = {
       components: new Map(module.components.map((node) => [node.name, node])),
       models: new Map(module.models.map((node) => [node.name, node])),
       diagnostics,
+      platform,
     }
     const sources: OutputFile[] = [
       ...module.models.map((node) => ({

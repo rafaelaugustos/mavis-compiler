@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import type { App, Backend, Diagnostic, Frontend, OutputFile } from '@typewing/ir'
+import type { App, Backend, Diagnostic, Frontend, OutputFile, Platform } from '@typewing/ir'
 import { nativescriptVue } from '@typewing/nativescript-vue'
 import { swiftui } from '@typewing/swiftui'
 
@@ -9,6 +9,8 @@ export interface CompileOptions {
   files: string[]
   /** Makes an app that opens on the component of the first file, instead of its views alone. */
   app?: Pick<App, 'name' | 'identifier'>
+  /** Where the views are to run. Mobile, when it is not said. */
+  platform?: Platform
   frontend?: Frontend
   backend?: Backend
 }
@@ -22,18 +24,19 @@ export function compile({
   root,
   files,
   app,
+  platform,
   frontend = nativescriptVue,
   backend = swiftui,
 }: CompileOptions): CompileResult {
   const lowered = frontend.lower({ root, files })
   if (lowered.diagnostics.length > 0) return { files: [], diagnostics: lowered.diagnostics }
-  if (!app) return backend.emit(lowered.module)
+  if (!app) return backend.emit(lowered.module, { platform })
   const [first = ''] = files
   const opened = lowered.module.components.find(
     ({ span }) => resolve(root, span.file) === resolve(first),
   )
   if (!opened) throw new Error(`The app has no component to open on in ${first}`)
-  return backend.emit(lowered.module, { ...app, root: opened.name })
+  return backend.emit(lowered.module, { platform, app: { ...app, root: opened.name } })
 }
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/

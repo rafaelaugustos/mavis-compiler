@@ -60,7 +60,7 @@ function remove(expense: Expense) {
         <ScrollView>
           <StackLayout class="list">
             <GridLayout columns="*, auto" class="filter">
-              <Label col="0" text="Only what is still to pay" />
+              <Label col="0" text="Only what is still to pay" class="caption" />
               <Switch col="1" v-model="onlyOpen" />
             </GridLayout>
             <Label v-if="shown.length === 0" text="Nothing to show" class="empty" />
@@ -105,6 +105,9 @@ function remove(expense: Expense) {
 .filter {
   padding: 6 4 14 4;
 }
+.caption {
+  color: #1c1c1e;
+}
 .empty {
   color: rgba(60, 60, 67, 0.6);
   text-align: center;
@@ -119,7 +122,6 @@ function remove(expense: Expense) {
 }
 .hint {
   font-size: 13;
-  color: rgba(60, 60, 67, 0.6);
   padding-bottom: 8;
 }
 .totals {
