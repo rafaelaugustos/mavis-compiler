@@ -97,6 +97,8 @@ extension Views on Lower {
         }
       } else if ({
         'onClick',
+        'onFocus',
+        'onBlur',
         'onConfirm',
         'onSubmit',
         'onStart',

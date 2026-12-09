@@ -1,3 +1,4 @@
+import { http } from './http.js'
 import * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { escaped, handlerName, identifier, local, typeName } from '../swift.js'
@@ -91,12 +92,17 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     case 'picture': {
       const { inner, outer } = modifiers(node, site)
       const asset = site.assets?.get(node)
-      if (node.source.kind === 'asset' && !asset)
+      if (
+        (node.source.kind === 'asset' && !asset) ||
+        (node.source.kind === 'assets' && node.source.choices.some((c) => !site.assets?.has(c)))
+      )
         refuse(site, 'invalid-image', 'The bundled image was not resolved')
       const src =
         node.source.kind === 'uri'
           ? `.uri(${expression(node.source.value, site)})`
-          : `.asset(${quoted(asset?.path ?? '')})`
+          : node.source.kind === 'assets'
+            ? `.asset([${node.source.choices.map((c) => `${quoted(c.path)}: ${quoted(site.assets?.get(c)?.path ?? '')}`).join(', ')}][${expression(node.source.value, site)}] ?? "")`
+            : `.asset(${quoted(asset?.path ?? '')})`
       out.line(
         `TwPicture(source: ${src}, alt: ${expression(node.alt, site)}, fill: ${node.fit === 'cover'})`,
       )
@@ -155,6 +161,30 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     }
     case 'list': {
       const { inner, outer } = modifiers(node, site)
+      if (node.initialAnchor || node.followEnd || node.scrollTo) {
+        const rows = node.rows,
+          key = identityOf(rows, site)!
+        const indexed = rows.index !== undefined
+        const data = indexed
+          ? `Array(${primary(rows.items, site)}.enumerated())`
+          : expression(rows.items, site)
+        const path = indexed ? (key === 'self' ? 'element' : 'element.' + key) : key
+        let target = node.scrollTo ? expression(node.scrollTo, site) : 'nil'
+        if (node.scrollTo && rows.key!.type.kind !== node.scrollTo.type.kind)
+          target =
+            rows.key!.type.kind === 'integer' ? `Int(exactly: ${target})` : `Double(${target})`
+        const args = [indexed ? local(rows.index!, site) : undefined, local(rows.item, site)]
+          .filter(Boolean)
+          .join(', ')
+        const align = { start: 'top', center: 'center', end: 'bottom' }[node.scrollAlign ?? 'start']
+        out.block(
+          `TwAnchoredList(items: ${data}, id: \\.${path}, initialEnd: ${node.initialAnchor === 'end'}, followEnd: ${!!node.followEnd}, target: ${target}, alignment: .${align}, trigger: ${node.scrollTrigger ? `Double(${expression(node.scrollTrigger, site)})` : '0'}) { ${args} in`,
+          () =>
+            views(rows.children, binding({ ...site, within: 'vertical' }, [rows.item, rows.index])),
+        )
+        modified([...inner, ...outer], false)
+        break
+      }
       out.block('SwiftUI.List {', () => view(node.rows, out, { ...site, within: 'vertical' }))
       // Automatic buttons inside one SwiftUI row share the row-wide tap target.
       modified(['.buttonStyle(.borderless)', ...inner, ...outer], false)
@@ -192,6 +222,27 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       modified([...inner, ...outer], true)
       break
     }
+    case 'pressable': {
+      const { inner, outer } = modifiers(node, site)
+      out.line('SwiftUI.Button {')
+      out.indent(() => statements(node.action, out, site))
+      out.block('} label: {', () => {
+        out.block('VStack(spacing: 0) {', () =>
+          views(node.children, { ...site, within: 'vertical' }),
+        )
+        modified([...inner, '.contentShape(Rectangle())'], false)
+      })
+      modified(
+        [
+          '.buttonStyle(TwPressStyle())',
+          `.accessibilityLabel(${text(node.label, site)})`,
+          ...(node.disabled ? [`.disabled(${expression(node.disabled, site)})`] : []),
+          ...outer,
+        ],
+        false,
+      )
+      break
+    }
     case 'button': {
       const { inner, outer } = modifiers(node, site)
       out.line('Button {')
@@ -212,10 +263,31 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     }
     case 'input': {
       const { inner, outer } = modifiers(node, site)
-      if (node.multiline) {
+      const focus = () => {
+        if (!node.focused && !node.focus && !node.blur) return
         out.line(
-          `TwTextArea(value: ${control(node.text, site)}, hint: ${expression(node.hint, site)})`,
+          `.modifier(TwFieldFocus(requested: ${node.focused ? expression(node.focused, site) : 'nil'}, onFocus: {`,
         )
+        out.indent(() => statements(node.focus ?? [], out, site))
+        out.line('}, onBlur: {')
+        out.indent(() => statements(node.blur ?? [], out, site))
+        out.line('}))')
+      }
+      if (node.multiline) {
+        if (node.minLines || node.maxLines) {
+          out.line(
+            `SwiftUI.TextField("", text: ${control(node.text, site)}, prompt: ${text(node.hint, site)}, axis: .vertical)`,
+          )
+          out.line(`.lineLimit(${node.minLines ?? 1}...${node.maxLines ?? 'Int.max'})`)
+          focus()
+        } else
+          out.block(
+            `TwTextArea(value: ${expression(ir.controlRead(node.text), site)}, hint: ${expression(node.hint, site)}) {`,
+            () => {
+              out.line(`TextEditor(text: ${control(node.text, site)})`)
+              focus()
+            },
+          )
         modified([...inner, ...outer], true)
         break
       }
@@ -225,6 +297,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
           out.line(
             `SwiftUI.${field}(text: ${control(node.text, site)}) { ${text(node.hint, site)} }`,
           )
+          focus()
           if (node.keyboard && site.platform === 'mobile') {
             const type = {
               text: 'default',
@@ -251,6 +324,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       out.block(`TextField(text: ${control(node.text, site)}) {`, () =>
         out.line(text(node.hint, site)),
       )
+      focus()
       modified([...onDesktop(site, '.textFieldStyle(.plain)'), ...inner, ...outer], false)
       break
     }
@@ -360,52 +434,6 @@ function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidd
   }
   if (endsOpen(node.content)) out.indent(decorate)
   else decorate()
-}
-
-function http(r: ir.HttpRequest, out: Writer, site: Site): void {
-  out.line('.modifier(TwRequest(')
-  out.indent(() => {
-    out.line(
-      `method: "${r.method}", url: ${expression(r.url, site)}, query: ${r.query ? expression(r.query, site) : 'nil'},`,
-    )
-    out.line(
-      `trigger: ${r.trigger ? `Double(${expression(r.trigger, site)})` : '0'}, refreshable: ${r.refreshable},`,
-    )
-    out.line(
-      `bodyData: { ${r.body ? `try Foundation.JSONEncoder().encode(${expression(r.body, site)})` : 'nil'} },`,
-    )
-    if (r.response) {
-      const response = r.response
-      const t = typeName(ir.controlRead(response).type)
-      const data =
-        response.kind === 'binding' && response.parameter === '__twData' ? '__twBody' : '__twData'
-      out.line(`receive: { ${data} in`)
-      out.indent(() => {
-        const decoded = `try Foundation.JSONDecoder().decode(${t}.self, from: ${data})`
-        if (response.kind === 'binding') {
-          out.line(`let ${local(response.parameter, site)} = ${decoded}`)
-          statements(response.body, out, binding(site, [response.parameter]))
-        } else out.line(`(${control(response, site)}).wrappedValue = ${decoded}`)
-      })
-      out.line('},')
-    } else out.line('receive: { _ in },')
-    for (const [event, count] of [
-      ['start', 0],
-      ['success', 0],
-      ['fieldError', 2],
-      ['error', 1],
-    ] as const) {
-      const handler = r.handlers.find((h) => h.event === event)
-      const args = Array.from({ length: count }, (_, i) =>
-        handler?.parameters[i] ? local(handler.parameters[i]!, site) : '_',
-      )
-      out.line(`${event}: {${args.length ? ' ' + args.join(', ') + ' in' : ''}`)
-      if (handler)
-        out.indent(() => statements(handler.body, out, binding(site, handler.parameters)))
-      out.line(event === 'error' ? '}' : '},')
-    }
-  })
-  out.line('))')
 }
 
 /** What UIKit shows for each of its own bar items: a symbol, or a word in the user's language. */

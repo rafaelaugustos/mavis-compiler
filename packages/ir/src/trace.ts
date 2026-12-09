@@ -141,6 +141,12 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           reads(node.start)
           reads(node.count)
           break
+        case 'http':
+          reads(node.url)
+          if (node.query) reads(node.query)
+          if (node.body) reads(node.body)
+          for (const h of node.handlers) run(h.body, inside, h.event === 'start' && isWatched)
+          break
         case 'call':
           node.arguments.forEach(reads)
           enter(node.function, isWatched)

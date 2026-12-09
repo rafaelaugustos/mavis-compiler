@@ -2,7 +2,7 @@ import type * as ir from '@rafaelaugusto/typewing-ir'
 import type { Node } from '../element.js'
 import type { Sheet } from '../style/sheet.js'
 import { datePicker, nativeList, picker } from './collections.js'
-import { button } from './button.js'
+import { button, pressable } from './button.js'
 import { tabs } from './tabs.js'
 import { frame } from './frame.js'
 import { glassContainer, glassView } from './glass.js'
@@ -45,6 +45,7 @@ const definitions = new Map<string, Definition>([
   ['DatePicker', datePicker],
   ['TextArea', textField],
   ['Button', button],
+  ['Pressable', pressable],
   ['Input', textField],
   ['Toggle', switchElement],
 ])

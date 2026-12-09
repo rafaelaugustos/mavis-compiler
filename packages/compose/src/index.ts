@@ -86,14 +86,17 @@ function component(
     seen.add(n)
   }
   const stored = c.state.filter((s) => s.storageKey)
+  const slots = ir.httpSlots(c)
   const stateName = `TypewingState_${c.name}`
   out.line(`private class ${stateName}(`)
   out.indent(() => {
+    if (slots.size) out.line('__twScope: kotlinx.coroutines.CoroutineScope,')
     if (stored.length) out.line('__twStore: TwStore,')
     params.forEach((p, i) => out.line(`private val __twArg${i}: State<${p.type}>,`))
   })
   out.line(') {')
   out.indent(() => {
+    for (const slot of slots) out.line(`val ${slot} = TwRequestOwner(__twScope)`)
     for (const [i, p] of params.entries())
       out.line(`val ${name(p.name)}: ${p.type} get() = __twArg${i}.value`)
     for (const s of c.state) {
@@ -150,6 +153,10 @@ function component(
     if (stored.length) {
       out.line('val __twStore = twStore()')
       args.unshift('__twStore')
+    }
+    if (slots.size) {
+      out.line('val __twScope = rememberCoroutineScope()')
+      args.unshift('__twScope')
     }
     out.line(
       `val __twState = remember${stored.length ? '(__twStore)' : ''} { ${stateName}(${args.join(', ')}) }`,
@@ -266,6 +273,8 @@ export const compose: ir.Backend = {
     let advancedFields = false
     let pictures = false
     let networkImages = false
+    let interactions = false,
+      anchoredLists = false
     let forms = false
     let hasDestinations = false
     let presentations = false
@@ -279,6 +288,14 @@ export const compose: ir.Backend = {
             (n.kind === 'input' && (n.secure || n.keyboard || n.submit || n.submitLabel || n.error))
           )
             forms = true
+          if (
+            n.kind === 'pressable' ||
+            ('style' in n && n.style.maxWidth !== undefined) ||
+            (n.kind === 'input' && (n.focused || n.focus || n.blur))
+          )
+            interactions = true
+          if (n.kind === 'list' && (n.initialAnchor || n.followEnd || n.scrollTo))
+            anchoredLists = true
           if (n.kind === 'tabs') tabs = true
           if (n.kind === 'datePicker' || (n.kind === 'screen' && n.search)) advancedFields = true
           if (n.kind === 'picture') {
@@ -299,6 +316,8 @@ export const compose: ir.Backend = {
     const files: ir.OutputFile[] = []
     const pushed = ir.destinationComponents(module)
     const reserved = new Set(libraryTypes)
+    if (interactions) for (const n of ['TwPressable', 'TypewingInteraction']) reserved.add(n)
+    if (anchoredLists) for (const n of ['TwAnchoredList', 'TypewingAnchoredList']) reserved.add(n)
     if (tabs) for (const n of ['TwTab', 'TwTabs', 'TypewingTabs']) reserved.add(n)
     if (advancedFields)
       for (const n of ['TwSearch', 'TwDatePicker', 'TwCivilDay', 'TypewingFields']) reserved.add(n)
@@ -415,6 +434,10 @@ export const compose: ir.Backend = {
     if (storage.http || storage.enabled)
       files.push({ path: 'TypewingJSON.kt', contents: template('TypewingJSON.kt') })
     if (storage.http) files.push({ path: 'TypewingHTTP.kt', contents: template('TypewingHTTP.kt') })
+    if (interactions)
+      files.push({ path: 'TypewingInteraction.kt', contents: template('TypewingInteraction.kt') })
+    if (anchoredLists)
+      files.push({ path: 'TypewingAnchoredList.kt', contents: template('TypewingAnchoredList.kt') })
     if (forms) files.push({ path: 'TypewingForms.kt', contents: template('TypewingForms.kt') })
     if (storage.enabled) {
       files.push(

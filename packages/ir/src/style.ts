@@ -6,6 +6,8 @@
  * end of the room or in its middle.
  */
 export interface Style {
+  /** A fraction of the available width. */
+  maxWidth?: number
   width?: Extent
   height?: Extent
   /** Where it stands along an axis that it does not fill. Absent where the room is its own size. */

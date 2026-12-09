@@ -47,6 +47,48 @@ TextArea(value: draft, onChange: (text) => draft = text, placeholder: 'Reading n
 
 :::
 
+## Keyboard focus and growing fields
+
+`Input` and `TextArea` accept `focused`, `focus` and `blur`. Change the Boolean to request or clear native focus. Mirror native focus changes into the same state so a tap or keyboard traversal keeps it in sync. Clearing focus dismisses the editing keyboard on mobile. Use the remaining row of a grid for the list and an automatic row for the composer. The native screen adjusts the available area as the keyboard opens.
+
+::: code-group
+
+```vue [Vue]
+<TextArea
+  v-model="draft"
+  :focused="editing"
+  @focus="editing = true"
+  @blur="editing = false"
+  min-lines="1"
+  max-lines="4"
+  placeholder="Message"
+/>
+<Button text="Compose" @click="editing = true" />
+```
+
+```tsx [React]
+<TextArea
+  value={draft}
+  onChange={setDraft}
+  focused={editing}
+  onFocus={() => setEditing(true)}
+  onBlur={() => setEditing(false)}
+  minLines={1}
+  maxLines={4}
+  placeholder="Message"
+/>
+```
+
+```dart [Dart]
+TextArea(value: draft, onChange: (text) => draft = text, focused: editing,
+  onFocus: () => editing = true, onBlur: () => editing = false,
+  minLines: 1, maxLines: 4, placeholder: 'Message')
+```
+
+:::
+
+For a growing `TextArea`, give `minLines` or `maxLines` as positive integer literals. With only a maximum, the field starts at one line. With only a minimum it can continue growing. At the maximum, further lines scroll inside the field. A fixed height supplied by the parent constrains the field. [Messenger example](/guide/messenger)
+
 ## Disabled buttons and toolbar actions
 
 `Button` and `Action` accept a Boolean `disabled` value. The default is `false`. When it becomes true, the control reflects that state visually and in accessibility and suppresses its click handler. Both controls can follow the same validation rule.

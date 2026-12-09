@@ -257,6 +257,8 @@ export function render(
       if (
         [
           'onClick',
+          'onFocus',
+          'onBlur',
           'onConfirm',
           'onSubmit',
           'onStart',

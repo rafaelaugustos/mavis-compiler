@@ -16,7 +16,16 @@ export function narrowIntegers({ models, components }: ir.Parts): ir.Parts {
   ])
   // Network responses are external inputs. A seed of 0 or [] says nothing about their precision.
   for (const component of components) {
-    ir.visitViews([component.view], {
+    const external = (type: ir.Type) => {
+      for (const model of ir.modelsForType(type, [...models, ...component.models])) {
+        const scope = component.models.includes(model) ? component.name : MODULE
+        for (const field of fields(model)) integers.delete(within(scope, field))
+      }
+    }
+    ir.visit(component, {
+      statement(n) {
+        if (n.kind === 'http' && n.result) external(n.result)
+      },
       view(node) {
         if (node.kind !== 'screen') return
         for (const r of node.requests ?? []) {
@@ -28,10 +37,7 @@ export function narrowIntegers({ models, components }: ir.Parts): ir.Parts {
             const scope = component.models.some((m) => m.name === model) ? component.name : MODULE
             integers.delete(within(scope, owner(read)))
           }
-          for (const model of ir.modelsForType(read.type, [...models, ...component.models])) {
-            const scope = component.models.includes(model) ? component.name : MODULE
-            for (const field of fields(model)) integers.delete(within(scope, field))
-          }
+          external(read.type)
         }
       },
     })
@@ -486,7 +492,7 @@ class Narrowing {
           ...node,
           alt: this.retype(node.alt),
           source:
-            node.source.kind === 'uri'
+            node.source.kind !== 'asset'
               ? { ...node.source, value: this.retype(node.source.value) }
               : node.source,
         }
@@ -496,6 +502,14 @@ class Narrowing {
         return node
       case 'text':
         return { ...node, content: this.retype(node.content) }
+      case 'pressable':
+        return {
+          ...node,
+          label: this.retype(node.label),
+          children: this.views(node.children),
+          ...(node.disabled && { disabled: this.retype(node.disabled) }),
+          action: this.statements(node.action),
+        }
       case 'button':
         return {
           ...node,
@@ -507,6 +521,9 @@ class Narrowing {
         return {
           ...node,
           text: this.control(node.text),
+          ...(node.focused && { focused: this.retype(node.focused) }),
+          ...(node.focus && { focus: this.statements(node.focus) }),
+          ...(node.blur && { blur: this.statements(node.blur) }),
           hint: this.retype(node.hint),
           ...(node.error && { error: this.retype(node.error) }),
           ...(node.submit && { submit: this.statements(node.submit) }),
@@ -525,7 +542,12 @@ class Narrowing {
       case 'each':
         return this.each(node)
       case 'list':
-        return { ...node, rows: this.each(node.rows) }
+        return {
+          ...node,
+          rows: this.each(node.rows),
+          ...(node.scrollTo && { scrollTo: this.retype(node.scrollTo) }),
+          ...(node.scrollTrigger && { scrollTrigger: this.retype(node.scrollTrigger) }),
+        }
       case 'picker':
         return {
           ...node,
@@ -588,6 +610,17 @@ class Narrowing {
           target: this.place(node.target),
           start: this.retype(node.start),
           count: this.retype(node.count),
+        }
+      case 'http':
+        return {
+          ...node,
+          url: this.retype(node.url),
+          ...(node.query && { query: this.retype(node.query) }),
+          ...(node.body && { body: this.retype(node.body) }),
+          handlers: node.handlers.map((h) => ({
+            ...h,
+            body: this.within(h.parameters.map((name) => bind(name, false))).statements(h.body),
+          })),
         }
       case 'call':
         return { ...node, arguments: this.arguments(node.function, node.arguments) }

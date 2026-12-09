@@ -58,21 +58,34 @@ export const swiftui: Backend = {
     for (const c of module.components)
       visitViews([c.view], {
         view(node) {
+          if (
+            node.kind === 'pressable' ||
+            ('style' in node && node.style.maxWidth !== undefined) ||
+            (node.kind === 'input' && (node.focused || node.focus || node.blur))
+          )
+            native.add('TwInteraction')
+          if (node.kind === 'list' && (node.initialAnchor || node.followEnd || node.scrollTo))
+            native.add('TwAnchoredList')
           if (node.kind === 'picture') native.add('TwPicture')
           if (node.kind === 'datePicker') native.add('TwCivilDatePicker')
-          if (node.kind === 'input' && node.multiline) native.add('TwTextArea')
+          if (node.kind === 'input' && node.multiline && !node.minLines && !node.maxLines)
+            native.add('TwTextArea')
         },
       })
     for (const helper of native) {
+      const names =
+        helper === 'TwInteraction'
+          ? [helper, 'TwPressStyle', 'TwFieldFocus', 'TwMaxWidth']
+          : [helper]
       for (const c of [
         ...module.components,
         ...module.models,
         ...module.components.flatMap((c) => c.models),
       ]) {
-        if (c.name === helper)
+        if (names.includes(c.name))
           diagnostics.push({
             code: 'reserved-name',
-            message: `${helper} is a generated native view`,
+            message: `${c.name} is a generated native view`,
             span: c.span,
           })
       }

@@ -1,5 +1,5 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
-import { codec } from './storage.js'
+import { http } from './http.js'
 import { reject, eventName, expr, name, quote, statements, type Context } from './kotlin.js'
 
 type Parent = 'box' | 'column' | 'row' | undefined
@@ -46,6 +46,7 @@ function inParent(s: ir.Style, parent: Parent): string {
 function modifier(s: ir.Style, parent: Parent, base: string): string {
   let m = base + inParent(s, parent)
   if (s.margin) m += pad(s.margin)
+  if (s.maxWidth !== undefined) m += `.twMaxWidth(${s.maxWidth}f)`
   if (s.width === 'fill') m += '.fillMaxWidth()'
   else if (typeof s.width === 'number') m += `.width(${dp(s.width)})`
   if (s.height === 'fill') m += '.fillMaxHeight()'
@@ -154,11 +155,19 @@ export function view(
     }
     case 'picture': {
       const asset = ctx.assets?.get(node)
-      if (node.source.kind === 'asset' && !asset)
+      if (
+        (node.source.kind === 'asset' && !asset) ||
+        (node.source.kind === 'assets' && node.source.choices.some((c) => !ctx.assets?.has(c)))
+      )
         reject(ctx, 'invalid-image', 'The bundled image was not resolved')
-      const src = node.source.kind === 'asset' ? quote(asset?.path ?? '') : read(node.source.value)
+      const src =
+        node.source.kind === 'asset'
+          ? quote(asset?.path ?? '')
+          : node.source.kind === 'assets'
+            ? `when (${read(node.source.value)}) { ${node.source.choices.map((c) => `${quote(c.path)} -> ${quote(ctx.assets?.get(c)?.path ?? '')}`).join('; ')}; else -> "" }`
+            : read(node.source.value)
       out.line(
-        `TwPicture(${src}, ${node.source.kind === 'asset'}, ${read(node.alt)}, ${node.fit === 'cover'}, ${m})`,
+        `TwPicture(${src}, ${node.source.kind !== 'uri'}, ${read(node.alt)}, ${node.fit === 'cover'}, ${m})`,
       )
       break
     }
@@ -233,6 +242,24 @@ export function view(
     case 'list': {
       const rows = node.rows
       const item = name(rows.item)
+      if (node.initialAnchor || node.followEnd || node.scrollTo) {
+        const key = rows.key!
+        let target = node.scrollTo ? read(node.scrollTo) : 'null'
+        if (node.scrollTo && node.scrollTo.type.kind !== key.type.kind) {
+          target =
+            key.type.kind === 'integer'
+              ? `(${target}).let { if (it.isFinite() && it.toLong().toDouble() == it) it.toLong() else null }`
+              : `(${target}).toDouble()`
+        }
+        out.block(
+          `TwAnchoredList(${read(rows.items)}, { ${item} -> ${read(key)} }, ${m}, ${node.initialAnchor === 'end'}, ${!!node.followEnd}, ${target}, ${quote(node.scrollAlign ?? 'start')}, ${node.scrollTrigger ? `(${read(node.scrollTrigger)}).toDouble()` : '0.0'}) { ${rows.index ? '__twIndex' : '_'}, ${item} ->`,
+          () => {
+            if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+            children(rows.children, undefined)
+          },
+        )
+        break
+      }
       out.block(`androidx.compose.foundation.lazy.LazyColumn(${m}) {`, () => {
         const items = read(rows.items)
         out.line(`val __twRows = ${items}`)
@@ -295,13 +322,31 @@ export function view(
         `TwIcon(${quote(node.source.name)}, ${m}, ${node.tint ? color(node.tint) : 'TwAccent'}, ${quote(node.source.name)})`,
       )
       break
+    case 'pressable': {
+      const { padding, ...style } = node.style
+      out.line(
+        `TwPressable(${modifier(style, parent, base)}, ${read(node.label)}, ${node.disabled ? `!(${read(node.disabled)})` : 'true'}, Modifier${padding ? pad(padding) : ''}, twClick@{`,
+      )
+      out.indent(() => statements(node.action, out, ctx, 'twClick'))
+      out.block('}) {', () => children(node.children, 'column'))
+      break
+    }
     case 'button':
       out.block(
         `TwButton(${read(node.label)}, ${m}, ${textStyle(node.style)}${node.disabled ? `, enabled = !(${read(node.disabled)})` : ''}) twClick@{`,
         () => statements(node.action, out, ctx, 'twClick'),
       )
       break
-    case 'input':
+    case 'input': {
+      let fieldModifier = m
+      if (node.focused || node.focus || node.blur) {
+        const callback = (body: ir.Statement[], label: string) => {
+          const w = new ir.Writer()
+          statements(body, w, ctx, label)
+          return `${label}@{\n${w.toString()}}`
+        }
+        fieldModifier += `.twFocus(${node.focused ? read(node.focused) : 'null'}, ${callback(node.focus ?? [], 'twFocus')}, ${callback(node.blur ?? [], 'twBlur')})`
+      }
       if (node.secure || node.keyboard || node.submit || node.submitLabel || node.error) {
         const keyboard = { text: 'Text', email: 'Email', number: 'Number', decimal: 'Decimal' }[
           node.keyboard ?? 'text'
@@ -309,7 +354,7 @@ export function view(
         const ime = node.submitLabel ?? 'done'
         const submit = node.submit ? 'twSubmit@{' : 'null)'
         out.line(
-          `TwFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${m}, ${textStyle(node.style)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
+          `TwFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
         )
         if (node.submit) {
           out.indent(() => statements(node.submit!, out, ctx, 'twSubmit'))
@@ -318,9 +363,10 @@ export function view(
         break
       }
       out.line(
-        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${m}, ${textStyle(node.style)}${node.multiline ? ', multiline = true' : ''})`,
+        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style)}${node.multiline ? ', multiline = true' : ''}${node.minLines || node.maxLines ? `, minLines = ${node.minLines ?? 1}, maxLines = ${node.maxLines ?? 'Int.MAX_VALUE'}` : ''})`,
       )
       break
+    }
     case 'toggle':
       out.line(`TwToggle(${control(node.on, ctx)}, ${m})`)
       break
@@ -366,46 +412,6 @@ export function view(
     }
   }
 }
-function http(r: ir.HttpRequest, out: ir.Writer, ctx: Scope): void {
-  out.line(`${r.refreshable ? 'val __twRefresh = ' : ''}TwRequest(`)
-  out.indent(() => {
-    out.line(
-      `${quote(r.method)}, ${expr(r.url, ctx)}, ${r.query ? expr(r.query, ctx) : 'null'}, ${r.trigger ? `(${expr(r.trigger, ctx)}).toDouble()` : '0.0'},`,
-    )
-    out.line(
-      `body = { ${r.body ? `${codec(r.body.type, ctx)}.encode(${expr(r.body, ctx)}, true).toString()` : 'null'} },`,
-    )
-    if (r.response) {
-      const control = r.response
-      const value = ir.controlRead(control)
-      out.line('receive = twReceive@{ __twJSON ->')
-      out.indent(() => {
-        const decoded = `${codec(value.type, ctx)}.decode(kotlinx.serialization.json.Json.parseToJsonElement(__twJSON), true)`
-        if (control.kind === 'binding') {
-          out.line(`val ${name(control.parameter)} = ${decoded}`)
-          statements(control.body, out, ctx, 'twReceive')
-        } else out.line(`${expr(control, ctx)} = ${decoded}`)
-      })
-      out.line('},')
-    } else out.line('receive = { _ -> },')
-    for (const [event, count] of [
-      ['start', 0],
-      ['success', 0],
-      ['fieldError', 2],
-      ['error', 1],
-    ] as const) {
-      const handler = r.handlers.find((h) => h.event === event)
-      const args = Array.from({ length: count }, (_, i) =>
-        handler?.parameters[i] ? name(handler.parameters[i]!) : '_',
-      )
-      out.line(`${event} = twEvent@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`)
-      if (handler) out.indent(() => statements(handler.body, out, ctx, 'twEvent'))
-      out.line('},')
-    }
-  })
-  out.line(')')
-}
-
 function barItems(
   entries: ir.BarEntry[],
   side: ir.BarItem['placement'],

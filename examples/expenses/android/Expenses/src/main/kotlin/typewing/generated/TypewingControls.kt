@@ -36,9 +36,9 @@ internal fun TwButton(text: String, modifier: Modifier, style: TextStyle, enable
 }
 
 @Composable
-internal fun TwInput(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier, style: TextStyle, multiline: Boolean = false) {
+internal fun TwInput(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier, style: TextStyle, multiline: Boolean = false, minLines: Int = if (multiline) 3 else 1, maxLines: Int = if (multiline) Int.MAX_VALUE else 1) {
     BasicTextField(
-        value = value, onValueChange = onValueChange, singleLine = !multiline, minLines = if (multiline) 3 else 1, textStyle = style,
+        value = value, onValueChange = onValueChange, singleLine = !multiline, minLines = minLines, maxLines = maxLines, textStyle = style,
         cursorBrush = SolidColor(TwAccent),
         modifier = modifier.heightIn(min = 44.dp).semantics { if (hint.isNotEmpty()) contentDescription = hint },
         decorationBox = { field ->

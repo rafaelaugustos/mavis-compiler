@@ -20,6 +20,7 @@ export type Boxed =
   | Text
   | Image
   | Button
+  | Pressable
   | TextInput
   | Toggle
 
@@ -98,6 +99,11 @@ export interface Scroll {
 export interface NativeList {
   kind: 'list'
   rows: Each
+  initialAnchor?: 'start' | 'end'
+  followEnd?: true
+  scrollTo?: Expression
+  scrollAlign?: Placement
+  scrollTrigger?: Expression
   style: Style
   span: Span
 }
@@ -121,7 +127,10 @@ export interface DatePicker {
 
 export interface Picture {
   kind: 'picture'
-  source: { kind: 'asset'; path: string } | { kind: 'uri'; value: Expression }
+  source:
+    | { kind: 'asset'; path: string }
+    | { kind: 'uri'; value: Expression }
+    | { kind: 'assets'; choices: { path: string }[]; value: Expression }
   alt: Expression
   fit: 'contain' | 'cover'
   style: Style
@@ -192,6 +201,11 @@ export interface Button {
   span: Span
 }
 
+export interface Pressable extends Omit<Button, 'kind'> {
+  kind: 'pressable'
+  children: View[]
+}
+
 /** A controlled native field reads a value and calls its handler with each edit. */
 export type ControlValue =
   Place | { kind: 'binding'; value: Expression; parameter: string; body: Statement[] }
@@ -204,6 +218,11 @@ export function controlRead(control: ControlValue): Expression {
 export interface TextInput {
   kind: 'input'
   multiline?: true
+  focused?: Expression
+  focus?: Statement[]
+  blur?: Statement[]
+  minLines?: number
+  maxLines?: number
   secure?: true
   keyboard?: 'text' | 'email' | 'number' | 'decimal'
   submitLabel?: 'done' | 'go' | 'next' | 'search' | 'send'

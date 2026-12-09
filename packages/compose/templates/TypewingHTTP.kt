@@ -49,44 +49,51 @@ internal class TwRequestOwner(private val scope: CoroutineScope) {
                 receive: (String) -> Unit, start: () -> Unit, success: () -> Unit,
                 fieldError: (String, String) -> Unit, error: (String) -> Unit) {
         val next = Triple(if (method == "GET") url else null, query, trigger)
-        val launch = {
-            val issued = ++generation
-            job?.cancel()
-            busy = true
-            start()
-            job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    val payload = body()?.toRequestBody(media)
-                    val endpoint = url.toHttpUrl()
-                    val target = if (query == null) endpoint else endpoint.newBuilder().setQueryParameter("q", query).build()
-                    val request = Request.Builder().url(target).header("Accept", "application/json")
-                        .method(method, payload).build()
-                    val reply = exchange(request)
-                    if (generation != issued) return@launch
-                    if (reply.status !in 200..299) {
-                        val problem = runCatching { Json.parseToJsonElement(reply.text) as? JsonObject }.getOrNull()
-                        val fields = problem?.get("errors") as? JsonObject
-                        fields?.toSortedMap()?.forEach { (field, issue) ->
-                            val first = if (issue is JsonArray) issue.firstOrNull() else issue
-                            (first as? JsonPrimitive)?.takeIf { it.isString }?.let { fieldError(field, it.content) }
-                        }
-                        val message = (problem?.get("message") as? JsonPrimitive)?.takeIf { it.isString }?.content
-                        error(message ?: "HTTP ${reply.status}")
-                    } else {
-                        try { receive(reply.text) }
-                        catch (_: RuntimeException) { error("The response does not match the declared JSON type."); return@launch }
-                        success()
-                    }
-                } catch (cancel: CancellationException) { throw cancel }
-                catch (e: Exception) { if (generation == issued) error(e.message ?: "Request failed") }
-                finally { if (generation == issued) busy = false }
-            }
-        }
+        val launch = { send(method, url, query, body, receive, start, success, fieldError, error) }
         refresh = launch
         if (key != next) {
             val initial = key == null
             key = next
             if (method == "GET" || !initial) launch()
+        }
+    }
+
+    fun send(method: String, url: String, query: String?, body: () -> String?,
+             receive: (String) -> Unit, start: () -> Unit, success: () -> Unit,
+             fieldError: (String, String) -> Unit, error: (String) -> Unit) {
+        val issued = ++generation
+        job?.cancel()
+        busy = true
+        start()
+        if (generation != issued) return
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                val payload = body()?.toRequestBody(media)
+                val endpoint = url.toHttpUrl()
+                val target = if (query == null) endpoint else endpoint.newBuilder().setQueryParameter("q", query).build()
+                val request = Request.Builder().url(target).header("Accept", "application/json")
+                    .method(method, payload).build()
+                val reply = exchange(request)
+                if (generation != issued) return@launch
+                if (reply.status !in 200..299) {
+                    val problem = runCatching { Json.parseToJsonElement(reply.text) as? JsonObject }.getOrNull()
+                    val fields = problem?.get("errors") as? JsonObject
+                    fields?.toSortedMap()?.forEach { (field, issue) ->
+                        if (generation != issued) return@launch
+                        val first = if (issue is JsonArray) issue.firstOrNull() else issue
+                        (first as? JsonPrimitive)?.takeIf { it.isString }?.let { fieldError(field, it.content) }
+                    }
+                    val message = (problem?.get("message") as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    if (generation != issued) return@launch
+                    error(message ?: "HTTP ${reply.status}")
+                } else {
+                    try { receive(reply.text) }
+                    catch (_: RuntimeException) { error("The response does not match the declared JSON type."); return@launch }
+                    if (generation == issued) success()
+                }
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (e: Exception) { if (generation == issued) error(e.message ?: "Request failed") }
+            finally { if (generation == issued) busy = false }
         }
     }
 }

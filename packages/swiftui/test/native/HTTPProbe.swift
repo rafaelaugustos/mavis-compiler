@@ -9,8 +9,8 @@ struct HTTPProbe {
         var errors: [String] = [], fields: [String] = []
         var starts = 0, successes = 0
         func request(_ path: String, _ method: String = "GET", _ decode: Bool = true,
-                     query: String? = nil) -> TwRequest {
-            TwRequest(method: method, url: base + path, query: query, trigger: 0, refreshable: false,
+                     query: String? = nil) -> TwRequest.Operation {
+            TwRequest.Operation(method: method, url: base + path, query: query,
                       bodyData: { ["POST", "PATCH"].contains(method) ? try JSONEncoder().encode(Catalog.Draft(title: "Kindred")) : nil },
                       receive: { data in if decode { books = try JSONDecoder().decode([Catalog.Book].self, from: data) } },
                       start: { starts += 1 }, success: { successes += 1 },

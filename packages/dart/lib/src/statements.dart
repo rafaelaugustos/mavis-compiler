@@ -127,6 +127,8 @@ extension Statements on Lower {
       final name = n.methodName.name,
           args = n.argumentList.arguments,
           target = n.target;
+      if (fromVocabulary(n.methodName.element) && name == 'request')
+        return httpCall(n);
       if (fromVocabulary(n.methodName.element) && name == 'removeItems')
         return {
           'kind': 'remove',
@@ -165,6 +167,65 @@ extension Statements on Lower {
       'Unsupported action: ${n.toSource()}.',
       'unsupported-statement',
     );
+  }
+
+  Json httpCall(MethodInvocation n) {
+    final args = n.argumentList.arguments;
+    final options = {
+      for (final arg in args.whereType<NamedExpression>())
+        arg.name.label.name: arg.expression,
+    };
+    final method = options['method'];
+    final verb = method == null
+        ? 'GET'
+        : (method is SimpleStringLiteral ? method.value : '');
+    if (!{'GET', 'POST', 'PATCH', 'DELETE'}.contains(verb) ||
+        options.containsKey('body') != {'POST', 'PATCH'}.contains(verb) ||
+        (verb != 'GET' && options.containsKey('query')) ||
+        (verb == 'GET' && !options.containsKey('onData'))) {
+      fail(
+        n,
+        'GET needs onData, only GET takes query, and POST and PATCH need body.',
+        'invalid-request',
+      );
+    }
+    final handlers = <Json>[];
+    Json? result;
+    for (final option in options.entries.where(
+      (entry) => entry.key.startsWith('on'),
+    )) {
+      final callback = option.value;
+      final event = eventName(option.key, callback);
+      final signature = callback.staticType;
+      if (signature is! FunctionType)
+        fail(callback, 'Use a typed request callback.');
+      final types = [
+        for (final p in signature.formalParameters) type(p.type, callback),
+      ];
+      if (event == 'data') {
+        final wireType = n.typeArgumentTypes!.single;
+        if (types.length != 1 ||
+            signature.formalParameters.single.type != wireType) {
+          fail(
+            callback,
+            'onData must accept the declared response model.',
+            'invalid-request',
+          );
+        }
+        result = type(wireType, n);
+      }
+      handlers.add({'event': event, ...handler(callback, types)});
+    }
+    return {
+      'kind': 'http',
+      'method': verb,
+      'url': expr(args.firstWhere((a) => a is! NamedExpression)),
+      if (options['query'] case final q?) 'query': expr(q),
+      if (options['body'] case final payload?) 'body': expr(payload),
+      if (result != null) 'result': result,
+      'handlers': handlers,
+      'span': span(n),
+    };
   }
 
   /// Lower an explicit closure or a bound method/event with the arguments the caller supplies.

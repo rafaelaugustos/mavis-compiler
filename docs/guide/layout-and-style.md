@@ -27,3 +27,25 @@
 ```
 
 A child fills the available space across a stack by default. Along the stack it takes its natural size. Size, alignment, margin, padding, color, corner radius and font styles are resolved into the IR before native modifiers are generated. Sizes use logical units, expressed in points in SwiftUI and dp in Compose. Native text sizes use points and sp respectively. Classes override tag rules, and element attributes override both. The compiler reports unsupported selectors, CSS properties and grid arrangements at the source.
+
+## Proportional maximum width
+
+Use `max-width: 83%` in a stylesheet or `maxWidth="83%"` on an element. The value is a percentage from 0 through 100 of the available width. With a finite parent proposal, short content can hug its text and longer content can wrap at the cap. Set `textWrap` on text that should span lines. A horizontally unbounded container provides no proportional limit.
+
+::: code-group
+
+```vue [Vue]
+<Text max-width="83%" text-wrap="true">{{ message.text }}</Text>
+```
+
+```tsx [React]
+<Text maxWidth="83%" textWrap>
+  {message.text}
+</Text>
+```
+
+```dart [Dart]
+Text(message.text, style: Style(maxWidth: '83%', textWrap: true))
+```
+
+:::

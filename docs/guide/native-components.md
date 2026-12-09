@@ -25,31 +25,32 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/typewing-
 
 ## Layout
 
-| Element  | Use it to                                                                                     | SwiftUI                                                | Compose                                           |
-| -------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
-| `Column` | Arrange children vertically.                                                                  | `VStack`                                               | `Column`                                          |
-| `Row`    | Arrange children horizontally.                                                                | `HStack`                                               | `Row`                                             |
-| `Stack`  | Choose a vertical or horizontal layout with `axis`.                                           | `VStack` or `HStack`                                   | `Column` or `Row`                                 |
-| `Box`    | Overlay children in the same space.                                                           | `ZStack`                                               | `Box`                                             |
-| `Grid`   | Lay out a single row of columns or a single column of rows. With no tracks, children overlap. | `HStack`, `VStack` or `ZStack` according to the tracks | `Row`, `Column` or `Box` according to the tracks  |
-| `Scroll` | Scroll one content element along an axis. Put multiple children inside a layout.              | `ScrollView`                                           | `Box` with `verticalScroll` or `horizontalScroll` |
-| `List`   | Scroll a keyed collection with lazy native rows. Dart spells it `ListView`.                   | `List` with `ForEach`                                  | `LazyColumn` with keyed items                     |
+| Element  | Use it to                                                                                          | SwiftUI                                                | Compose                                           |
+| -------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| `Column` | Arrange children vertically.                                                                       | `VStack`                                               | `Column`                                          |
+| `Row`    | Arrange children horizontally.                                                                     | `HStack`                                               | `Row`                                             |
+| `Stack`  | Choose a vertical or horizontal layout with `axis`.                                                | `VStack` or `HStack`                                   | `Column` or `Row`                                 |
+| `Box`    | Overlay children in the same space.                                                                | `ZStack`                                               | `Box`                                             |
+| `Grid`   | Lay out a single row of columns or a single column of rows. With no tracks, children overlap.      | `HStack`, `VStack` or `ZStack` according to the tracks | `Row`, `Column` or `Box` according to the tracks  |
+| `Scroll` | Scroll one content element along an axis. Put multiple children inside a layout.                   | `ScrollView`                                           | `Box` with `verticalScroll` or `horizontalScroll` |
+| `List`   | Scroll keyed rows, preserve the reading position and jump to an anchor. Dart spells it `ListView`. | `List` or anchored `ScrollView` with `LazyVStack`      | `LazyColumn` with keyed items                     |
 
-[Layout sizes, alignment and grid tracks](/guide/layout-and-style)
+[List position and anchors](/guide/list-position) · [Pressable content and feedback](/guide/pressable) · [Layout sizes, alignment and grid tracks](/guide/layout-and-style)
 
 ## Text and controls
 
-| Element      | Use it to                                                                                | SwiftUI                               | Compose                                           |
-| ------------ | ---------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------- |
-| `Text`       | Display literal text or a value from state.                                              | `Text(verbatim:)`                     | `BasicText`                                       |
-| `Button`     | Run a click handler from a text label.                                                   | `Button`                              | Clickable `Box` with a label and button semantics |
-| `Input`      | Edit a single line, mask a password, choose a keyboard, submit and show an inline error. | TextField or SecureField              | BasicTextField or Material OutlinedTextField      |
-| `TextArea`   | Edit multiline text.                                                                     | `TextEditor`                          | Multiline `BasicTextField`                        |
-| `DatePicker` | Select a calendar day.                                                                   | Graphical `DatePicker`                | Material date picker dialog                       |
-| `Image`      | Load a bundled bitmap or a URI.                                                          | ImageIO and SwiftUI `Image`           | Decoded bitmap and Compose `Image`                |
-| `Toggle`     | Bind a switch to a Boolean.                                                              | `Toggle`                              | A toggleable control with switch semantics        |
-| `Icon`       | Draw a symbol such as `add`, `edit` or `bookmark`.                                       | `Image(systemName:)` using SF Symbols | Semantic vector drawn on a `Canvas`               |
-| `Picker`     | Select one string from a labeled set of choices.                                         | `Picker`                              | A single-choice dialog with radio buttons         |
+| Element      | Use it to                                                                                | SwiftUI                                       | Compose                                                  |
+| ------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------- |
+| `Text`       | Display literal text or a value from state.                                              | `Text(verbatim:)`                             | `BasicText`                                              |
+| `Pressable`  | Make a composed row or other content one accessible action with press feedback.          | `Button` with a custom label and button style | Clickable layout with a button role and touch indication |
+| `Button`     | Run a click handler from a text label.                                                   | `Button`                                      | Clickable `Box` with a label and button semantics        |
+| `Input`      | Edit a single line, mask a password, choose a keyboard, submit and show an inline error. | TextField or SecureField                      | BasicTextField or Material OutlinedTextField             |
+| `TextArea`   | Edit multiline text with focus control and optional line limits.                         | `TextEditor` or vertical `TextField`          | Multiline `BasicTextField`                               |
+| `DatePicker` | Select a calendar day.                                                                   | Graphical `DatePicker`                        | Material date picker dialog                              |
+| `Image`      | Load a bundled bitmap, a per-item asset choice or a URI.                                 | ImageIO and SwiftUI `Image`                   | Decoded bitmap and Compose `Image`                       |
+| `Toggle`     | Bind a switch to a Boolean.                                                              | `Toggle`                                      | A toggleable control with switch semantics               |
+| `Icon`       | Draw a symbol such as `add`, `edit` or `bookmark`.                                       | `Image(systemName:)` using SF Symbols         | Semantic vector drawn on a `Canvas`                      |
+| `Picker`     | Select one string from a labeled set of choices.                                         | `Picker`                                      | A single-choice dialog with radio buttons                |
 
 [Store component state across launches](/guide/storage) · [Build a persistent reading list with these controls](/guide/reading-list)
 

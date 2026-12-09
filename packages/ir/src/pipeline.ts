@@ -45,7 +45,7 @@ export interface App {
 export type Platform = 'mobile' | 'desktop'
 
 /** Packaged image bytes resolved relative to the component declaring each asset. */
-export type ImageAssets = ReadonlyMap<Picture, OutputFile>
+export type ImageAssets = ReadonlyMap<Picture | { path: string }, OutputFile>
 
 export interface EmitOptions {
   assets?: ImageAssets

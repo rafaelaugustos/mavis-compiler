@@ -1,8 +1,9 @@
 import type { Diagnostic } from './diagnostic.js'
-import type { Model, Module } from './module.js'
+import type { Component, Model, Module } from './module.js'
+import type { Span } from './span.js'
 import type { Type } from './type.js'
 import { controlRead } from './view.js'
-import { visitViews } from './visit.js'
+import { visit, visitViews } from './visit.js'
 
 /** Models needed to encode or decode a type, including nested lists and model fields. */
 export function modelsForType(type: Type, declarations: Model[]): Set<Model> {
@@ -70,19 +71,42 @@ export function serializationPlan(module: Module) {
   const storage = storagePlan(module)
   const models = new Set(storage.models)
   let http = false
-  for (const c of module.components)
-    visitViews([c.view], {
+  for (const c of module.components) {
+    const include = (type: Type | undefined) => {
+      if (type)
+        for (const model of modelsForType(type, [...module.models, ...c.models])) models.add(model)
+    }
+    visit(c, {
+      statement(n) {
+        if (n.kind === 'http') {
+          http = true
+          include(n.body?.type)
+          include(n.result)
+        }
+      },
       view(n) {
         if (n.kind !== 'screen') return
         for (const r of n.requests ?? []) {
           http = true
-          for (const value of [r.response && controlRead(r.response), r.body]) {
-            if (value)
-              for (const m of modelsForType(value.type, [...module.models, ...c.models]))
-                models.add(m)
-          }
+          include(r.response && controlRead(r.response).type)
+          include(r.body?.type)
         }
       },
     })
+  }
   return { ...storage, models, http }
+}
+
+export function httpSlot(span: Span): string {
+  return `__twHttp${span.start.line}_${span.start.column}`
+}
+
+export function httpSlots(component: Component): Set<string> {
+  const sites = new Set<string>()
+  visit(component, {
+    statement(n) {
+      if (n.kind === 'http') sites.add(httpSlot(n.span))
+    },
+  })
+  return sites
 }

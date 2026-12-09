@@ -39,6 +39,66 @@ Request<List<Book>>(value: books, onChange: (value) => books = value,
 
 :::
 
+## Calling a request from a function
+
+Use `request()` when an event or component method owns the operation. The call sends immediately and takes the URL, query and body from that invocation. A button, toolbar action or submit handler can call the method directly. Import `request` from `@rafaelaugusto/typewing/http` in Vue and React. Dart exports it from `package:typewing/typewing.dart`.
+
+::: code-group
+
+```ts [Vue]
+function loadBook(id: string) {
+  request<Book>(endpoint.value + '/' + id, {
+    onData: (book) => {
+      selectedTitle.value = book.title
+    },
+    onError: (message) => {
+      error.value = message
+    },
+  })
+}
+```
+
+```tsx [React]
+function loadBook(id: string) {
+  request<Book>(endpoint + '/' + id, {
+    onData: (book) => setSelectedTitle(book.title),
+    onError: setError,
+  })
+}
+```
+
+```dart [Dart]
+void loadBook(String id) {
+  request<Book>('$endpoint/$id',
+    onData: (book) => selectedTitle = book.title,
+    onError: (message) => error = message);
+}
+```
+
+:::
+
+`onData` receives a successfully decoded value. A GET requires that callback. Writes can omit it for an empty response such as `204`. A successful typed call runs `onData` before `onSuccess`. `onStart`, `onError` and `onFieldError` work like the component events below. Callbacks run on the UI thread. The function returns immediately and delivers completion through the callbacks.
+
+| Method             | Function options           |
+| ------------------ | -------------------------- |
+| `GET` (default)    | `onData`, optional `query` |
+| `POST` and `PATCH` | `body`, optional `onData`  |
+| `DELETE`           | Optional `onData`          |
+
+```ts
+function saveTitle(id: string, draft: Draft) {
+  request(endpoint + '/' + id, {
+    method: 'PATCH',
+    body: draft,
+    onSuccess: saved,
+    onError: writeFailed,
+    onFieldError: fieldError,
+  })
+}
+```
+
+Calling the same source location twice in one component instance supersedes the earlier response. Separate call sites and component instances run independently. Superseding a write cannot undo work the server already accepted. The declarative `Request` remains convenient for automatic loads, reactive search and native pull to refresh. The Catalog uses it for browsing and calls `request()` from its create form. [Catalog sources](https://github.com/rafaelaugustos/typewing/tree/main/examples/catalog)
+
 ## Methods and responses
 
 | Method          | Starts when                                         | JSON body | Response binding |

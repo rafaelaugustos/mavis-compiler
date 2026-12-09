@@ -117,6 +117,7 @@ export function types(component: Component): Type[] {
   visit(component, {
     statement(node) {
       if (node.kind === 'let') found.push(node.type)
+      if (node.kind === 'http' && node.result) found.push(node.result)
     },
     expression(node) {
       found.push(node.type)
@@ -135,13 +136,15 @@ export function bodies(component: Component): Statement[][] {
   }
   visitViews([component.view], {
     view(node) {
-      if (node.kind === 'button') found.push(node.action)
+      if (node.kind === 'button' || node.kind === 'pressable') found.push(node.action)
       switch (node.kind) {
         case 'tabs':
         case 'picker':
           record(node.selection)
           break
         case 'input':
+          if (node.focus) found.push(node.focus)
+          if (node.blur) found.push(node.blur)
           if (node.submit) found.push(node.submit)
           record(node.text)
           break
@@ -203,6 +206,12 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
     visitor.statement?.(node)
     const read = (value: Expression) => visitExpression(value, node.span, visitor)
     switch (node.kind) {
+      case 'http':
+        read(node.url)
+        if (node.query) read(node.query)
+        if (node.body) read(node.body)
+        for (const h of node.handlers) visitStatements(h.body, visitor)
+        break
       case 'let':
         read(node.value)
         break
@@ -254,7 +263,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         break
       case 'picture':
         read(node.alt)
-        if (node.source.kind === 'uri') read(node.source.value)
+        if (node.source.kind !== 'asset') read(node.source.value)
         break
       case 'progress':
         read(node.label)
@@ -275,6 +284,8 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         read(node.label)
         break
       case 'list':
+        if (node.scrollTo) read(node.scrollTo)
+        if (node.scrollTrigger) read(node.scrollTrigger)
         visitViews([node.rows], visitor)
         break
       case 'scroll':
@@ -331,6 +342,8 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         read(node.content)
         break
       case 'button':
+      case 'pressable':
+        if (node.kind === 'pressable') visitViews(node.children, visitor)
         if (node.disabled) read(node.disabled)
         read(node.label)
         visitStatements(node.action, visitor)
@@ -340,6 +353,9 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
           read(node.text.value)
           visitStatements(node.text.body, visitor)
         } else read(node.text)
+        if (node.focused) read(node.focused)
+        if (node.focus) visitStatements(node.focus, visitor)
+        if (node.blur) visitStatements(node.blur, visitor)
         if (node.submit) visitStatements(node.submit, visitor)
         if (node.error) read(node.error)
         read(node.hint)

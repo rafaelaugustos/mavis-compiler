@@ -32,6 +32,7 @@ class Stylesheet {
 
 class Style {
   const Style({
+    String? maxWidth,
     Object? width,
     Object? height,
     Object? margin,
@@ -123,6 +124,11 @@ class Action extends View {
 /// A lazy list. The Dart name keeps the core List<T> collection available.
 class ListView extends View {
   const ListView({
+    String? initialAnchor,
+    bool? followEnd,
+    Object? scrollTo,
+    String? scrollAlign,
+    num? scrollTrigger,
     required List<View> children,
     super.className,
     super.style,
@@ -297,6 +303,22 @@ class Text extends View {
   });
 }
 
+class Pressable extends View {
+  const Pressable({
+    required String accessibilityLabel,
+    required List<View> children,
+    bool? disabled,
+    void Function()? onClick,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
 class Button extends View {
   const Button(
     String text, {
@@ -314,6 +336,11 @@ class Button extends View {
 
 class TextArea extends View {
   const TextArea({
+    bool? focused,
+    void Function()? onFocus,
+    void Function()? onBlur,
+    int? minLines,
+    int? maxLines,
     required String value,
     required void Function(String) onChange,
     String? placeholder,
@@ -368,6 +395,7 @@ class DatePicker extends View {
 class Image extends View {
   const Image({
     required String src,
+    List<String>? assets,
     String? alt,
     String? fit,
     super.key,
@@ -377,6 +405,21 @@ class Image extends View {
     super.className,
   });
 }
+
+/// Start a typed HTTP exchange when this method or event runs.
+void request<T>(
+  String url, {
+  String method = 'GET',
+  String? query,
+  Object? body,
+  void Function(T)? onData,
+  void Function()? onStart,
+  void Function()? onSuccess,
+  void Function(String)? onError,
+  void Function(String, String)? onFieldError,
+}) => throw UnsupportedError(
+  'request() runs in the generated native application',
+);
 
 class Request<T> extends View {
   const Request({
@@ -437,6 +480,9 @@ class Progress extends View {
 
 class Input extends View {
   const Input({
+    bool? focused,
+    void Function()? onFocus,
+    void Function()? onBlur,
     required String value,
     required void Function(String) onChange,
     String? placeholder,

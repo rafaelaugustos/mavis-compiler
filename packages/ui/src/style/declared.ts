@@ -3,6 +3,7 @@ import { readColor } from './color.js'
 
 /** What the styles of an element come to, before it is known what room the element has. */
 export interface Declared {
+  maxWidth?: number
   width?: number
   height?: number
   horizontalAlignment?: Alignment
@@ -147,6 +148,11 @@ function size(css: 'width' | 'height'): Property {
 
 export const PROPERTIES: Property[] = [
   size('width'),
+  property('max-width', 'maxWidth', 'a percentage from 0% to 100%', (value) => {
+    if (!value.endsWith('%')) return undefined
+    const percent = within(0, 100)(value.slice(0, -1))
+    return percent === undefined ? undefined : percent / 100
+  }),
   size('height'),
   property(
     'horizontal-align',
