@@ -2,6 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { Platform } from '@typewing/ir'
 import { describe, expect, it } from 'vitest'
 import {
   hasManifestAPI,
@@ -13,12 +14,20 @@ import { compile, describeApp } from '../src/index.js'
 
 const example = fileURLToPath(new URL('../../../examples/expenses/', import.meta.url))
 
-describe('expenses', () => {
+/** Where the app for each platform is kept, and the package it is there. */
+const KEPT: Record<Platform, { folder: string; app: string }> = {
+  mobile: { folder: 'ios', app: 'Expenses.swiftpm' },
+  desktop: { folder: 'macos', app: 'Expenses' },
+}
+
+describe.each<Platform>(['mobile', 'desktop'])('expenses for %s', (platform) => {
+  const { folder, app } = KEPT[platform]
   const build = () =>
     compile({
       root: example,
       files: [join(example, 'src/Expenses.vue')],
       app: describeApp('Expenses'),
+      platform,
     })
 
   /** The app as it is written to a folder, with the paths of its Swift sources and its manifest. */
@@ -42,20 +51,20 @@ describe('expenses', () => {
     const { files, diagnostics } = build()
     expect(diagnostics).toEqual([])
     expect(files.map(({ path }) => path)).toEqual([
-      'Expenses.swiftpm/Package.swift',
-      'Expenses.swiftpm/Sources/ExpensesApp.swift',
-      'Expenses.swiftpm/Sources/Expense.swift',
-      'Expenses.swiftpm/Sources/Expenses.swift',
-      'Expenses.swiftpm/Sources/ExpenseRow.swift',
+      `${app}/Package.swift`,
+      `${app}/Sources/ExpensesApp.swift`,
+      `${app}/Sources/Expense.swift`,
+      `${app}/Sources/Expenses.swift`,
+      `${app}/Sources/ExpenseRow.swift`,
     ])
     for (const file of files) {
-      await expect(file.contents).toMatchFileSnapshot(join(example, 'ios', file.path))
+      await expect(file.contents).toMatchFileSnapshot(join(example, folder, file.path))
     }
   })
 
   it.skipIf(!hasSwift)('builds sources that type-check as one app', { timeout: 120_000 }, () => {
     const { directory, sources } = written()
-    const swiftc = typecheck(sources)
+    const swiftc = typecheck(sources, platform)
     rmSync(directory, { recursive: true })
     expect(swiftc.stderr).toBe('')
     expect(swiftc.status).toBe(0)

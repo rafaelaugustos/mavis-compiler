@@ -6,7 +6,7 @@ description: 'The scripts, the fixtures, the refusal cases and the example that 
 # Development
 
 ```sh
-npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift for iOS
+npm test            # the suite; on a Mac with Xcode it type-checks the generated Swift for iOS and macOS
 npm run typecheck   # sources and tests
 npm run build
 npm run format
@@ -29,9 +29,10 @@ An example is a whole app, kept with what `--app` writes from it:
 examples/expenses/
   src/                   the app in NativeScript-Vue
   ios/Expenses.swiftpm   the app in SwiftUI, to read and to open in Xcode
+  macos/Expenses         the same app for a Mac, to read and to run
 ```
 
-The suite builds it again and compares. On a Mac with Xcode it also type-checks the sources of the app together for iOS, and its manifest against the one Xcode reads packages with.
+The suite builds both again and compares. On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
 
 The guide is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
 

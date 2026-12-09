@@ -14,9 +14,12 @@ import { swiftui } from '../src/index.js'
 const app: ir.App = { name: 'Notes', root: 'Home', identifier: 'com.example.notes' }
 const hello = text(literal('Hello', 'string'))
 
-function emit(parts: Partial<ir.Component>, ...others: ir.Component[]) {
+function emit(parts: Partial<ir.Component>, platform?: ir.Platform, ...others: ir.Component[]) {
   const home = component({ name: 'Home', ...parts })
-  return swiftui.emit({ version: ir.IR_VERSION, models: [], components: [home, ...others] }, app)
+  return swiftui.emit(
+    { version: ir.IR_VERSION, models: [], components: [home, ...others] },
+    { app, platform },
+  )
 }
 
 /** What the app shows in its window. */
@@ -31,7 +34,7 @@ function opened(parts: Partial<ir.Component>): string[] {
 
 describe('an app', () => {
   it('is a package that holds its manifest, where it starts and its views', () => {
-    const { files, diagnostics } = emit({ view: hello }, component({ name: 'Row' }))
+    const { files, diagnostics } = emit({ view: hello }, 'mobile', component({ name: 'Row' }))
     expect(diagnostics).toEqual([])
     expect(files.map(({ path }) => path)).toEqual([
       'Notes.swiftpm/Package.swift',
@@ -53,10 +56,39 @@ describe('an app', () => {
       components: [component({ view: hello })],
     }
     const alone = swiftui.emit(module)
-    const inApp = swiftui.emit(module, { ...app, root: 'Example' })
+    const inApp = swiftui.emit(module, { app: { ...app, root: 'Example' } })
     expect(inApp.files.slice(2).map(({ contents }) => contents)).toEqual(
       alone.files.map(({ contents }) => contents),
     )
+  })
+
+  it('is for a Mac a package that is run, which says itself that it is an app', () => {
+    const { files, diagnostics } = emit({ view: screen(hello, 'Home') }, 'desktop')
+    expect(diagnostics).toEqual([])
+    expect(files.map(({ path }) => path)).toEqual([
+      'Notes/Package.swift',
+      'Notes/Sources/NotesApp.swift',
+      'Notes/Sources/Home.swift',
+    ])
+    const [manifest, entry] = files.map(({ contents }) => contents)
+    expect(manifest).toContain('platforms: [.macOS(.v14)],')
+    expect(manifest).toContain('.executableTarget(name: "Notes", path: "Sources"),')
+    expect(manifest).not.toContain('com.example.notes')
+    expect(entry!.split('\n').slice(4, 17)).toEqual([
+      '@main',
+      'struct NotesApp: App {',
+      '    init() {',
+      '        NSApplication.shared.setActivationPolicy(.regular)',
+      '        NSApplication.shared.activate()',
+      '    }',
+      '',
+      '    var body: some Scene {',
+      '        WindowGroup {',
+      '            NavigationStack {',
+      '                Home()',
+      '            }',
+      '        }',
+    ])
   })
 
   it('opens on its component', () => {
@@ -75,7 +107,7 @@ describe('an app', () => {
   })
 
   it('refuses a component or a kind of object called as the app is', () => {
-    const clashing = emit({ view: hello }, component({ name: 'NotesApp' }))
+    const clashing = emit({ view: hello }, 'mobile', component({ name: 'NotesApp' }))
     expect(clashing.files).toEqual([])
     expect(clashing.diagnostics.map(({ code }) => code)).toEqual(['reserved-name'])
     const shared = swiftui.emit(
@@ -84,7 +116,7 @@ describe('an app', () => {
         models: [model('NotesApp', { title: 'string' })],
         components: [component({ name: 'Home', view: hello })],
       },
-      app,
+      { app },
     )
     expect(shared.diagnostics.map(({ code }) => code)).toEqual(['reserved-name'])
   })

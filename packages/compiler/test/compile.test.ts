@@ -57,6 +57,20 @@ describe('an app', () => {
     expect(entry.contents).toContain('            Checklist()\n')
   })
 
+  it('is a package to run on a Mac when it is for the desktop', () => {
+    const { files, diagnostics } = compile({
+      root: fixture.root,
+      files: first('Checklist.vue'),
+      app: describeApp('Packing'),
+      platform: 'desktop',
+    })
+    expect(diagnostics).toEqual([])
+    expect(files.map(({ path }) => path).slice(0, 2)).toEqual([
+      'Packing/Package.swift',
+      'Packing/Sources/PackingApp.swift',
+    ])
+  })
+
   it('reports a first file whose component cannot open it', () => {
     const { files, diagnostics } = compile({
       root: fixture.root,

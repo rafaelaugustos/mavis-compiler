@@ -272,13 +272,18 @@ conversion, also inside a comparison.
 module per IR family (component, model, view, statement, expression, place, watcher, effect);
 `src/swift.ts` holds what is about Swift itself: names, keywords, literals, escaping.
 
-`emit` takes the module and, when it is asked for one, an `App`: what the app is called, the
-component it opens on and its identifier. The files are then a project of the target instead of
-its views alone. For SwiftUI that is `<Name>.swiftpm`, a Swift package with an app for a product,
-which Xcode opens with no project file: `src/emit/app.ts` writes its manifest and the `App` that
-shows the first component, and the views go under `Sources/` as they are written without an app.
-The compiler picks the component of the first file it is given, and `describeApp` checks the name
-and the identifier that the command line was given.
+`emit` takes the module and what it is asked for with it. A `Platform` is where the views are to
+run, `mobile` or `desktop`, in words that are not Swift's: each backend says what they are for its
+target, and for SwiftUI they are iOS and macOS. The views of the two differ where a bar and its
+controls do, and `src/emit/view.ts` holds every one of those differences.
+
+An `App` is what the app is called, the component it opens on and its identifier. The files are
+then a project of the target instead of its views alone. For SwiftUI on mobile that is
+`<Name>.swiftpm`, a Swift package with an app for a product, which Xcode opens with no project
+file, and on desktop a package with an executable, which `swift run` runs. `src/emit/app.ts`
+writes the manifest and the `App` that shows the first component, and the views go under
+`Sources/` as they are written without an app. The compiler picks the component of the first file
+it is given, and `describeApp` checks the name and the identifier that the command line was given.
 
 A computed value is a computed property, a `when` is an `if` in the view builder, an `each` is a
 `ForEach` and a watcher is an `onChange` on the root view. Where the IR is more general than
@@ -346,10 +351,12 @@ as read through the other.
   folder next to the first, and a second backend its own output folder.
 - `packages/*/test/refusals/` holds a source file per family of refusals, each with the report it
   must produce. The components those files import are in `parts/`.
-- On a Mac with Xcode, the expected Swift of every fixture is type-checked with `swiftc` for iOS.
-- `examples/<name>/` is a whole app: `src/` holds the source and `ios/` the app that `--app` writes
-  from it. The compiler builds it again and compares, type-checks its sources together, and
-  type-checks its manifest against the modules Xcode reads a package with.
+- On a Mac with Xcode, the Swift of every fixture is type-checked with `swiftc`, as it is written
+  for iOS and as it is written for macOS.
+- `examples/<name>/` is a whole app: `src/` holds the source, and `ios/` and `macos/` the apps that
+  `--app` writes from it for each platform. The compiler builds them again and compares,
+  type-checks the sources of each together, and type-checks each manifest against the modules
+  Xcode reads a package with.
 
 `npx vitest run -u` rewrites the expected files after an intended change. A new fixture takes two
 runs: the first writes `ir.json`, the second the output that is read from it.

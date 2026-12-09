@@ -18,12 +18,11 @@ import {
 } from '../../../test/support/ir.js'
 import { swiftui } from '../src/index.js'
 
-function body(parts: Partial<ir.Component>): string[] {
-  const { files, diagnostics } = swiftui.emit({
-    version: ir.IR_VERSION,
-    models: [],
-    components: [component(parts)],
-  })
+function body(parts: Partial<ir.Component>, platform?: ir.Platform): string[] {
+  const { files, diagnostics } = swiftui.emit(
+    { version: ir.IR_VERSION, models: [], components: [component(parts)] },
+    { platform },
+  )
   expect(diagnostics).toEqual([])
   const lines = files[0]!.contents.split('\n')
   const start = lines.indexOf('    var body: some View {')
@@ -90,6 +89,15 @@ describe('a screen', () => {
     )
   })
 
+  it('has the one size of title that a window has on a Mac, and hides the bar of the window', () => {
+    const large = screen(whole, 'Home')
+    const view = { ...large, bar: { ...large.bar!, isLarge: true } }
+    expect(body({ view }, 'desktop').at(-1)).toBe('    .navigationTitle(Text(verbatim: "Home"))')
+    expect(body({ view: { ...large, bar: undefined } }, 'desktop').at(-1)).toBe(
+      '    .toolbar(.hidden, for: .windowToolbar)',
+    )
+  })
+
   it('is in the navigation that its component starts, when it starts one', () => {
     expect(body({ view: navigation(screen(whole, 'Home')) })).toEqual([
       'NavigationStack {',
@@ -112,13 +120,22 @@ describe('a screen', () => {
 })
 
 describe('the items of a bar', () => {
+  const view = screen(
+    whole,
+    'Home',
+    barItem({ label: literal('Edit', 'string'), action: [add] }),
+    barItem({ label: literal('Save', 'string'), placement: 'trailing' }),
+  )
+
+  it('are at the sides of the toolbar of the window on a Mac', () => {
+    const placed = body({ view }, 'desktop').filter((line) => line.includes('ToolbarItem'))
+    expect(placed.map((line) => line.trim())).toEqual([
+      'ToolbarItem(placement: .navigation) {',
+      'ToolbarItem(placement: .primaryAction) {',
+    ])
+  })
+
   it('are buttons at the side they are put, in the order they are written', () => {
-    const view = screen(
-      whole,
-      'Home',
-      barItem({ label: literal('Edit', 'string'), action: [add] }),
-      barItem({ label: literal('Save', 'string'), placement: 'trailing' }),
-    )
     expect(body({ view }).slice(4)).toEqual([
       '    .toolbar {',
       '        ToolbarItem(placement: .topBarLeading) {',

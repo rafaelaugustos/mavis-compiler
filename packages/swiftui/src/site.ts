@@ -1,4 +1,4 @@
-import type { Axis, Component, Diagnostic, Model, Span } from '@typewing/ir'
+import type { Axis, Component, Diagnostic, Model, Platform, Span } from '@typewing/ir'
 import type { Helper } from './emit/support.js'
 
 /** What holds a view: a stack, by its axis, or layers. */
@@ -12,6 +12,8 @@ export interface Site {
   components: ReadonlyMap<string, Component>
   /** The models of the module, each of which is a class of its own next to the views. */
   models: ReadonlyMap<string, Model>
+  /** Where the views are to run: an iPhone and an iPad, or a Mac. */
+  platform: Platform
   locals: ReadonlySet<string>
   /** The functions that give a result, which Swift wants used or dropped in so many words. */
   results: ReadonlySet<string>
@@ -24,7 +26,7 @@ export interface Site {
 }
 
 /** What every file of a module is written against. */
-export type Whole = Pick<Site, 'components' | 'models' | 'diagnostics'>
+export type Whole = Pick<Site, 'components' | 'models' | 'diagnostics' | 'platform'>
 
 /** Where a file starts, with nothing bound yet. */
 export function start(whole: Whole, span: Span, results: string[] = []): Site {
