@@ -4,8 +4,8 @@ import Observation
 
 @Observable
 final class Expense {
-    var id: Int
-    var title: String
+    let id: Int
+    let title: String
     var amount: Double
     var isPaid: Bool
 

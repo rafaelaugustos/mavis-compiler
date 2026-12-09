@@ -1,5 +1,5 @@
-import type { Expression } from './expression.js'
-import type { Component, Module } from './module.js'
+import type { Expression, Place } from './expression.js'
+import type { Component, Field, Module } from './module.js'
 import type { Span } from './span.js'
 import type { CountedLoop, Statement } from './statement.js'
 import type { Type } from './type.js'
@@ -102,6 +102,7 @@ export function operands(node: Expression): Expression[] {
 }
 
 export interface Visitor {
+  write?(target: Place): void
   statement?(node: Statement): void
   view?(node: View): void
   /** Called for every expression, however deep, with the span of what it is written in. */
@@ -123,6 +124,23 @@ export function visit(component: Component, visitor: Visitor): void {
   }
   for (const effect of component.effects) visitStatements(effect.body, visitor)
   visitViews([component.view], visitor)
+}
+
+/** Fields written anywhere in the app, including direct two-way bindings and child handlers. */
+export function writtenModelFields(module: Module): Set<Field> {
+  const written = new Set<Field>()
+  for (const component of module.components) {
+    const models = new Map([...module.models, ...component.models].map((m) => [m.name, m]))
+    visit(component, {
+      write(target) {
+        if (target.kind !== 'member' || target.of.type.kind !== 'object') return
+        const model = models.get(target.of.type.name)
+        const field = model?.fields.find((f) => f.name === target.name)
+        if (field) written.add(field)
+      },
+    })
+  }
+  return written
 }
 
 /** The type of everything that a component declares and of every expression in it. */
@@ -243,10 +261,12 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         break
       case 'assign':
       case 'append':
+        visitor.write?.(node.target)
         read(node.target)
         read(node.value)
         break
       case 'remove':
+        visitor.write?.(node.target)
         read(node.target)
         read(node.start)
         read(node.count)
@@ -271,8 +291,9 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
   for (const node of nodes) {
     visitor.view?.(node)
     const read = (value: Expression) => visitExpression(value, node.span, visitor)
-    const binding = (value: ControlValue) => {
-      read(controlRead(value))
+    const binding = (value: ControlValue, span = node.span) => {
+      if (value.kind !== 'binding') visitor.write?.(value)
+      visitExpression(controlRead(value), span, visitor)
       if (value.kind === 'binding') visitStatements(value.body, visitor)
     }
     switch (node.kind) {
@@ -304,8 +325,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         visitViews(node.children, visitor)
         break
       case 'picker':
-        read(controlRead(node.selection))
-        if (node.selection.kind === 'binding') visitStatements(node.selection.body, visitor)
+        binding(node.selection)
         read(node.options)
         read(node.label)
         break
@@ -321,10 +341,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         visitViews([node.root], visitor)
         if (node.destination) {
           const { path, screen } = node.destination
-          if (path.kind === 'binding') {
-            read(path.value)
-            visitStatements(path.body, visitor)
-          } else read(path)
+          binding(path)
           visitViews([screen], visitor)
         }
         break
@@ -342,8 +359,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
           read(node.search.hint)
         }
         for (const modal of node.presentations ?? []) {
-          visitExpression(controlRead(modal.open), modal.span, visitor)
-          if (modal.open.kind === 'binding') visitStatements(modal.open.body, visitor)
+          binding(modal.open, modal.span)
           if (modal.kind === 'sheet') visitViews([modal.content], visitor)
           else {
             for (const value of [modal.title, modal.message, modal.confirmText, modal.cancelText])
@@ -375,10 +391,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         visitStatements(node.action, visitor)
         break
       case 'input':
-        if (node.text.kind === 'binding') {
-          read(node.text.value)
-          visitStatements(node.text.body, visitor)
-        } else read(node.text)
+        binding(node.text)
         if (node.focused) read(node.focused)
         if (node.focus) visitStatements(node.focus, visitor)
         if (node.blur) visitStatements(node.blur, visitor)
@@ -387,10 +400,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         read(node.hint)
         break
       case 'toggle':
-        if (node.on.kind === 'binding') {
-          read(node.on.value)
-          visitStatements(node.on.body, visitor)
-        } else read(node.on)
+        binding(node.on)
         break
       case 'instance':
         for (const { value } of node.props) read(value)

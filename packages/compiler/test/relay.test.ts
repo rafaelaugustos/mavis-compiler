@@ -83,6 +83,22 @@ it(
       )!.contents
       expect(app).toContain('while ')
       expect(app).toContain('Saturday Hike')
+      const model = (name: string) =>
+        files.find((f) => f.path.endsWith('/' + name + (target === 'compose' ? '.kt' : '.swift')))!
+          .contents
+      const chat = model('Chat')
+      const history = model('HistoryRow')
+      if (target === 'compose') {
+        expect(chat.match(/by mutableStateOf/g)).toHaveLength(4)
+        expect(chat).toContain('val name: String')
+        expect(history).not.toContain('mutableStateOf')
+        expect(model('SearchState')).toContain('var text: String by mutableStateOf')
+      } else {
+        expect(chat.match(/^[ ]+var /gm)).toHaveLength(4)
+        expect(chat).toContain('let name: String')
+        expect(history).not.toContain('@Observable')
+        expect(model('SearchState')).toContain('var text: String')
+      }
       if (target === 'compose') {
         expect(app).toContain('mutableListOf<HistoryRow>()')
         expect(app).toContain('rows.add(')

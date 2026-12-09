@@ -1,6 +1,7 @@
 import type {
   Axis,
   ImageAssets,
+  Field,
   Component,
   Diagnostic,
   Model,
@@ -21,6 +22,7 @@ export interface Site {
   /** The models of the module, each of which is a class of its own next to the views. */
   models: ReadonlyMap<string, Model>
   assets?: ImageAssets
+  writtenFields?: ReadonlySet<Field>
   storedModels?: ReadonlySet<Model>
   /** Where the views are to run: an iPhone and an iPad, or a Mac. */
   platform: Platform
@@ -38,7 +40,7 @@ export interface Site {
 /** What every file of a module is written against. */
 export type Whole = Pick<
   Site,
-  'components' | 'models' | 'diagnostics' | 'platform' | 'storedModels' | 'assets'
+  'components' | 'models' | 'diagnostics' | 'platform' | 'storedModels' | 'writtenFields' | 'assets'
 >
 
 /** Where a file starts, with nothing bound yet. */

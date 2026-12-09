@@ -2,10 +2,9 @@
 
 import Observation
 
-@Observable
 final class ExpenseRoute {
-    var screen: String
-    var expense: Expense
+    let screen: String
+    let expense: Expense
 
     init(screen: String, expense: Expense) {
         self.screen = screen

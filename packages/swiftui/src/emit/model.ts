@@ -12,13 +12,15 @@ export function model(node: ir.Model, out: Writer, parent: Site): void {
   const fields = node.fields.map((field) => ({
     name: local(field.name, site),
     type: typeName(field.type),
+    mutable: site.writtenFields?.has(field) ?? true,
   }))
   const persistent = site.storedModels?.has(node)
-  out.line('@Observable')
+  if (fields.some((f) => f.mutable) || !site.writtenFields) out.line('@Observable')
   out.block(
     `final class ${modelName(node.name, site)}${persistent ? ': Swift.Codable' : ''} {`,
     () => {
-      for (const field of fields) out.line(`var ${field.name}: ${field.type}`)
+      for (const field of fields)
+        out.line(`${field.mutable ? 'var' : 'let'} ${field.name}: ${field.type}`)
       if (fields.length > 0) out.line()
       const parameters = fields.map((field) => `${field.name}: ${field.type}`)
       out.block(`init(${parameters.join(', ')}) {`, () => {

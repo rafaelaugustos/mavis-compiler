@@ -4,6 +4,7 @@ import {
   byPosition,
   destinationComponents,
   serializationPlan,
+  writtenModelFields,
   type Backend,
   type Diagnostic,
   type OutputFile,
@@ -39,6 +40,7 @@ export const swiftui: Backend = {
       diagnostics,
       platform,
       storedModels: storage.models,
+      writtenFields: app ? writtenModelFields(module) : undefined,
       assets,
     }
     const pushed = destinationComponents(module)
