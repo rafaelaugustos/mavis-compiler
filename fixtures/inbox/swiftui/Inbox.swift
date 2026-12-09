@@ -15,6 +15,8 @@ struct Inbox: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: "\(unread) unread, \(archived.count) archived")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(messages, id: \.id) { message in
                 InboxRow(
                     message: message,
@@ -30,8 +32,10 @@ struct Inbox: View {
                 receive()
             } label: {
                 Text(verbatim: "Receive")
+                    .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func `open`(_ message: Message) {

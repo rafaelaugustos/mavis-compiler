@@ -45,6 +45,7 @@ struct Tip: View {
                     Text(verbatim: "20%")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
                 Button {
                     leave()
@@ -52,23 +53,37 @@ struct Tip: View {
                     Text(verbatim: "-")
                 }
                 Text(verbatim: "\(people) people")
+                    .lineLimit(1)
                 Button {
                     join()
                 } label: {
                     Text(verbatim: "+")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if isValid {
                 VStack(spacing: 0) {
                     Text(verbatim: "Bill as read: \(amount.text)")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: "Tip \(tip.fixed(2)) at \(percent)%")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: "Each pays \(each.fixed(2)), or \(each.rounded(.up).text) rounded up")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: "Off by \(abs(each.roundedHalfUp - each).fixed(2)) from the nearest whole")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(maxWidth: .infinity)
             } else {
                 Text(verbatim: "Enter the bill")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func join() {

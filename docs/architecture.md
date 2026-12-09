@@ -72,6 +72,13 @@ listed there.
   and `Math`'s ways to a whole number a `round`. Each means what the function does in JavaScript,
   at the edges too, so a backend that has a function of the same name still has to check what its
   own does with an empty string, a half or a string that spells no number.
+- **Layout is said, not left to the target.** A view has a `style`: along each axis it fills the
+  room it is given, or is as large as it is told or as what it holds needs, and then stands at one
+  end of that room or in its middle. A stack gives each child its whole extent across its axis for
+  room, and what fills along its axis shares what the others leave. No target lays its views out
+  that way by itself, and no source framework has those defaults either, so a frontend writes out
+  what its framework does without being asked and a backend adds whatever its own layouts leave
+  out. Colors, fonts, padding and margin are in the same `style`, in points and sRGB.
 - **Functions have signatures.** A function declares its parameters and the type of its result. A
   call that uses the result is an `invoke` expression, and one that drops it is a `call` statement.
 - **Watchers and effects.** A watcher lists its sources and runs its body when any of them changes.
@@ -97,7 +104,7 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 
 ## A frontend
 
-`@typewing/nativescript-vue` has two halves that do not import each other:
+`@typewing/nativescript-vue` has three parts, and the first does not import the others:
 
 - `src/vue/` is the syntax: single-file components, `ref`, `computed`, `watch`, `watchEffect`,
   `defineProps`, `defineEmits`, templates and their directives. It ends in a tree of nodes
@@ -105,14 +112,37 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
   and their `v-model` as an IR place, and the `when` and `each` that `v-if`, `v-show` and `v-for`
   become around them. A tag that names an imported component is no element to look up: it is
   already an `instance`, since what it can be given is what that component declares.
-- `src/elements/` is the vocabulary: what `StackLayout`, `Label`, `Button`, `TextField` and
-  `Switch` mean. Each definition reads an `Element` through an `ElementReader` and returns an IR
-  view. Whatever the definition did
-  not read is refused, so an attribute Typewing does not know is never dropped silently. A `when`
-  and an `each` already mean what they say, and only their children are resolved.
+- `src/elements/` is the vocabulary: what `StackLayout`, `GridLayout`, `Label`, `Button`,
+  `TextField` and `Switch` mean. Each definition reads an `Element` through an `ElementReader` and
+  returns an IR view. Whatever the definition did not read is refused, so an attribute Typewing
+  does not know is never dropped silently. A `when` and an `each` already mean what they say, and
+  only their children are resolved.
+- `src/style/` reads the styles: the `<style scoped>` blocks into rules (`sheet.ts`), the
+  properties and their values (`declared.ts`), and what the rules and the attributes of one
+  element come to (`cascade.ts`). It knows CSS and NativeScript's names, and nothing of layout.
 
 NativeScript with React shares the vocabulary and replaces the syntax. React Native shares that
 syntax and replaces the vocabulary.
+
+### Layout
+
+What an element declares is not yet how it is laid out. `horizontalAlignment` is `stretch` unless
+it is given, and what stretching does depends on the layout around the element: across a
+`StackLayout` it fills, along it there is nothing to fill, and in a `*` column it takes the column.
+So every definition resolves its children with the `Room` it offers them (`elements/room.ts`), and
+`ElementReader.box()` turns what was declared, in that room, into the `style` of the IR: an extent
+and a placement for each axis. The rules are NativeScript's own, read from its layouts: an element
+that is given a size and told to stretch keeps its size and stands in the middle, and an alignment
+along a stack is ignored.
+
+A `GridLayout` with one row or one column is a stack whose `*` children fill along it. A grid with
+both is not a stack, and is refused until the IR has a view for it.
+
+The root of a component has the room of whatever shows it. `src/app.ts` therefore gives the tags
+their meaning in a second pass, each component after the ones that show it: a draft holds what the
+script declares and what the template says, and it is finished once the room is known. A component
+that nothing shows has the screen. One that is shown in rooms that differ would need a view for
+each, and is refused.
 
 ### Several components
 
@@ -248,6 +278,16 @@ the file ends with the helpers it asked for, private to it, so that the views of
 bring their own. A helper is only worth having where Swift's own function differs.
 `test/support.test.ts` compiles them and compares each with what Node gives over a table of values.
 
+`src/emit/style.ts` writes the modifiers of a view from its `style`, from its text out to its
+margin: font and color, padding, its own frame, background and corners, opacity, margin, and then a
+frame as large as its room where it is told to stand in it. A button takes the ones up to its
+edges on its label, so that all of it is pressed. Three things are left to SwiftUI because it does
+them already: a stack puts in its middle what is smaller than it, a text field is as wide as it is
+let be, and what has no background looks the same in the middle of a row as stretched to its
+height. A frame with no end makes a stack take all it is offered, so a stack that is only as large
+as what it holds, with children that fill across it, is given `fixedSize` on that axis: they then
+fill what the largest of them needs.
+
 SwiftUI has to be told what an `onChange` depends on, and an effect does not say. `src/trace.ts`
 follows the body of an effect, through the functions it calls, and collects every state and field
 it could read and every one it could change. A variable that names an object which state holds is
@@ -277,8 +317,13 @@ runs: the first writes `ir.json`, the second the output that is read from it.
 **A statement, an expression or a view.** Add it to `packages/ir/src` and change `IR_VERSION`. The
 compiler then points at every place that has to handle it: `narrowIntegers` and each backend.
 
+**A style property.** Add it to `packages/nativescript-vue/src/style/declared.ts` with how its
+value is read, to `Style` in `packages/ir/src/style.ts`, and to `ElementReader.box()`. The backend
+writes it in `packages/swiftui/src/emit/style.ts`.
+
 **An element.** Add a definition under `packages/nativescript-vue/src/elements/`, register it in
-`index.ts`, and extend a fixture. If no IR view fits, add one to `packages/ir/src/view.ts` first;
+`index.ts`, and extend a fixture. It reads its own style with `box()` and resolves its children
+with the room it offers them. If no IR view fits, add one to `packages/ir/src/view.ts` first;
 the compiler then points at each backend that has to handle it.
 
 **A source framework.** Add a package that exports a `Frontend`. Use `@typewing/typescript` if the

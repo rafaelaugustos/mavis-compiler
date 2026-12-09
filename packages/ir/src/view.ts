@@ -1,28 +1,47 @@
 import type { Expression, Place } from './expression.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
+import type { Placement, Style } from './style.js'
 
-export type View = Stack | Text | Button | TextInput | Toggle | Instance | When | Each
+export type View = Boxed | Instance | When | Each
 
+/** A view that takes up room of its own, with a `style` that says how. */
+export type Boxed = Stack | Text | Button | TextInput | Toggle
+
+export type Axis = 'vertical' | 'horizontal'
+
+/**
+ * Its children one after another from the start of its axis. Across the axis, each has the whole
+ * of the stack for room. One that fills along the axis takes what the others leave, in equal
+ * shares when several do.
+ */
 export interface Stack {
   kind: 'stack'
-  axis: 'vertical' | 'horizontal'
+  axis: Axis
   /** In points. */
   spacing: number
   children: View[]
+  style: Style
   span: Span
 }
 
 export interface Text {
   kind: 'text'
   content: Expression
+  /** Where its lines stand when it is wider than they are. */
+  alignment: Placement
+  /** Whether it goes on to another line when one is not enough. Cut short at the end otherwise. */
+  wraps: boolean
+  style: Style
   span: Span
 }
 
+/** Its label stands in its middle when it is larger than the label, and all of it can be pressed. */
 export interface Button {
   kind: 'button'
   label: Expression
   action: Statement[]
+  style: Style
   span: Span
 }
 
@@ -32,6 +51,7 @@ export interface TextInput {
   text: Place
   /** What it shows while it is empty. */
   hint: Expression
+  style: Style
   span: Span
 }
 
@@ -39,10 +59,14 @@ export interface TextInput {
 export interface Toggle {
   kind: 'toggle'
   on: Place
+  style: Style
   span: Span
 }
 
-/** Another component of the module, shown here with the props it is given. */
+/**
+ * Another component of the module, shown here with the props it is given. It has the room that
+ * the views it puts here are styled for.
+ */
 export interface Instance {
   kind: 'instance'
   component: string

@@ -3,5 +3,6 @@ import type { ElementReader } from './reader.js'
 
 export function switchElement(element: ElementReader): ir.Toggle | undefined {
   const on = element.model('boolean')
-  return on && { kind: 'toggle', on, span: element.span }
+  const style = element.box()
+  return on && { kind: 'toggle', on, style, span: element.span }
 }

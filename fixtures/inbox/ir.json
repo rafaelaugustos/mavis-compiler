@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "models": [
     {
       "name": "Sender",
@@ -844,10 +844,25 @@
       ],
       "watchers": [],
       "effects": [],
+      "span": {
+        "file": "nativescript-vue/Inbox.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 50,
+          "column": 1
+        }
+      },
       "view": {
         "kind": "stack",
         "axis": "vertical",
         "spacing": 0,
+        "style": {
+          "width": "fill",
+          "height": "fill"
+        },
         "children": [
           {
             "kind": "text",
@@ -896,6 +911,11 @@
               "type": {
                 "kind": "string"
               }
+            },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "width": "fill"
             },
             "span": {
               "file": "nativescript-vue/Inbox.vue",
@@ -1075,6 +1095,9 @@
                 }
               }
             ],
+            "style": {
+              "width": "fill"
+            },
             "span": {
               "file": "nativescript-vue/Inbox.vue",
               "start": {
@@ -1098,17 +1121,6 @@
             "line": 48,
             "column": 17
           }
-        }
-      },
-      "span": {
-        "file": "nativescript-vue/Inbox.vue",
-        "start": {
-          "line": 1,
-          "column": 1
-        },
-        "end": {
-          "line": 50,
-          "column": 1
         }
       }
     },
@@ -1252,10 +1264,24 @@
       "functions": [],
       "watchers": [],
       "effects": [],
+      "span": {
+        "file": "nativescript-vue/InboxRow.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 25,
+          "column": 1
+        }
+      },
       "view": {
         "kind": "stack",
         "axis": "horizontal",
         "spacing": 0,
+        "style": {
+          "width": "fill"
+        },
         "children": [
           {
             "kind": "when",
@@ -1308,6 +1334,11 @@
                   "type": {
                     "kind": "string"
                   }
+                },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "height": "fill"
                 },
                 "span": {
                   "file": "nativescript-vue/InboxRow.vue",
@@ -1371,6 +1402,11 @@
                 "kind": "string"
               }
             },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "height": "fill"
+            },
             "span": {
               "file": "nativescript-vue/InboxRow.vue",
               "start": {
@@ -1410,6 +1446,11 @@
               "type": {
                 "kind": "string"
               }
+            },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "height": "fill"
             },
             "span": {
               "file": "nativescript-vue/InboxRow.vue",
@@ -1455,6 +1496,11 @@
                   "type": {
                     "kind": "string"
                   }
+                },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "height": "fill"
                 },
                 "span": {
                   "file": "nativescript-vue/InboxRow.vue",
@@ -1509,6 +1555,9 @@
               "type": {
                 "kind": "boolean"
               }
+            },
+            "style": {
+              "height": "fill"
             },
             "span": {
               "file": "nativescript-vue/InboxRow.vue",
@@ -1569,6 +1618,9 @@
                 }
               }
             ],
+            "style": {
+              "height": "fill"
+            },
             "span": {
               "file": "nativescript-vue/InboxRow.vue",
               "start": {
@@ -1628,6 +1680,9 @@
                 }
               }
             ],
+            "style": {
+              "height": "fill"
+            },
             "span": {
               "file": "nativescript-vue/InboxRow.vue",
               "start": {
@@ -1651,17 +1706,6 @@
             "line": 23,
             "column": 17
           }
-        }
-      },
-      "span": {
-        "file": "nativescript-vue/InboxRow.vue",
-        "start": {
-          "line": 1,
-          "column": 1
-        },
-        "end": {
-          "line": 25,
-          "column": 1
         }
       }
     }

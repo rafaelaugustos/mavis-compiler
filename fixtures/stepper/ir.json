@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "models": [],
   "components": [
     {
@@ -439,10 +439,25 @@
       ],
       "watchers": [],
       "effects": [],
+      "span": {
+        "file": "nativescript-vue/Stepper.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 45,
+          "column": 1
+        }
+      },
       "view": {
         "kind": "stack",
         "axis": "vertical",
         "spacing": 0,
+        "style": {
+          "width": "fill",
+          "height": "fill"
+        },
         "children": [
           {
             "kind": "text",
@@ -467,6 +482,11 @@
               "type": {
                 "kind": "string"
               }
+            },
+            "alignment": "start",
+            "wraps": false,
+            "style": {
+              "width": "fill"
             },
             "span": {
               "file": "nativescript-vue/Stepper.vue",
@@ -498,6 +518,11 @@
                   "type": {
                     "kind": "string"
                   }
+                },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "width": "fill"
                 },
                 "span": {
                   "file": "nativescript-vue/Stepper.vue",
@@ -531,6 +556,11 @@
                       "type": {
                         "kind": "string"
                       }
+                    },
+                    "alignment": "start",
+                    "wraps": false,
+                    "style": {
+                      "width": "fill"
                     },
                     "span": {
                       "file": "nativescript-vue/Stepper.vue",
@@ -579,6 +609,11 @@
                             "kind": "string"
                           }
                         },
+                        "alignment": "start",
+                        "wraps": false,
+                        "style": {
+                          "width": "fill"
+                        },
                         "span": {
                           "file": "nativescript-vue/Stepper.vue",
                           "start": {
@@ -616,6 +651,11 @@
                           "type": {
                             "kind": "string"
                           }
+                        },
+                        "alignment": "start",
+                        "wraps": false,
+                        "style": {
+                          "width": "fill"
                         },
                         "span": {
                           "file": "nativescript-vue/Stepper.vue",
@@ -672,6 +712,9 @@
             "kind": "stack",
             "axis": "horizontal",
             "spacing": 0,
+            "style": {
+              "width": "fill"
+            },
             "children": [
               {
                 "kind": "button",
@@ -700,6 +743,9 @@
                     }
                   }
                 ],
+                "style": {
+                  "height": "fill"
+                },
                 "span": {
                   "file": "nativescript-vue/Stepper.vue",
                   "start": {
@@ -739,6 +785,9 @@
                     }
                   }
                 ],
+                "style": {
+                  "height": "fill"
+                },
                 "span": {
                   "file": "nativescript-vue/Stepper.vue",
                   "start": {
@@ -811,6 +860,9 @@
                 }
               }
             ],
+            "style": {
+              "width": "fill"
+            },
             "span": {
               "file": "nativescript-vue/Stepper.vue",
               "start": {
@@ -902,6 +954,11 @@
                     "kind": "string"
                   }
                 },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "width": "fill"
+                },
                 "span": {
                   "file": "nativescript-vue/Stepper.vue",
                   "start": {
@@ -937,6 +994,11 @@
                   "type": {
                     "kind": "string"
                   }
+                },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "width": "fill"
                 },
                 "span": {
                   "file": "nativescript-vue/Stepper.vue",
@@ -975,17 +1037,6 @@
             "line": 43,
             "column": 17
           }
-        }
-      },
-      "span": {
-        "file": "nativescript-vue/Stepper.vue",
-        "start": {
-          "line": 1,
-          "column": 1
-        },
-        "end": {
-          "line": 45,
-          "column": 1
         }
       }
     }

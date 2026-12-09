@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "models": [],
   "components": [
     {
@@ -507,6 +507,17 @@
         }
       ],
       "effects": [],
+      "span": {
+        "file": "nativescript-vue/Ledger.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 40,
+          "column": 1
+        }
+      },
       "view": {
         "kind": "when",
         "condition": {
@@ -521,6 +532,10 @@
             "kind": "stack",
             "axis": "vertical",
             "spacing": 0,
+            "style": {
+              "width": "fill",
+              "height": "fill"
+            },
             "children": [
               {
                 "kind": "text",
@@ -565,6 +580,11 @@
                   "type": {
                     "kind": "string"
                   }
+                },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "width": "fill"
                 },
                 "span": {
                   "file": "nativescript-vue/Ledger.vue",
@@ -616,6 +636,11 @@
                     "kind": "string"
                   }
                 },
+                "alignment": "start",
+                "wraps": false,
+                "style": {
+                  "width": "fill"
+                },
                 "span": {
                   "file": "nativescript-vue/Ledger.vue",
                   "start": {
@@ -665,6 +690,11 @@
                       "type": {
                         "kind": "string"
                       }
+                    },
+                    "alignment": "start",
+                    "wraps": false,
+                    "style": {
+                      "width": "fill"
                     },
                     "span": {
                       "file": "nativescript-vue/Ledger.vue",
@@ -744,6 +774,11 @@
                         "kind": "string"
                       }
                     },
+                    "alignment": "start",
+                    "wraps": false,
+                    "style": {
+                      "width": "fill"
+                    },
                     "span": {
                       "file": "nativescript-vue/Ledger.vue",
                       "start": {
@@ -790,6 +825,9 @@
                     "kind": "stack",
                     "axis": "horizontal",
                     "spacing": 0,
+                    "style": {
+                      "width": "fill"
+                    },
                     "children": [
                       {
                         "kind": "each",
@@ -828,6 +866,11 @@
                               "type": {
                                 "kind": "string"
                               }
+                            },
+                            "alignment": "start",
+                            "wraps": false,
+                            "style": {
+                              "height": "fill"
                             },
                             "span": {
                               "file": "nativescript-vue/Ledger.vue",
@@ -907,6 +950,9 @@
                     }
                   }
                 ],
+                "style": {
+                  "width": "fill"
+                },
                 "span": {
                   "file": "nativescript-vue/Ledger.vue",
                   "start": {
@@ -959,6 +1005,9 @@
                     }
                   }
                 ],
+                "style": {
+                  "width": "fill"
+                },
                 "span": {
                   "file": "nativescript-vue/Ledger.vue",
                   "start": {
@@ -1026,6 +1075,10 @@
                 }
               }
             ],
+            "style": {
+              "width": "fill",
+              "height": "fill"
+            },
             "span": {
               "file": "nativescript-vue/Ledger.vue",
               "start": {
@@ -1049,17 +1102,6 @@
             "line": 37,
             "column": 17
           }
-        }
-      },
-      "span": {
-        "file": "nativescript-vue/Ledger.vue",
-        "start": {
-          "line": 1,
-          "column": 1
-        },
-        "end": {
-          "line": 40,
-          "column": 1
         }
       }
     }

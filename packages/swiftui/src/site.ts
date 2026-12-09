@@ -1,4 +1,4 @@
-import type { Component, Diagnostic, Model, Span } from '@typewing/ir'
+import type { Axis, Component, Diagnostic, Model, Span } from '@typewing/ir'
 import type { Helper } from './emit/support.js'
 
 /** Where emitted code comes from, for what the backend refuses there, and the names in reach. */
@@ -16,6 +16,8 @@ export interface Site {
   beforeBrace: boolean
   /** What the file being written turned out to use that Swift does not have. */
   needs: Set<Helper>
+  /** The stack that holds the view being written, for what it already does with its children. */
+  within: Axis | undefined
 }
 
 /** What every file of a module is written against. */
@@ -30,6 +32,7 @@ export function start(whole: Whole, span: Span, results: string[] = []): Site {
     results: new Set(results),
     beforeBrace: false,
     needs: new Set(),
+    within: undefined,
   }
 }
 

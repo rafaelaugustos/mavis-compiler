@@ -5,9 +5,9 @@ const direction = ref('vertical')
 </script>
 
 <template>
-  <StackLayout :orientation="direction" class="page">
-    <GridLayout rows="auto, *" />
-    <Label text="Title" fontSize="20" @tap="direction = 'horizontal'">
+  <StackLayout :orientation="direction" dock="top">
+    <DockLayout stretchLastChild="true" />
+    <Label text="Title" letterSpacing="2" @tap="direction = 'horizontal'">
       <Button text="Inside" />
     </Label>
   </StackLayout>

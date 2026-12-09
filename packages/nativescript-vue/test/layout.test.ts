@@ -1,0 +1,243 @@
+import * as ir from '@typewing/ir'
+import { AuthoredFile } from '@typewing/typescript'
+import { describe, expect, it } from 'vitest'
+import { literal, show, span } from '../../../test/support/ir.js'
+import type { Element, Node } from '../src/element.js'
+import { resolveView } from '../src/elements/index.js'
+import { SCREEN, type Room } from '../src/elements/room.js'
+import { readSheet } from '../src/style/sheet.js'
+
+function element(
+  tag: string,
+  attributes: Record<string, string> = {},
+  ...children: Node[]
+): Element {
+  return {
+    kind: 'element',
+    tag,
+    attributes: Object.entries(attributes).map(([name, value]) => ({
+      name,
+      value: ir.text(value),
+      span,
+    })),
+    events: [],
+    model: undefined,
+    children,
+    span,
+  }
+}
+
+const label = (attributes: Record<string, string> = {}) => element('Label', attributes)
+
+function resolve(node: Node, room: Room = SCREEN, css = '') {
+  const diagnostics: ir.Diagnostic[] = []
+  const shown: [string, Room][] = []
+  const view = resolveView(node, {
+    diagnostics,
+    sheet: readSheet([{ text: css, offset: 0 }], new AuthoredFile('Card.vue', css), diagnostics),
+    room,
+    shows: ({ component }, at) => shown.push([component, at]),
+  })
+  return { view, shown, refused: diagnostics.map(({ code }) => code) }
+}
+
+/** The styles of the children of a layout, which is laid out as a screen. */
+function inside(tag: string, attributes: Record<string, string>, ...children: Node[]): ir.Style[] {
+  const { view, refused } = resolve(element(tag, attributes, ...children))
+  expect(refused).toEqual([])
+  if (view?.kind !== 'stack') throw new Error(`${tag} is not a stack`)
+  return view.children.map((child) => ('style' in child ? child.style : {}))
+}
+
+function styleOf(node: Node, room?: Room): ir.Style {
+  const { view, refused } = resolve(node, room)
+  expect(refused).toEqual([])
+  if (!view || !('style' in view)) throw new Error('No view with a style')
+  return view.style
+}
+
+describe('the room an element has', () => {
+  it('fills a screen both ways', () => {
+    expect(styleOf(element('StackLayout'))).toEqual({ width: 'fill', height: 'fill' })
+  })
+
+  it('fills a stack across it and takes what it needs along it', () => {
+    expect(inside('StackLayout', {}, label(), element('StackLayout'))).toEqual([
+      { width: 'fill' },
+      { width: 'fill' },
+    ])
+    expect(inside('StackLayout', { orientation: 'horizontal' }, label())).toEqual([
+      { height: 'fill' },
+    ])
+  })
+
+  it('stands where it is told to instead of stretching', () => {
+    expect(
+      inside(
+        'StackLayout',
+        {},
+        label({ horizontalAlignment: 'center' }),
+        label({ horizontalAlignment: 'right' }),
+        label({ horizontalAlignment: 'left', verticalAlignment: 'bottom' }),
+      ),
+    ).toEqual([{ horizontal: 'center' }, { horizontal: 'end' }, { horizontal: 'start' }])
+    expect(
+      inside('StackLayout', { orientation: 'horizontal' }, label({ verticalAlignment: 'middle' })),
+    ).toEqual([{ vertical: 'center' }])
+  })
+
+  it('keeps a size it is given and stands in the middle unless told otherwise', () => {
+    expect(
+      inside(
+        'StackLayout',
+        {},
+        label({ width: '120' }),
+        label({ width: '120', horizontalAlignment: 'right' }),
+        label({ height: '40' }),
+      ),
+    ).toEqual([
+      { width: 120, horizontal: 'center' },
+      { width: 120, horizontal: 'end' },
+      { width: 'fill', height: 40 },
+    ])
+  })
+
+  it('is the room of whatever is under a condition or a repetition', () => {
+    const when: Node = {
+      kind: 'when',
+      condition: literal(true, 'boolean'),
+      then: [label()],
+      else: [label({ width: '10' })],
+      span,
+    }
+    const { view } = resolve(element('StackLayout', {}, when))
+    expect(view).toMatchObject({
+      children: [{ then: [{ style: { width: 'fill' } }], else: [{ style: { width: 10 } }] }],
+    })
+  })
+
+  it('is told to whoever lays out a component that is shown there', () => {
+    const badge: Node = { kind: 'instance', shown: show('Badge'), attributes: [], span }
+    const row = element('StackLayout', { orientation: 'horizontal' }, badge)
+    expect(resolve(element('StackLayout', {}, badge, row)).shown).toEqual([
+      ['Badge', { width: 'room', height: 'content' }],
+      ['Badge', { width: 'content', height: 'room' }],
+    ])
+  })
+})
+
+describe('what an element is drawn with', () => {
+  it('has its margin, its padding, its colors, its corners and its font', () => {
+    const css = '.card { margin: 8 16; padding: 4; background-color: #fff; border-radius: 12 }'
+    const { view } = resolve(
+      element('Label', {
+        class: 'card',
+        color: '#000',
+        opacity: '0.5',
+        fontSize: '20',
+        fontWeight: '600',
+      }),
+      { width: 'content', height: 'content' },
+      css,
+    )
+    expect(view).toMatchObject({
+      style: {
+        margin: { top: 8, trailing: 16, bottom: 8, leading: 16 },
+        padding: { top: 4, trailing: 4, bottom: 4, leading: 4 },
+        background: { red: 255, green: 255, blue: 255, alpha: 1 },
+        cornerRadius: 12,
+        color: { red: 0, green: 0, blue: 0, alpha: 1 },
+        opacity: 0.5,
+        fontSize: 20,
+        fontWeight: 600,
+      },
+    })
+  })
+
+  it('says nothing of a margin or a radius of zero', () => {
+    expect(
+      styleOf(label({ margin: '0', borderRadius: '0' }), { width: 'content', height: 'content' }),
+    ).toEqual({})
+  })
+
+  it('keeps a label to one line, at the left, until it is told otherwise', () => {
+    expect(resolve(label()).view).toMatchObject({ alignment: 'start', wraps: false })
+    expect(resolve(label({ textWrap: 'true', textAlignment: 'center' })).view).toMatchObject({
+      alignment: 'center',
+      wraps: true,
+    })
+  })
+
+  it('refuses what only text has on what holds no text of its own', () => {
+    expect(resolve(element('StackLayout', { textAlignment: 'center' })).refused).toEqual([
+      'unsupported-style',
+    ])
+    expect(resolve(element('StackLayout', { color: 'red', fontSize: '20' })).refused).toEqual([])
+  })
+})
+
+describe('a grid', () => {
+  const columns = (written: string, ...children: Node[]) =>
+    resolve(element('GridLayout', { columns: written }, ...children)).view
+
+  it('is a row whose * columns fill, auto ones fit and numbers are points', () => {
+    const view = columns(
+      '*, auto 40',
+      label({ col: '2', text: 'Sized' }),
+      label({ text: 'Wide' }),
+      label({ col: '1', text: 'Fits' }),
+    )
+    expect(view).toMatchObject({
+      kind: 'stack',
+      axis: 'horizontal',
+      children: [
+        { content: ir.interpolate([ir.text('Wide')]), style: { width: 'fill', height: 'fill' } },
+        { content: ir.interpolate([ir.text('Fits')]), style: { height: 'fill' } },
+        { content: ir.interpolate([ir.text('Sized')]), style: { width: 40, height: 'fill' } },
+      ],
+    })
+  })
+
+  it('is a column of rows where the grid has a height to share', () => {
+    const { view, refused } = resolve(
+      element('GridLayout', { rows: 'auto, *' }, label({ row: '1' }), label()),
+    )
+    expect(refused).toEqual([])
+    expect(view).toMatchObject({
+      axis: 'vertical',
+      children: [{ style: { width: 'fill' } }, { style: { width: 'fill', height: 'fill' } }],
+    })
+  })
+
+  it('takes the one row of its columns as said, where that is the height it has anyway', () => {
+    const grid = (attributes: Record<string, string>) =>
+      element('GridLayout', { columns: '*, auto', ...attributes }, label(), label({ col: '1' }))
+    expect(resolve(element('StackLayout', {}, grid({ rows: 'auto' }))).refused).toEqual([])
+    expect(resolve(grid({ rows: '*' })).refused).toEqual([])
+    expect(resolve(grid({ rows: 'auto' })).refused).toEqual(['unsupported-grid'])
+    expect(resolve(grid({ rows: 'auto, auto' })).refused).toEqual(['unsupported-grid'])
+  })
+
+  it('places a component it shows by the column it is given', () => {
+    const badge: Node = {
+      kind: 'instance',
+      shown: show('Badge'),
+      attributes: [{ name: 'col', value: ir.text('1'), span }],
+      span,
+    }
+    const { shown, refused } = resolve(
+      element('GridLayout', { columns: '*, auto' }, label(), badge),
+    )
+    expect(refused).toEqual([])
+    expect(shown).toEqual([['Badge', { width: 'content', height: 'room' }]])
+  })
+
+  it('refuses a * column where the grid is only as wide as what it holds', () => {
+    const row = element(
+      'StackLayout',
+      { orientation: 'horizontal' },
+      element('GridLayout', { columns: '*, auto' }, label(), label({ col: '1' })),
+    )
+    expect(resolve(row).refused).toEqual(['unsupported-grid'])
+  })
+})

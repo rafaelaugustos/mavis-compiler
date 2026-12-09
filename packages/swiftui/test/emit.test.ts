@@ -77,6 +77,7 @@ function emit(node: ir.Expression): string {
     results: new Set(),
     beforeBrace: false,
     needs: new Set(),
+    within: undefined,
   })
   expect(diagnostics).toEqual([])
   return swift
@@ -768,7 +769,7 @@ describe('several sources', () => {
       body: [assign(a, '=', local('count', 'integer'))],
     })
     expect(body({ watchers: [watcher] }).slice(-5)).toEqual([
-      '}',
+      'VStack(spacing: 0) {}',
       '.onChange(of: [count, title] as [AnyHashable], initial: true) {',
       '    let count = self.count',
       '    a = count',

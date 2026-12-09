@@ -1,10 +1,12 @@
 import { Refusal, type AuthoredFile, type Range } from '@typewing/typescript'
 import type { RootNode } from '@vue/compiler-dom'
 import { parse } from '@vue/compiler-sfc'
+import type { StyleBlock } from '../style/sheet.js'
 
 export interface Sfc {
   script: Range | undefined
   template: RootNode
+  styles: StyleBlock[]
 }
 
 export function readSfc(file: AuthoredFile): Sfc {
@@ -25,13 +27,24 @@ export function readSfc(file: AuthoredFile): Sfc {
     )
   }
   const { scriptSetup, script, template, styles } = descriptor
-  const unsupported = script ?? styles[0]
-  if (unsupported) {
-    throw refuse(
-      'unsupported-block',
-      `<${unsupported.type}> blocks are not supported yet`,
-      range(unsupported.loc),
-    )
+  if (script) {
+    throw refuse('unsupported-block', '<script> blocks are not supported yet', range(script.loc))
+  }
+  for (const style of styles) {
+    if ((style.lang ?? 'css') !== 'css' || style.module) {
+      throw refuse(
+        'unsupported-block',
+        'A <style> block has to be plain CSS for now',
+        range(style.loc),
+      )
+    }
+    if (!style.scoped) {
+      throw refuse(
+        'unsupported-block',
+        'A <style> block has to be scoped for now: one that is not styles every component of an app',
+        range(style.loc),
+      )
+    }
   }
   if (scriptSetup && scriptSetup.lang !== 'ts') {
     throw refuse(
@@ -43,5 +56,9 @@ export function readSfc(file: AuthoredFile): Sfc {
   if (!template?.ast) {
     throw refuse('missing-template', 'A component needs a <template> block written in HTML')
   }
-  return { script: scriptSetup ? range(scriptSetup.loc) : undefined, template: template.ast }
+  return {
+    script: scriptSetup ? range(scriptSetup.loc) : undefined,
+    template: template.ast,
+    styles: styles.map(({ content, loc }) => ({ text: content, offset: loc.start.offset })),
+  }
 }

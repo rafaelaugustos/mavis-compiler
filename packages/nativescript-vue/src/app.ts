@@ -12,7 +12,9 @@ import {
   type Typing,
 } from '@typewing/typescript'
 import type ts from 'typescript'
-import { componentName, lowerComponent } from './component.js'
+import { componentName, draftComponent, finishComponent, type Draft } from './component.js'
+import { sameRoom, SCREEN, type Room } from './elements/room.js'
+import type { Sheet } from './style/sheet.js'
 import { virtualPath } from './vue/component.js'
 import { readSource, type Source } from './vue/source.js'
 import { UNREADABLE } from './vue/virtual.js'
@@ -137,30 +139,105 @@ export function lowerApp(root: string, units: Unit[]): LoweredApp {
   const written = new Set(modules.map(({ path }) => path))
   const shared = declareShared(typeFiles(root, project, models, written))
   const byPath = new Map(units.map((unit) => [unit.path, unit]))
-  const lowered = new Map<Unit, Lowered | undefined>()
+  const drafted = new Map<Unit, Drafted | undefined>()
+  /** Every draft after the ones it shows. */
+  const drafts: Drafted[] = []
 
-  const lower = (unit: Unit): Lowered | undefined => {
-    if (lowered.has(unit)) return lowered.get(unit)
-    lowered.set(unit, undefined)
+  const draft = (unit: Unit): Drafted | undefined => {
+    if (drafted.has(unit)) return drafted.get(unit)
+    drafted.set(unit, undefined)
     const { name, source, diagnostics } = unit
     if (name === undefined || !source || !readable(unit)) return undefined
+    const shows = [...unit.imports].map(([local, path]) => {
+      const shown = byPath.get(path)
+      return [local, shown && draft(shown)] as const
+    })
     const imported = new Map(
-      [...unit.imports].map(([local, path]) => {
-        const shown = byPath.get(path)
-        const found = shown && lower(shown)
-        return [local, found?.isWhole ? found.component : undefined] as const
-      }),
+      shows.map(([local, shown]) => [local, shown?.isWhole ? shown.declared : undefined]),
     )
-    const component = recover(diagnostics, () =>
-      lowerComponent(name, source, project, models, imported, diagnostics),
+    const found = recover(diagnostics, () =>
+      draftComponent(name, source, project, models, imported, diagnostics),
     )
-    const isWhole = diagnostics.length === 0 && [...imported.values()].every(Boolean)
-    const found = component && { component, isWhole }
-    lowered.set(unit, found)
-    return found
+    const isWhole = diagnostics.length === 0 && shows.every(([, shown]) => shown?.isWhole)
+    const kept = found && {
+      ...found,
+      unit,
+      sheet: source.sheet,
+      isWhole,
+      shows: shows.map(([, shown]) => shown),
+    }
+    drafted.set(unit, kept)
+    if (kept) drafts.push(kept)
+    return kept
   }
 
-  return { components: units.flatMap((unit) => lower(unit) ?? []), shared }
+  for (const unit of units) draft(unit)
+  const views = place(drafts)
+  const whole = new Set<Drafted>()
+  for (const each of drafts) {
+    const isWhole =
+      each.unit.diagnostics.length === 0 && each.shows.every((shown) => shown && whole.has(shown))
+    if (isWhole) whole.add(each)
+  }
+  const lowered = new Map(
+    drafts.flatMap((each) => {
+      const component = views.get(each)
+      return component ? [[each.unit, { component, isWhole: whole.has(each) }] as const] : []
+    }),
+  )
+  return { components: units.flatMap((unit) => lowered.get(unit) ?? []), shared }
+}
+
+interface Drafted extends Draft {
+  unit: Unit
+  sheet: Sheet
+  /** Whether nothing was refused in it or in what it shows, as far as its script and template go. */
+  isWhole: boolean
+  shows: (Drafted | undefined)[]
+}
+
+/** Where a component is shown, and what it is offered there. */
+interface Shown {
+  room: Room
+  span: ir.Span
+  diagnostics: ir.Diagnostic[]
+}
+
+/**
+ * Gives the tags of every component their meaning, after those of the components that show it:
+ * its views are laid out for the room they have there. A component that nothing shows is a
+ * screen.
+ */
+function place(drafts: Drafted[]): Map<Drafted, ir.Component> {
+  const shown = new Map<string, Shown[]>()
+  const views = new Map<Drafted, ir.Component>()
+  for (const each of drafts.toReversed()) {
+    const { diagnostics } = each.unit
+    const [first, ...others] = shown.get(each.declared.name) ?? []
+    for (const other of others) {
+      if (first && !sameRoom(first.room, other.room))
+        other.diagnostics.push(elsewhere(each, first, other))
+    }
+    const component = finishComponent(each, {
+      diagnostics,
+      sheet: each.sheet,
+      room: first?.room ?? SCREEN,
+      shows({ component, span }, room) {
+        shown.set(component, [...(shown.get(component) ?? []), { room, span, diagnostics }])
+      },
+    })
+    if (component) views.set(each, component)
+  }
+  return views
+}
+
+function elsewhere({ declared }: Drafted, first: Shown, other: Shown): ir.Diagnostic {
+  const { file, start } = first.span
+  return {
+    code: 'unsupported-layout',
+    message: `${declared.name} is laid out for the room it has at ${file}:${start.line}:${start.column}, and it has another here: a component is shown in one kind of place for now`,
+    span: other.span,
+  }
 }
 
 /**

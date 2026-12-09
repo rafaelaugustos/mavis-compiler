@@ -40,17 +40,25 @@ struct Cart: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if isEmpty {
                 Text(verbatim: "Nothing yet")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ForEach(lines, id: \.self) { line in
                     Text(verbatim: line)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Text(verbatim: "\(units()) units")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     dropFirst()
                 } label: {
                     Text(verbatim: "Drop the first")
+                        .frame(maxWidth: .infinity)
                 }
             }
             TextField(text: $code) {
@@ -60,9 +68,13 @@ struct Cart: View {
                 redeem()
             } label: {
                 Text(verbatim: "Redeem")
+                    .frame(maxWidth: .infinity)
             }
             Text(verbatim: "\(coupons.count) coupons, \((coupons.firstIndex(of: "TEN") ?? -1) + 1)")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func add(_ name: String) {

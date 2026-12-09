@@ -15,7 +15,7 @@ import {
   type Signature,
 } from '@typewing/typescript'
 import ts from 'typescript'
-import type { Attribute, Each, Element, Event, Model, Node } from '../element.js'
+import type { Attribute, Each, Element, Event, Instance, Model, Node } from '../element.js'
 import type { TemplateScope } from './scope.js'
 import type { Source } from './source.js'
 import type {
@@ -169,9 +169,10 @@ export function lowerTemplate(
     return answer(names, lowerBody(written.body, context))
   }
 
-  const instance = (node: TemplateElement, shown: Shown): ir.Instance => {
+  const instance = (node: TemplateElement, shown: Shown): Instance => {
     const props: ir.Argument[] = []
     const handlers: ir.Handler[] = []
+    const attributes: Attribute[] = []
     const refusal = (code: string, message: string, span: ir.Span) =>
       new Refusal({ code, message, span })
     for (const prop of node.props) {
@@ -194,6 +195,10 @@ export function lowerTemplate(
           return
         }
         const declared = shown.props.find((candidate) => candidate.name === name)
+        if (!declared && prop.kind === 'static') {
+          attributes.push({ name: prop.name, value: ir.text(prop.value), span })
+          return
+        }
         if (!declared) {
           throw refusal('unknown-prop', `${prop.name} is not a prop of ${shown.name}`, span)
         }
@@ -232,7 +237,12 @@ export function lowerTemplate(
         span: child.span,
       })
     }
-    return { kind: 'instance', component: shown.name, props, handlers, span: node.span }
+    return {
+      kind: 'instance',
+      shown: { kind: 'instance', component: shown.name, props, handlers, span: node.span },
+      attributes,
+      span: node.span,
+    }
   }
 
   /** A tag that the script imported a component under is that component, and no element. */

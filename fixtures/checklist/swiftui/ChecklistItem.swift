@@ -16,10 +16,12 @@ struct ChecklistItem: View {
     var body: some View {
         HStack(spacing: 0) {
             Text(verbatim: "\(position).")
+                .lineLimit(1)
             if isEditing {
                 TextField(text: $draft) {
                     Text(verbatim: "Title")
                 }
+                .fixedSize(horizontal: true, vertical: false)
                 Button {
                     save()
                 } label: {
@@ -27,6 +29,7 @@ struct ChecklistItem: View {
                 }
             } else {
                 Text(verbatim: title)
+                    .lineLimit(1)
                 Button {
                     onToggle(!done)
                 } label: {
@@ -44,6 +47,7 @@ struct ChecklistItem: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func edit() {

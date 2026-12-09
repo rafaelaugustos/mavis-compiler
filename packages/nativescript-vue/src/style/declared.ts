@@ -1,0 +1,194 @@
+import type * as ir from '@typewing/ir'
+import { readColor } from './color.js'
+
+/** What the styles of an element come to, before it is known what room the element has. */
+export interface Declared {
+  width?: number
+  height?: number
+  horizontalAlignment?: Alignment
+  verticalAlignment?: Alignment
+  marginTop?: number
+  marginRight?: number
+  marginBottom?: number
+  marginLeft?: number
+  paddingTop?: number
+  paddingRight?: number
+  paddingBottom?: number
+  paddingLeft?: number
+  backgroundColor?: ir.Color
+  borderRadius?: number
+  opacity?: number
+  color?: ir.Color
+  fontSize?: number
+  fontWeight?: ir.FontWeight
+  textAlignment?: ir.Placement
+  textWrap?: boolean
+}
+
+export type Alignment = ir.Placement | 'stretch'
+
+/** One property, as a stylesheet names it and as an element takes it for an attribute. */
+export interface Property {
+  css: string
+  attribute: string
+  /** What its value has to be, for whoever wrote another. */
+  takes: string
+  read(value: string): Declared | undefined
+}
+
+type Reader<T> = (value: string) => T | undefined
+
+const LENGTH = 'a number of points, as in 16'
+
+function length(value: string): number | undefined {
+  const [, points] = /^(\d*\.?\d+)(?:dip)?$/.exec(value) ?? []
+  return points === undefined ? undefined : Number(points)
+}
+
+function within(least: number, most: number): Reader<number> {
+  return (value) => {
+    const number = /^\d*\.?\d+$/.test(value) ? Number(value) : NaN
+    return number >= least && number <= most ? number : undefined
+  }
+}
+
+function oneOf<T>(values: Record<string, T>): Reader<T> {
+  return (value) => (Object.hasOwn(values, value) ? values[value] : undefined)
+}
+
+function listed(values: object): string {
+  const names = Object.keys(values)
+  return `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+}
+
+function property<K extends keyof Declared>(
+  css: string,
+  field: K,
+  takes: string,
+  read: Reader<Declared[K]>,
+  attribute = css.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()),
+): Property {
+  return {
+    css,
+    attribute,
+    takes,
+    read(value) {
+      const found = read(value)
+      return found === undefined ? undefined : { [field]: found }
+    },
+  }
+}
+
+type Side = 'Top' | 'Right' | 'Bottom' | 'Left'
+
+const SIDES: Side[] = ['Top', 'Right', 'Bottom', 'Left']
+
+/** A side and the three others, as CSS fills in the ones that are left out. */
+function sides(of: 'margin' | 'padding'): Property[] {
+  const all: Property = {
+    css: of,
+    attribute: of,
+    takes: 'one to four numbers of points, as in 8 16',
+    read(value) {
+      const given = value.split(/\s+/).map(length)
+      if (given.length > 4 || given.includes(undefined)) return undefined
+      const [top, right = top, bottom = top, left = right] = given
+      return Object.fromEntries(
+        [top, right, bottom, left].map((points, at) => [`${of}${SIDES[at]}`, points]),
+      )
+    },
+  }
+  return [
+    all,
+    ...SIDES.map((side) => property(`${of}-${side.toLowerCase()}`, `${of}${side}`, LENGTH, length)),
+  ]
+}
+
+const HORIZONTAL: Record<string, Alignment> = {
+  left: 'start',
+  start: 'start',
+  center: 'center',
+  right: 'end',
+  end: 'end',
+  stretch: 'stretch',
+}
+
+const VERTICAL: Record<string, Alignment> = {
+  top: 'start',
+  middle: 'center',
+  center: 'center',
+  bottom: 'end',
+  stretch: 'stretch',
+}
+
+const TEXT: Record<string, ir.Placement> = { left: 'start', center: 'center', right: 'end' }
+
+const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const
+
+function weight(value: string): ir.FontWeight | undefined {
+  const named = { normal: 400, bold: 700 }[value] ?? Number(value)
+  return WEIGHTS.find((weight) => weight === named)
+}
+
+/** `auto` is what a size is until it is given, so it takes the size back. */
+function size(css: 'width' | 'height'): Property {
+  return {
+    css,
+    attribute: css,
+    takes: `${LENGTH}, or auto`,
+    read(value) {
+      const points = value === 'auto' ? 'auto' : length(value)
+      return points === undefined ? undefined : { [css]: points === 'auto' ? undefined : points }
+    },
+  }
+}
+
+export const PROPERTIES: Property[] = [
+  size('width'),
+  size('height'),
+  property(
+    'horizontal-align',
+    'horizontalAlignment',
+    listed(HORIZONTAL),
+    oneOf(HORIZONTAL),
+    'horizontalAlignment',
+  ),
+  property(
+    'vertical-align',
+    'verticalAlignment',
+    listed(VERTICAL),
+    oneOf(VERTICAL),
+    'verticalAlignment',
+  ),
+  ...sides('margin'),
+  ...sides('padding'),
+  property(
+    'background-color',
+    'backgroundColor',
+    'a color, as in #336699, rgb(51, 102, 153) or white',
+    readColor,
+  ),
+  property('border-radius', 'borderRadius', LENGTH, length),
+  property('opacity', 'opacity', 'a number from 0 to 1', within(0, 1)),
+  property('color', 'color', 'a color, as in #336699, rgb(51, 102, 153) or white', readColor),
+  property('font-size', 'fontSize', LENGTH, length),
+  property('font-weight', 'fontWeight', 'normal, bold or a hundred from 100 to 900', weight),
+  property('text-align', 'textAlignment', listed(TEXT), oneOf(TEXT), 'textAlignment'),
+  {
+    css: 'white-space',
+    attribute: 'textWrap',
+    takes: 'normal, wrap or nowrap in a stylesheet, and true or false on an element',
+    read: (value) => {
+      const wraps = { normal: true, wrap: true, true: true, nowrap: false, false: false }[value]
+      return wraps === undefined ? undefined : { textWrap: wraps }
+    },
+  },
+]
+
+/** The property that an element declared, to name it where it was not taken. */
+export function propertyOf(field: keyof Declared): Property {
+  const css = field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+  const found = PROPERTIES.find((property) => property.css === css || property.attribute === field)
+  if (!found) throw new Error(`${field} is not a property`)
+  return found
+}

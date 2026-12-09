@@ -1,0 +1,1 @@
+5:27 unsupported-block: A <style> block has to be plain CSS for now

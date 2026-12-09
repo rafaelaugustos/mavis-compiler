@@ -64,8 +64,10 @@ struct Checklist: View {
                 add()
             } label: {
                 Text(verbatim: "Add")
+                    .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func add() {

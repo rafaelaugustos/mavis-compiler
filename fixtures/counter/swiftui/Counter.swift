@@ -8,12 +8,16 @@ struct Counter: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: "Count: \(count)")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 increment()
             } label: {
                 Text(verbatim: "Increment")
+                    .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func increment() {

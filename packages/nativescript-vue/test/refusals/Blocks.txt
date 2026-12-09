@@ -1,1 +1,1 @@
-11:15 unsupported-block: <style> blocks are not supported yet
+11:8 unsupported-block: A <style> block has to be scoped for now: one that is not styles every component of an app
