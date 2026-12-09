@@ -108,7 +108,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 ## Quick start
 
 ```sh
-npm create typewing@latest
+npm create @rafaelaugusto/typewing@latest
 ```
 
 It asks what the project is called, where it runs and what it is written in, and writes it:
@@ -137,7 +137,7 @@ npm run mac   # writes the app into macos/ and runs it on this Mac
 
 Mobile is an iPhone and an iPad, and desktop is a Mac: a project runs on one of them or on both. It is written in Vue, with NativeScript-Vue. React and Flutter are in the list as planned, and cannot be chosen yet.
 
-`pnpm create typewing`, `yarn create typewing` and `bun create typewing` do the same, and the project is then run with the one that made it. It needs Node.js 22 or later, and Xcode to run what it writes.
+`pnpm create @rafaelaugusto/typewing`, `yarn create @rafaelaugusto/typewing` and `bunx @rafaelaugusto/create-typewing` do the same, and the project is then run with the one that made it. It needs Node.js 22 or later, and Xcode to run what it writes.
 
 ### What is in a project
 
@@ -157,7 +157,7 @@ my-app/
 ### Without the questions
 
 ```sh
-npm create typewing@latest my-app -- --platforms mobile,desktop --no-install
+npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop --no-install
 ```
 
 | Flag                                     | What it says                                                      |
@@ -174,7 +174,7 @@ Where there is nobody to ask, as in CI, it asks nothing and wants the name. A fo
 ### In a project that is already there
 
 ```sh
-npm install --save-dev @typewing/compiler
+npm install --save-dev @rafaelaugusto/typewing
 npx typewing build src/Home.vue --out ios
 ```
 
@@ -1186,14 +1186,14 @@ intermediate representation: models, state, computed values, functions, watchers
 Counter.swift
 ```
 
-| Package                                                     | What it holds                                                                |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [`@typewing/ir`](./packages/ir)                             | The intermediate representation, spans and diagnostics                       |
-| [`@typewing/typescript`](./packages/typescript)             | Typed TypeScript lowered to the representation                               |
-| [`@typewing/nativescript-vue`](./packages/nativescript-vue) | Frontend: Vue's syntax and NativeScript's elements                           |
-| [`@typewing/swiftui`](./packages/swiftui)                   | Backend: SwiftUI                                                             |
-| [`@typewing/compiler`](./packages/compiler)                 | The pipeline and the command line                                            |
-| [`create-typewing`](./packages/create-typewing)             | What `npm create typewing` runs: its questions and what a project is made of |
+| Package                                                                   | What it holds                                                                               |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [`@rafaelaugusto/typewing-ir`](./packages/ir)                             | The intermediate representation, spans and diagnostics                                      |
+| [`@rafaelaugusto/typewing-typescript`](./packages/typescript)             | Typed TypeScript lowered to the representation                                              |
+| [`@rafaelaugusto/typewing-nativescript-vue`](./packages/nativescript-vue) | Frontend: Vue's syntax and NativeScript's elements                                          |
+| [`@rafaelaugusto/typewing-swiftui`](./packages/swiftui)                   | Backend: SwiftUI                                                                            |
+| [`@rafaelaugusto/typewing`](./packages/compiler)                          | The pipeline and the command line                                                           |
+| [`@rafaelaugusto/create-typewing`](./packages/create-typewing)            | What `npm create @rafaelaugusto/typewing` runs: its questions and what a project is made of |
 
 A frontend never imports a backend, and a test fails when one does. Inside the NativeScript-Vue frontend, Vue's syntax and NativeScript's elements are kept apart too, so that NativeScript with another framework reuses the elements and React Native reuses nothing of NativeScript.
 
@@ -1304,7 +1304,7 @@ node scripts/release.ts version 0.2.0
 
 Once that is on `main`, publishing a GitHub release whose tag is the version, as `v0.2.0`, runs [`.github/workflows/release.yml`](https://github.com/rafaelaugustos/typewing/blob/main/.github/workflows/release.yml). It checks that the tag is on `main` and that every package is at its version, runs the build, the type checks, the formatting and the suite, and publishes each package after the ones it depends on, with provenance and the `NPM_TOKEN` secret. A version that is on npm already is skipped, so a release that stopped halfway is finished by running the workflow again from its tag. A version with a dash, as `0.2.0-rc.1`, goes out under `next`.
 
-`@typewing/*` are public packages of the `typewing` organization on npm, and `create-typewing` is what `npm create typewing` runs. The token's account has to be a member of that organization: npm answers `404 Not Found` to a package of a scope that does not exist, or that the account cannot publish to, and to a token it does not know.
+The packages are public, in the `@rafaelaugusto` scope on npm: the compiler is `@rafaelaugusto/typewing`, the parts it is made of are `@rafaelaugusto/typewing-*`, and `@rafaelaugusto/create-typewing` is what `npm create @rafaelaugusto/typewing` runs. The token's account has to be able to publish to that scope: npm answers `404 Not Found` to a package of a scope that the account cannot publish to, and to a token it does not know.
 
 ## Prior art
 

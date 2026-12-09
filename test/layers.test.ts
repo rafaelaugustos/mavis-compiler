@@ -29,16 +29,24 @@ it('knows every package', () => {
   expect(readdirSync(packages).sort()).toEqual(Object.keys(allowed).sort())
 })
 
+const manifest = (folder: string) =>
+  JSON.parse(readFileSync(join(packages, folder, 'package.json'), 'utf8'))
+
+/** The folder of the package that a specifier imports, when it is one of these. */
+function folderOf(specifier: string): string[] {
+  return readdirSync(packages).filter((folder) => {
+    const { name } = manifest(folder)
+    return specifier === name || specifier.startsWith(`${name}/`)
+  })
+}
+
 it.each(Object.entries(allowed))('%s imports only the packages below it', (name, below) => {
   const used = sources(join(packages, name, 'src'))
     .flatMap(imports)
-    .flatMap((specifier) => specifier.match(/^@typewing\/([^/]+)/)?.[1] ?? [])
+    .flatMap(folderOf)
   expect([...new Set(used)].sort()).toEqual([...below].sort())
 
-  const manifest = JSON.parse(readFileSync(join(packages, name, 'package.json'), 'utf8'))
-  const declared = Object.keys(manifest.dependencies ?? {})
-    .filter((dependency) => dependency.startsWith('@typewing/'))
-    .map((dependency) => dependency.slice('@typewing/'.length))
+  const declared = Object.keys(manifest(name).dependencies ?? {}).flatMap(folderOf)
   expect(declared.sort()).toEqual([...below].sort())
 })
 

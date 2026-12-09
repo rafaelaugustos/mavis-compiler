@@ -1,5 +1,5 @@
-import * as ir from '@typewing/ir'
-import { AuthoredFile } from '@typewing/typescript'
+import * as ir from '@rafaelaugusto/typewing-ir'
+import { AuthoredFile } from '@rafaelaugusto/typewing-typescript'
 import { describe, expect, it } from 'vitest'
 import { assign, literal, show, span, state } from '../../../test/support/ir.js'
 import type { Element, Node } from '../src/element.js'

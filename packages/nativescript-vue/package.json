@@ -1,5 +1,5 @@
 {
-  "name": "@typewing/nativescript-vue",
+  "name": "@rafaelaugusto/typewing-nativescript-vue",
   "version": "0.1.0",
   "description": "The NativeScript-Vue frontend of Typewing: components to its IR.",
   "type": "module",
@@ -19,8 +19,8 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@typewing/ir": "0.1.0",
-    "@typewing/typescript": "0.1.0",
+    "@rafaelaugusto/typewing-ir": "0.1.0",
+    "@rafaelaugusto/typewing-typescript": "0.1.0",
     "@vue/compiler-dom": "^3.5.47",
     "@vue/compiler-sfc": "^3.5.47",
     "postcss": "^8.5.34",

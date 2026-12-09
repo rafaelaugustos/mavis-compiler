@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import {
   conform,
   declareLocal,
@@ -13,7 +13,7 @@ import {
   type Context,
   type Range,
   type Signature,
-} from '@typewing/typescript'
+} from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
 import type { Attribute, Each, Element, Event, Instance, Model, Node } from '../element.js'
 import type { TemplateScope } from './scope.js'

@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import { describe, expect, it } from 'vitest'
 import {
   accept,

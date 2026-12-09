@@ -1,5 +1,5 @@
 {
-  "name": "@typewing/compiler",
+  "name": "@rafaelaugusto/typewing",
   "version": "0.1.0",
   "description": "Typewing compiles NativeScript-Vue components to SwiftUI, and refuses what it cannot translate faithfully.",
   "type": "module",
@@ -22,9 +22,9 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@typewing/ir": "0.1.0",
-    "@typewing/nativescript-vue": "0.1.0",
-    "@typewing/swiftui": "0.1.0"
+    "@rafaelaugusto/typewing-ir": "0.1.0",
+    "@rafaelaugusto/typewing-nativescript-vue": "0.1.0",
+    "@rafaelaugusto/typewing-swiftui": "0.1.0"
   },
   "repository": {
     "type": "git",

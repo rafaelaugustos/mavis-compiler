@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import {
   AuthoredFile,
   createProject,
@@ -10,7 +10,7 @@ import {
   type Project,
   type SharedModel,
   type Typing,
-} from '@typewing/typescript'
+} from '@rafaelaugusto/typewing-typescript'
 import type ts from 'typescript'
 import { componentName, draftComponent, finishComponent, type Draft } from './component.js'
 import { sameRoom, SCREEN, type Room } from './elements/room.js'

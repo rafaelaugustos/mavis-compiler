@@ -1,5 +1,10 @@
-import { byPosition, IR_VERSION, type Frontend } from '@typewing/ir'
-import { changingReads, narrowIntegers, reached, sharedArrays } from '@typewing/typescript'
+import { byPosition, IR_VERSION, type Frontend } from '@rafaelaugusto/typewing-ir'
+import {
+  changingReads,
+  narrowIntegers,
+  reached,
+  sharedArrays,
+} from '@rafaelaugusto/typewing-typescript'
 import { lowerApp, readApp } from './app.js'
 
 export const nativescriptVue: Frontend = {

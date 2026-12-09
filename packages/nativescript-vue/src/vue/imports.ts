@@ -1,4 +1,4 @@
-import { isInstalled } from '@typewing/typescript'
+import { isInstalled } from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
 
 /** `nativescript-vue` hands Vue's own API on to the app. */

@@ -1,5 +1,5 @@
 {
-  "name": "@typewing/ir",
+  "name": "@rafaelaugusto/typewing-ir",
   "version": "0.1.0",
   "description": "The intermediate representation of Typewing: what a frontend hands to a backend.",
   "type": "module",

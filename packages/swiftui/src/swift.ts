@@ -1,4 +1,4 @@
-import type { Type } from '@typewing/ir'
+import type { Type } from '@rafaelaugusto/typewing-ir'
 import { refuse, type Site } from './site.js'
 
 const KEYWORDS = new Set([

@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import {
   conform,
   declareLocal,
@@ -17,7 +17,7 @@ import {
   type Context,
   type PendingModel,
   type Signature,
-} from '@typewing/typescript'
+} from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
 import { importedFromVue, isVueModule } from './imports.js'

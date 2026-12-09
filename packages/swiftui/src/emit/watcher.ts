@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { local } from '../swift.js'
 import type { Writer } from '../writer.js'

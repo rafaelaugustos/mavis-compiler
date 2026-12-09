@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import { at, start, type Site, type Whole } from '../site.js'
 import { local, modelName, typeName } from '../swift.js'
 import { Writer } from '../writer.js'

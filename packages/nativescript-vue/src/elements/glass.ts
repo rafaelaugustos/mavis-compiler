@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import { readColor } from '../style/color.js'
 import { gridLayout } from './grid-layout.js'
 import type { ElementReader } from './reader.js'

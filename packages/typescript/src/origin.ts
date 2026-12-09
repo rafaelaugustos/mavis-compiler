@@ -1,4 +1,4 @@
-import type { Position, Span } from '@typewing/ir'
+import type { Position, Span } from '@rafaelaugusto/typewing-ir'
 
 export interface Range {
   start: number

@@ -1,5 +1,5 @@
-import type * as ir from '@typewing/ir'
-import { describeType } from '@typewing/typescript'
+import type * as ir from '@rafaelaugusto/typewing-ir'
+import { describeType } from '@rafaelaugusto/typewing-typescript'
 import type { Attribute, Element, Event, Model, Node } from '../element.js'
 import { cascade } from '../style/cascade.js'
 import { propertyOf, type Alignment, type Declared } from '../style/declared.js'

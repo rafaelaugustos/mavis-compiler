@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import type { Element, Node } from '../element.js'
 import type { ElementReader } from './reader.js'
 import { SCREEN } from './room.js'

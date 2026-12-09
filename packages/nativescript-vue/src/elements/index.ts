@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 import type { Node } from '../element.js'
 import type { Sheet } from '../style/sheet.js'
 import { button } from './button.js'

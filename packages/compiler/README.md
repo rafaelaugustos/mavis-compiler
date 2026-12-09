@@ -1,9 +1,9 @@
-# @typewing/compiler
+# @rafaelaugusto/typewing
 
 [Typewing](https://typewing.rafaelaugusto.dev) reads a NativeScript-Vue component at build time and writes the SwiftUI view a developer would have written by hand. What it cannot translate faithfully it refuses, with the file and the line.
 
 ```sh
-npm install --save-dev @typewing/compiler
+npm install --save-dev @rafaelaugusto/typewing
 npx typewing build src/Home.vue --out ios
 ```
 
@@ -17,7 +17,7 @@ npx typewing build src/Home.vue --out macos --app Notes --platform desktop   # a
 A new project comes with all of that in its scripts:
 
 ```sh
-npm create typewing@latest
+npm create @rafaelaugusto/typewing@latest
 ```
 
 What compiles today, and what does not, is in the [guide](https://typewing.rafaelaugusto.dev/guide/status). Typewing is an experiment.

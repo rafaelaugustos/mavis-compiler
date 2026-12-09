@@ -1,4 +1,4 @@
-import { Refusal, type AuthoredFile, type Range } from '@typewing/typescript'
+import { Refusal, type AuthoredFile, type Range } from '@rafaelaugusto/typewing-typescript'
 import type { RootNode } from '@vue/compiler-dom'
 import { parse } from '@vue/compiler-sfc'
 import type { StyleBlock } from '../style/sheet.js'

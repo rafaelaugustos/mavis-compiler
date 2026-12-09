@@ -1,9 +1,9 @@
-# create-typewing
+# @rafaelaugusto/create-typewing
 
 Starts a project that [Typewing](https://typewing.rafaelaugusto.dev) compiles to SwiftUI.
 
 ```sh
-npm create typewing@latest
+npm create @rafaelaugusto/typewing@latest
 ```
 
 It asks what the project is called, where it runs (an iPhone and an iPad, a Mac, or both) and what it is written in, which today is Vue with NativeScript-Vue. Then:
@@ -15,12 +15,12 @@ npm run ios   # writes the app into ios/ and opens it in Xcode
 npm run mac   # writes the app into macos/ and runs it on this Mac
 ```
 
-`pnpm create typewing`, `yarn create typewing` and `bun create typewing` do the same, and the project is then run with the one that made it.
+`pnpm create @rafaelaugusto/typewing`, `yarn create @rafaelaugusto/typewing` and `bunx @rafaelaugusto/create-typewing` do the same, and the project is then run with the one that made it.
 
 ## Without the questions
 
 ```sh
-npm create typewing@latest my-app -- --platforms mobile,desktop --no-install
+npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop --no-install
 ```
 
 | Flag                                     | What it says                                                      |

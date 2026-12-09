@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import ts from 'typescript'
 import { refuse, type Context, type Typing } from './context.js'
 

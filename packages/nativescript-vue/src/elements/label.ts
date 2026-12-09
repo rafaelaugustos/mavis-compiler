@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import type { ElementReader } from './reader.js'
 
 export function label(element: ElementReader): ir.Text {

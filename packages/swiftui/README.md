@@ -1,5 +1,5 @@
-# @typewing/swiftui
+# @rafaelaugusto/typewing-swiftui
 
 The SwiftUI backend of [Typewing](https://typewing.rafaelaugusto.dev). It writes a Swift view for each component of the IR, for an iPhone and an iPad or for a Mac, and an app around them when it is asked for one.
 
-It is a part of the compiler and is installed with it: see [`@typewing/compiler`](https://www.npmjs.com/package/@typewing/compiler).
+It is a part of the compiler and is installed with it: see [`@rafaelaugusto/typewing`](https://www.npmjs.com/package/@rafaelaugusto/typewing).

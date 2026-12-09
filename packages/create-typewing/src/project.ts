@@ -56,7 +56,10 @@ function manifest(choices: Choices, version: string): string {
       ]),
     ),
   }
-  const devDependencies = { '@typewing/compiler': `^${version}`, ...FRAMEWORKS[framework].packages }
+  const devDependencies = {
+    '@rafaelaugusto/typewing': `^${version}`,
+    ...FRAMEWORKS[framework].packages,
+  }
   return `${JSON.stringify({ name, private: true, type: 'module', scripts, devDependencies }, null, 2)}\n`
 }
 

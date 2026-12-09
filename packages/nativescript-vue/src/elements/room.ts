@@ -1,4 +1,4 @@
-import type * as ir from '@typewing/ir'
+import type * as ir from '@rafaelaugusto/typewing-ir'
 
 /**
  * What an element is offered along one axis by what holds it. `room` is room that it fills unless

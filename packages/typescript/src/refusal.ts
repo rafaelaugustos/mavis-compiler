@@ -1,4 +1,4 @@
-import type { Diagnostic } from '@typewing/ir'
+import type { Diagnostic } from '@rafaelaugusto/typewing-ir'
 
 export class Refusal extends Error {
   constructor(readonly diagnostic: Diagnostic) {

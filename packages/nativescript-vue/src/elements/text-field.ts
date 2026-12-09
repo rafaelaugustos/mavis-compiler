@@ -1,4 +1,4 @@
-import * as ir from '@typewing/ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import type { ElementReader } from './reader.js'
 
 export function textField(element: ElementReader): ir.TextInput | undefined {
