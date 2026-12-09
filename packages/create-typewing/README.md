@@ -1,6 +1,6 @@
 # create-typewing
 
-Starts a project that [Typewing](https://github.com/rafaelaugustos/typewing) compiles to SwiftUI.
+Starts a project that [Typewing](https://typewing.rafaelaugusto.dev) compiles to SwiftUI.
 
 ```sh
 npm create typewing@latest

@@ -75,7 +75,7 @@ function readme(choices: Choices): string {
   const written = platforms.map((platform) => `\`${BUILDS[platform].out}/\``).join(' and ')
   return `# ${title(name)}
 
-An app written in NativeScript-Vue, which [Typewing](https://github.com/rafaelaugustos/typewing) compiles to SwiftUI.
+An app written in NativeScript-Vue, which [Typewing](https://typewing.rafaelaugusto.dev) compiles to SwiftUI.
 
 \`\`\`sh
 ${manager} install
@@ -90,7 +90,7 @@ When Typewing does not translate something, the build stops and says where:
 src/App.vue:12:5: error: Math.min is not supported yet [unsupported-expression]
 \`\`\`
 
-What compiles today is in the [guide](https://github.com/rafaelaugustos/typewing#status-and-limits).
+What compiles today is in the [guide](https://typewing.rafaelaugusto.dev/guide/status).
 `
 }
 

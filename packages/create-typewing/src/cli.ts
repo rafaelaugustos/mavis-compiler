@@ -20,7 +20,7 @@ process.exitCode = await create(process.argv.slice(2), {
       return
     }
     prompts.note(lines.join('\n'), title)
-    prompts.outro('The guide is at https://github.com/rafaelaugustos/typewing')
+    prompts.outro('The guide is at https://typewing.rafaelaugusto.dev')
   },
   ask,
   install(manager, directory) {

@@ -1,6 +1,6 @@
 # @typewing/compiler
 
-[Typewing](https://github.com/rafaelaugustos/typewing) reads a NativeScript-Vue component at build time and writes the SwiftUI view a developer would have written by hand. What it cannot translate faithfully it refuses, with the file and the line.
+[Typewing](https://typewing.rafaelaugusto.dev) reads a NativeScript-Vue component at build time and writes the SwiftUI view a developer would have written by hand. What it cannot translate faithfully it refuses, with the file and the line.
 
 ```sh
 npm install --save-dev @typewing/compiler
@@ -20,4 +20,4 @@ A new project comes with all of that in its scripts:
 npm create typewing@latest
 ```
 
-What compiles today, and what does not, is in the [guide](https://github.com/rafaelaugustos/typewing#status-and-limits). Typewing is an experiment.
+What compiles today, and what does not, is in the [guide](https://typewing.rafaelaugusto.dev/guide/status). Typewing is an experiment.
