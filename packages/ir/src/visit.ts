@@ -9,6 +9,7 @@ import type { BarEntry, BarItem, BarWhen, Screen, View } from './view.js'
 export function operands(node: Expression): Expression[] {
   switch (node.kind) {
     case 'literal':
+    case 'freshIdentity':
     case 'state':
     case 'computed':
     case 'prop':
@@ -68,9 +69,12 @@ export interface Visitor {
 }
 
 export function visit(component: Component, visitor: Visitor): void {
+  for (const capture of component.captures ?? [])
+    visitExpression(capture.value, component.span, visitor)
   for (const state of component.state) visitExpression(state.initial, state.span, visitor)
   for (const computed of component.computed) {
     visitExpression(computed.value, computed.span, visitor)
+    for (const key of computed.dependencies ?? []) visitExpression(key, computed.span, visitor)
   }
   for (const declaration of component.functions) visitStatements(declaration.body, visitor)
   for (const watcher of component.watchers) {
@@ -109,6 +113,9 @@ export function bodies(component: Component): Statement[][] {
   visitViews([component.view], {
     view(node) {
       if (node.kind === 'button') found.push(node.action)
+      const control =
+        node.kind === 'input' ? node.text : node.kind === 'toggle' ? node.on : undefined
+      if (control?.kind === 'binding') found.push(control.body)
       if (node.kind === 'screen') found.push(...barItems(node).map(({ action }) => action))
       if (node.kind === 'instance') found.push(...node.handlers.map(({ body }) => body))
     },
@@ -209,11 +216,17 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         visitStatements(node.action, visitor)
         break
       case 'input':
-        read(node.text)
+        if (node.text.kind === 'binding') {
+          read(node.text.value)
+          visitStatements(node.text.body, visitor)
+        } else read(node.text)
         read(node.hint)
         break
       case 'toggle':
-        read(node.on)
+        if (node.on.kind === 'binding') {
+          read(node.on.value)
+          visitStatements(node.on.body, visitor)
+        } else read(node.on)
         break
       case 'instance':
         for (const { value } of node.props) read(value)

@@ -1,9 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import {
   AuthoredFile,
   createProject,
+  changingReads,
+  narrowIntegers,
+  reached,
+  sharedArrays,
+  Refusal,
   declareShared,
   Models,
   recover,
@@ -12,15 +17,47 @@ import {
   type Typing,
 } from '@rafaelaugusto/typewing-typescript'
 import type ts from 'typescript'
-import { componentName, draftComponent, finishComponent, type Draft } from './component.js'
-import { sameRoom, SCREEN, type Room } from '@rafaelaugusto/typewing-ui'
-import type { Sheet } from '@rafaelaugusto/typewing-ui'
-import { virtualPath } from './vue/component.js'
-import { readSource, type Source } from './vue/source.js'
-import { UNREADABLE } from './vue/virtual.js'
+import {
+  resolveView,
+  sameRoom,
+  SCREEN,
+  type Room,
+  type Node,
+  type Sheet,
+} from '@rafaelaugusto/typewing-ui'
+
+export type Shown = Pick<ir.Component, 'name' | 'props' | 'events'>
+export type Imported = ReadonlyMap<string, Shown | undefined>
+
+export interface Draft {
+  declared: Omit<ir.Component, 'view'>
+  root: Node
+  finish?(component: ir.Component): void
+}
+
+export interface Source {
+  imports: { name: string; from: string; span: ir.Span }[]
+  text: string
+  sheet: Sheet
+  draft(
+    name: string,
+    project: Project,
+    models: Models,
+    imported: Imported,
+    diagnostics: ir.Diagnostic[],
+  ): Draft | undefined
+}
+
+export interface Adapter {
+  name: string
+  modulePath(path: string): string
+  unreadable: string
+  options?: ts.CompilerOptions
+  read(file: AuthoredFile, path: string, diagnostics: ir.Diagnostic[]): Source | undefined
+}
 
 /** One file of an app, with what was refused in it. */
-export interface Unit {
+interface Unit {
   path: string
   file: AuthoredFile
   name: string | undefined
@@ -31,12 +68,12 @@ export interface Unit {
 }
 
 /** The files given and, from one to the next, every component that they import. */
-export function readApp(root: string, files: string[]): Unit[] {
+function readApp(root: string, files: string[], adapter: Adapter): Unit[] {
   const units = new Map<string, Unit>()
-  const pending = [...files]
+  const pending = files.map((file) => resolve(root, file))
   for (const path of pending) {
     if (units.has(path)) continue
-    const unit = readUnit(root, path)
+    const unit = readUnit(root, path, adapter)
     units.set(path, unit)
     pending.push(...unit.imports.values())
   }
@@ -50,15 +87,15 @@ function shownPath(root: string, path: string): string {
   return relative(root, path).split(sep).join('/')
 }
 
-function readUnit(root: string, path: string): Unit {
+function readUnit(root: string, path: string, adapter: Adapter): Unit {
   const file = new AuthoredFile(shownPath(root, path), readFileSync(path, 'utf8'))
   const diagnostics: ir.Diagnostic[] = []
   const name = recover(diagnostics, () => componentName(file))
-  const source = recover(diagnostics, () => readSource(file, path, diagnostics))
+  const source = recover(diagnostics, () => adapter.read(file, path, diagnostics))
   const imports = new Map<string, string>()
-  for (const imported of source?.outline.components ?? []) {
+  for (const imported of source?.imports ?? []) {
     const from = resolve(dirname(path), imported.from)
-    if (existsSync(from)) {
+    if (statSync(from, { throwIfNoEntry: false })?.isFile()) {
       imports.set(imported.name, from)
     } else {
       diagnostics.push({
@@ -97,7 +134,7 @@ function refuseCircles(units: Unit[], byPath: ReadonlyMap<string, Unit>): void {
         visit(imported, [...above, unit])
         continue
       }
-      const written = unit.source?.outline.components.find(
+      const written = unit.source?.imports.find(
         ({ from }) => resolve(dirname(unit.path), from) === path,
       )
       unit.diagnostics.push({
@@ -128,13 +165,13 @@ export interface LoweredApp {
  * Lowers every component after the ones it shows, since it is lowered against what they declare.
  * What shows a refused component is left out there without a word: the refusal is said already.
  */
-export function lowerApp(root: string, units: Unit[]): LoweredApp {
+function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
   const readable = (unit: Unit) => unit.source !== undefined && unit.diagnostics.length === 0
   const modules = units.map((unit) => ({
-    path: virtualPath(unit.path),
-    text: unit.source && readable(unit) ? unit.source.module.text : UNREADABLE,
+    path: adapter.modulePath(unit.path),
+    text: unit.source && readable(unit) ? unit.source.text : adapter.unreadable,
   }))
-  const project = createProject(modules)
+  const project = createProject(modules, adapter.options)
   const models = new Models(project.checker)
   const written = new Set(modules.map(({ path }) => path))
   const shared = declareShared(typeFiles(root, project, models, written))
@@ -156,7 +193,7 @@ export function lowerApp(root: string, units: Unit[]): LoweredApp {
       shows.map(([local, shown]) => [local, shown?.isWhole ? shown.declared : undefined]),
     )
     const found = recover(diagnostics, () =>
-      draftComponent(name, source, project, models, imported, diagnostics),
+      source.draft(name, project, models, imported, diagnostics),
     )
     const isWhole = diagnostics.length === 0 && shows.every(([, shown]) => shown?.isWhole)
     const kept = found && {
@@ -175,6 +212,8 @@ export function lowerApp(root: string, units: Unit[]): LoweredApp {
   const views = place(drafts)
   const whole = new Set<Drafted>()
   for (const each of drafts) {
+    const component = views.get(each)
+    if (component) each.finish?.(component)
     const isWhole =
       each.unit.diagnostics.length === 0 && each.shows.every((shown) => shown && whole.has(shown))
     if (isWhole) whole.add(each)
@@ -197,7 +236,7 @@ interface Drafted extends Draft {
 }
 
 /** Where a component is shown, and what it is offered there. */
-interface Shown {
+interface Placement {
   room: Room
   span: ir.Span
   diagnostics: ir.Diagnostic[]
@@ -209,7 +248,7 @@ interface Shown {
  * screen.
  */
 function place(drafts: Drafted[]): Map<Drafted, ir.Component> {
-  const shown = new Map<string, Shown[]>()
+  const shown = new Map<string, Placement[]>()
   const views = new Map<Drafted, ir.Component>()
   for (const each of drafts.toReversed()) {
     const { diagnostics } = each.unit
@@ -218,7 +257,7 @@ function place(drafts: Drafted[]): Map<Drafted, ir.Component> {
       if (first && !sameRoom(first.room, other.room))
         other.diagnostics.push(elsewhere(each, first, other))
     }
-    const component = finishComponent(each, {
+    const view = resolveView(each.root, {
       diagnostics,
       sheet: each.sheet,
       room: first?.room ?? SCREEN,
@@ -227,6 +266,7 @@ function place(drafts: Drafted[]): Map<Drafted, ir.Component> {
         shown.set(component, [...(shown.get(component) ?? []), { room, span, diagnostics }])
       },
     })
+    const component = view && { ...each.declared, view }
     if (component) views.set(each, component)
     const kind = component?.view.kind
     if (kind !== 'screen' && kind !== 'navigation') continue
@@ -241,7 +281,7 @@ function place(drafts: Drafted[]): Map<Drafted, ir.Component> {
   return views
 }
 
-function elsewhere({ declared }: Drafted, first: Shown, other: Shown): ir.Diagnostic {
+function elsewhere({ declared }: Drafted, first: Placement, other: Placement): ir.Diagnostic {
   const { file, start } = first.span
   return {
     code: 'unsupported-layout',
@@ -273,4 +313,48 @@ function typeFiles(
       const span = (node: ts.Node) => file.span(node.getStart(), node.getEnd())
       return [source, { checker, models, span }]
     })
+}
+
+function componentName(file: AuthoredFile): string {
+  const base = file.path.slice(file.path.lastIndexOf('/') + 1).replace(/\.(vue|tsx)$/, '')
+  const name = base
+    .split(/[^A-Za-z0-9]+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('')
+  if (/^[A-Z]/.test(name)) return name
+  throw new Refusal({
+    code: 'unsupported-name',
+    message: `${base} cannot name a component: it has to start with a letter`,
+    span: file.span(0, 0),
+  })
+}
+
+export function componentFrontend(adapter: Adapter): ir.Frontend {
+  return {
+    name: adapter.name,
+    lower({ root, files }) {
+      const units = readApp(root, files, adapter)
+      const { components: lowered, shared } = lowerApp(root, units, adapter)
+      const all = lowered.map(({ component }) => component)
+      const used = reached(shared, all)
+      const found = [...sharedArrays(all), ...all.flatMap((component) => changingReads(component))]
+      const diagnostics = [
+        ...units.flatMap((unit) =>
+          [...unit.diagnostics, ...found.filter(({ span }) => span.file === unit.file.path)].sort(
+            ir.byPosition,
+          ),
+        ),
+        ...used.flatMap((model) => model.diagnostics).sort(ir.byPosition),
+      ]
+      const refused = new Set(diagnostics.map(({ span }) => span.file))
+      const components = lowered.flatMap(({ component, isWhole }) =>
+        isWhole && !refused.has(component.span.file) ? [component] : [],
+      )
+      const models = used.flatMap((model) => (model.diagnostics.length > 0 ? [] : [model.model]))
+      return {
+        module: { version: ir.IR_VERSION, ...narrowIntegers({ models, components }) },
+        diagnostics,
+      }
+    },
+  }
 }

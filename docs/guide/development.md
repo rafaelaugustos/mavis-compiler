@@ -16,7 +16,8 @@ Every fixture is one app at each stage of the pipeline:
 
 ```
 fixtures/counter/
-  vue/Counter.vue   the source
+  vue/Counter.vue                Vue source
+  react/Counter.tsx              React source
   ir.json                        what the frontend makes of it
   swiftui/Counter.swift          what the backend writes
 ```
@@ -27,14 +28,15 @@ An example is a whole app, kept with what `--app` writes from it:
 
 ```
 examples/expenses/
-  src/                   the app in Vue
+  src/                   Vue components and shared models
+  react/                 React components and their stylesheets
   ios/Expenses.swiftpm   the app in SwiftUI, to read and to open in Xcode
   macos/Expenses         SwiftUI for macOS
   android/Expenses       Android Gradle application
   desktop/Expenses       Compose Desktop JVM application
 ```
 
-The suite regenerates all four projects and compares them. The Compose workflow assembles the Android APK and exercises the desktop expense flow with a [Compose UI test](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-desktop-ui-testing.html). On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
+The suite regenerates all four projects and compares them. The React parity suite compares each TSX layout with its Vue fixture. The Compose workflow builds the Android APK from each frontend and exercises both desktop expense flows with a [Compose UI test](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-desktop-ui-testing.html). On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
 
 The guide is at [typewing.rafaelaugusto.dev](https://typewing.rafaelaugusto.dev). It is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
 

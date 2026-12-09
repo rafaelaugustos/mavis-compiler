@@ -5,7 +5,9 @@ export class Writer {
   private depth = 0
 
   line(text = ''): void {
-    this.lines.push(text === '' ? '' : INDENT.repeat(this.depth) + text)
+    for (const line of text.split('\n')) {
+      this.lines.push(line === '' ? '' : INDENT.repeat(this.depth) + line)
+    }
   }
 
   indent(body: () => void): void {

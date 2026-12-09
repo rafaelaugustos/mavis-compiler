@@ -24,7 +24,8 @@
     "@vue/compiler-dom": "^3.5.47",
     "@vue/compiler-sfc": "^3.5.47",
     "typescript": "~6.0.3",
-    "@rafaelaugusto/typewing-ui": "0.2.0"
+    "@rafaelaugusto/typewing-ui": "0.2.0",
+    "@rafaelaugusto/typewing-frontend": "0.2.0"
   },
   "repository": {
     "type": "git",

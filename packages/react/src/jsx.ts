@@ -1,0 +1,356 @@
+import * as ir from '@rafaelaugusto/typewing-ir'
+import type { Imported, Shown } from '@rafaelaugusto/typewing-frontend'
+import {
+  conform,
+  declareLocal,
+  inlineFunction,
+  lowerBody,
+  lowerCondition,
+  lowerExpression,
+  refuse,
+  soleResult,
+  type Context,
+} from '@rafaelaugusto/typewing-typescript'
+import {
+  acceptsTextChildren,
+  type Attribute,
+  type Element,
+  type Node,
+} from '@rafaelaugusto/typewing-ui'
+import { decodeHTML } from 'entities'
+import ts from 'typescript'
+import { UI, imported, type ReactBindings } from './bindings.js'
+
+type Tag = ts.JsxOpeningElement | ts.JsxSelfClosingElement
+const propName = (p: ts.JsxAttribute) => p.name.getText()
+function attribute(name: string, value: ir.Expression, span: ir.Span): Attribute {
+  if (
+    value.kind === 'literal' &&
+    ((name === 'textWrap' && typeof value.value === 'boolean') ||
+      (['col', 'row', 'colSpan', 'rowSpan', 'radius', 'spacing'].includes(name) &&
+        typeof value.value === 'number'))
+  )
+    value = ir.text(String(value.value))
+  return { name: name === 'className' ? 'class' : name, value, span }
+}
+const jsxText = (s: string) =>
+  decodeHTML(
+    s
+      .split(/\r\n|\n|\r/)
+      .map((line, i, lines) => {
+        let value = line.replace(/\t/g, ' ')
+        if (i) value = value.trimStart()
+        if (i !== lines.length - 1) value = value.trimEnd()
+        return value
+      })
+      .filter((s) => s.length)
+      .join(' '),
+  )
+
+export function render(
+  expression: ts.Expression,
+  imports: Imported,
+  bindings: ReactBindings,
+  c: Context,
+): Node {
+  const fail = (node: ts.Node, message: string, code = 'unsupported-jsx'): never => {
+    throw refuse(c, node, code, message)
+  }
+  const attrValue = (p: ts.JsxAttribute): ts.Expression | undefined => {
+    if (!p.initializer) return undefined
+    if (ts.isStringLiteral(p.initializer)) return p.initializer
+    if (ts.isJsxExpression(p.initializer) && p.initializer.expression)
+      return p.initializer.expression
+    return fail(p, 'Give this prop a literal or an expression in braces')
+  }
+  function value(p: ts.JsxAttribute): ir.Expression {
+    const v = attrValue(p)
+    if (!v) return { kind: 'literal', value: true, type: { kind: 'boolean' } }
+    if (ts.isStringLiteral(p.initializer!)) return ir.text(decodeHTML(p.initializer!.text))
+    return lowerExpression(v, c)
+  }
+  function action(
+    node: ts.Expression,
+    params: ir.Parameter[],
+  ): Pick<ir.Handler, 'parameters' | 'body'> {
+    const span = c.span(node),
+      fn = inlineFunction(node)
+    if (fn) {
+      const parameters = fn.parameters.map((p, i) => {
+        const arg = params[i]
+        if (
+          !arg ||
+          !ts.isIdentifier(p.name) ||
+          p.dotDotDotToken ||
+          p.initializer ||
+          p.questionToken
+        )
+          return fail(p, 'A callback names each native event value once', 'unsupported-handler')
+        return declareLocal(c, p.name, arg.type).name
+      })
+      return { parameters, body: lowerBody(fn.body, c) }
+    }
+    const setter = bindings.lookup(bindings.setters, node)
+    const helper = bindings.function(node),
+      emit = bindings.event(node)
+    const signature = helper ?? emit
+    if (!setter && !signature)
+      return fail(
+        node,
+        'Use an inline handler, a state setter or a component callback',
+        'unsupported-handler',
+      )
+    const expected = setter ? [{ name: 'newValue', type: setter.type }] : signature!.parameters
+    const args = expected.map((p, i): ir.Expression => {
+      const given = params[i]
+      if (!given)
+        return fail(
+          node,
+          'The handler expects more values than this event provides',
+          'unsupported-handler',
+        )
+      return conform({ kind: 'local', name: p.name, type: given.type }, p.type, node, c)
+    })
+    const result: ir.Statement = setter
+      ? { kind: 'assign', target: { ...setter }, operator: '=', value: args[0]!, span }
+      : helper
+        ? { kind: 'call', function: helper.name, arguments: args, span }
+        : { kind: 'emit', event: emit!.name, arguments: args, span }
+    return { parameters: expected.map((p) => p.name), body: [result] }
+  }
+  function children(list: readonly ts.JsxChild[]): Node[] {
+    return list.flatMap((child) => {
+      if (ts.isJsxText(child))
+        return jsxText(child.text).trim() ? fail(child, 'Put text inside Text or Button') : []
+      if (ts.isJsxExpression(child)) return child.expression ? nodes(child.expression) : []
+      return nodes(child)
+    })
+  }
+  function captions(list: readonly ts.JsxChild[]): ir.Expression[] {
+    return list.flatMap((child) => {
+      if (ts.isJsxText(child)) return [ir.text(jsxText(child.text))]
+      if (!ts.isJsxExpression(child))
+        return fail(child, 'Text and Button take text children or interpolated values')
+      const e = child.expression
+      if (!e || e.kind === ts.SyntaxKind.NullKeyword) return []
+      const read = lowerExpression(e, c)
+      if (read.type.kind === 'boolean') return []
+      if (read.type.kind === 'object' || read.type.kind === 'array')
+        return fail(e, 'A text child must be a string or a number')
+      return [read]
+    })
+  }
+  function instance(
+    tag: Tag,
+    props: ts.JsxAttribute[],
+    kids: readonly ts.JsxChild[],
+    shown: Shown,
+  ): Node {
+    const span = c.span(tag),
+      args: ir.Argument[] = [],
+      handlers: ir.Handler[] = [],
+      attributes: Attribute[] = []
+    if (children(kids).length)
+      return fail(tag, 'Component children are not supported', 'unexpected-children')
+    for (const p of props) {
+      const name = propName(p),
+        decl = shown.props.find((x) => x.name === name)
+      const event = shown.events.find(
+        (x) => 'on' + x.name[0]!.toUpperCase() + x.name.slice(1) === name,
+      )
+      if (decl) {
+        args.push({ name, value: conform(value(p), decl.type, p, c) })
+        continue
+      }
+      if (event) {
+        const v = attrValue(p)
+        if (!v) return fail(p, 'An event needs a callback')
+        handlers.push({ event: event.name, ...action(v, event.parameters) })
+        continue
+      }
+      attributes.push({ name, value: value(p), span: c.span(p) })
+    }
+    return {
+      kind: 'instance',
+      shown: { kind: 'instance', component: shown.name, props: args, handlers, span },
+      attributes,
+      span,
+    }
+  }
+  function tag(
+    node: Tag,
+    kids: readonly ts.JsxChild[],
+    takeKey?: (key: ir.Expression) => void,
+  ): Node[] {
+    const props: ts.JsxAttribute[] = []
+    for (const p of node.attributes.properties) {
+      if (!ts.isJsxAttribute(p)) return fail(p, 'Write JSX props individually')
+      if (propName(p) === 'key') {
+        if (!takeKey) return fail(p, 'A key is supported on the outer element returned by a list')
+        const key = value(p)
+        if (key.type.kind !== 'string' && !ir.isNumeric(key.type))
+          return fail(p, 'A list key needs to be a string or number')
+        takeKey(key)
+      } else props.push(p)
+    }
+    const origin = imported(node.tagName, c.checker)
+    if (origin?.from === 'react' && origin.name === 'Fragment') {
+      if (props.length) return fail(props[0]!, 'Fragment only takes a list key')
+      return children(kids)
+    }
+    const local = node.tagName.getText()
+    if (imports.has(local)) {
+      const shown = imports.get(local)
+      return shown ? [instance(node, props, kids, shown)] : []
+    }
+    if (origin?.from !== UI)
+      return fail(
+        node.tagName,
+        `Import ${local} from ${UI} or from a local .tsx component`,
+        'unknown-element',
+      )
+    const name = origin.name
+    const span = c.span(node),
+      attributes: Attribute[] = [],
+      events: Element['events'] = []
+    const control = name === 'Input' ? 'value' : name === 'Toggle' ? 'checked' : undefined
+    let model: Element['model']
+    if (control) {
+      const v = props.find((p) => propName(p) === control),
+        change = props.find((p) => propName(p) === 'onChange')
+      const handler = change && attrValue(change)
+      if (!v || !handler)
+        return fail(node, `${name} needs ${control} and onChange`, 'missing-model')
+      const read = value(v),
+        setter = bindings.lookup(bindings.setters, handler)
+      if (setter && read.kind === 'state' && setter.name === read.name)
+        model = { place: read, span: c.span(v) }
+      else {
+        const changed = action(handler, [{ name: 'newValue', type: read.type }])
+        model = {
+          place: {
+            kind: 'binding',
+            value: read,
+            parameter: changed.parameters[0] ?? '_unused',
+            body: changed.body,
+          },
+          span: c.span(change!),
+        }
+      }
+    }
+    for (const p of props) {
+      const key = propName(p)
+      if (control && (key === control || key === 'onChange')) continue
+      if (key === 'onClick') {
+        const v = attrValue(p)
+        if (!v) return fail(p, 'onClick needs a function')
+        events.push({ name: 'click', action: action(v, []).body, span: c.span(p) })
+        continue
+      }
+      if (key === 'style') {
+        const v = attrValue(p)
+        if (!v || !ts.isObjectLiteralExpression(v))
+          return fail(p, 'Write native style as an object literal or import a stylesheet')
+        for (const entry of v.properties) {
+          if (!ts.isPropertyAssignment(entry) || !ts.isIdentifier(entry.name))
+            return fail(entry, 'Write each style property by name')
+          attributes.push(
+            attribute(entry.name.text, lowerExpression(entry.initializer, c), c.span(entry)),
+          )
+        }
+        continue
+      }
+      attributes.push(attribute(key, value(p), c.span(p)))
+    }
+    const caption = acceptsTextChildren(name)
+    if (caption && kids.length) {
+      const parts = captions(kids)
+      if (parts.length && attributes.some((a) => a.name === 'text'))
+        return fail(node, 'Give the caption as children or as the text prop once')
+      if (parts.length) attributes.push({ name: 'text', value: ir.interpolate(parts), span })
+    }
+    return [
+      {
+        kind: 'element',
+        tag: name,
+        attributes,
+        events,
+        model,
+        children: caption ? [] : children(kids),
+        span,
+      },
+    ]
+  }
+  function nodes(e: ts.Expression, key?: (value: ir.Expression) => void): Node[] {
+    if (ts.isParenthesizedExpression(e)) return nodes(e.expression, key)
+    if (ts.isJsxElement(e)) return tag(e.openingElement, e.children, key)
+    if (ts.isJsxSelfClosingElement(e)) return tag(e, [], key)
+    if (ts.isJsxFragment(e)) return children(e.children)
+    if (
+      e.kind === ts.SyntaxKind.NullKeyword ||
+      e.kind === ts.SyntaxKind.FalseKeyword ||
+      e.kind === ts.SyntaxKind.TrueKeyword
+    )
+      return []
+    const span = c.span(e)
+    if (ts.isConditionalExpression(e))
+      return [
+        {
+          kind: 'when',
+          condition: lowerCondition(e.condition, c),
+          then: nodes(e.whenTrue),
+          else: nodes(e.whenFalse),
+          span,
+        },
+      ]
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken)
+      return [
+        {
+          kind: 'when',
+          condition: lowerCondition(e.left, c),
+          then: nodes(e.right),
+          else: [],
+          span,
+        },
+      ]
+    if (
+      ts.isCallExpression(e) &&
+      ts.isPropertyAccessExpression(e.expression) &&
+      e.expression.name.text === 'map' &&
+      !e.questionDotToken &&
+      !e.expression.questionDotToken
+    ) {
+      const items = lowerExpression(e.expression.expression, c)
+      const fn = inlineFunction(e.arguments[0]),
+        result = fn && soleResult(fn)
+      if (
+        items.type.kind !== 'array' ||
+        !fn ||
+        !result ||
+        e.arguments.length !== 1 ||
+        fn.parameters.length < 1 ||
+        fn.parameters.length > 2
+      )
+        return fail(
+          e,
+          'Render an array with items.map((item, index) => <View />)',
+          'unsupported-loop',
+        )
+      const element = items.type.element
+      const params = fn.parameters.map((p, i) => {
+        if (!ts.isIdentifier(p.name) || p.initializer || p.dotDotDotToken)
+          return fail(p, 'Name the item and optional index', 'unsupported-loop')
+        return declareLocal(c, p.name, i ? { kind: 'integer' } : element).name
+      })
+      let id: ir.Expression | undefined
+      const children = nodes(result, (value) => {
+        id = value
+      })
+      return [{ kind: 'each', items, item: params[0]!, index: params[1], key: id, children, span }]
+    }
+    return fail(e, 'Render a Typewing component, a conditional, or a mapped list')
+  }
+  const roots = nodes(expression)
+  if (roots.length !== 1) return fail(expression, 'A component must return one root view')
+  return roots[0]!
+}

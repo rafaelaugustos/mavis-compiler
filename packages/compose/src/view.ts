@@ -1,7 +1,13 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import { eventName, expr, name, quote, statements, type Context } from './kotlin.js'
 
 type Parent = 'box' | 'column' | 'row' | undefined
+function control(value: ir.ControlValue, ctx: Context): string {
+  if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${expr(value, ctx)} = it }`
+  const body = new ir.Writer()
+  body.indent(() => statements(value.body, body, ctx, 'twEdit'))
+  return `${expr(value.value, ctx)}, twEdit@{ ${name(value.parameter)} ->\n${body.toString()}}`
+}
 const horizontal = { start: 'Start', center: 'CenterHorizontally', end: 'End' }
 const vertical = { start: 'Top', center: 'CenterVertically', end: 'Bottom' }
 
@@ -194,11 +200,11 @@ export function view(
       break
     case 'input':
       out.line(
-        `TwInput(${read(node.text)}, { ${read(node.text)} = it }, ${read(node.hint)}, ${m}, ${textStyle(node.style)})`,
+        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${m}, ${textStyle(node.style)})`,
       )
       break
     case 'toggle':
-      out.line(`TwToggle(${read(node.on)}, { ${read(node.on)} = it }, ${m})`)
+      out.line(`TwToggle(${control(node.on, ctx)}, ${m})`)
       break
     case 'when':
       out.block(`if (${read(node.condition)}) {`, () => children(node.then, parent))

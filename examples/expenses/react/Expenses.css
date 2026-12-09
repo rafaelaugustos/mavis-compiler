@@ -1,0 +1,39 @@
+.page {
+  background-color: #f2f2f7;
+}
+.list {
+  padding: 8 16 96 16;
+}
+.filter {
+  padding: 6 4 14 4;
+}
+.caption {
+  color: #1c1c1e;
+}
+.empty {
+  color: rgba(60, 60, 67, 0.6);
+  text-align: center;
+  margin-top: 32;
+}
+.composer {
+  margin: 0 16 12 16;
+  padding: 10 18;
+}
+.field {
+  padding: 10 0;
+}
+.hint {
+  font-size: 13;
+  padding-bottom: 8;
+}
+.totals {
+  margin-bottom: 12;
+  padding: 14 22;
+}
+.figure {
+  font-weight: 600;
+}
+.due {
+  color: #ff3b30;
+  margin-left: 16;
+}

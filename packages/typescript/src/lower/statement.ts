@@ -151,6 +151,8 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     )
   }
   if (ts.isCallExpression(node)) {
+    const update = context.bindings.update?.(node, context)
+    if (update) return update
     const changed = lowerInPlace(node, context)
     if (changed) return changed
     const raised = context.bindings.emission(node)

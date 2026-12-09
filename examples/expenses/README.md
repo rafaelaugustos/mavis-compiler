@@ -1,6 +1,6 @@
 # Expenses
 
-One Vue screen records expenses, marks them as paid, filters open items and shows both totals. `src/Expenses.vue` owns the list, `src/ExpenseRow.vue` emits row actions and `src/models.ts` defines the shared expense.
+The Vue and React versions of Expenses share one TypeScript model and the same interaction test. Each records expenses, marks them as paid, filters open items and shows both totals. See [Expenses.vue](src/Expenses.vue), [Expenses.tsx](react/Expenses.tsx) and the [expense model](src/models.ts).
 
 | Build                       | Project                                    |
 | --------------------------- | ------------------------------------------ |
@@ -22,7 +22,7 @@ node packages/compiler/dist/cli.js build fixtures/counter/vue/Counter.vue --targ
 node packages/compiler/dist/cli.js build fixtures/counter/vue/Counter.vue --target compose --out out/kotlin
 ```
 
-For a runnable app, the compiler follows the root component's imports and generates its host project. The same source works for all four:
+For a runnable app, the compiler follows the root component's imports and generates its host project. Use `src/Expenses.vue` or `react/Expenses.tsx` in any of the four commands.
 
 ```sh
 cd examples/expenses

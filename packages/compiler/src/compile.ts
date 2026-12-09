@@ -1,4 +1,4 @@
-import { resolve } from 'node:path'
+import { extname, relative, resolve } from 'node:path'
 import type {
   App,
   Backend,
@@ -8,6 +8,7 @@ import type {
   Platform,
 } from '@rafaelaugusto/typewing-ir'
 import { vueFrontend } from '@rafaelaugusto/typewing-vue'
+import { reactFrontend } from '@rafaelaugusto/typewing-react'
 import { compose } from '@rafaelaugusto/typewing-compose'
 import { swiftui } from '@rafaelaugusto/typewing-swiftui'
 
@@ -37,16 +38,36 @@ export function compile({
   files,
   app,
   platform,
-  frontend = vueFrontend,
+  frontend,
   target = 'swiftui',
   backend = targets[target],
 }: CompileOptions): CompileResult {
-  const lowered = frontend.lower({ root, files })
+  const [first = ''] = files
+  if (!frontend && files.length) {
+    const extension = extname(first)
+    const invalid = files.find(
+      (file) => !['.vue', '.tsx'].includes(extname(file)) || extname(file) !== extension,
+    )
+    if (invalid) {
+      const position = { line: 1, column: 1 }
+      return {
+        files: [],
+        diagnostics: [
+          {
+            code: 'unsupported-source',
+            message: 'Build components from one frontend at a time using .vue or .tsx files',
+            span: { file: relative(root, resolve(root, invalid)), start: position, end: position },
+          },
+        ],
+      }
+    }
+  }
+  const source = frontend ?? (extname(first) === '.tsx' ? reactFrontend : vueFrontend)
+  const lowered = source.lower({ root, files })
   if (lowered.diagnostics.length > 0) return { files: [], diagnostics: lowered.diagnostics }
   if (!app) return backend.emit(lowered.module, { platform })
-  const [first = ''] = files
   const opened = lowered.module.components.find(
-    ({ span }) => resolve(root, span.file) === resolve(first),
+    ({ span }) => resolve(root, span.file) === resolve(root, first),
   )
   if (!opened) throw new Error(`The app has no component to open on in ${first}`)
   return backend.emit(lowered.module, { platform, app: { ...app, root: opened.name } })

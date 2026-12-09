@@ -1,0 +1,51 @@
+{
+  "name": "@rafaelaugusto/typewing-react",
+  "version": "0.2.0",
+  "description": "Compile React function components and JSX into the Typewing IR.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "default": "./dist/ui.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "dependencies": {
+    "@rafaelaugusto/typewing-ir": "0.2.0",
+    "@rafaelaugusto/typewing-typescript": "0.2.0",
+    "typescript": "~6.0.3",
+    "@rafaelaugusto/typewing-ui": "0.2.0",
+    "@rafaelaugusto/typewing-frontend": "0.2.0",
+    "entities": "^7.0.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://typewing.rafaelaugusto.dev",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}

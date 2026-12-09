@@ -57,12 +57,12 @@ useMotion((motion) => {
       <a :href="npm">npm packages</a>
     </p>
     <h1>
-      <span>Write it in Vue.</span>
+      <span>Write it in Vue or React.</span>
       <span class="hero-accent">SwiftUI and Compose.</span>
     </h1>
     <p class="hero-lede">
-      Build for iOS, macOS, Android and desktop from the same Vue component. Typewing turns state,
-      layouts and events into native Swift and Kotlin.
+      Build for iOS, macOS, Android and desktop from one component. Typewing turns state, layouts
+      and events into native Swift and Kotlin.
     </p>
     <div class="hero-actions">
       <a class="hero-button primary" :href="withBase('/guide/quick-start')">Quick start</a>

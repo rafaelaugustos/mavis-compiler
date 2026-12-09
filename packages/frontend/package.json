@@ -1,0 +1,37 @@
+{
+  "name": "@rafaelaugusto/typewing-frontend",
+  "version": "0.2.0",
+  "description": "Component discovery, layout and type checking shared by Typewing source frontends.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "dependencies": {
+    "@rafaelaugusto/typewing-ir": "0.2.0",
+    "@rafaelaugusto/typewing-typescript": "0.2.0",
+    "typescript": "~6.0.3",
+    "@rafaelaugusto/typewing-ui": "0.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "directory": "packages/frontend"
+  },
+  "homepage": "https://typewing.rafaelaugusto.dev",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
+}

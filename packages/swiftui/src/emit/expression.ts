@@ -21,6 +21,8 @@ const PRECEDENCE: Record<Infix['operator'], number> = {
 
 export function expression(node: ir.Expression, site: Site): string {
   switch (node.kind) {
+    case 'freshIdentity':
+      return 'Foundation.UUID().uuidString'
     case 'literal':
       if (typeof node.value === 'string') return `"${escaped(node.value)}"`
       if (typeof node.value === 'boolean') return String(node.value)
@@ -239,6 +241,8 @@ export function primary(node: ir.Expression, site: Site): string {
 
 function isPrimary(node: ir.Expression): boolean {
   switch (node.kind) {
+    case 'freshIdentity':
+      return true
     case 'literal':
       return typeof node.value !== 'number' || node.value >= 0
     case 'state':

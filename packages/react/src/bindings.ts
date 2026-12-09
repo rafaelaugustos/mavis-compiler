@@ -1,0 +1,195 @@
+import * as ir from '@rafaelaugusto/typewing-ir'
+import {
+  conform,
+  inlineFunction,
+  soleResult,
+  lowerExpression,
+  refuse,
+  type Bindings,
+  type Context,
+  type Held,
+  type Signature,
+} from '@rafaelaugusto/typewing-typescript'
+import ts from 'typescript'
+
+export const UI = '@rafaelaugusto/typewing-react/ui'
+
+/** Resolve the import declaration so aliases work and local functions with hook names stay local. */
+export function imported(
+  node: ts.Node,
+  checker: ts.TypeChecker,
+): { from: string; name: string } | undefined {
+  const member = ts.isPropertyAccessExpression(node) ? node : undefined
+  const decl = checker.getSymbolAtLocation(member?.expression ?? node)?.declarations?.[0]
+  if (!decl) return undefined
+  if (ts.isImportSpecifier(decl) && !member) {
+    const from = decl.parent.parent.parent.moduleSpecifier
+    if (ts.isStringLiteral(from))
+      return { from: from.text, name: (decl.propertyName ?? decl.name).text }
+  }
+  if (member && (ts.isNamespaceImport(decl) || ts.isImportClause(decl))) {
+    const from = (ts.isNamespaceImport(decl) ? decl.parent : decl).parent.moduleSpecifier
+    if (ts.isStringLiteral(from)) return { from: from.text, name: member.name.text }
+  }
+  return undefined
+}
+
+export class ReactBindings implements Bindings {
+  readonly captured = new WeakSet<ir.Expression>()
+  readonly held = new Map<ts.Symbol, Held>()
+  readonly setters = new Map<ts.Symbol, ir.StateReference>()
+  readonly refs = new Map<ts.Symbol, ir.StateReference>()
+  readonly functions = new Map<ts.Symbol, Signature>()
+  readonly events = new Map<ts.Symbol, ir.Event>()
+  readonly props = new Map<string, Held>()
+  readonly callbacks = new Map<string, ir.Event>()
+  readonly pure: { value: ir.Expression; span: ir.Span }[] = []
+  propsObject?: ts.Symbol
+  private readonly pending = new Map<ts.Symbol, ir.StateReference>()
+
+  constructor(readonly checker: ts.TypeChecker) {}
+
+  symbol(node: ts.Node): ts.Symbol | undefined {
+    if (ts.isIdentifier(node) && ts.isShorthandPropertyAssignment(node.parent))
+      return this.checker.getShorthandAssignmentValueSymbol(node.parent)
+    return this.checker.getSymbolAtLocation(node)
+  }
+  lookup<T>(table: Map<ts.Symbol, T>, node: ts.Node): T | undefined {
+    const symbol = this.symbol(node)
+    return symbol && table.get(symbol)
+  }
+  read(node: ts.Node): Held | undefined {
+    if (ts.isPropertyAccessExpression(node) && node.name.text === 'current') {
+      const ref = this.lookup(this.refs, node.expression)
+      if (ref) return { ...ref }
+    }
+    const pending = this.lookup(this.pending, node)
+    if (pending) return { ...pending }
+    const read = this.isProp(node) ? this.props.get(node.name.text) : this.lookup(this.held, node)
+    if (!read) return undefined
+    const reference = { ...read }
+    this.captured.add(reference)
+    return reference
+  }
+  isProp(node: ts.Node): node is ts.PropertyAccessExpression {
+    return (
+      ts.isPropertyAccessExpression(node) &&
+      !!this.propsObject &&
+      this.symbol(node.expression) === this.propsObject
+    )
+  }
+  function(node: ts.Node) {
+    return this.lookup(this.functions, node)
+  }
+  event(node: ts.Node) {
+    return this.isProp(node) ? this.callbacks.get(node.name.text) : this.lookup(this.events, node)
+  }
+  emission(node: ts.CallExpression) {
+    const event = this.event(node.expression)
+    return event && { event, values: node.arguments }
+  }
+
+  update(node: ts.CallExpression, context: Context): ir.Assignment | undefined {
+    const target = this.lookup(this.setters, node.expression)
+    if (!target) return undefined
+    const [arg] = node.arguments
+    if (!arg || node.arguments.length !== 1)
+      throw refuse(context, node, 'unsupported-state', 'A state setter takes one value or updater')
+    let value: ir.Expression
+    if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
+      const fn = inlineFunction(arg)
+      const result = fn && soleResult(fn)
+      const [param] = arg.parameters
+      if (
+        !result ||
+        arg.parameters.length > 1 ||
+        (param && (!ts.isIdentifier(param.name) || param.initializer || param.dotDotDotToken))
+      ) {
+        throw refuse(
+          context,
+          arg,
+          'unsupported-state',
+          'An updater takes the pending value and returns one expression',
+        )
+      }
+      const symbol = param && this.symbol(param.name)
+      if (symbol) this.pending.set(symbol, target)
+      try {
+        value = lowerExpression(result, context, target.type)
+      } finally {
+        if (symbol) this.pending.delete(symbol)
+      }
+      this.pure.push({ value, span: context.span(arg) })
+    } else value = lowerExpression(arg, context, target.type)
+    return {
+      kind: 'assign',
+      operator: '=',
+      target: { ...target },
+      value: conform(value, target.type, arg, context),
+      span: context.span(node),
+    }
+  }
+
+  expression(node: ts.Expression, context: Context): ir.Expression | undefined {
+    if (ts.isCallExpression(node)) {
+      const callee = imported(node.expression, this.checker)
+      if (callee?.from === UI && callee.name === 'range' && node.arguments.length === 1) {
+        const count = lowerExpression(node.arguments[0]!, context)
+        return { kind: 'sequence', count, type: { kind: 'array', element: { kind: 'double' } } }
+      }
+    }
+    if (!ts.isObjectLiteralExpression(node) || !node.properties.some(ts.isSpreadAssignment))
+      return undefined
+    const [spread, ...overrides] = node.properties
+    if (
+      !spread ||
+      !ts.isSpreadAssignment(spread) ||
+      !(ts.isIdentifier(spread.expression) || ts.isPropertyAccessExpression(spread.expression))
+    ) {
+      throw refuse(
+        context,
+        node,
+        'unsupported-expression',
+        'Copy one model first, then write the fields to replace',
+      )
+    }
+    const original = lowerExpression(spread.expression, context)
+    const model = original.type.kind === 'object' && context.models.named(original.type.name)
+    if (!model || original.type.kind !== 'object')
+      throw refuse(context, spread, 'unsupported-type', 'An object spread needs a declared model')
+    const fields = new Map<string, ir.Expression>()
+    for (const prop of overrides) {
+      if (
+        !(ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) ||
+        !ts.isIdentifier(prop.name)
+      )
+        throw refuse(
+          context,
+          prop,
+          'unsupported-expression',
+          'A copied model takes named field overrides',
+        )
+      const fieldName = prop.name.text
+      const field = model.fields.find((f) => f.name === fieldName)
+      if (!field || fields.has(field.name))
+        throw refuse(
+          context,
+          prop,
+          'unsupported-type',
+          'A model override must name one of its fields once',
+        )
+      const expression = ts.isPropertyAssignment(prop) ? prop.initializer : prop.name
+      const value = conform(lowerExpression(expression, context), field.type, expression, context)
+      this.pure.push({ value, span: context.span(expression) })
+      fields.set(field.name, value)
+    }
+    return {
+      kind: 'object',
+      type: original.type,
+      fields: model.fields.map(({ name, type }) => ({
+        name,
+        value: fields.get(name) ?? { kind: 'member', name, type, of: original },
+      })),
+    }
+  }
+}

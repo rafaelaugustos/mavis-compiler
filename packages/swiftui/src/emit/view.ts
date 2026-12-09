@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { escaped, handlerName, identifier, local } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/typewing-ir'
@@ -7,6 +7,13 @@ import { expression, primary, range } from './expression.js'
 import { projected } from './place.js'
 import { statements } from './statement.js'
 import { alone, color, isBoxed, modifiers } from './style.js'
+
+function control(value: ir.ControlValue, site: Site): string {
+  if (value.kind !== 'binding') return projected(value, site)
+  const body = new ir.Writer()
+  body.indent(() => statements(value.body, body, binding(site, [value.parameter])))
+  return `Binding(get: { ${expression(value.value, site)} }, set: { ${local(value.parameter, site)} in\n${body.toString()}})`
+}
 
 const SYMBOLS: Record<ir.SymbolName, string> = {
   add: 'plus',
@@ -94,7 +101,7 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
     }
     case 'input': {
       const { inner, outer } = modifiers(node, site)
-      out.block(`TextField(text: ${projected(node.text, site)}) {`, () =>
+      out.block(`TextField(text: ${control(node.text, site)}) {`, () =>
         out.line(text(node.hint, site)),
       )
       modified([...onDesktop(site, '.textFieldStyle(.plain)'), ...inner, ...outer], false)
@@ -102,7 +109,7 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
     }
     case 'toggle': {
       const { inner, outer } = modifiers(node, site)
-      out.line(`Toggle(isOn: ${projected(node.on, site)}) {}`)
+      out.line(`Toggle(isOn: ${control(node.on, site)}) {}`)
       modified(
         ['.labelsHidden()', ...onDesktop(site, '.toggleStyle(.switch)'), ...inner, ...outer],
         true,

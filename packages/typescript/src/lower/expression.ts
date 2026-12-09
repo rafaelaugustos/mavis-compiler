@@ -77,10 +77,16 @@ const strict = new Map<ts.SyntaxKind, string>([
   [ts.SyntaxKind.ExclamationEqualsToken, '!=='],
 ])
 
-export function lowerExpression(node: ts.Expression, context: Context): ir.Expression {
+export function lowerExpression(
+  node: ts.Expression,
+  context: Context,
+  expected?: ir.Type,
+): ir.Expression {
   const read = context.bindings.read(node) ?? local(node, context)
   if (read) return read
-  if (ts.isParenthesizedExpression(node)) return lowerExpression(node.expression, context)
+  const authored = context.bindings.expression?.(node, context)
+  if (authored) return authored
+  if (ts.isParenthesizedExpression(node)) return lowerExpression(node.expression, context, expected)
   if (ts.isNumericLiteral(node)) return { kind: 'literal', value: Number(node.text), type: DOUBLE }
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
     return ir.text(node.text)
@@ -92,8 +98,10 @@ export function lowerExpression(node: ts.Expression, context: Context): ir.Expre
   if (ts.isBinaryExpression(node)) return lowerBinary(node, context)
   if (ts.isPrefixUnaryExpression(node)) return lowerUnary(node, context)
   if (ts.isConditionalExpression(node)) return lowerConditional(node, context)
-  if (ts.isArrayLiteralExpression(node)) return lowerArray(node, context)
-  if (ts.isObjectLiteralExpression(node)) return lowerObject(node, context)
+  if (ts.isArrayLiteralExpression(node))
+    return lowerArray(node, context, expected?.kind === 'array' ? expected : undefined)
+  if (ts.isObjectLiteralExpression(node))
+    return lowerObject(node, context, expected?.kind === 'object' ? expected : undefined)
   if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
   if (ts.isCallExpression(node)) return lowerCall(node, context)
   if (ts.isIdentifier(node)) {
@@ -124,7 +132,10 @@ export function lowerCondition(node: ts.Expression, context: Context): ir.Expres
 }
 
 function local(node: ts.Expression, context: Context): ir.LocalReference | undefined {
-  const symbol = ts.isIdentifier(node) ? context.checker.getSymbolAtLocation(node) : undefined
+  if (!ts.isIdentifier(node)) return undefined
+  const symbol = ts.isShorthandPropertyAssignment(node.parent)
+    ? context.checker.getShorthandAssignmentValueSymbol(node.parent)
+    : context.checker.getSymbolAtLocation(node)
   return symbol && context.locals.get(symbol)
 }
 
@@ -204,12 +215,18 @@ function lowerConditional(node: ts.ConditionalExpression, context: Context): ir.
   )
 }
 
-function lowerArray(node: ts.ArrayLiteralExpression, context: Context): ir.Expression {
+function lowerArray(
+  node: ts.ArrayLiteralExpression,
+  context: Context,
+  expected?: ir.ArrayType,
+): ir.Expression {
   const { checker } = context
   const written = checker.getTypeAtLocation(node)
-  const type = [checker.getContextualType(node), written]
-    .map((candidate) => candidate && supportedType(candidate, context))
-    .find((candidate) => candidate?.kind === 'array')
+  const type =
+    expected ??
+    [checker.getContextualType(node), written]
+      .map((candidate) => candidate && supportedType(candidate, context))
+      .find((candidate) => candidate?.kind === 'array')
   if (type?.kind !== 'array') {
     throw refuse(
       context,
@@ -229,7 +246,14 @@ function lowerArray(node: ts.ArrayLiteralExpression, context: Context): ir.Expre
       close()
       parts.push(conform(lowerExpression(element.expression, context), type, element, context))
     } else {
-      elements.push(conform(lowerExpression(element, context), type.element, element, context))
+      elements.push(
+        conform(
+          lowerExpression(element, context, expected?.element),
+          type.element,
+          element,
+          context,
+        ),
+      )
     }
   }
   if (!node.elements.some(ts.isSpreadElement)) return { kind: 'array', elements, type }
@@ -237,12 +261,18 @@ function lowerArray(node: ts.ArrayLiteralExpression, context: Context): ir.Expre
   return { kind: 'concat', parts, type }
 }
 
-function lowerObject(node: ts.ObjectLiteralExpression, context: Context): ir.Expression {
+function lowerObject(
+  node: ts.ObjectLiteralExpression,
+  context: Context,
+  expected?: ir.ObjectType,
+): ir.Expression {
   const { checker, models } = context
   const written = checker.getTypeAtLocation(node)
-  const type = [checker.getContextualType(node), written]
-    .map((candidate) => candidate && supportedType(candidate, context))
-    .find((candidate) => candidate?.kind === 'object')
+  const type =
+    expected ??
+    [checker.getContextualType(node), written]
+      .map((candidate) => candidate && supportedType(candidate, context))
+      .find((candidate) => candidate?.kind === 'object')
   const model = type?.kind === 'object' ? models.named(type.name) : undefined
   if (type?.kind !== 'object' || !model) {
     throw refuse(
@@ -254,8 +284,13 @@ function lowerObject(node: ts.ObjectLiteralExpression, context: Context): ir.Exp
   }
   const values = new Map<string, ir.Expression>()
   for (const property of node.properties) {
+    const key =
+      property.name && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+        ? property.name.text
+        : undefined
+    const fieldType = expected && model.fields.find((field) => field.name === key)?.type
     const value = ts.isPropertyAssignment(property)
-      ? lowerExpression(property.initializer, context)
+      ? lowerExpression(property.initializer, context, fieldType)
       : ts.isShorthandPropertyAssignment(property)
         ? shorthand(property, context)
         : undefined
@@ -279,7 +314,7 @@ function lowerObject(node: ts.ObjectLiteralExpression, context: Context): ir.Exp
 
 function shorthand(node: ts.ShorthandPropertyAssignment, context: Context): ir.Expression {
   const symbol = context.checker.getShorthandAssignmentValueSymbol(node)
-  const read = symbol && context.locals.get(symbol)
+  const read = (symbol && context.locals.get(symbol)) ?? context.bindings.read(node.name)
   if (read) return read
   throw refuse(
     context,

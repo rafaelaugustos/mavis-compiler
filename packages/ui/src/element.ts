@@ -30,7 +30,7 @@ export interface Instance {
 
 export interface Model {
   /** Missing when it was refused, so the element is not told that it has no `v-model`. */
-  place: ir.Place | undefined
+  place: ir.ControlValue | undefined
   span: ir.Span
 }
 

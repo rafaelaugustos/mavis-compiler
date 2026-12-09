@@ -66,6 +66,8 @@ export function expr(e: ir.Expression, ctx: Context): string {
   const double = (v: ir.Expression) =>
     v.type.kind === 'integer' ? `${read(v)}.toDouble()` : read(v)
   switch (e.kind) {
+    case 'freshIdentity':
+      return 'java.util.UUID.randomUUID().toString()'
     case 'literal': {
       if (typeof e.value === 'string') return quote(e.value)
       if (typeof e.value === 'boolean') return String(e.value)
