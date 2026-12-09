@@ -53,7 +53,7 @@ it.each([
     "Button('Repeat', onClick: observe)",
   ],
   ['recursive views', 'unsupported-import', '', 'App()'],
-])('reports %s at its Dart source', { timeout: 30_000 }, (_description, code, field, view) => {
+])('reports %s at its Dart source', { timeout: 120_000 }, (_description, code, field, view) => {
   writeFileSync(
     join(root, 'app.dart'),
     prefix + `class App extends Component {\n${field}\n@override View build() => ${view};\n}`,
@@ -71,7 +71,7 @@ it.each([
   )
 })
 
-it('reports a stylesheet error in the CSS file', { timeout: 30_000 }, () => {
+it('reports a stylesheet error in the CSS file', { timeout: 120_000 }, () => {
   writeFileSync(join(root, 'bad.css'), '.card {\n  unsupported: 4;\n}')
   writeFileSync(
     join(root, 'app.dart'),

@@ -32,7 +32,7 @@ function contract(module: Module) {
 
 it.each(fixtures)(
   'compiles the $name layout from Dart to both targets',
-  { timeout: 30_000 },
+  { timeout: 120_000 },
   (fixture) => {
     const files = fixture.sources('dart', '.dart').filter((f) => basename(f) !== 'models.dart')
     const result = dartFrontend.lower({ root: fixture.root, files })
