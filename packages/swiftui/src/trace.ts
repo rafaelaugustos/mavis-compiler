@@ -2,117 +2,197 @@ import * as ir from '@typewing/ir'
 
 /** What running some statements reads and changes, through the functions that they call. */
 export interface Trace {
-  /** What is read, by where it is: a state, a computed value, or a field reached from one. */
-  reads: Map<string, ir.Expression>
-  changes: Set<string>
+  /** What to watch so as to know when anything that was read has changed. */
+  reads: ir.Expression[]
+  /** Something that is both read and changed, when there is any. */
+  own: string | undefined
   /** Why what is read cannot all be known before running, when it cannot. */
   unknown: string | undefined
 }
 
+/** Where a value is: a state, a computed value, or what is reached from one of them. */
 interface Located {
   path: string
   root: ir.StateReference | ir.ComputedReference
+  /** The value as the statements read it, and how the view reads the same from outside them. */
+  value: ir.Expression
+  outside(value: ir.Expression): ir.Expression
 }
 
+/** The locals that stand for an object which state holds. */
+type Names = ReadonlyMap<string, Located>
+
+const NONE: Names = new Map()
+
+const fieldOf = (model: string, name: string) => `${model}.${name}`
+
 export function trace(body: ir.Statement[], component: ir.Component): Trace {
-  const found: Trace = { reads: new Map(), changes: new Set(), unknown: undefined }
+  const watched = new Map<string, ir.Expression>()
+  const read = new Set<string>()
+  const changed = new Map<string, string>()
   const entered = new Set<string>()
+  let unknown: string | undefined
 
-  const read = (node: ir.Expression): void => {
-    if (node.kind === 'invoke') enter(node.function)
-    const located = locate(node)
-    if (located) found.reads.set(located.path, node)
-    else ir.operands(node).forEach(read)
+  /** A computed value is read with all that it is made of. */
+  const follow = ({ kind, name }: Located['root']) => {
+    if (read.has(name)) return
+    read.add(name)
+    const computed =
+      kind === 'computed'
+        ? component.computed.find((candidate) => candidate.name === name)
+        : undefined
+    if (computed) reading(computed.value, NONE, false)
   }
 
-  const change = (place: ir.Place) => {
-    const located = locate(place)
-    if (located) found.changes.add(located.path)
-    else found.unknown ??= 'it changes an object that it only gets as it runs'
-    if (place.kind === 'member') read(place.of)
+  /** A field is read on whichever object has it, since two names may be for one object. */
+  const fields = (node: ir.Expression) => {
+    for (let at = node; at.kind === 'member'; at = at.of) {
+      if (at.of.type.kind === 'object') read.add(fieldOf(at.of.type.name, at.name))
+    }
   }
 
-  const enter = (name: string) => {
-    if (entered.has(name)) return
-    entered.add(name)
+  const reading = (node: ir.Expression, names: Names, isWatched: boolean): void => {
+    if (node.kind === 'local') return
+    if (node.kind === 'invoke') enter(node.function, isWatched)
+    if (node.kind === 'traverse') return traversing(node, names, isWatched)
+    fields(node)
+    const located = locate(node, names)
+    if (located) {
+      follow(located.root)
+      if (isWatched) watched.set(located.path, located.outside(located.value))
+      return
+    }
+    if (node.kind === 'member' && isWatched) {
+      unknown ??= 'it reads an object that it only gets as it runs'
+    }
+    for (const operand of ir.operands(node)) reading(operand, names, isWatched)
+  }
+
+  /** The element stands for all of them, when they are objects of an array that state holds. */
+  const traversing = (node: ir.Traversal, names: Names, isWatched: boolean) => {
+    reading(node.of, names, isWatched)
+    const inside = new Map(names)
+    inside.delete(node.item)
+    if (node.index !== undefined) inside.delete(node.index)
+    const array = elements(node.of, names)
+    const type = node.of.type.kind === 'array' ? node.of.type.element : undefined
+    if (array && type?.kind === 'object') inside.set(node.item, element(array, node.item, type))
+    reading(node.body, inside, isWatched)
+  }
+
+  const change = (place: ir.Place, names: Names, isWatched: boolean) => {
+    if (place.kind === 'local') return
+    if (place.kind === 'state') {
+      changed.set(place.name, place.name)
+      return
+    }
+    const model = place.of.type.kind === 'object' ? place.of.type.name : ''
+    const shown = locate(place, names)?.path ?? `the ${place.name} of a ${model}`
+    changed.set(fieldOf(model, place.name), shown)
+    reading(place.of, names, isWatched)
+  }
+
+  const enter = (name: string, isWatched: boolean) => {
+    const key = `${name} ${isWatched}`
+    if (entered.has(key)) return
+    entered.add(key)
     const declared = component.functions.find((candidate) => candidate.name === name)
     if (!declared) return
-    if (declared.parameters.some((parameter) => holdsObjects(parameter.type))) {
-      found.unknown ??= `it calls ${name}, which is handed an object`
+    if (isWatched && declared.parameters.some((parameter) => holdsObjects(parameter.type))) {
+      unknown ??= `it calls ${name}, which is handed an object`
     }
-    run(declared.body)
+    run(declared.body, NONE, isWatched)
   }
 
-  const run = (statements: ir.Statement[]) => {
+  const run = (statements: ir.Statement[], names: Names, isWatched: boolean) => {
+    let inside = names
     for (const node of statements) {
+      const reads = (value: ir.Expression) => reading(value, inside, isWatched)
       switch (node.kind) {
+        case 'let': {
+          reads(node.value)
+          const held = node.mutable ? undefined : locate(node.value, inside)
+          const next = new Map(inside)
+          if (held && node.type.kind === 'object') next.set(node.name, held)
+          else next.delete(node.name)
+          inside = next
+          break
+        }
         case 'assign':
-          if (node.operator !== '=') read(node.target)
-          change(node.target)
-          read(node.value)
+          if (node.operator !== '=') reads(node.target)
+          change(node.target, inside, isWatched)
+          reads(node.value)
           break
         case 'append':
-          read(node.target)
-          change(node.target)
-          read(node.value)
+          reads(node.target)
+          change(node.target, inside, isWatched)
+          reads(node.value)
+          break
+        case 'remove':
+          reads(node.target)
+          change(node.target, inside, isWatched)
+          reads(node.start)
+          reads(node.count)
           break
         case 'call':
-          node.arguments.forEach(read)
-          enter(node.function)
+          node.arguments.forEach(reads)
+          enter(node.function, isWatched)
           break
         case 'if':
-          read(node.condition)
-          run(node.then)
-          run(node.else)
+          reads(node.condition)
+          run(node.then, inside, isWatched)
+          run(node.else, inside, isWatched)
           break
         case 'return':
-          if (node.value) read(node.value)
+          if (node.value) reads(node.value)
           break
       }
     }
   }
 
-  run(body)
-  return found
+  run(body, NONE, true)
+  const own = [...changed].find(([key]) => read.has(key))?.[1]
+  return { reads: [...watched.values()], own, unknown }
 }
 
-/**
- * Where the values that were read come from, once every computed value among them is followed
- * down to the state it is made of.
- */
-export function sources(
-  reads: Map<string, ir.Expression>,
-  component: ir.Component,
-  followed = new Set<string>(),
-): Set<string> {
-  const paths = new Set(reads.keys())
-  for (const node of reads.values()) {
-    const root = locate(node)?.root
-    const computed =
-      root?.kind === 'computed' && !followed.has(root.name)
-        ? component.computed.find((candidate) => candidate.name === root.name)
-        : undefined
-    if (!computed) continue
-    followed.add(computed.name)
-    const value: ir.Return = { kind: 'return', value: computed.value, span: computed.span }
-    const inside = trace([value], component).reads
-    for (const path of sources(inside, component, followed)) paths.add(path)
+function locate(node: ir.Expression, names: Names): Located | undefined {
+  if (node.kind === 'state' || node.kind === 'computed') {
+    return { path: node.name, root: node, value: node, outside: (value) => value }
   }
-  return paths
-}
-
-/** Whether changing one place changes what is at the other: it is that place or holds it. */
-export function reaches(changed: string, read: string): boolean {
-  return read === changed || read.startsWith(`${changed}.`)
-}
-
-/** Where a value is, when it is a state, a computed value or a field reached from one of them. */
-function locate(node: ir.Expression): Located | undefined {
-  if (node.kind === 'state' || node.kind === 'computed') return { path: node.name, root: node }
-  const holder = node.kind === 'member' ? locate(node.of) : undefined
+  if (node.kind === 'local') return names.get(node.name)
+  const holder = node.kind === 'member' ? locate(node.of, names) : undefined
   return holder && node.kind === 'member'
-    ? { path: `${holder.path}.${node.name}`, root: holder.root }
+    ? {
+        ...holder,
+        path: `${holder.path}.${node.name}`,
+        value: { ...node, of: holder.value },
+      }
     : undefined
+}
+
+/** The array whose elements a traversal goes through. Filtering one leaves elements of its own. */
+function elements(node: ir.Expression, names: Names): Located | undefined {
+  const isFiltered = node.kind === 'traverse' && node.method === 'filter'
+  return isFiltered ? elements(node.of, names) : locate(node, names)
+}
+
+/** From outside, what is read on each element is read on every one of them. */
+function element(array: Located, item: string, type: ir.Type): Located {
+  return {
+    path: `${array.path}[]`,
+    root: array.root,
+    value: { kind: 'local', name: item, type },
+    outside: (value) =>
+      array.outside({
+        kind: 'traverse',
+        method: 'map',
+        of: array.value,
+        item,
+        index: undefined,
+        body: value,
+        type: { kind: 'array', element: value.type },
+      }),
+  }
 }
 
 function holdsObjects(type: ir.Type): boolean {

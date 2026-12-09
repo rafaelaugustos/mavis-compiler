@@ -83,6 +83,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Readable SwiftUI](#what-you-write-and-what-you-get): one `View` per component, with the names you gave your state and functions.
 - [Conditions and lists](#conditions-and-lists): `v-if`, `v-else`, `v-show` and `v-for` become `if`, `else` and `ForEach`.
 - [Objects and functions](#objects-and-functions): an interface becomes an observable class, and a function keeps its parameters and its result.
+- [Variables and arrays](#variables-and-arrays): `const` and `let`, and the methods a list lives on, from `filter` and `map` to `splice`.
 - [Inputs](#inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
 - [Computed values, watchers and effects](#computed-values-watchers-and-effects): `computed` becomes a computed property, `watch` and `watchEffect` become `onChange`.
 - [Checked by TypeScript](#type-checking): the script and the template, with errors reported at their line in the `.vue` file.
@@ -137,6 +138,16 @@ That writes `out/Counter.swift`, which can be added to any SwiftUI target. `buil
 | `todos.value.push({ id: 1, title: 'Milk' })`       | `todos.append(Todo(id: 1, title: "Milk"))`              |
 | `function toggle(todo: Todo) { … }`                | `private func toggle(_ todo: Todo) { … }`               |
 | `function label(count: number): string { … }`      | `private func label(_ count: Int) -> String { … }`      |
+| `const title = draft.value`                        | `let title = draft`                                     |
+| `let sum = 0`, given another value later           | `var sum = 0`                                           |
+| `todos.value.filter((todo) => !todo.done)`         | `todos.filter { todo in !todo.done }`                   |
+| `items.value.map((item, index) => …)`              | `items.enumerated().map { index, item in … }`           |
+| `todos.value.some((todo) => todo.done)`            | `todos.contains { todo in todo.done }`                  |
+| `items.value.every((item) => item.left === 0)`     | `items.allSatisfy { item in item.left == 0 }`           |
+| `coupons.value.includes(code)`                     | `coupons.contains(code)`                                |
+| `todos.value.indexOf(todo)`                        | `todos.firstIndex { $0 === todo } ?? -1`                |
+| `[...items.value, item]`                           | `items + [item]`                                        |
+| `todos.value.splice(index, 1)`                     | `todos.remove(from: index, count: 1)`                   |
 | `<TextField v-model="draft" hint="Name" />`        | `TextField(text: $draft) { Text(verbatim: "Name") }`    |
 | `<Switch v-model="form.newsletter" />`             | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`      |
 | `watchEffect(() => { total.value = a.value })`     | `.onChange(of: a, initial: true) { total = a }`         |
@@ -274,7 +285,63 @@ It is a class and not a struct because a JavaScript object is shared by whatever
 
 TypeScript takes an object for any type that asks for no more than it has. A class is only taken as itself, so an object of one interface where another is expected is refused. So are optional fields, methods, and an interface that extends another.
 
-An array is the other way around: shared in JavaScript, and a value of its own in Swift. The two only differ once an array is changed in place, so a component that calls `push` cannot also store an array that something else already holds:
+## Variables and arrays
+
+A `const` or a `let` inside a function becomes a `let`, or a `var` when it is given another value later. The array methods that a list lives on become the ones Swift has:
+
+```ts
+const visible = computed(() => todos.value.filter((todo) => !(hideDone.value && todo.done)))
+
+function add() {
+  const title = draft.value
+  if (title === '') return
+  todos.value.push({ id: nextId.value, title, done: false })
+  nextId.value++
+  draft.value = ''
+}
+
+function remove(todo: Todo) {
+  const index = todos.value.indexOf(todo)
+  if (index !== -1) todos.value.splice(index, 1)
+}
+
+function clearDone() {
+  todos.value = todos.value.filter((todo) => !todo.done)
+}
+```
+
+```swift
+private var visible: [Todo] {
+    todos.filter { todo in !(hideDone && todo.done) }
+}
+
+private func add() {
+    let title = draft
+    if title == "" {
+        return
+    }
+    todos.append(Todo(id: nextId, title: title, done: false))
+    nextId += 1
+    draft = ""
+}
+
+private func remove(_ todo: Todo) {
+    let index = todos.firstIndex { $0 === todo } ?? -1
+    if index != -1 {
+        todos.remove(from: index, count: 1)
+    }
+}
+
+private func clearDone() {
+    todos = todos.filter { todo in !todo.done }
+}
+```
+
+`filter`, `map`, `some`, `every` and `findIndex` take a function written in place that returns one expression. It may ask for the position as well as the element. A position that is not found is -1, as in JavaScript, and an object is looked for by which object it is.
+
+`splice(start, count)` takes elements out as JavaScript does: a start below zero counts from the end, and a start or a count past the end takes out what there is. Swift's own `remove(at:)` stops the app there, so a file that uses `splice` ends with a small extension of `Array`, private to that file, where `remove(from:count:)` comes from.
+
+An array is shared in JavaScript, and a value of its own in Swift. The two only differ once an array is changed in place, so a component that calls `push` or `splice` cannot also store an array that something else already holds:
 
 ```ts
 names.value.push('Bia')
@@ -282,7 +349,19 @@ backup.value = names.value
 ```
 
 ```
-src/Guests.vue:9:3: error: An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one [unsupported-sharing]
+src/Guests.vue:9:3: error: An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in [...array] [unsupported-sharing]
+```
+
+What `filter`, `map` or a spread gives is a new array, so it is stored freely. So is the array of a variable that made it and is not read again once it is stored.
+
+A computed value, the template and the function given to an array method are only read, and SwiftUI reads them as often as it sees fit. A function they call cannot change state:
+
+```ts
+const fresh = computed(() => sizes.value.map((size) => size + bump()))
+```
+
+```
+src/Sizes.vue:15:7: error: bump changes state, so it cannot be called where a value is only read [unsupported-call]
 ```
 
 ## Inputs
@@ -534,20 +613,22 @@ A frontend never imports a backend, and a test fails when one does. Inside the N
 
 Typewing is an experiment at its first slices: one component at a time, from source to Swift.
 
-| Area            | Supported                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Components      | One `.vue` file with `<script setup lang="ts">` and a template with one root                                                                      |
-| State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                             |
-| Objects         | `interface` and `type` with fields that are always there, and `ref({ … })`                                                                        |
-| Computed values | `computed` with a function that only returns an expression                                                                                        |
-| Watchers        | `watch` on one source or several, each a ref, a computed value or a getter, with `immediate` and `deep`; `watchEffect`                            |
-| Functions       | With parameters and a result; `function` declarations and arrow functions                                                                         |
-| Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state or a field, `++`, `--`, `if` and `else`, `return`, `push`, calls to the component's functions |
-| Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`  |
-| Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`    |
-| Elements        | `StackLayout` (`orientation`), `Label` (`text`), `Button` (`text`, `tap`), `TextField` (`v-model`, `hint`), `Switch` (`v-model`)                  |
+| Area            | Supported                                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Components      | One `.vue` file with `<script setup lang="ts">` and a template with one root                                                                          |
+| State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                                 |
+| Objects         | `interface` and `type` with fields that are always there, and `ref({ … })`                                                                            |
+| Computed values | `computed` with a function that only returns an expression                                                                                            |
+| Watchers        | `watch` on one source or several, each a ref, a computed value or a getter, with `immediate` and `deep`; `watchEffect`                                |
+| Functions       | With parameters and a result; `function` declarations and arrow functions                                                                             |
+| Variables       | `const` and `let` with a first value, in a function, a handler, a watcher or an effect                                                                |
+| Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state, a variable or a field, `++`, `--`, `if` and `else`, `return`, calls to the component's functions |
+| Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`      |
+| Arrays          | `filter`, `map`, `some`, `every`, `findIndex`, `includes`, `indexOf`, `[...spread]`, `push`, `splice(start, count)`                                   |
+| Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`        |
+| Elements        | `StackLayout` (`orientation`), `Label` (`text`), `Button` (`text`, `tap`), `TextField` (`v-model`, `hint`), `Switch` (`v-model`)                      |
 
-Everything else is refused, including variables inside a function, array methods other than `push`, `v-for` over an object, `reactive`, props, imports other than `vue` and `nativescript-vue`, and CSS. What compiles still differs from the NativeScript app in these ways:
+Everything else is refused, including loops, destructuring, the array methods not listed (`find`, `reduce`, `sort`, `pop` among them), `v-for` over an object, `reactive`, props, imports other than `vue` and `nativescript-vue`, and CSS. What compiles still differs from the NativeScript app in these ways:
 
 - **Layout.** A `StackLayout` stretches its children and starts at the top. The `VStack` it becomes centers them. Alignment and sizing are not in the representation yet.
 - **Integers.** A Swift `Int` traps on overflow where a JavaScript number loses precision. A `v-for` over a negative number is an error in both, and in Swift that error stops the app.
@@ -555,9 +636,10 @@ Everything else is refused, including variables inside a function, array methods
 - **Strings.** `===` compares the UTF-16 code units of two strings, and Swift's `==` also takes two spellings of the same character, such as `é` written as one code point or as two, for equal.
 - **Hidden views.** An element whose `v-show` is false leaves the view and comes back as a new one, so what the control itself was keeping, such as which field has the focus, starts again.
 - **Arrays that are watched.** A watcher on an array runs when what the array holds changes. Vue also runs it when the array is replaced by an equal one.
+- **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
 - **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14.
 
-Next, one fixture at a time: variables inside functions and the array methods a list needs (`filter`, `map`, removing an item), then props and events between components, layout and CSS.
+Next, one fixture at a time: props and events between components, then layout and CSS.
 
 ## Development
 

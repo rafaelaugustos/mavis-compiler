@@ -52,6 +52,15 @@ describe('refusals', () => {
     ])
   })
 
+  it('refuses what an array method would do differently in Swift', () => {
+    expect(refused('Arrays.vue')).toEqual([
+      'Arrays.vue:17:3: error: A number that may have a fraction cannot say where elements are taken out, or how many [unsupported-position]',
+      'Arrays.vue:18:3: error: includes on numbers that may have a fraction is not supported yet: it finds NaN, which no comparison does [unsupported-search]',
+      'Arrays.vue:25:1: error: What this effect reads cannot be told ahead: it reads an object that it only gets as it runs [unsupported-effect]',
+      'Arrays.vue:28:1: error: An effect that changes what it reads is not supported yet, and this one changes picked.done [unsupported-effect]',
+    ])
+  })
+
   it('refuses the objects, keys and counts that Swift cannot take', () => {
     expect(refused('Objects.vue')).toEqual([
       'Objects.vue:4:1: error: Text is a type that the generated view itself uses [reserved-name]',

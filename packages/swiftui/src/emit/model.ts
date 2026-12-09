@@ -1,6 +1,6 @@
 import type * as ir from '@typewing/ir'
 import { at, type Site } from '../site.js'
-import { local, nested, typeName } from '../swift.js'
+import { local, typeName } from '../swift.js'
 import type { Writer } from '../writer.js'
 
 /**
@@ -14,7 +14,7 @@ export function model(node: ir.Model, out: Writer, parent: Site): void {
     type: typeName(field.type),
   }))
   out.line('@Observable')
-  out.block(`final class ${nested(node.name, site)} {`, () => {
+  out.block(`final class ${local(node.name, site)} {`, () => {
     for (const field of fields) out.line(`var ${field.name}: ${field.type}`)
     if (fields.length > 0) out.line()
     const parameters = fields.map((field) => `${field.name}: ${field.type}`)

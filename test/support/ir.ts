@@ -88,6 +88,46 @@ export function append(target: ir.Place, value: ir.Expression): ir.Append {
   return { kind: 'append', target, value, span }
 }
 
+export function remove(target: ir.Place, start: ir.Expression, count: ir.Expression): ir.Remove {
+  return { kind: 'remove', target, start, count, span }
+}
+
+/** A variable, which is one that changes when `mutable` says so. */
+export function variable(name: string, value: ir.Expression, mutable = false): ir.Let {
+  return { kind: 'let', name, type: value.type, value, mutable, span }
+}
+
+export function concat(
+  parts: ir.Expression[],
+  element: Kind | ir.Type = 'double',
+): ir.Concatenation {
+  return { kind: 'concat', parts, type: arrayOf(element) }
+}
+
+type Traversing = Pick<ir.Traversal, 'of' | 'item' | 'body'> & Partial<Pick<ir.Traversal, 'index'>>
+
+export function traverse(
+  method: ir.TraversalMethod,
+  { index, ...parts }: Traversing,
+): ir.Traversal {
+  const type: ir.Type =
+    method === 'map'
+      ? arrayOf(parts.body.type)
+      : method === 'filter'
+        ? parts.of.type
+        : { kind: method === 'findIndex' ? 'integer' : 'boolean' }
+  return { kind: 'traverse', method, index, ...parts, type }
+}
+
+export function search(
+  method: ir.Search['method'],
+  of: ir.Expression,
+  value: ir.Expression,
+): ir.Search {
+  const type: ir.Type = { kind: method === 'includes' ? 'boolean' : 'integer' }
+  return { kind: 'search', method, of, value, type }
+}
+
 export function when(
   condition: ir.Expression,
   then: ir.View[],

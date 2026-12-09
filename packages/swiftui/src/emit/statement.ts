@@ -1,19 +1,28 @@
 import type * as ir from '@typewing/ir'
-import { at, type Site } from '../site.js'
+import { at, binding, refuse, type Site } from '../site.js'
+import { local, typeName } from '../swift.js'
 import type { Writer } from '../writer.js'
 import { branches } from './branch.js'
 import { expression, invocation } from './expression.js'
 
 /** Stops at a `return`: Swift would read a statement on the next line as what is returned. */
 export function statements(body: ir.Statement[], out: Writer, site: Site): void {
+  let inside = site
   for (const node of body) {
-    statement(node, out, at(site, node.span))
+    statement(node, out, at(inside, node.span))
     if (node.kind === 'return') return
+    if (node.kind === 'let') inside = binding(inside, [node.name])
   }
 }
 
 function statement(node: ir.Statement, out: Writer, site: Site): void {
   switch (node.kind) {
+    case 'let': {
+      const type = isUntyped(node.value) ? `: ${typeName(node.type)}` : ''
+      const name = `${node.mutable ? 'var' : 'let'} ${local(node.name, site)}${type}`
+      out.line(`${name} = ${expression(node.value, site)}`)
+      break
+    }
     case 'assign': {
       const value = expression(node.value, site)
       out.line(`${expression(node.target, site)} ${node.operator} ${value}`)
@@ -22,6 +31,19 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
     case 'append':
       out.line(`${expression(node.target, site)}.append(${expression(node.value, site)})`)
       break
+    case 'remove': {
+      if (node.start.type.kind !== 'integer' || node.count.type.kind !== 'integer') {
+        refuse(
+          site,
+          'unsupported-position',
+          'A number that may have a fraction cannot say where elements are taken out, or how many',
+        )
+      }
+      const from = expression(node.start, site)
+      const count = expression(node.count, site)
+      out.line(`${expression(node.target, site)}.remove(from: ${from}, count: ${count})`)
+      break
+    }
     case 'call': {
       const call = invocation(node.function, node.arguments, site)
       out.line(site.results.has(node.function) ? `_ = ${call}` : call)
@@ -40,4 +62,10 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
       out.line(node.value ? `return ${expression(node.value, site)}` : 'return')
       break
   }
+}
+
+/** Whether Swift cannot tell the type of a value from how it is written: an array of nothing. */
+function isUntyped(node: ir.Expression): boolean {
+  if (node.kind === 'conditional') return isUntyped(node.then) && isUntyped(node.else)
+  return node.kind === 'array' && node.elements.every(isUntyped)
 }

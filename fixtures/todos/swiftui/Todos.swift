@@ -19,11 +19,14 @@ struct Todos: View {
     @State private var todos: [Todo] = []
     @State private var draft: String = ""
     @State private var nextId: Int = 1
-    @State private var finished: Int = 0
     @State private var hideDone: Bool = false
 
     private var remaining: Int {
-        todos.count - finished
+        todos.filter { todo in !todo.done }.count
+    }
+
+    private var visible: [Todo] {
+        todos.filter { todo in !(hideDone && todo.done) }
     }
 
     var body: some View {
@@ -39,33 +42,54 @@ struct Todos: View {
             Text(verbatim: summary(remaining))
             Toggle(isOn: $hideDone) {}
                 .labelsHidden()
-            ForEach(todos, id: \.id) { todo in
-                if !(hideDone && todo.done) {
-                    HStack(spacing: 0) {
-                        Text(verbatim: todo.title)
-                        Button {
-                            toggle(todo)
-                        } label: {
-                            Text(verbatim: todo.done ? "Undo" : "Done")
-                        }
+            ForEach(visible, id: \.id) { todo in
+                HStack(spacing: 0) {
+                    Text(verbatim: todo.title)
+                    Button {
+                        toggle(todo)
+                    } label: {
+                        Text(verbatim: todo.done ? "Undo" : "Done")
                     }
+                    Button {
+                        remove(todo)
+                    } label: {
+                        Text(verbatim: "Remove")
+                    }
+                }
+            }
+            if todos.contains(where: { todo in todo.done }) {
+                Button {
+                    clearDone()
+                } label: {
+                    Text(verbatim: "Clear done")
                 }
             }
         }
     }
 
     private func add() {
-        if draft == "" {
+        let title = draft
+        if title == "" {
             return
         }
-        todos.append(Todo(id: nextId, title: draft, done: false))
+        todos.append(Todo(id: nextId, title: title, done: false))
         nextId += 1
         draft = ""
     }
 
     private func toggle(_ todo: Todo) {
         todo.done = !todo.done
-        finished += todo.done ? 1 : -1
+    }
+
+    private func remove(_ todo: Todo) {
+        let index = todos.firstIndex { $0 === todo } ?? -1
+        if index != -1 {
+            todos.remove(from: index, count: 1)
+        }
+    }
+
+    private func clearDone() {
+        todos = todos.filter { todo in !todo.done }
     }
 
     private func summary(_ count: Int) -> String {
@@ -73,5 +97,14 @@ struct Todos: View {
             return "All done"
         }
         return count == 1 ? "1 task left" : "\(count) tasks left"
+    }
+}
+
+private extension Array {
+    /// JavaScript's `splice(start, count)`: a start below zero counts from the end, and
+    /// what falls outside the array is left out.
+    mutating func remove(from start: Int, count: Int) {
+        let first = start < 0 ? Swift.max(self.count + start, 0) : Swift.min(start, self.count)
+        removeSubrange(first..<first + Swift.min(Swift.max(count, 0), self.count - first))
     }
 }

@@ -23,8 +23,14 @@ export function operands(node: Expression): Expression[] {
       return [node.condition, node.then, node.else]
     case 'array':
       return node.elements
+    case 'concat':
+      return node.parts
     case 'sequence':
       return [node.count]
+    case 'traverse':
+      return [node.of, node.body]
+    case 'search':
+      return [node.of, node.value]
     case 'object':
       return node.fields.map((field) => field.value)
     case 'member':
@@ -41,83 +47,108 @@ export function operands(node: Expression): Expression[] {
 
 export interface Visitor {
   statement?(node: Statement): void
+  view?(node: View): void
   /** Called for every expression, however deep, with the span of what it is written in. */
   expression?(node: Expression, span: Span): void
 }
 
 export function visit(component: Component, visitor: Visitor): void {
-  const expression = (node: Expression, span: Span): void => {
-    visitor.expression?.(node, span)
-    for (const operand of operands(node)) expression(operand, span)
+  for (const state of component.state) visitExpression(state.initial, state.span, visitor)
+  for (const computed of component.computed) {
+    visitExpression(computed.value, computed.span, visitor)
   }
-
-  const statements = (body: Statement[]): void => {
-    for (const node of body) {
-      visitor.statement?.(node)
-      const read = (value: Expression) => expression(value, node.span)
-      switch (node.kind) {
-        case 'assign':
-        case 'append':
-          read(node.target)
-          read(node.value)
-          break
-        case 'call':
-          node.arguments.forEach(read)
-          break
-        case 'if':
-          read(node.condition)
-          statements(node.then)
-          statements(node.else)
-          break
-        case 'return':
-          if (node.value) read(node.value)
-          break
-      }
-    }
-  }
-
-  const views = (nodes: View[]): void => {
-    for (const node of nodes) {
-      const read = (value: Expression) => expression(value, node.span)
-      switch (node.kind) {
-        case 'stack':
-          views(node.children)
-          break
-        case 'text':
-          read(node.content)
-          break
-        case 'button':
-          read(node.label)
-          statements(node.action)
-          break
-        case 'input':
-          read(node.text)
-          read(node.hint)
-          break
-        case 'toggle':
-          read(node.on)
-          break
-        case 'when':
-          read(node.condition)
-          views(node.then)
-          views(node.else)
-          break
-        case 'each':
-          read(node.items)
-          if (node.key) read(node.key)
-          views(node.children)
-          break
-      }
-    }
-  }
-
-  for (const state of component.state) expression(state.initial, state.span)
-  for (const computed of component.computed) expression(computed.value, computed.span)
-  for (const declaration of component.functions) statements(declaration.body)
+  for (const declaration of component.functions) visitStatements(declaration.body, visitor)
   for (const watcher of component.watchers) {
-    for (const { source } of watcher.sources) expression(source, watcher.span)
-    statements(watcher.body)
+    for (const { source } of watcher.sources) visitExpression(source, watcher.span, visitor)
+    visitStatements(watcher.body, visitor)
   }
-  for (const effect of component.effects) statements(effect.body)
-  views([component.view])
+  for (const effect of component.effects) visitStatements(effect.body, visitor)
+  visitViews([component.view], visitor)
+}
+
+/** Every list of statements that runs on its own: of a function, a watcher, an effect, a view. */
+export function bodies(component: Component): Statement[][] {
+  const found = [...component.functions, ...component.watchers, ...component.effects].map(
+    ({ body }) => body,
+  )
+  visitViews([component.view], {
+    view(node) {
+      if (node.kind === 'button') found.push(node.action)
+    },
+  })
+  return found
+}
+
+export function visitExpression(node: Expression, span: Span, visitor: Visitor): void {
+  visitor.expression?.(node, span)
+  for (const operand of operands(node)) visitExpression(operand, span, visitor)
+}
+
+export function visitStatements(body: Statement[], visitor: Visitor): void {
+  for (const node of body) {
+    visitor.statement?.(node)
+    const read = (value: Expression) => visitExpression(value, node.span, visitor)
+    switch (node.kind) {
+      case 'let':
+        read(node.value)
+        break
+      case 'assign':
+      case 'append':
+        read(node.target)
+        read(node.value)
+        break
+      case 'remove':
+        read(node.target)
+        read(node.start)
+        read(node.count)
+        break
+      case 'call':
+        node.arguments.forEach(read)
+        break
+      case 'if':
+        read(node.condition)
+        visitStatements(node.then, visitor)
+        visitStatements(node.else, visitor)
+        break
+      case 'return':
+        if (node.value) read(node.value)
+        break
+    }
+  }
+}
+
+export function visitViews(nodes: View[], visitor: Visitor): void {
+  for (const node of nodes) {
+    visitor.view?.(node)
+    const read = (value: Expression) => visitExpression(value, node.span, visitor)
+    switch (node.kind) {
+      case 'stack':
+        visitViews(node.children, visitor)
+        break
+      case 'text':
+        read(node.content)
+        break
+      case 'button':
+        read(node.label)
+        visitStatements(node.action, visitor)
+        break
+      case 'input':
+        read(node.text)
+        read(node.hint)
+        break
+      case 'toggle':
+        read(node.on)
+        break
+      case 'when':
+        read(node.condition)
+        visitViews(node.then, visitor)
+        visitViews(node.else, visitor)
+        break
+      case 'each':
+        read(node.items)
+        if (node.key) read(node.key)
+        visitViews(node.children, visitor)
+        break
+    }
+  }
 }

@@ -1,7 +1,19 @@
 import type { Expression, Place } from './expression.js'
 import type { Span } from './span.js'
+import type { Type } from './type.js'
 
-export type Statement = Assignment | Append | Call | If | Return
+export type Statement = Let | Assignment | Append | Remove | Call | If | Return
+
+/** A variable: a name for a value, in reach of the statements that follow it in its body. */
+export interface Let {
+  kind: 'let'
+  name: string
+  type: Type
+  value: Expression
+  /** Whether it is given another value later, or holds an array that is changed in place. */
+  mutable: boolean
+  span: Span
+}
 
 export type AssignmentOperator = '=' | '+=' | '-=' | '*=' | '/='
 
@@ -17,6 +29,18 @@ export interface Append {
   kind: 'append'
   target: Place
   value: Expression
+  span: Span
+}
+
+/**
+ * Takes `count` elements out of an array, from the position `start` on, as JavaScript's `splice`
+ * does: a `start` below zero counts from the end, and what falls outside the array is left out.
+ */
+export interface Remove {
+  kind: 'remove'
+  target: Place
+  start: Expression
+  count: Expression
   span: Span
 }
 

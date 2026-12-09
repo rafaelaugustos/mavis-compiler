@@ -8,6 +8,7 @@ import {
   call,
   choose,
   compare,
+  concat,
   double,
   giveBack,
   invoke,
@@ -22,8 +23,12 @@ import {
   not,
   object,
   objectOf,
+  remove,
+  search,
   span,
   state,
+  traverse,
+  variable,
   withoutSpans,
 } from '../../../test/support/ir.js'
 import { lower } from './support/flavor.js'
@@ -206,7 +211,7 @@ describe('refusals', () => {
     expect(refusals("let pair: [number, string] = [1, 'a']")).toEqual(['1:5 unsupported-type'])
   })
 
-  it('only assigns state and the fields of an object', () => {
+  it('only assigns state, a variable and the fields of an object', () => {
     expect(refusals('function run(amount: number) { amount = 1 }')).toEqual([
       '1:32 unsupported-assignment',
     ])
@@ -258,12 +263,172 @@ let label = count ? 'some' : 'none'`
 function run() {
   names.push('Bia', 'Caio')
   names.push(...names)
-  names = [...names, 'Davi']
+}`
+    expect(refusals(source)).toEqual(['3:3 unsupported-statement', '4:14 unsupported-statement'])
+  })
+})
+
+describe('variables', () => {
+  const count = state('count')
+
+  it('declares a variable that the statements after it read', () => {
+    const next = variable('next', arithmetic(count, '+', double(1)))
+    expect(body('let count = 0\nfunction run() { const next = count + 1; count = next }')).toEqual(
+      withoutSpans([next, assign(count, '=', local('next'))]),
+    )
+  })
+
+  it('marks as mutable a variable that is given another value', () => {
+    const source = `let count = 0
+function run() {
+  let total = 0, kept = 1
+  total += count
+  total++
+  count = total + kept
+}`
+    const total = local('total')
+    expect(body(source)).toEqual(
+      withoutSpans([
+        variable('total', double(0), true),
+        variable('kept', double(1)),
+        assign(total, '+=', count),
+        assign(total, '+=', double(1)),
+        assign(count, '=', arithmetic(total, '+', local('kept'))),
+      ]),
+    )
+  })
+
+  it('marks as mutable a variable whose array is changed in place', () => {
+    const sizes = local('sizes', arrayOf('double'))
+    expect(
+      body('function run() { const sizes: number[] = []; sizes.push(1); sizes.splice(0, 1) }'),
+    ).toEqual(
+      withoutSpans([
+        variable('sizes', list([]), true),
+        append(sizes, double(1)),
+        remove(sizes, double(0), double(1)),
+      ]),
+    )
+  })
+
+  it('types a variable by what it is declared as', () => {
+    const [declared] = body("function run() { const mode: 'all' | 'done' = 'all' }")
+    expect(declared).toMatchObject({ name: 'mode', type: { kind: 'string' } })
+  })
+
+  it('refuses a variable it cannot hold or name', () => {
+    const source = `let sizes = [1, 2]
+function run(amount: number) {
+  var old = 1
+  let later: number
+  const [first] = sizes
+  const none = null
+  amount = 2
 }`
     expect(refusals(source)).toEqual([
       '3:3 unsupported-statement',
-      '4:3 unsupported-statement',
-      '5:12 unsupported-expression',
+      '4:7 unsupported-statement',
+      '5:9 unsupported-statement',
+      '6:9 unsupported-type',
+      '7:3 unsupported-assignment',
+    ])
+  })
+})
+
+describe('arrays', () => {
+  const sizes = state('sizes', arrayOf('double'))
+  const size = local('size')
+  const SIZES = 'let sizes = [1, 2]\n'
+
+  it('hands every element to the function of a method', () => {
+    const big = compare(size, '>', double(1))
+    expect(initial(`${SIZES}let big = sizes.filter((size) => size > 1)`)).toEqual(
+      traverse('filter', { of: sizes, item: 'size', body: big }),
+    )
+    expect(initial(`${SIZES}let any = sizes.some((size) => size > 1)`)).toEqual(
+      traverse('some', { of: sizes, item: 'size', body: big }),
+    )
+    expect(initial(`${SIZES}let all = sizes.every(function (size) { return size > 1 })`)).toEqual(
+      traverse('every', { of: sizes, item: 'size', body: big }),
+    )
+    expect(initial(`${SIZES}let where = sizes.findIndex((size) => size > 1)`)).toEqual(
+      traverse('findIndex', { of: sizes, item: 'size', body: big }),
+    )
+  })
+
+  it('gives the function the position it asks for', () => {
+    const at = local('at', 'integer')
+    expect(initial(`${SIZES}let labels = sizes.map((size, at) => \`\${at}: \${size}\`)`)).toEqual(
+      traverse('map', {
+        of: sizes,
+        item: 'size',
+        index: 'at',
+        body: ir.interpolate([at, ir.text(': '), size]),
+      }),
+    )
+  })
+
+  it('goes through what another method gave', () => {
+    const big = traverse('filter', { of: sizes, item: 'size', body: compare(size, '>', double(1)) })
+    const twice = arithmetic(local('big'), '*', double(2))
+    expect(
+      initial(`${SIZES}let twice = sizes.filter((size) => size > 1).map((big) => big * 2)`),
+    ).toEqual(traverse('map', { of: big, item: 'big', body: twice }))
+  })
+
+  it('looks for a value among the elements', () => {
+    expect(initial(`${SIZES}let has = sizes.includes(2)`)).toEqual(
+      search('includes', sizes, double(2)),
+    )
+    expect(initial(`${SIZES}let at = sizes.indexOf(2) + 1`)).toEqual(
+      arithmetic(search('indexOf', sizes, double(2)), '+', double(1)),
+    )
+  })
+
+  it('puts spread arrays and written elements end to end', () => {
+    expect(initial(`${SIZES}let more = [0, ...sizes, 3, 4, ...sizes]`)).toEqual(
+      concat([list([double(0)]), sizes, list([double(3), double(4)]), sizes]),
+    )
+    expect(initial(`${SIZES}let copy = [...sizes]`)).toEqual(concat([sizes]))
+  })
+
+  it('takes elements out of an array in place', () => {
+    expect(body(`${SIZES}function run(at: number) { sizes.splice(at, 1) }`)).toEqual([
+      withoutSpans(remove(sizes, local('at'), double(1))),
+    ])
+  })
+
+  it('asks a function of a method for a condition, as anywhere else', () => {
+    expect(refusals(`${SIZES}let some = sizes.filter((size) => size)`)).toEqual([
+      '2:35 unsupported-condition',
+    ])
+  })
+
+  it('refuses the methods and the functions it cannot take', () => {
+    const source = `let sizes = [1, 2]
+let rows = [[1]]
+function big(size: number) { return size > 1 }
+function run() {
+  const sum = sizes.reduce((total, size) => total + size, 0)
+  const named = sizes.filter(big)
+  const long = sizes.map((size) => { const twice = size * 2; return twice })
+  const spread = sizes.map((...all) => all.length)
+  const from = sizes.indexOf(1, 1)
+  const row = rows.indexOf(sizes)
+  const gone = sizes.splice(0, 1)
+  sizes.splice(0)
+  sizes.splice(0, 1, 5)
+}`
+    expect(refusals(source)).toEqual([
+      '5:21 unsupported-expression',
+      '6:30 unsupported-expression',
+      '7:26 unsupported-expression',
+      '8:28 unsupported-expression',
+      '9:33 unsupported-expression',
+      '10:15 unsupported-operands',
+      '11:22 unsupported-expression',
+      '12:3 unsupported-statement',
+      '13:3 unsupported-statement',
     ])
   })
 })

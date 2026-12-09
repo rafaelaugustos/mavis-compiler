@@ -10,6 +10,7 @@ import {
   compare,
   component,
   computed,
+  concat,
   declare,
   declareFunction,
   derive,
@@ -28,11 +29,16 @@ import {
   object,
   objectOf,
   parameter,
+  remove,
+  search,
   sequence,
+  span,
   stack,
   state,
   text,
   toDouble,
+  traverse,
+  variable,
   watch,
 } from '../../../test/support/ir.js'
 import { narrowIntegers } from '../src/index.js'
@@ -496,5 +502,180 @@ describe('effects and inputs', () => {
         ),
       ),
     ])
+  })
+})
+
+describe('variables', () => {
+  const count = state('count', 'integer')
+
+  it('holds what its first value is when it is given no other', () => {
+    const narrowed = narrowIntegers(
+      component({
+        state: [declare('count', double(1))],
+        functions: [
+          run(
+            variable('next', arithmetic(state('count'), '+', double(1))),
+            variable('half', arithmetic(local('next'), '/', double(2))),
+            assign(state('count'), '=', local('next')),
+          ),
+        ],
+      }),
+    )
+    const next = local('next', 'integer')
+    expect(narrowed.functions[0]!.body).toEqual([
+      variable('next', arithmetic(count, '+', integer(1), 'integer')),
+      variable('half', arithmetic(toDouble(next), '/', double(2))),
+      assign(count, '=', next),
+    ])
+  })
+
+  it('holds an integer only when every value it is given later is one', () => {
+    const narrowed = narrowIntegers(
+      component({
+        functions: [
+          run(
+            variable('whole', double(0), true),
+            variable('part', double(0), true),
+            assign(local('whole'), '+=', double(2)),
+            assign(local('part'), '=', double(0.5)),
+            assign(local('part'), '+=', local('whole')),
+          ),
+        ],
+      }),
+    )
+    const whole = local('whole', 'integer')
+    expect(narrowed.functions[0]!.body).toEqual([
+      variable('whole', integer(0), true),
+      variable('part', double(0), true),
+      assign(whole, '+=', integer(2)),
+      assign(local('part'), '=', double(0.5)),
+      assign(local('part'), '+=', toDouble(whole)),
+    ])
+  })
+
+  it('tells two variables of one name apart', () => {
+    const branch = (value: ir.Expression): ir.Statement[] => [
+      variable('step', double(1), true),
+      assign(local('step'), '=', value),
+    ]
+    const narrowed = narrowIntegers(
+      component({
+        functions: [
+          run({
+            kind: 'if',
+            condition: state('ready', 'boolean'),
+            then: branch(double(2)),
+            else: branch(double(2.5)),
+            span,
+          }),
+        ],
+      }),
+    )
+    expect(narrowed.functions[0]!.body).toEqual([
+      {
+        kind: 'if',
+        condition: state('ready', 'boolean'),
+        then: [
+          variable('step', integer(1), true),
+          assign(local('step', 'integer'), '=', integer(2)),
+        ],
+        else: branch(double(2.5)),
+        span,
+      },
+    ])
+  })
+})
+
+describe('array methods', () => {
+  const sizes = state('sizes', arrayOf('integer'))
+  const prices = state('prices', arrayOf('double'))
+  const size = local('size', 'integer')
+  const declared = [declare('sizes', list([double(1)])), declare('prices', list([double(9.5)]))]
+  const derived = (value: ir.Expression) =>
+    narrowIntegers(component({ state: declared, computed: [derive('made', value)] })).computed[0]!
+
+  it('keeps integers through a filter and follows what a map makes of them', () => {
+    const loose = { sizes: state('sizes', arrayOf('double')), size: local('size') }
+    const big = derived(
+      traverse('filter', {
+        of: loose.sizes,
+        item: 'size',
+        body: compare(loose.size, '>', double(1)),
+      }),
+    )
+    expect(big.type).toEqual(arrayOf('integer'))
+    expect(big.value).toEqual(
+      traverse('filter', { of: sizes, item: 'size', body: compare(size, '>', integer(1)) }),
+    )
+
+    const halves = derived(
+      traverse('map', {
+        of: loose.sizes,
+        item: 'size',
+        index: 'at',
+        body: arithmetic(arithmetic(loose.size, '+', local('at', 'integer')), '/', double(2)),
+      }),
+    )
+    expect(halves.type).toEqual(arrayOf('double'))
+    expect(halves.value).toEqual(
+      traverse('map', {
+        of: sizes,
+        item: 'size',
+        index: 'at',
+        body: arithmetic(
+          toDouble(arithmetic(size, '+', local('at', 'integer'), 'integer')),
+          '/',
+          double(2),
+        ),
+      }),
+    )
+  })
+
+  it('counts a position as an integer, found or not', () => {
+    const where = derived(
+      arithmetic(
+        traverse('findIndex', {
+          of: prices,
+          item: 'price',
+          body: compare(local('price'), '>', double(1)),
+        }),
+        '+',
+        search('indexOf', state('sizes', arrayOf('double')), double(1)),
+      ),
+    )
+    expect(where.type).toEqual({ kind: 'integer' })
+  })
+
+  it('looks for a value among numbers of its own kind', () => {
+    const found = derived(search('includes', state('sizes', arrayOf('double')), double(1.5)))
+    expect(found.value).toEqual(search('includes', toDouble(sizes, arrayOf('double')), double(1.5)))
+    const whole = derived(search('includes', state('sizes', arrayOf('double')), double(2)))
+    expect(whole.value).toEqual(search('includes', sizes, integer(2)))
+  })
+
+  it('widens each part of what is put end to end with doubles', () => {
+    const all = derived(concat([state('sizes', arrayOf('double')), prices, list([double(3)])]))
+    expect(all.type).toEqual(arrayOf('double'))
+    expect(all.value).toEqual(
+      concat([toDouble(sizes, arrayOf('double')), prices, list([double(3)])]),
+    )
+    const whole = derived(concat([state('sizes', arrayOf('double')), list([double(3)])]))
+    expect(whole.value).toEqual(concat([sizes, list([integer(3)], 'integer')], 'integer'))
+  })
+
+  it('types where elements are taken out and how many', () => {
+    const narrowed = narrowIntegers(
+      component({
+        state: declared,
+        functions: [
+          declareFunction('drop', {
+            parameters: [parameter('at')],
+            body: [remove(state('sizes', arrayOf('double')), local('at'), double(1))],
+          }),
+        ],
+        view: button('Drop', call('drop', double(0))),
+      }),
+    )
+    expect(narrowed.functions[0]!.body).toEqual([remove(sizes, local('at', 'integer'), integer(1))])
   })
 })

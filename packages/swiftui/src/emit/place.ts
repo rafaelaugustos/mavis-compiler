@@ -1,5 +1,5 @@
 import type * as ir from '@typewing/ir'
-import type { Site } from '../site.js'
+import { refuse, type Site } from '../site.js'
 import { identifier } from '../swift.js'
 import { expression } from './expression.js'
 
@@ -9,6 +9,10 @@ import { expression } from './expression.js'
  */
 export function projected(place: ir.Place, site: Site): string {
   if (place.kind === 'state') return `${site.locals.has(place.name) ? 'self.' : ''}$${place.name}`
+  if (place.kind === 'local') {
+    refuse(site, 'unsupported-binding', 'A control cannot keep its value in a variable')
+    return identifier(place.name)
+  }
   const holder = isRooted(place.of)
     ? projected(place.of, site)
     : `Bindable(${expression(place.of, site)})`
@@ -16,6 +20,6 @@ export function projected(place: ir.Place, site: Site): string {
 }
 
 /** Whether a place is reached from a state through fields alone. */
-function isRooted(node: ir.Expression): node is ir.Place {
+function isRooted(node: ir.Expression): node is ir.StateReference | ir.Member {
   return node.kind === 'state' || (node.kind === 'member' && isRooted(node.of))
 }
