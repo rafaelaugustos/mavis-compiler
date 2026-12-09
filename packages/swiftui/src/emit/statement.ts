@@ -1,18 +1,35 @@
 import type * as ir from '@typewing/ir'
 import { at, type Site } from '../site.js'
-import { identifier } from '../swift.js'
+import { owned } from '../swift.js'
 import type { Writer } from '../writer.js'
+import { branches } from './branch.js'
 import { expression } from './expression.js'
 
 export function statements(body: ir.Statement[], out: Writer, site: Site): void {
-  for (const node of body) out.line(statement(node, at(site, node.span)))
+  for (const node of body) statement(node, out, at(site, node.span))
 }
 
-function statement(node: ir.Statement, site: Site): string {
+function statement(node: ir.Statement, out: Writer, site: Site): void {
   switch (node.kind) {
-    case 'assign':
-      return `${identifier(node.target.name)} ${node.operator} ${expression(node.value, site)}`
+    case 'assign': {
+      const value = expression(node.value, site)
+      out.line(`${owned(node.target.name, site)} ${node.operator} ${value}`)
+      break
+    }
+    case 'append':
+      out.line(`${owned(node.target.name, site)}.append(${expression(node.value, site)})`)
+      break
     case 'call':
-      return `${identifier(node.function)}()`
+      out.line(`${owned(node.function, site)}()`)
+      break
+    case 'if':
+      branches(
+        node,
+        out,
+        site,
+        (nested) => (nested.kind === 'if' ? nested : undefined),
+        (body) => statements(body, out, site),
+      )
+      break
   }
 }

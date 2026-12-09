@@ -1,0 +1,831 @@
+{
+  "version": 2,
+  "components": [
+    {
+      "name": "Tally",
+      "state": [
+        {
+          "name": "score",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 4,
+              "column": 7
+            },
+            "end": {
+              "line": 4,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "best",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 5,
+              "column": 7
+            },
+            "end": {
+              "line": 5,
+              "column": 20
+            }
+          }
+        },
+        {
+          "name": "moves",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "trend",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "Steady",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 7,
+              "column": 7
+            },
+            "end": {
+              "line": 7,
+              "column": 28
+            }
+          }
+        },
+        {
+          "name": "banner",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 8,
+              "column": 7
+            },
+            "end": {
+              "line": 8,
+              "column": 23
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "isWinning",
+          "type": {
+            "kind": "boolean"
+          },
+          "value": {
+            "kind": "comparison",
+            "operator": ">=",
+            "left": {
+              "kind": "state",
+              "name": "score",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "literal",
+              "value": 3,
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 10,
+              "column": 7
+            },
+            "end": {
+              "line": 10,
+              "column": 51
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "announce",
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "banner",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "conditional",
+                "condition": {
+                  "kind": "computed",
+                  "name": "isWinning",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": {
+                  "kind": "literal",
+                  "value": "You are winning",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "else": {
+                  "kind": "literal",
+                  "value": "Keep going",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Tally.vue",
+                "start": {
+                  "line": 30,
+                  "column": 3
+                },
+                "end": {
+                  "line": 30,
+                  "column": 68
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 29,
+              "column": 1
+            },
+            "end": {
+              "line": 31,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [
+        {
+          "source": {
+            "kind": "state",
+            "name": "score",
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "value": "value",
+          "previous": "previous",
+          "immediate": false,
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "moves",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Tally.vue",
+                "start": {
+                  "line": 13,
+                  "column": 3
+                },
+                "end": {
+                  "line": 13,
+                  "column": 16
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "trend",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "conditional",
+                "condition": {
+                  "kind": "comparison",
+                  "operator": ">",
+                  "left": {
+                    "kind": "local",
+                    "name": "value",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "right": {
+                    "kind": "local",
+                    "name": "previous",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": {
+                  "kind": "literal",
+                  "value": "Up",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "else": {
+                  "kind": "literal",
+                  "value": "Down",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Tally.vue",
+                "start": {
+                  "line": 14,
+                  "column": 3
+                },
+                "end": {
+                  "line": 14,
+                  "column": 49
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": ">",
+                "left": {
+                  "kind": "local",
+                  "name": "value",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "state",
+                  "name": "best",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "state",
+                    "name": "best",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "operator": "=",
+                  "value": {
+                    "kind": "local",
+                    "name": "value",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Tally.vue",
+                    "start": {
+                      "line": 16,
+                      "column": 5
+                    },
+                    "end": {
+                      "line": 16,
+                      "column": 23
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Tally.vue",
+                "start": {
+                  "line": 15,
+                  "column": 3
+                },
+                "end": {
+                  "line": 17,
+                  "column": 4
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 12,
+              "column": 1
+            },
+            "end": {
+              "line": 18,
+              "column": 3
+            }
+          }
+        },
+        {
+          "source": {
+            "kind": "computed",
+            "name": "isWinning",
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "immediate": true,
+          "body": [
+            {
+              "kind": "call",
+              "function": "announce",
+              "span": {
+                "file": "nativescript-vue/Tally.vue",
+                "start": {
+                  "line": 20,
+                  "column": 18
+                },
+                "end": {
+                  "line": 20,
+                  "column": 26
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 20,
+              "column": 1
+            },
+            "end": {
+              "line": 20,
+              "column": 48
+            }
+          }
+        },
+        {
+          "source": {
+            "kind": "comparison",
+            "operator": ">=",
+            "left": {
+              "kind": "state",
+              "name": "moves",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "literal",
+              "value": 10,
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "value": "isOver",
+          "immediate": false,
+          "body": [
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "local",
+                "name": "isOver",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "state",
+                    "name": "score",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "operator": "=",
+                  "value": {
+                    "kind": "literal",
+                    "value": 0,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Tally.vue",
+                    "start": {
+                      "line": 25,
+                      "column": 17
+                    },
+                    "end": {
+                      "line": 25,
+                      "column": 32
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Tally.vue",
+                "start": {
+                  "line": 25,
+                  "column": 5
+                },
+                "end": {
+                  "line": 25,
+                  "column": 32
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Tally.vue",
+            "start": {
+              "line": 22,
+              "column": 1
+            },
+            "end": {
+              "line": 27,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "text",
+            "content": {
+              "kind": "state",
+              "name": "banner",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Tally.vue",
+              "start": {
+                "line": 36,
+                "column": 5
+              },
+              "end": {
+                "line": 36,
+                "column": 29
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "literal",
+                  "value": "Score: ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "state",
+                  "name": "score",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " (best ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "state",
+                  "name": "best",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": ")",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Tally.vue",
+              "start": {
+                "line": 37,
+                "column": 5
+              },
+              "end": {
+                "line": 37,
+                "column": 55
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "state",
+                  "name": "trend",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " after ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "state",
+                  "name": "moves",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " moves",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Tally.vue",
+              "start": {
+                "line": 38,
+                "column": 5
+              },
+              "end": {
+                "line": 38,
+                "column": 54
+              }
+            }
+          },
+          {
+            "kind": "stack",
+            "axis": "horizontal",
+            "spacing": 0,
+            "children": [
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Lose",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "assign",
+                    "target": {
+                      "kind": "state",
+                      "name": "score",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "operator": "-=",
+                    "value": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Tally.vue",
+                      "start": {
+                        "line": 40,
+                        "column": 33
+                      },
+                      "end": {
+                        "line": 40,
+                        "column": 40
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Tally.vue",
+                  "start": {
+                    "line": 40,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 40,
+                    "column": 44
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Win",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "assign",
+                    "target": {
+                      "kind": "state",
+                      "name": "score",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "operator": "+=",
+                    "value": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Tally.vue",
+                      "start": {
+                        "line": 41,
+                        "column": 32
+                      },
+                      "end": {
+                        "line": 41,
+                        "column": 39
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Tally.vue",
+                  "start": {
+                    "line": 41,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 41,
+                    "column": 43
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Tally.vue",
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 42,
+                "column": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Tally.vue",
+          "start": {
+            "line": 35,
+            "column": 3
+          },
+          "end": {
+            "line": 43,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Tally.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 45,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import * as ir from '@typewing/ir'
 import ts from 'typescript'
 import { recover } from '../refusal.js'
 import { refuse, type Context } from './context.js'
-import { lowerExpression } from './expression.js'
+import { lowerCondition, lowerExpression } from './expression.js'
 
 const assignments = new Map<ts.SyntaxKind, ir.AssignmentOperator>([
   [ts.SyntaxKind.EqualsToken, '='],
@@ -18,17 +18,36 @@ const steps = new Map<ts.SyntaxKind, ir.AssignmentOperator>([
 ])
 
 export function lowerBody(body: ts.ConciseBody, context: Context): ir.Statement[] {
-  if (!ts.isBlock(body)) {
-    return recover(context.diagnostics, () => [lowerEffect(body, context)]) ?? []
-  }
-  return body.statements.flatMap(
+  if (ts.isBlock(body)) return lowerStatements(body.statements, context)
+  return recover(context.diagnostics, () => [lowerEffect(body, context)]) ?? []
+}
+
+function lowerStatements(statements: readonly ts.Statement[], context: Context): ir.Statement[] {
+  return statements.flatMap(
     (statement) => recover(context.diagnostics, () => [lowerStatement(statement, context)]) ?? [],
   )
 }
 
 function lowerStatement(node: ts.Statement, context: Context): ir.Statement {
   if (ts.isExpressionStatement(node)) return lowerEffect(node.expression, context)
+  if (ts.isIfStatement(node)) return lowerIf(node, context)
   throw unsupported(node, context)
+}
+
+function lowerIf(node: ts.IfStatement, context: Context): ir.If {
+  const branch = (statement: ts.Statement | undefined) => {
+    if (!statement) return []
+    return lowerStatements(ts.isBlock(statement) ? statement.statements : [statement], context)
+  }
+  const then = branch(node.thenStatement)
+  const otherwise = branch(node.elseStatement)
+  return {
+    kind: 'if',
+    condition: lowerCondition(node.expression, context),
+    then,
+    else: otherwise,
+    span: context.span(node),
+  }
 }
 
 function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
@@ -53,11 +72,30 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
       `The operator ${node.operatorToken.getText()} is not supported yet`,
     )
   }
-  if (ts.isCallExpression(node) && node.arguments.length === 0) {
-    const name = context.bindings.function(node.expression)
+  if (ts.isCallExpression(node)) {
+    const appended = lowerAppend(node, context)
+    if (appended) return appended
+    const name = node.arguments.length === 0 && context.bindings.function(node.expression)
     if (name) return { kind: 'call', function: name, span: context.span(node) }
   }
   throw unsupported(node, context)
+}
+
+function lowerAppend(node: ts.CallExpression, context: Context): ir.Append | undefined {
+  const callee = node.expression
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'push') return undefined
+  const array = context.bindings.read(callee.expression)
+  if (array?.kind !== 'state' || array.type.kind !== 'array') return undefined
+  const [value] = node.arguments
+  if (!value || node.arguments.length > 1 || ts.isSpreadElement(value)) {
+    throw refuse(context, node, 'unsupported-statement', 'push takes exactly one value for now')
+  }
+  return {
+    kind: 'append',
+    target: array,
+    value: lowerExpression(value, context),
+    span: context.span(node),
+  }
 }
 
 function assign(
@@ -78,8 +116,8 @@ function assign(
 }
 
 function target(node: ts.Expression, context: Context): ir.StateReference {
-  const state = context.bindings.state(node)
-  if (state) return state
+  const read = context.bindings.read(node)
+  if (read?.kind === 'state') return read
   throw refuse(context, node, 'unsupported-assignment', 'Only component state can be assigned')
 }
 

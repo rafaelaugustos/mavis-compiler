@@ -6,17 +6,17 @@ import {
   type Context,
   type Range,
 } from '@typewing/typescript'
-import type { Element } from '../element.js'
+import type { Node } from '../element.js'
 import { ComponentBindings } from './bindings.js'
 import { lowerScript, type Script } from './script.js'
 import { TemplateScope } from './scope.js'
 import { readSfc } from './sfc.js'
-import { readTemplate, writtenProps } from './template-tree.js'
+import { readTemplate } from './template-tree.js'
 import { lowerTemplate } from './template.js'
 import { buildVirtualModule } from './virtual.js'
 
 export interface VueComponent extends Script {
-  root: Element
+  root: Node
 }
 
 export function lowerSfc(
@@ -28,7 +28,7 @@ export function lowerSfc(
   const template = readTemplate(sfc.template, file, diagnostics)
   if (!template || diagnostics.length > 0) return undefined
 
-  const module = buildVirtualModule(file, sfc.script, writtenProps(template))
+  const module = buildVirtualModule(file, sfc.script, template)
   const virtualPath = `${path}.ts`
   const project = createProject([{ path: virtualPath, text: module.text }])
   const source = project.program.getSourceFile(virtualPath)
@@ -46,6 +46,7 @@ export function lowerSfc(
   const context: Context = {
     checker: project.checker,
     bindings,
+    locals: new Map(),
     diagnostics,
     span: (node) => locate({ start: node.getStart(), end: node.getEnd() }),
   }
@@ -54,5 +55,6 @@ export function lowerSfc(
     bindings,
     context,
   )
-  return { ...script, root: lowerTemplate(template, module, scope, context) }
+  const root = lowerTemplate(template, module, scope, context)
+  return root && { ...script, root }
 }

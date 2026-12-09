@@ -1,5 +1,5 @@
 import type * as ir from '@typewing/ir'
-import type { Attribute, Element, Event } from '../element.js'
+import type { Attribute, Element, Event, Node } from '../element.js'
 
 /** Reads one element for its definition and reports whatever the definition left unread. */
 export class ElementReader {
@@ -9,7 +9,7 @@ export class ElementReader {
   constructor(
     private readonly element: Element,
     private readonly diagnostics: ir.Diagnostic[],
-    private readonly resolve: (child: Element) => ir.View | undefined,
+    private readonly resolve: (child: Node) => ir.View | undefined,
   ) {
     this.unread = new Set([...element.attributes, ...element.events])
   }

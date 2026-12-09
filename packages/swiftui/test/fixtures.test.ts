@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Module } from '@typewing/ir'
 import { describe, expect, it } from 'vitest'
@@ -9,22 +10,32 @@ import { swiftui } from '../src/index.js'
 const hasSwift = spawnSync('xcrun', ['--find', 'swiftc']).status === 0
 
 describe.each(fixtures)('$name', (fixture) => {
-  const expected = fixture.expected(swiftui.name)
+  const emit = () => {
+    const module: Module = JSON.parse(readFileSync(fixture.ir, 'utf8'))
+    return swiftui.emit(module)
+  }
 
   it('emits the expected Swift', async () => {
-    const module: Module = JSON.parse(readFileSync(fixture.ir, 'utf8'))
-    const { files, diagnostics } = swiftui.emit(module)
+    const { files, diagnostics } = emit()
     expect(diagnostics).toEqual([])
     for (const file of files) {
-      await expect(file.contents).toMatchFileSnapshot(join(expected, file.path))
+      await expect(file.contents).toMatchFileSnapshot(
+        join(fixture.expected(swiftui.name), file.path),
+      )
     }
   })
 
   it.skipIf(!hasSwift)('emits Swift that type-checks', { timeout: 120_000 }, () => {
-    const files = readdirSync(expected).map((file) => join(expected, file))
-    const swiftc = spawnSync('xcrun', ['swiftc', '-typecheck', '-parse-as-library', ...files], {
+    const directory = mkdtempSync(join(tmpdir(), 'typewing-'))
+    const paths = emit().files.map((file) => {
+      const path = join(directory, file.path)
+      writeFileSync(path, file.contents)
+      return path
+    })
+    const swiftc = spawnSync('xcrun', ['swiftc', '-typecheck', '-parse-as-library', ...paths], {
       encoding: 'utf8',
     })
+    rmSync(directory, { recursive: true })
     expect(swiftc.stderr).toBe('')
     expect(swiftc.status).toBe(0)
   })

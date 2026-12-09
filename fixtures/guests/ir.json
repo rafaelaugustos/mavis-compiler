@@ -1,0 +1,892 @@
+{
+  "version": 2,
+  "components": [
+    {
+      "name": "Guests",
+      "state": [
+        {
+          "name": "guests",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "string"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Guests.vue",
+            "start": {
+              "line": 4,
+              "column": 7
+            },
+            "end": {
+              "line": 4,
+              "column": 33
+            }
+          }
+        },
+        {
+          "name": "waiting",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "string"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "literal",
+                "value": "Ana",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": "Bruno",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": "Clara",
+                "type": {
+                  "kind": "string"
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Guests.vue",
+            "start": {
+              "line": 5,
+              "column": 7
+            },
+            "end": {
+              "line": 5,
+              "column": 47
+            }
+          }
+        },
+        {
+          "name": "tables",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "integer"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "literal",
+                "value": 2,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": 4,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": 6,
+                "type": {
+                  "kind": "integer"
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "integer"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Guests.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 30
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "count",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "length",
+            "of": {
+              "kind": "state",
+              "name": "guests",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "string"
+                }
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Guests.vue",
+            "start": {
+              "line": 8,
+              "column": 7
+            },
+            "end": {
+              "line": 8,
+              "column": 50
+            }
+          }
+        },
+        {
+          "name": "isEmpty",
+          "type": {
+            "kind": "boolean"
+          },
+          "value": {
+            "kind": "comparison",
+            "operator": "==",
+            "left": {
+              "kind": "computed",
+              "name": "count",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "literal",
+              "value": 0,
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Guests.vue",
+            "start": {
+              "line": 9,
+              "column": 7
+            },
+            "end": {
+              "line": 9,
+              "column": 50
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "invite",
+          "body": [
+            {
+              "kind": "append",
+              "target": {
+                "kind": "state",
+                "name": "guests",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "value": {
+                "kind": "interpolation",
+                "parts": [
+                  {
+                    "kind": "literal",
+                    "value": "Guest ",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  {
+                    "kind": "arithmetic",
+                    "operator": "+",
+                    "left": {
+                      "kind": "computed",
+                      "name": "count",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "right": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "type": {
+                      "kind": "integer"
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Guests.vue",
+                "start": {
+                  "line": 12,
+                  "column": 3
+                },
+                "end": {
+                  "line": 12,
+                  "column": 48
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Guests.vue",
+            "start": {
+              "line": 11,
+              "column": 1
+            },
+            "end": {
+              "line": 13,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "clear",
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "guests",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "array",
+                "elements": [],
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Guests.vue",
+                "start": {
+                  "line": 16,
+                  "column": 3
+                },
+                "end": {
+                  "line": 16,
+                  "column": 20
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Guests.vue",
+            "start": {
+              "line": 15,
+              "column": 1
+            },
+            "end": {
+              "line": 17,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "computed",
+              "name": "isEmpty",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "Nobody yet",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Guests.vue",
+                  "start": {
+                    "line": 22,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 22,
+                    "column": 47
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "computed",
+                      "name": "count",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    {
+                      "kind": "literal",
+                      "value": " invited",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Guests.vue",
+                  "start": {
+                    "line": 24,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 24,
+                    "column": 43
+                  }
+                }
+              },
+              {
+                "kind": "each",
+                "items": {
+                  "kind": "state",
+                  "name": "guests",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "string"
+                    }
+                  }
+                },
+                "item": "guest",
+                "index": "index",
+                "key": {
+                  "kind": "local",
+                  "name": "index",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "children": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "interpolation",
+                      "parts": [
+                        {
+                          "kind": "arithmetic",
+                          "operator": "+",
+                          "left": {
+                            "kind": "local",
+                            "name": "index",
+                            "type": {
+                              "kind": "integer"
+                            }
+                          },
+                          "right": {
+                            "kind": "literal",
+                            "value": 1,
+                            "type": {
+                              "kind": "integer"
+                            }
+                          },
+                          "type": {
+                            "kind": "integer"
+                          }
+                        },
+                        {
+                          "kind": "literal",
+                          "value": ". ",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "kind": "local",
+                          "name": "guest",
+                          "type": {
+                            "kind": "string"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Guests.vue",
+                      "start": {
+                        "line": 25,
+                        "column": 7
+                      },
+                      "end": {
+                        "line": 25,
+                        "column": 95
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Guests.vue",
+                  "start": {
+                    "line": 25,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 25,
+                    "column": 95
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Guests.vue",
+              "start": {
+                "line": 22,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 47
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Invite",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "invite",
+                "span": {
+                  "file": "nativescript-vue/Guests.vue",
+                  "start": {
+                    "line": 27,
+                    "column": 33
+                  },
+                  "end": {
+                    "line": 27,
+                    "column": 39
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Guests.vue",
+              "start": {
+                "line": 27,
+                "column": 5
+              },
+              "end": {
+                "line": 27,
+                "column": 43
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Clear",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "clear",
+                "span": {
+                  "file": "nativescript-vue/Guests.vue",
+                  "start": {
+                    "line": 28,
+                    "column": 32
+                  },
+                  "end": {
+                    "line": 28,
+                    "column": 37
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Guests.vue",
+              "start": {
+                "line": 28,
+                "column": 5
+              },
+              "end": {
+                "line": 28,
+                "column": 41
+              }
+            }
+          },
+          {
+            "kind": "each",
+            "items": {
+              "kind": "state",
+              "name": "waiting",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "string"
+                }
+              }
+            },
+            "item": "name",
+            "key": {
+              "kind": "local",
+              "name": "name",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "children": [
+              {
+                "kind": "stack",
+                "axis": "horizontal",
+                "spacing": 0,
+                "children": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "local",
+                      "name": "name",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Guests.vue",
+                      "start": {
+                        "line": 30,
+                        "column": 7
+                      },
+                      "end": {
+                        "line": 30,
+                        "column": 29
+                      }
+                    }
+                  },
+                  {
+                    "kind": "button",
+                    "label": {
+                      "kind": "literal",
+                      "value": "Seat",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "action": [
+                      {
+                        "kind": "append",
+                        "target": {
+                          "kind": "state",
+                          "name": "guests",
+                          "type": {
+                            "kind": "array",
+                            "element": {
+                              "kind": "string"
+                            }
+                          }
+                        },
+                        "value": {
+                          "kind": "local",
+                          "name": "name",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        "span": {
+                          "file": "nativescript-vue/Guests.vue",
+                          "start": {
+                            "line": 31,
+                            "column": 33
+                          },
+                          "end": {
+                            "line": 31,
+                            "column": 50
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/Guests.vue",
+                      "start": {
+                        "line": 31,
+                        "column": 7
+                      },
+                      "end": {
+                        "line": 31,
+                        "column": 54
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Guests.vue",
+                  "start": {
+                    "line": 29,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 32,
+                    "column": 19
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Guests.vue",
+              "start": {
+                "line": 29,
+                "column": 5
+              },
+              "end": {
+                "line": 32,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "each",
+            "items": {
+              "kind": "state",
+              "name": "tables",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "integer"
+                }
+              }
+            },
+            "item": "seats",
+            "index": "position",
+            "children": [
+              {
+                "kind": "when",
+                "condition": {
+                  "kind": "comparison",
+                  "operator": "==",
+                  "left": {
+                    "kind": "local",
+                    "name": "position",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": 0,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "interpolation",
+                      "parts": [
+                        {
+                          "kind": "literal",
+                          "value": "Smallest table: ",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "kind": "local",
+                          "name": "seats",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Guests.vue",
+                      "start": {
+                        "line": 34,
+                        "column": 7
+                      },
+                      "end": {
+                        "line": 34,
+                        "column": 73
+                      }
+                    }
+                  }
+                ],
+                "else": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "interpolation",
+                      "parts": [
+                        {
+                          "kind": "literal",
+                          "value": "Table for ",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "kind": "local",
+                          "name": "seats",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Guests.vue",
+                      "start": {
+                        "line": 35,
+                        "column": 7
+                      },
+                      "end": {
+                        "line": 35,
+                        "column": 52
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Guests.vue",
+                  "start": {
+                    "line": 34,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 34,
+                    "column": 73
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Guests.vue",
+              "start": {
+                "line": 33,
+                "column": 5
+              },
+              "end": {
+                "line": 36,
+                "column": 16
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Guests.vue",
+          "start": {
+            "line": 21,
+            "column": 3
+          },
+          "end": {
+            "line": 37,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Guests.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 39,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

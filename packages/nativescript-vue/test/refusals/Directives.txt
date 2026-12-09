@@ -1,4 +1,5 @@
-10:12 unsupported-directive: v-if is not supported yet
-11:12 unsupported-directive: v-for is not supported yet
+10:12 unsupported-directive: v-show is not supported yet
+11:12 unsupported-directive: v-model is not supported yet
 12:25 unsupported-directive: @tap.once is not supported yet
 13:13 unsupported-directive: :[visible] is not supported yet
+14:28 unsupported-directive: @tap is not supported yet

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "components": [
     {
       "name": "Scoreboard",
@@ -77,6 +77,7 @@
           }
         }
       ],
+      "computed": [],
       "functions": [
         {
           "name": "reset",
@@ -153,6 +154,7 @@
           }
         }
       ],
+      "watchers": [],
       "view": {
         "kind": "stack",
         "axis": "vertical",
@@ -192,7 +194,7 @@
                   }
                 },
                 {
-                  "kind": "binary",
+                  "kind": "arithmetic",
                   "operator": "+",
                   "left": {
                     "kind": "state",

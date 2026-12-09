@@ -1,46 +1,72 @@
 import { MappedText, type AuthoredFile, type Origin, type Range } from '@typewing/typescript'
 import ts from 'typescript'
-import type { WrittenProp } from './template-tree.js'
+import type { TemplateNode } from './template-tree.js'
 
 const CONTEXT = '__typewing'
+const EACH = '__typewingEach'
+
+const PRELUDE = `
+declare function ${EACH}<T>(source: readonly T[]): [T, number][]
+declare function ${EACH}(source: number): [number, number][]
+declare function ${EACH}(source: unknown): [unknown, number][]
+`
 
 export interface VirtualModule {
   text: string
   origin: Origin
   scriptEnd: number
-  /** Where each prop's expression is in `text`. */
-  embedded: Map<WrittenProp, Range>
+  /** Where each range that the template was written in is in `text`. */
+  embedded: Map<Range, Range>
 }
 
 /**
  * One TypeScript module per component, so the checker types the template too: the script as
  * written, then every template expression inside a function that sees the script's names the way
- * a template does, with refs unwrapped.
+ * a template does, with refs unwrapped, and a `v-for` as the loop that binds its names.
  */
 export function buildVirtualModule(
   file: AuthoredFile,
   script: Range | undefined,
-  props: Iterable<WrittenProp>,
+  template: TemplateNode,
 ): VirtualModule {
   const text = new MappedText(file)
   const scriptEnd = script ? text.copy(script).end : 0
   const names = script ? declaredNames(file.text.slice(script.start, script.end)) : []
   const exposed = names.map((name) => `${name}: typeof ${name}`).join('; ')
-  text.add(`\ndeclare const ${CONTEXT}: import('vue').ShallowUnwrapRef<{ ${exposed} }>\n`)
+  text.add(`\ndeclare const ${CONTEXT}: import('vue').ShallowUnwrapRef<{ ${exposed} }>`)
+  text.add(PRELUDE)
   text.add(`;(() => {\nlet { ${names.join(', ')} } = ${CONTEXT}\n`)
 
-  const embedded = new Map<WrittenProp, Range>()
-  for (const prop of props) {
-    if (prop.kind === 'bound') {
-      text.add(';(')
-      embedded.set(prop, text.copy(prop.written))
-      text.add(')\n')
+  const embedded = new Map<Range, Range>()
+  const embed = (before: string, written: Range, after: string) => {
+    text.add(before)
+    embedded.set(written, text.copy(written))
+    text.add(after)
+  }
+
+  const write = (node: TemplateNode): void => {
+    if (node.kind === 'element') {
+      for (const prop of node.props) {
+        if (prop.kind === 'bound') embed(';(', prop.written, ')\n')
+        else if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
+      }
+      node.children.forEach(write)
+    } else if (node.kind === 'condition') {
+      for (const branch of node.branches) {
+        if (branch.condition) embed(';(', branch.condition, ')\n')
+        branch.body.forEach(write)
+      }
     } else {
-      text.add(';(() => {')
-      embedded.set(prop, text.copy(prop.written))
-      text.add('\n})\n')
+      embed('for (const [', node.item, '')
+      if (node.index) embed(', ', node.index, '')
+      embed(`] of ${EACH}(`, node.source, ')) {\n')
+      if (node.key) embed(';(', node.key, ')\n')
+      node.body.forEach(write)
+      text.add('}\n')
     }
   }
+
+  write(template)
   text.add('})\n')
   return { ...text.finish(), scriptEnd, embedded }
 }

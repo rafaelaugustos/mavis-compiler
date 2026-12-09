@@ -1,8 +1,23 @@
 import type * as ir from '@typewing/ir'
 import { refuse, type Site } from '../site.js'
-import { doubleLiteral, escaped, identifier, typeName } from '../swift.js'
+import { doubleLiteral, escaped, identifier, owned, typeName } from '../swift.js'
 
-const PRECEDENCE: Record<ir.ArithmeticOperator, number> = { '+': 1, '-': 1, '*': 2, '/': 2 }
+type Infix = ir.Arithmetic | ir.Comparison | ir.Logical
+
+const PRECEDENCE: Record<Infix['operator'], number> = {
+  '||': 1,
+  '&&': 2,
+  '==': 3,
+  '!=': 3,
+  '<': 3,
+  '<=': 3,
+  '>': 3,
+  '>=': 3,
+  '+': 4,
+  '-': 4,
+  '*': 5,
+  '/': 5,
+}
 
 export function expression(node: ir.Expression, site: Site): string {
   switch (node.kind) {
@@ -11,24 +26,85 @@ export function expression(node: ir.Expression, site: Site): string {
       if (typeof node.value === 'boolean') return String(node.value)
       return node.type.kind === 'double' ? doubleLiteral(node.value) : String(node.value)
     case 'state':
+    case 'computed':
+      return owned(node.name, site)
+    case 'local':
       return identifier(node.name)
-    case 'binary':
-      return binary(node, site)
+    case 'arithmetic':
+    case 'comparison':
+    case 'logical':
+      return infix(node, site)
+    case 'negation':
+      return `-${primary(node.operand, site)}`
+    case 'not':
+      return `!${primary(node.operand, site)}`
+    case 'conditional': {
+      const part = (child: ir.Expression) =>
+        child.kind === 'conditional' ? primary(child, site) : expression(child, site)
+      return `${part(node.condition)} ? ${part(node.then)} : ${part(node.else)}`
+    }
+    case 'array':
+      return `[${node.elements.map((element) => expression(element, site)).join(', ')}]`
+    case 'length':
+      return `${primary(node.of, site)}.${node.of.type.kind === 'string' ? 'utf16.count' : 'count'}`
     case 'interpolation':
       return `"${node.parts.map((part) => interpolated(part, site)).join('')}"`
     case 'convert':
-      return `${typeName(node.type)}(${expression(node.value, site)})`
+      return node.type.kind === 'array'
+        ? converted(primary(node.value, site), node.type)
+        : converted(expression(node.value, site), node.type)
   }
 }
 
-function binary(node: ir.Binary, site: Site): string {
+/** An expression that a member or a prefix operator applies to as a whole. */
+export function primary(node: ir.Expression, site: Site): string {
+  const text = expression(node, site)
+  return isPrimary(node) ? text : `(${text})`
+}
+
+function isPrimary(node: ir.Expression): boolean {
+  switch (node.kind) {
+    case 'literal':
+      return typeof node.value !== 'number' || node.value >= 0
+    case 'state':
+    case 'computed':
+    case 'local':
+    case 'array':
+    case 'length':
+    case 'interpolation':
+    case 'convert':
+      return true
+    case 'arithmetic':
+    case 'negation':
+    case 'comparison':
+    case 'logical':
+    case 'not':
+    case 'conditional':
+      return false
+  }
+}
+
+function isInfix(node: ir.Expression): node is Infix {
+  return node.kind === 'arithmetic' || node.kind === 'comparison' || node.kind === 'logical'
+}
+
+/** Swift's comparisons do not chain, so one inside another is always in parentheses. */
+function infix(node: Infix, site: Site): string {
+  const own = PRECEDENCE[node.operator]
   const operand = (child: ir.Expression, isRight: boolean) => {
-    const text = expression(child, site)
-    if (child.kind !== 'binary') return text
-    const loose = PRECEDENCE[child.operator] - PRECEDENCE[node.operator]
-    return loose < 0 || (loose === 0 && isRight) ? `(${text})` : text
+    if (!isInfix(child)) {
+      return child.kind === 'conditional' ? primary(child, site) : expression(child, site)
+    }
+    const theirs = PRECEDENCE[child.operator]
+    const groups = theirs < own || (theirs === own && (isRight || node.kind === 'comparison'))
+    return groups ? primary(child, site) : expression(child, site)
   }
   return `${operand(node.left, false)} ${node.operator} ${operand(node.right, true)}`
+}
+
+function converted(value: string, type: ir.Type): string {
+  if (type.kind === 'array') return `${value}.map { ${converted('$0', type.element)} }`
+  return `${typeName(type)}(${value})`
 }
 
 function interpolated(part: ir.Expression, site: Site): string {
@@ -39,6 +115,8 @@ function interpolated(part: ir.Expression, site: Site): string {
       'unsupported-number-text',
       'A number that may have a fraction cannot be turned into text yet',
     )
+  } else if (part.type.kind === 'array') {
+    refuse(site, 'unsupported-array-text', 'An array cannot be turned into text yet')
   }
   return `\\(${expression(part, site)})`
 }

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "components": [
     {
       "name": "Counter",
@@ -29,6 +29,7 @@
           }
         }
       ],
+      "computed": [],
       "functions": [
         {
           "name": "increment",
@@ -76,6 +77,7 @@
           }
         }
       ],
+      "watchers": [],
       "view": {
         "kind": "stack",
         "axis": "vertical",
