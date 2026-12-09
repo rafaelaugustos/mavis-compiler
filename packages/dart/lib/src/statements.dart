@@ -20,6 +20,30 @@ extension Statements on Lower {
       fail(s, 'Use if/else blocks or a separate method for a local scope.');
     if (s is Block)
       return [for (final child in s.statements) ...statements(child)];
+    if (s is ForStatement && s.forLoopParts is ForPartsWithDeclarations) {
+      final parts = s.forLoopParts as ForPartsWithDeclarations;
+      if (parts.variables.variables.length != 1 ||
+          parts.condition == null ||
+          parts.updaters.length != 1)
+        fail(s, 'Use one initialized numeric counter, condition and update.');
+      final variable = local(parts.variables.variables.single);
+      final step = action(parts.updaters.single);
+      if (!{'integer', 'double'}.contains(variable['type']['kind']) ||
+          step['kind'] != 'assign' ||
+          step['target']['kind'] != 'local' ||
+          step['target']['name'] != variable['name'])
+        fail(s, 'The step must update the numeric loop counter.');
+      return [
+        {
+          'kind': 'loop',
+          'variable': variable,
+          'condition': expr(parts.condition!),
+          'step': step,
+          'body': statements(s.body),
+          'span': span(s),
+        },
+      ];
+    }
     if (s is IfStatement && s.caseClause == null)
       return [
         {

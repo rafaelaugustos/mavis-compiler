@@ -58,3 +58,7 @@ private func add() {
     prices = sizes.map { Double($0) }
 }
 ```
+
+## Remainder
+
+Vue and React preserve JavaScript remainder semantics. `-5 % 3` yields `-2`, `5.5 % 2` yields `1.5`, and a zero divisor produces `NaN`. Dart uses Euclidean modulo, so `-5 % 3` yields `1`. Both native backends follow the authored language.

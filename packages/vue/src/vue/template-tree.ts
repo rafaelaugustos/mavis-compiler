@@ -83,7 +83,11 @@ export function readTemplate(
 
   const written = (expression: ExpressionNode | undefined): Range | undefined => {
     if (!expression || expression.loc.source.trim() === '') return undefined
-    return { start: expression.loc.start.offset, end: expression.loc.end.offset }
+    const { source, start, end } = expression.loc
+    return {
+      start: start.offset + source.length - source.trimStart().length,
+      end: end.offset - (source.length - source.trimEnd().length),
+    }
   }
 
   const prop = (directive: DirectiveNode): WrittenProp | undefined => {

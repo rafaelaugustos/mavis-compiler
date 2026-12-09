@@ -5,6 +5,8 @@ import type { Writer } from '@rafaelaugusto/typewing-ir'
  * that uses it brings along.
  */
 export type Helper =
+  | 'subscript'
+  | 'modulo'
   | 'splice'
   | 'trimmed'
   | 'includes'
@@ -40,6 +42,18 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
       })
     })
   }
+  if (needed.has('modulo')) {
+    out.line()
+    out.block('private func twModulo(_ a: Double, _ b: Double) -> Double {', () => {
+      out.line('let r = a.truncatingRemainder(dividingBy: b)')
+      out.line('return r == 0 ? 0 : (r < 0 ? r + abs(b) : r)')
+    })
+    out.block('private func twModulo(_ a: Int, _ b: Int) -> Int {', () => {
+      out.line('if b == -1 { return 0 }')
+      out.line('let r = a % b')
+      out.line('return r >= 0 ? r : (b > 0 ? r + b : r - b)')
+    })
+  }
   if (needed.has('routePath')) {
     out.line()
     ROUTE_PATH.forEach((line) => out.line(line))
@@ -69,6 +83,15 @@ const ROUTE_PATH = [
 type Helpers = [Helper, string[]][]
 
 const ARRAY: Helpers = [
+  [
+    'subscript',
+    [
+      'func twAt(_ index: Double) -> Element? {',
+      '    guard let i = Int(exactly: index), indices.contains(i) else { return nil }',
+      '    return self[i]',
+      '}',
+    ],
+  ],
   [
     'splice',
     [

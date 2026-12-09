@@ -8,6 +8,14 @@ const BOOLEAN = { kind: 'boolean' } as const
 const DOUBLE = { kind: 'double' } as const
 const STRING = { kind: 'string' } as const
 
+const clockParts = new Map<string, ir.ClockPart['part']>([
+  ['getFullYear', 'year'],
+  ['getMonth', 'month'],
+  ['getDate', 'day'],
+  ['getHours', 'hour'],
+  ['getMinutes', 'minute'],
+])
+
 const REWRITINGS: ReadonlySet<string> = new Set<ir.Rewriting['method']>([
   'trim',
   'toUpperCase',
@@ -36,6 +44,17 @@ export function lowerBuiltin(node: ts.CallExpression, context: Context): ir.Expr
   }
   if (!ts.isPropertyAccessExpression(callee)) return undefined
   const owner = callee.expression
+  if (
+    ts.isNewExpression(owner) &&
+    ts.isIdentifier(owner.expression) &&
+    owner.expression.text === 'Date' &&
+    isGlobal(owner.expression, context) &&
+    !owner.arguments?.length &&
+    !node.arguments.length
+  ) {
+    const part = clockParts.get(callee.name.text)
+    if (part) return { kind: 'clockPart', part, type: { kind: 'integer' } }
+  }
   if (ts.isIdentifier(owner) && isGlobal(owner, context)) {
     return lowerGlobal(`${owner.text}.${callee.name.text}`, node, context)
   }

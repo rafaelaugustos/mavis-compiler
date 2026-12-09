@@ -1,4 +1,5 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
+import { listBuilders } from './kotlin.js'
 import { readFileSync } from 'node:fs'
 import {
   eventName,
@@ -132,7 +133,7 @@ function component(
       out.line()
       out.block(
         `fun ${name(f.name)}(${args.join(', ')}): ${f.result ? type(f.result, ctx) : 'Unit'} {`,
-        () => statements(f.body, out, ctx),
+        () => statements(f.body, out, { ...ctx, builders: listBuilders(f.body) }),
       )
     }
   })
@@ -455,6 +456,8 @@ export const compose: ir.Backend = {
         },
       )
     }
+    if (helpers.delete('collections'))
+      files.push({ path: 'TypewingCollections.kt', contents: template('TypewingCollections.kt') })
     if (helpers.size)
       files.push({ path: 'TypewingNumbers.kt', contents: template('TypewingNumbers.kt') })
     if (app) {

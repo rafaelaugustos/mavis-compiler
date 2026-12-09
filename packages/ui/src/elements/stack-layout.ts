@@ -22,10 +22,14 @@ export function stackLayout(element: ElementReader, direction?: ir.Axis): ir.Sta
       `A Stack with a ${size} that is told where to stand holds its children there too, which is not supported yet: leave out its ${size} or its ${alignment}`,
     )
   }
+  const gap = element.written('spacing') ?? '0'
+  const spacing = Number(gap)
+  if (!/^\d+(?:\.\d+)?$/.test(gap) || !Number.isFinite(spacing))
+    element.refuse('unsupported-layout', 'Stack spacing needs a nonnegative number of points')
   return {
     kind: 'stack',
     axis,
-    spacing: 0,
+    spacing,
     style: element.box(),
     children: element.children(ROOMS[axis]),
     span: element.span,

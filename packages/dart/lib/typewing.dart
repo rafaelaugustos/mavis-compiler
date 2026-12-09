@@ -78,6 +78,7 @@ class Screen extends View {
   const Screen({
     List<View>? children,
     bool? toolbarHidden,
+    bool? backButtonHidden,
     super.className,
     super.row,
     super.col,
@@ -174,6 +175,7 @@ class Sheet extends View {
 
 class Column extends View {
   const Column({
+    num? spacing,
     List<View>? children,
     super.className,
     super.row,
@@ -187,6 +189,7 @@ class Column extends View {
 
 class Row extends View {
   const Row({
+    num? spacing,
     List<View>? children,
     super.className,
     super.row,
@@ -200,6 +203,7 @@ class Row extends View {
 
 class Stack extends View {
   const Stack({
+    num? spacing,
     List<View>? children,
     String? axis,
     super.className,

@@ -41,6 +41,7 @@ export function page(element: ElementReader): ir.Screen | undefined {
   }
   const hidden = element.boolean('toolbarHidden')
   const background = element.background()
+  const backButtonHidden = element.boolean('backButtonHidden')
   const tagged = (child: Node): child is Element =>
     child.kind === 'element' && child.tag === 'Toolbar'
   const nodes = element.nodes()
@@ -95,6 +96,7 @@ export function page(element: ElementReader): ir.Screen | undefined {
   return (
     held && {
       kind: 'screen',
+      ...(backButtonHidden && { backButtonHidden: true as const }),
       ...(requests.length && { requests }),
       ...(search && { search }),
       ...(presentations.length ? { presentations } : {}),

@@ -1,10 +1,27 @@
 import type { Expression } from './expression.js'
 import type { Component, Module } from './module.js'
 import type { Span } from './span.js'
-import type { Statement } from './statement.js'
+import type { CountedLoop, Statement } from './statement.js'
 import type { Type } from './type.js'
 import { controlRead } from './view.js'
 import type { BarEntry, BarItem, BarWhen, ControlValue, Destination, Screen, View } from './view.js'
+
+/** The update is outside the body in the source, even when the body shadows an outer name. */
+export function loopBodyShadowsStep(loop: CountedLoop): boolean {
+  const declared = new Set(loop.body.flatMap((s) => (s.kind === 'let' ? [s.name] : [])))
+  let shadowed = false
+  visitStatements([loop.step], {
+    expression(e) {
+      if (
+        (e.kind === 'local' || e.kind === 'state' || e.kind === 'computed' || e.kind === 'prop') &&
+        declared.has(e.name)
+      )
+        shadowed = true
+      if (e.kind === 'invoke' && declared.has(e.function)) shadowed = true
+    },
+  })
+  return shadowed
+}
 
 /** Screen components which can be pushed, including through conditional destinations. */
 export function destinationComponents(module: Module): Set<string> {
@@ -29,6 +46,7 @@ export function destinationComponents(module: Module): Set<string> {
 export function operands(node: Expression): Expression[] {
   switch (node.kind) {
     case 'literal':
+    case 'clockPart':
     case 'freshIdentity':
     case 'state':
     case 'computed':
@@ -61,6 +79,8 @@ export function operands(node: Expression): Expression[] {
     case 'member':
     case 'length':
       return [node.of]
+    case 'subscript':
+      return [node.of, node.index, ...(node.fallback ? [node.fallback] : [])]
     case 'invoke':
       return node.arguments
     case 'interpolation':
@@ -211,6 +231,12 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         if (node.query) read(node.query)
         if (node.body) read(node.body)
         for (const h of node.handlers) visitStatements(h.body, visitor)
+        break
+      case 'loop':
+        visitStatements([node.variable], visitor)
+        read(node.condition)
+        visitStatements(node.body, visitor)
+        visitStatements([node.step], visitor)
         break
       case 'let':
         read(node.value)

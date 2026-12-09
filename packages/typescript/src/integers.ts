@@ -626,6 +626,16 @@ class Narrowing {
         return { ...node, arguments: this.arguments(node.function, node.arguments) }
       case 'emit':
         return { ...node, arguments: this.raised(node.event, node.arguments) }
+      case 'loop': {
+        const inside = this.declaring(node.variable)
+        return {
+          ...node,
+          variable: this.statement(node.variable) as ir.Let,
+          condition: inside.retype(node.condition),
+          body: inside.statements(node.body),
+          step: inside.statement(node.step) as ir.Assignment,
+        }
+      }
       case 'if':
         return {
           ...node,
@@ -653,12 +663,19 @@ class Narrowing {
         return this.holds(node.name)
       case 'local':
         return this.scope.locals.get(node.name) === true
+      case 'subscript':
+        return this.isIntegral(node.of) && (!node.fallback || this.isIntegral(node.fallback))
       case 'member':
         return this.holds(owner(node))
       case 'invoke':
         return this.holds(resultOf(node.function))
       case 'arithmetic':
-        return node.operator !== '/' && this.isIntegral(node.left) && this.isIntegral(node.right)
+        return (
+          node.operator !== '/' &&
+          node.operator !== '%' &&
+          this.isIntegral(node.left) &&
+          this.isIntegral(node.right)
+        )
       case 'negation':
         return this.isIntegral(node.operand)
       case 'conditional':
@@ -678,6 +695,7 @@ class Narrowing {
         return this.folding(node).whole
       case 'search':
         return node.method === 'indexOf'
+      case 'clockPart':
       case 'sequence':
       case 'length':
         return true
@@ -703,6 +721,7 @@ class Narrowing {
   private retype(node: ir.Expression): ir.Expression {
     if (this.isIntegral(node)) return this.asInteger(node)
     switch (node.kind) {
+      case 'clockPart':
       case 'freshIdentity':
         return node
       case 'literal':
@@ -712,6 +731,15 @@ class Narrowing {
       case 'local':
       case 'length':
         return node
+      case 'subscript': {
+        const of = this.retype(node.of)
+        return {
+          ...node,
+          of: this.isIntegral(node.of) ? this.widen(node.of) : of,
+          index: this.retype(node.index),
+          ...(node.fallback && { fallback: this.widen(node.fallback) }),
+        }
+      }
       case 'member':
         return { ...node, of: this.retype(node.of) }
       case 'invoke':
@@ -780,6 +808,7 @@ class Narrowing {
   private asInteger(node: ir.Expression): ir.Expression {
     const type = withNumbers(node.type, 'integer')
     switch (node.kind) {
+      case 'clockPart':
       case 'freshIdentity':
         return node
       case 'literal':
@@ -788,6 +817,14 @@ class Narrowing {
       case 'prop':
       case 'local':
         return { ...node, type }
+      case 'subscript':
+        return {
+          ...node,
+          of: this.retype(node.of),
+          index: this.retype(node.index),
+          ...(node.fallback && { fallback: this.asInteger(node.fallback) }),
+          type,
+        }
       case 'member':
         return { ...node, of: this.retype(node.of), type }
       case 'invoke':

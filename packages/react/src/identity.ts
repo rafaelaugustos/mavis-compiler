@@ -154,6 +154,10 @@ export function trackArrayIdentity(
   const writes = new Map<string | ir.Let, ir.Assignment[]>()
   function collect(body: ir.Statement[], scope: Map<string, ir.Let>) {
     for (const statement of body) {
+      if (statement.kind === 'loop') {
+        collect([statement.variable, ...statement.body, statement.step], new Map(scope))
+        continue
+      }
       if (statement.kind === 'if') {
         collect(statement.then, new Map(scope))
         collect(statement.else, new Map(scope))
@@ -211,7 +215,8 @@ export function trackArrayIdentity(
   function insert(body: ir.Statement[]) {
     for (let i = body.length - 1; i >= 0; i--) {
       const statement = body[i]!
-      if (statement.kind === 'if') {
+      if (statement.kind === 'loop') insert(statement.body)
+      else if (statement.kind === 'if') {
         insert(statement.then)
         insert(statement.else)
       } else if (statement.kind === 'let') {

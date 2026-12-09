@@ -91,7 +91,10 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     }
     case 'picture': {
       const { inner, outer } = modifiers(node, site)
-      const asset = site.assets?.get(node)
+      const asset =
+        node.source.kind === 'asset'
+          ? (site.assets?.get(node.source) ?? site.assets?.get(node))
+          : undefined
       if (
         (node.source.kind === 'asset' && !asset) ||
         (node.source.kind === 'assets' && node.source.choices.some((c) => !site.assets?.has(c)))
@@ -387,14 +390,17 @@ const BARS: Record<ir.Platform, { bar: string; leading: string; trailing: string
  */
 function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidden'): void {
   const content = () => view(node.content, out, { ...site, within: undefined })
-  if (node.requests?.length && (node.content.kind === 'when' || node.content.kind === 'each'))
-    out.block('Group {', content)
+  if (node.content.kind === 'when' || node.content.kind === 'each') out.block('Group {', content)
   else content()
   const lines = () => {
+    if (node.backButtonHidden && site.platform === 'mobile')
+      out.line('.navigationBarBackButtonHidden(true)')
     if (node.background) out.line(`.background(${color(node.background)})`)
     if (!node.bar) {
       if (node.search) return
-      out.line(`.toolbar(${barVisibility}, for: .${BARS[site.platform].bar})`)
+      out.line(
+        `.toolbar(${node.backButtonHidden ? '.hidden' : barVisibility}, for: .${BARS[site.platform].bar})`,
+      )
       return
     }
     out.line(`.navigationTitle(${text(node.bar.title, site)})`)

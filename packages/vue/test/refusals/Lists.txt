@@ -4,4 +4,4 @@
 20:3 unsupported-statement: push only works on an array that a state, a variable or a field holds, for now
 26:27 unsupported-loop: v-for needs an array or a number for now
 27:28 unsupported-loop: v-for needs an array or a number for now
-28:40 unsupported-expression: This expression is not supported yet (ElementAccessExpression)
+28:40 unsupported-position: Use array[index] ?? fallback when the position can be outside the array

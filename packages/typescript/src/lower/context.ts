@@ -24,6 +24,7 @@ export interface Bindings {
 }
 
 export interface Context {
+  checkedIndex?: { index: ts.Symbol; array: ts.Symbol }
   program: ts.Program
   checker: ts.TypeChecker
   bindings: Bindings
