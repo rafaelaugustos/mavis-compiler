@@ -18,7 +18,12 @@ function add() {
     <Page class="page">
       <ActionBar title="Journal" iosLargeTitle="true">
         <ActionItem ios.systemIcon="24" ios.position="left" text="Close" @tap="isOpen = false" />
-        <ActionItem text="Clear" ios.position="right" @tap="entries = []" />
+        <ActionItem
+          v-if="entries.length > 0"
+          text="Clear"
+          ios.position="right"
+          @tap="entries = []"
+        />
         <ActionItem icon="sys://square.and.pencil" ios.position="right" text="Write" @tap="add" />
       </ActionBar>
       <GridLayout>

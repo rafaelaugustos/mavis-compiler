@@ -54,7 +54,11 @@ function shown(node: ir.View): ir.Expression[] {
     case 'each':
       return node.key ? [node.items, node.key] : [node.items]
     case 'screen':
-      return node.bar ? [node.bar.title, ...node.bar.items.flatMap(({ label }) => label ?? [])] : []
+      return [
+        ...(node.bar ? [node.bar.title] : []),
+        ...ir.barConditions(node).map(({ condition }) => condition),
+        ...ir.barItems(node).flatMap(({ label }) => label ?? []),
+      ]
     case 'navigation':
     case 'stack':
     case 'layers':

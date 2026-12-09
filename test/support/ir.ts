@@ -389,13 +389,21 @@ export function symbol(name: string, tint?: ir.Color): ir.Image {
 }
 
 export function barItem(parts: Partial<ir.BarItem>): ir.BarItem {
-  return { label: undefined, icon: undefined, placement: 'leading', action: [], span, ...parts }
+  return {
+    kind: 'item',
+    label: undefined,
+    icon: undefined,
+    placement: 'leading',
+    action: [],
+    span,
+    ...parts,
+  }
 }
 
 export function screen(
   content: ir.View,
   title: string | ir.Expression = '',
-  ...items: ir.BarItem[]
+  ...items: ir.BarEntry[]
 ): ir.Screen {
   const said = typeof title === 'string' ? literal(title, 'string') : title
   const bar = { title: said, isLarge: false, items }

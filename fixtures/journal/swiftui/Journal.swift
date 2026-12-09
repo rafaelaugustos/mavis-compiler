@@ -91,11 +91,13 @@ struct Journal: View {
                         }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        entries = []
-                    } label: {
-                        Text(verbatim: "Clear")
+                if entries.count > 0 {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            entries = []
+                        } label: {
+                            Text(verbatim: "Clear")
+                        }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {

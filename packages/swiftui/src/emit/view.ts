@@ -131,9 +131,7 @@ function screen(node: ir.Screen, out: Writer, site: Site): void {
     out.line(`.toolbarTitleDisplayMode(${node.bar.isLarge ? '.large' : '.inline'})`)
     const { items } = node.bar
     if (items.length === 0) return
-    out.block('.toolbar {', () => {
-      for (const item of items) barItem(item, out, at(site, item.span))
-    })
+    out.block('.toolbar {', () => barEntries(items, out, site))
   }
   if (endsOpen(node.content)) out.indent(lines)
   else lines()
@@ -163,6 +161,17 @@ const STANDARD: Record<ir.StandardAction, { title: string; symbol?: string }> = 
   undo: { title: 'Undo' },
   redo: { title: 'Redo' },
   close: { title: 'Close', symbol: 'xmark' },
+}
+
+function barEntries(entries: ir.BarEntry[], out: Writer, site: Site): void {
+  for (const entry of entries) {
+    const here = at(site, entry.span)
+    if (entry.kind === 'item') barItem(entry, out, here)
+    else {
+      const nested = (other: ir.BarEntry) => (other.kind === 'when' ? other : undefined)
+      branches(entry, out, here, nested, (inside) => barEntries(inside, out, site))
+    }
+  }
 }
 
 function barItem(node: ir.BarItem, out: Writer, site: Site): void {

@@ -497,6 +497,34 @@ describe('a page', () => {
     })
   })
 
+  it('has the items that are under a condition while it holds, and the others while it does not', () => {
+    const isEditing = state('isEditing', 'boolean')
+    const when: Node = {
+      kind: 'when',
+      condition: isEditing,
+      then: [item({ text: 'Done', 'ios.position': 'right' })],
+      else: [item({ 'ios.systemIcon': '4', 'ios.position': 'right' })],
+      span,
+    }
+    const { view, refused } = bar({ title: 'Home' }, item({ 'ios.systemIcon': '24' }), when)
+    expect(refused).toEqual([])
+    expect(view).toMatchObject({
+      bar: {
+        items: [
+          { kind: 'item', icon: { kind: 'standard', action: 'close' } },
+          {
+            kind: 'when',
+            condition: isEditing,
+            then: [{ kind: 'item', label: ir.interpolate([ir.text('Done')]) }],
+            else: [{ kind: 'item', icon: { kind: 'standard', action: 'add' } }],
+          },
+        ],
+      },
+    })
+    const empty: Node = { ...when, then: [label()], else: [] }
+    expect(bar({}, empty).refused).toEqual(['unsupported-page'])
+  })
+
   it('refuses an item with nothing to show, a number that is no item and a file for an icon', () => {
     expect(bar({}, item({})).refused).toEqual(['unsupported-page'])
     expect(bar({}, item({ 'ios.systemIcon': '5' })).refused).toEqual(['unsupported-page'])

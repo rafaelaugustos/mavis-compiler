@@ -13,6 +13,7 @@ const count = ref(0)
       <ActionItem ios.position="right" @tap="count++" />
       <ActionItem text="Edit" android.position="popup" @tap="count++" />
       <Label text="A title of its own" />
+      <ActionItem v-for="step in count" :key="step" text="Step" @tap="count++" />
     </ActionBar>
     <ActionBar title="Another" />
     <StackLayout>
