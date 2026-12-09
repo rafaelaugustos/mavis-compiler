@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref } from 'nativescript-vue'
 
 const count = ref(0)
 

@@ -1,8 +1,9 @@
 {
-  "version": 2,
+  "version": 3,
   "components": [
     {
       "name": "Scoreboard",
+      "models": [],
       "state": [
         {
           "name": "title",
@@ -81,6 +82,7 @@
       "functions": [
         {
           "name": "reset",
+          "parameters": [],
           "body": [
             {
               "kind": "assign",
@@ -155,6 +157,7 @@
         }
       ],
       "watchers": [],
+      "effects": [],
       "view": {
         "kind": "stack",
         "axis": "vertical",
@@ -396,6 +399,7 @@
               {
                 "kind": "call",
                 "function": "reset",
+                "arguments": [],
                 "span": {
                   "file": "nativescript-vue/Scoreboard.vue",
                   "start": {

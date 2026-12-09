@@ -1,5 +1,6 @@
 import { MappedText, type AuthoredFile, type Origin, type Range } from '@typewing/typescript'
 import ts from 'typescript'
+import { isVueModule } from './imports.js'
 import type { TemplateNode } from './template-tree.js'
 
 const CONTEXT = '__typewing'
@@ -31,9 +32,10 @@ export function buildVirtualModule(
 ): VirtualModule {
   const text = new MappedText(file)
   const scriptEnd = script ? text.copy(script).end : 0
-  const names = script ? declaredNames(file.text.slice(script.start, script.end)) : []
-  const exposed = names.map((name) => `${name}: typeof ${name}`).join('; ')
-  text.add(`\ndeclare const ${CONTEXT}: import('vue').ShallowUnwrapRef<{ ${exposed} }>`)
+  const { names, vue } = outline(script ? file.text.slice(script.start, script.end) : '')
+  const exposed = `{ ${names.map((name) => `${name}: typeof ${name}`).join('; ')} }`
+  const unwrapped = vue ? `import('${vue}').ShallowUnwrapRef<${exposed}>` : exposed
+  text.add(`\ndeclare const ${CONTEXT}: ${unwrapped}`)
   text.add(PRELUDE)
   text.add(`;(() => {\nlet { ${names.join(', ')} } = ${CONTEXT}\n`)
 
@@ -47,8 +49,8 @@ export function buildVirtualModule(
   const write = (node: TemplateNode): void => {
     if (node.kind === 'element') {
       for (const prop of node.props) {
-        if (prop.kind === 'bound') embed(';(', prop.written, ')\n')
-        else if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
+        if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
+        else if (prop.kind !== 'static') embed(';(', prop.written, ')\n')
       }
       node.children.forEach(write)
     } else if (node.kind === 'condition') {
@@ -71,8 +73,16 @@ export function buildVirtualModule(
   return { ...text.finish(), scriptEnd, embedded }
 }
 
-function declaredNames(script: string): string[] {
+interface Outline {
+  /** What the script declares at its top, which is what its template sees. */
+  names: string[]
+  /** The module the script takes Vue from. A script without one has no ref to unwrap. */
+  vue: string | undefined
+}
+
+function outline(script: string): Outline {
   const names: string[] = []
+  let vue: string | undefined
   const add = (name: ts.Node | undefined) => {
     if (name && ts.isIdentifier(name)) names.push(name.text)
   }
@@ -83,6 +93,7 @@ function declaredNames(script: string): string[] {
     } else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
       add(statement.name)
     } else if (ts.isImportDeclaration(statement)) {
+      if (isVueModule(statement.moduleSpecifier)) vue ??= statement.moduleSpecifier.text
       const clause = statement.importClause
       if (!clause || clause.isTypeOnly) continue
       add(clause.name)
@@ -95,5 +106,5 @@ function declaredNames(script: string): string[] {
       }
     }
   }
-  return names
+  return { names, vue }
 }

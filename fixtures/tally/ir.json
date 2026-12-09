@@ -1,8 +1,9 @@
 {
-  "version": 2,
+  "version": 3,
   "components": [
     {
       "name": "Tally",
+      "models": [],
       "state": [
         {
           "name": "score",
@@ -168,6 +169,7 @@
       "functions": [
         {
           "name": "announce",
+          "parameters": [],
           "body": [
             {
               "kind": "assign",
@@ -234,15 +236,19 @@
       ],
       "watchers": [
         {
-          "source": {
-            "kind": "state",
-            "name": "score",
-            "type": {
-              "kind": "integer"
+          "sources": [
+            {
+              "source": {
+                "kind": "state",
+                "name": "score",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "value": "value",
+              "previous": "previous"
             }
-          },
-          "value": "value",
-          "previous": "previous",
+          ],
           "immediate": false,
           "body": [
             {
@@ -418,18 +424,23 @@
           }
         },
         {
-          "source": {
-            "kind": "computed",
-            "name": "isWinning",
-            "type": {
-              "kind": "boolean"
+          "sources": [
+            {
+              "source": {
+                "kind": "computed",
+                "name": "isWinning",
+                "type": {
+                  "kind": "boolean"
+                }
+              }
             }
-          },
+          ],
           "immediate": true,
           "body": [
             {
               "kind": "call",
               "function": "announce",
+              "arguments": [],
               "span": {
                 "file": "nativescript-vue/Tally.vue",
                 "start": {
@@ -456,28 +467,32 @@
           }
         },
         {
-          "source": {
-            "kind": "comparison",
-            "operator": ">=",
-            "left": {
-              "kind": "state",
-              "name": "moves",
-              "type": {
-                "kind": "integer"
-              }
-            },
-            "right": {
-              "kind": "literal",
-              "value": 10,
-              "type": {
-                "kind": "integer"
-              }
-            },
-            "type": {
-              "kind": "boolean"
+          "sources": [
+            {
+              "source": {
+                "kind": "comparison",
+                "operator": ">=",
+                "left": {
+                  "kind": "state",
+                  "name": "moves",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": 10,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "value": "isOver"
             }
-          },
-          "value": "isOver",
+          ],
           "immediate": false,
           "body": [
             {
@@ -547,6 +562,7 @@
           }
         }
       ],
+      "effects": [],
       "view": {
         "kind": "stack",
         "axis": "vertical",

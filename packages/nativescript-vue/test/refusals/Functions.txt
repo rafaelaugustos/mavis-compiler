@@ -1,0 +1,12 @@
+5:19 unsupported-initializer: An initial value cannot call a function of the component yet
+11:30 unsupported-function: A parameter is a name with a type, always given, for now
+15:14 unsupported-function: A parameter is a name with a type, always given, for now
+19:1 unsupported-function: Async functions, generators and generic functions are not supported yet
+24:10 unsupported-expression: This expression is not supported yet (ElementAccessExpression)
+27:10 unsupported-type: The type number | undefined is not supported yet
+37:9 unsupported-expression: twice takes one value for each of its parameters
+38:3 unsupported-statement: A variable inside a function is not supported yet
+48:32 unsupported-handler: twice takes parameters: call it with them, as in twice(…)
+50:22 unsupported-expression: reset gives nothing back to use here
+51:33 unsupported-handler: A handler written as a function cannot take the event or be async yet
+52:32 unsupported-handler: A handler written as a function cannot take the event or be async yet

@@ -37,7 +37,29 @@ describe('refusals', () => {
   it('reports what the target cannot express, where the source says it', () => {
     expect(refused('Lists.vue')).toEqual([
       'Lists.vue:9:5: error: An array cannot be turned into text yet [unsupported-array-text]',
-      'Lists.vue:10:5: error: Only the item or its position can be a key for now [unsupported-key]',
+      'Lists.vue:10:5: error: Only the item, one of its fields or its position can be a key for now [unsupported-key]',
+    ])
+  })
+
+  it('refuses the effects and watchers that SwiftUI would not run as Vue does', () => {
+    expect(refused('Effects.vue')).toEqual([
+      'Effects.vue:18:1: error: An effect that changes what it reads is not supported yet, and this one changes count [unsupported-effect]',
+      'Effects.vue:21:1: error: An effect that changes what it reads is not supported yet, and this one changes count [unsupported-effect]',
+      'Effects.vue:25:1: error: An effect that changes what it reads is not supported yet, and this one changes log [unsupported-effect]',
+      'Effects.vue:28:1: error: An effect that reads nothing is not supported yet [unsupported-effect]',
+      'Effects.vue:31:1: error: What this effect reads cannot be told ahead: it calls rename, which is handed an object [unsupported-effect]',
+      'Effects.vue:34:1: error: The previous values of several sources are not supported yet [unsupported-watch]',
+    ])
+  })
+
+  it('refuses the objects, keys and counts that Swift cannot take', () => {
+    expect(refused('Objects.vue')).toEqual([
+      'Objects.vue:4:1: error: Text is a type that the generated view itself uses [reserved-name]',
+      'Objects.vue:20:5: error: An object cannot be turned into text yet [unsupported-object-text]',
+      'Objects.vue:21:5: error: An object cannot be a key: use one of its fields [unsupported-key]',
+      'Objects.vue:22:5: error: Only the item, one of its fields or its position can be a key for now [unsupported-key]',
+      'Objects.vue:23:5: error: Only the item, one of its fields or its position can be a key for now [unsupported-key]',
+      'Objects.vue:24:5: error: A number that may have a fraction cannot say how many times to repeat [unsupported-count]',
     ])
   })
 })

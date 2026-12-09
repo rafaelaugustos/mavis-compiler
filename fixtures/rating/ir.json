@@ -1,0 +1,696 @@
+{
+  "version": 3,
+  "components": [
+    {
+      "name": "Rating",
+      "models": [],
+      "state": [
+        {
+          "name": "stars",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 5,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Rating.vue",
+            "start": {
+              "line": 4,
+              "column": 7
+            },
+            "end": {
+              "line": 4,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "rating",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 3,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Rating.vue",
+            "start": {
+              "line": 5,
+              "column": 7
+            },
+            "end": {
+              "line": 5,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "history",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "integer"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "integer"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Rating.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 34
+            }
+          }
+        },
+        {
+          "name": "votes",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Rating.vue",
+            "start": {
+              "line": 7,
+              "column": 7
+            },
+            "end": {
+              "line": 7,
+              "column": 21
+            }
+          }
+        }
+      ],
+      "computed": [],
+      "functions": [
+        {
+          "name": "rate",
+          "parameters": [
+            {
+              "name": "value",
+              "type": {
+                "kind": "integer"
+              }
+            }
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "rating",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "local",
+                "name": "value",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Rating.vue",
+                "start": {
+                  "line": 10,
+                  "column": 3
+                },
+                "end": {
+                  "line": 10,
+                  "column": 23
+                }
+              }
+            },
+            {
+              "kind": "append",
+              "target": {
+                "kind": "state",
+                "name": "history",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "integer"
+                  }
+                }
+              },
+              "value": {
+                "kind": "local",
+                "name": "value",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Rating.vue",
+                "start": {
+                  "line": 11,
+                  "column": 3
+                },
+                "end": {
+                  "line": 11,
+                  "column": 28
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Rating.vue",
+            "start": {
+              "line": 9,
+              "column": 1
+            },
+            "end": {
+              "line": 12,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "symbol",
+          "parameters": [
+            {
+              "name": "position",
+              "type": {
+                "kind": "integer"
+              }
+            }
+          ],
+          "result": {
+            "kind": "string"
+          },
+          "body": [
+            {
+              "kind": "return",
+              "value": {
+                "kind": "conditional",
+                "condition": {
+                  "kind": "comparison",
+                  "operator": "<=",
+                  "left": {
+                    "kind": "local",
+                    "name": "position",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "right": {
+                    "kind": "state",
+                    "name": "rating",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": {
+                  "kind": "literal",
+                  "value": "★",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "else": {
+                  "kind": "literal",
+                  "value": "☆",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Rating.vue",
+                "start": {
+                  "line": 15,
+                  "column": 3
+                },
+                "end": {
+                  "line": 15,
+                  "column": 46
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Rating.vue",
+            "start": {
+              "line": 14,
+              "column": 1
+            },
+            "end": {
+              "line": 16,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [
+        {
+          "sources": [
+            {
+              "source": {
+                "kind": "state",
+                "name": "history",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "integer"
+                  }
+                }
+              }
+            }
+          ],
+          "immediate": false,
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "votes",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "length",
+                "of": {
+                  "kind": "state",
+                  "name": "history",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "integer"
+                    }
+                  }
+                },
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Rating.vue",
+                "start": {
+                  "line": 21,
+                  "column": 5
+                },
+                "end": {
+                  "line": 21,
+                  "column": 39
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Rating.vue",
+            "start": {
+              "line": 18,
+              "column": 1
+            },
+            "end": {
+              "line": 24,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "effects": [],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "stack",
+            "axis": "horizontal",
+            "spacing": 0,
+            "children": [
+              {
+                "kind": "each",
+                "items": {
+                  "kind": "sequence",
+                  "count": {
+                    "kind": "state",
+                    "name": "stars",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "integer"
+                    }
+                  }
+                },
+                "item": "star",
+                "key": {
+                  "kind": "local",
+                  "name": "star",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "children": [
+                  {
+                    "kind": "button",
+                    "label": {
+                      "kind": "invoke",
+                      "function": "symbol",
+                      "arguments": [
+                        {
+                          "kind": "local",
+                          "name": "star",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "action": [
+                      {
+                        "kind": "call",
+                        "function": "rate",
+                        "arguments": [
+                          {
+                            "kind": "local",
+                            "name": "star",
+                            "type": {
+                              "kind": "integer"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "file": "nativescript-vue/Rating.vue",
+                          "start": {
+                            "line": 30,
+                            "column": 76
+                          },
+                          "end": {
+                            "line": 30,
+                            "column": 86
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/Rating.vue",
+                      "start": {
+                        "line": 30,
+                        "column": 7
+                      },
+                      "end": {
+                        "line": 30,
+                        "column": 90
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Rating.vue",
+                  "start": {
+                    "line": 30,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 30,
+                    "column": 90
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Rating.vue",
+              "start": {
+                "line": 29,
+                "column": 5
+              },
+              "end": {
+                "line": 31,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "each",
+            "items": {
+              "kind": "sequence",
+              "count": {
+                "kind": "literal",
+                "value": 3,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "integer"
+                }
+              }
+            },
+            "item": "step",
+            "index": "index",
+            "children": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "literal",
+                      "value": "Step ",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "kind": "local",
+                      "name": "step",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    {
+                      "kind": "literal",
+                      "value": " comes at ",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "kind": "local",
+                      "name": "index",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Rating.vue",
+                  "start": {
+                    "line": 32,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 32,
+                    "column": 82
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Rating.vue",
+              "start": {
+                "line": 32,
+                "column": 5
+              },
+              "end": {
+                "line": 32,
+                "column": 82
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "state",
+                  "name": "rating",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " of ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "state",
+                  "name": "stars",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": ", after ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "state",
+                  "name": "votes",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " votes",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Rating.vue",
+              "start": {
+                "line": 33,
+                "column": 5
+              },
+              "end": {
+                "line": 33,
+                "column": 68
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "More stars",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "assign",
+                "target": {
+                  "kind": "state",
+                  "name": "stars",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "operator": "+=",
+                "value": {
+                  "kind": "literal",
+                  "value": 1,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Rating.vue",
+                  "start": {
+                    "line": 34,
+                    "column": 37
+                  },
+                  "end": {
+                    "line": 34,
+                    "column": 44
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Rating.vue",
+              "start": {
+                "line": 34,
+                "column": 5
+              },
+              "end": {
+                "line": 34,
+                "column": 48
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Rating.vue",
+          "start": {
+            "line": 28,
+            "column": 3
+          },
+          "end": {
+            "line": 35,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Rating.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 37,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

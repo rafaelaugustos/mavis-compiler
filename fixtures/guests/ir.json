@@ -1,8 +1,9 @@
 {
-  "version": 2,
+  "version": 3,
   "components": [
     {
       "name": "Guests",
+      "models": [],
       "state": [
         {
           "name": "guests",
@@ -215,6 +216,7 @@
       "functions": [
         {
           "name": "invite",
+          "parameters": [],
           "body": [
             {
               "kind": "append",
@@ -291,6 +293,7 @@
         },
         {
           "name": "clear",
+          "parameters": [],
           "body": [
             {
               "kind": "assign",
@@ -342,6 +345,7 @@
         }
       ],
       "watchers": [],
+      "effects": [],
       "view": {
         "kind": "stack",
         "axis": "vertical",
@@ -534,6 +538,7 @@
               {
                 "kind": "call",
                 "function": "invite",
+                "arguments": [],
                 "span": {
                   "file": "nativescript-vue/Guests.vue",
                   "start": {
@@ -572,6 +577,7 @@
               {
                 "kind": "call",
                 "function": "clear",
+                "arguments": [],
                 "span": {
                   "file": "nativescript-vue/Guests.vue",
                   "start": {

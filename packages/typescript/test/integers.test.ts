@@ -6,18 +6,29 @@ import {
   arrayOf,
   assign,
   button,
+  call,
   compare,
   component,
   computed,
   declare,
+  declareFunction,
   derive,
   double,
   each,
+  effect,
+  giveBack,
+  input,
   integer,
+  invoke,
   lengthOf,
   list,
   local,
-  span,
+  member,
+  model,
+  object,
+  objectOf,
+  parameter,
+  sequence,
   stack,
   state,
   text,
@@ -27,7 +38,7 @@ import {
 import { narrowIntegers } from '../src/index.js'
 
 function run(...body: ir.Statement[]): ir.FunctionDeclaration {
-  return { name: 'run', body, span }
+  return declareFunction('run', { body })
 }
 
 function kinds(declared: { name: string; type: ir.Type }[]): Record<string, string> {
@@ -308,6 +319,182 @@ describe('locals', () => {
     expect(kinds(narrowed.state)).toEqual({ count: 'integer', last: 'integer' })
     expect(narrowed.watchers[0]!.body).toEqual([
       assign(state('last', 'integer'), '=', local('previous', 'integer')),
+    ])
+  })
+})
+
+describe('functions', () => {
+  const add = (amount: ir.Expression, body: ir.Statement[] = []) =>
+    component({
+      state: [declare('count', double(0))],
+      functions: [
+        declareFunction('add', {
+          parameters: [parameter('amount')],
+          body: [assign(state('count'), '+=', local('amount')), ...body],
+        }),
+        run(call('add', amount)),
+      ],
+    })
+
+  it('holds a parameter as an integer when every argument is one', () => {
+    const narrowed = narrowIntegers(add(double(2)))
+    expect(narrowed.functions).toEqual([
+      declareFunction('add', {
+        parameters: [parameter('amount', 'integer')],
+        body: [assign(state('count', 'integer'), '+=', local('amount', 'integer'))],
+      }),
+      run(call('add', integer(2))),
+    ])
+  })
+
+  it('lets one argument with a fraction widen the parameter and what it is added to', () => {
+    const narrowed = narrowIntegers(add(double(0.5), [call('add', double(1))]))
+    expect(kinds(narrowed.state)).toEqual({ count: 'double' })
+    expect(kinds(narrowed.functions[0]!.parameters)).toEqual({ amount: 'double' })
+    expect(narrowed.functions[0]!.body.at(-1)).toEqual(call('add', double(1)))
+  })
+
+  it('gives a result the type of everything that is returned', () => {
+    const twice = (factor: number) =>
+      declareFunction('twice', {
+        parameters: [parameter('value')],
+        result: { kind: 'double' },
+        body: [giveBack(arithmetic(local('value'), '*', double(factor)))],
+      })
+    const using = (declaration: ir.FunctionDeclaration) =>
+      narrowIntegers(
+        component({
+          state: [declare('count', double(1))],
+          functions: [
+            declaration,
+            run(assign(state('count'), '=', invoke('twice', [state('count')]))),
+          ],
+        }),
+      )
+
+    const whole = using(twice(2))
+    expect(whole.functions[0]!.result).toEqual({ kind: 'integer' })
+    expect(whole.functions[1]).toEqual(
+      run(
+        assign(
+          state('count', 'integer'),
+          '=',
+          invoke('twice', [state('count', 'integer')], 'integer'),
+        ),
+      ),
+    )
+
+    const fractional = using(twice(1.5))
+    expect(fractional.functions[0]!.result).toEqual({ kind: 'double' })
+    expect(kinds(fractional.state)).toEqual({ count: 'double' })
+  })
+})
+
+describe('objects', () => {
+  const point = objectOf('Point')
+  const models = [model('Point', { x: 'double', y: 'double' })]
+  const origin = state('origin', point)
+  const start = declare('origin', object('Point', { x: double(0), y: double(0) }))
+
+  it('holds a field as an integer when every object is given one', () => {
+    const narrowed = narrowIntegers(
+      component({
+        models,
+        state: [start],
+        functions: [run(assign(member(origin, 'x'), '+=', double(1)))],
+      }),
+    )
+    expect(narrowed.models).toEqual([model('Point', { x: 'integer', y: 'integer' })])
+    expect(narrowed.state[0]!.initial).toEqual(object('Point', { x: integer(0), y: integer(0) }))
+    expect(narrowed.functions).toEqual([
+      run(assign(member(origin, 'x', 'integer'), '+=', integer(1))),
+    ])
+  })
+
+  it('decides each field of a model by itself, whichever object gives it a fraction', () => {
+    const narrowed = narrowIntegers(
+      component({
+        models,
+        state: [start, declare('total', double(0))],
+        functions: [
+          declareFunction('move', {
+            parameters: [parameter('to', point)],
+            body: [
+              assign(member(local('to', point), 'y'), '=', double(0.5)),
+              assign(state('total'), '=', member(origin, 'x')),
+            ],
+          }),
+        ],
+      }),
+    )
+    expect(narrowed.models).toEqual([model('Point', { x: 'integer', y: 'double' })])
+    expect(kinds(narrowed.state)).toEqual({ origin: 'object', total: 'integer' })
+    expect(narrowed.state[0]!.initial).toEqual(object('Point', { x: integer(0), y: double(0) }))
+  })
+})
+
+describe('counts', () => {
+  it('goes over whole numbers, whatever the count turns out to be', () => {
+    const view = (count: ir.Expression, item: ir.Expression) =>
+      each({ items: sequence(count), item: 'row', children: [text(ir.interpolate([item]))] })
+    const narrowed = narrowIntegers(
+      component({
+        state: [declare('rows', double(3)), declare('half', double(1.5))],
+        view: stack(view(state('rows'), local('row')), view(state('half'), local('row'))),
+      }),
+    )
+    expect(narrowed.view).toEqual(
+      stack(
+        each({
+          items: sequence(state('rows', 'integer'), 'integer'),
+          item: 'row',
+          children: [text(ir.interpolate([local('row', 'integer')]))],
+        }),
+        each({
+          items: sequence(state('half'), 'integer'),
+          item: 'row',
+          children: [text(ir.interpolate([local('row', 'integer')]))],
+        }),
+      ),
+    )
+  })
+})
+
+describe('effects and inputs', () => {
+  it('types what an effect assigns and what an input keeps', () => {
+    const narrowed = narrowIntegers(
+      component({
+        models: [model('Form', { name: 'string', age: 'double' })],
+        state: [
+          declare('form', object('Form', { name: ir.text(''), age: double(30) })),
+          declare('next', double(0)),
+        ],
+        effects: [
+          effect(
+            assign(
+              state('next'),
+              '=',
+              arithmetic(member(state('form', objectOf('Form')), 'age'), '+', double(1)),
+            ),
+          ),
+        ],
+        view: input(member(state('form', objectOf('Form')), 'name', 'string')),
+      }),
+    )
+    expect(kinds(narrowed.state)).toEqual({ form: 'object', next: 'integer' })
+    expect(narrowed.effects).toEqual([
+      effect(
+        assign(
+          state('next', 'integer'),
+          '=',
+          arithmetic(
+            member(state('form', objectOf('Form')), 'age', 'integer'),
+            '+',
+            integer(1),
+            'integer',
+          ),
+        ),
+      ),
     ])
   })
 })

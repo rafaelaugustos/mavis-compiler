@@ -1,0 +1,1073 @@
+{
+  "version": 3,
+  "components": [
+    {
+      "name": "Todos",
+      "models": [
+        {
+          "name": "Todo",
+          "fields": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "title",
+              "type": {
+                "kind": "string"
+              }
+            },
+            {
+              "name": "done",
+              "type": {
+                "kind": "boolean"
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 4,
+              "column": 1
+            },
+            "end": {
+              "line": 8,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "state": [
+        {
+          "name": "todos",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "object",
+              "name": "Todo"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "object",
+                "name": "Todo"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 10,
+              "column": 7
+            },
+            "end": {
+              "line": 10,
+              "column": 30
+            }
+          }
+        },
+        {
+          "name": "draft",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 11,
+              "column": 7
+            },
+            "end": {
+              "line": 11,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "nextId",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 1,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 12,
+              "column": 7
+            },
+            "end": {
+              "line": 12,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "finished",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 13,
+              "column": 7
+            },
+            "end": {
+              "line": 13,
+              "column": 24
+            }
+          }
+        },
+        {
+          "name": "hideDone",
+          "type": {
+            "kind": "boolean"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": false,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 14,
+              "column": 7
+            },
+            "end": {
+              "line": 14,
+              "column": 28
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "remaining",
+          "type": {
+            "kind": "integer"
+          },
+          "value": {
+            "kind": "arithmetic",
+            "operator": "-",
+            "left": {
+              "kind": "length",
+              "of": {
+                "kind": "state",
+                "name": "todos",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Todo"
+                  }
+                }
+              },
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "right": {
+              "kind": "state",
+              "name": "finished",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 16,
+              "column": 7
+            },
+            "end": {
+              "line": 16,
+              "column": 70
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": "==",
+                "left": {
+                  "kind": "state",
+                  "name": "draft",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": "",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "return",
+                  "span": {
+                    "file": "nativescript-vue/Todos.vue",
+                    "start": {
+                      "line": 19,
+                      "column": 27
+                    },
+                    "end": {
+                      "line": 19,
+                      "column": 33
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Todos.vue",
+                "start": {
+                  "line": 19,
+                  "column": 3
+                },
+                "end": {
+                  "line": 19,
+                  "column": 33
+                }
+              }
+            },
+            {
+              "kind": "append",
+              "target": {
+                "kind": "state",
+                "name": "todos",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Todo"
+                  }
+                }
+              },
+              "value": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "value": {
+                      "kind": "state",
+                      "name": "nextId",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "name": "title",
+                    "value": {
+                      "kind": "state",
+                      "name": "draft",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "done",
+                    "value": {
+                      "kind": "literal",
+                      "value": false,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "object",
+                  "name": "Todo"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Todos.vue",
+                "start": {
+                  "line": 20,
+                  "column": 3
+                },
+                "end": {
+                  "line": 20,
+                  "column": 74
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "nextId",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Todos.vue",
+                "start": {
+                  "line": 21,
+                  "column": 3
+                },
+                "end": {
+                  "line": 21,
+                  "column": 17
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "draft",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": "",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Todos.vue",
+                "start": {
+                  "line": 22,
+                  "column": 3
+                },
+                "end": {
+                  "line": 22,
+                  "column": 19
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 18,
+              "column": 1
+            },
+            "end": {
+              "line": 23,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "toggle",
+          "parameters": [
+            {
+              "name": "todo",
+              "type": {
+                "kind": "object",
+                "name": "Todo"
+              }
+            }
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "member",
+                "of": {
+                  "kind": "local",
+                  "name": "todo",
+                  "type": {
+                    "kind": "object",
+                    "name": "Todo"
+                  }
+                },
+                "name": "done",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "not",
+                "operand": {
+                  "kind": "member",
+                  "of": {
+                    "kind": "local",
+                    "name": "todo",
+                    "type": {
+                      "kind": "object",
+                      "name": "Todo"
+                    }
+                  },
+                  "name": "done",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Todos.vue",
+                "start": {
+                  "line": 26,
+                  "column": 3
+                },
+                "end": {
+                  "line": 26,
+                  "column": 25
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "finished",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "conditional",
+                "condition": {
+                  "kind": "member",
+                  "of": {
+                    "kind": "local",
+                    "name": "todo",
+                    "type": {
+                      "kind": "object",
+                      "name": "Todo"
+                    }
+                  },
+                  "name": "done",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": {
+                  "kind": "literal",
+                  "value": 1,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "else": {
+                  "kind": "literal",
+                  "value": -1,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Todos.vue",
+                "start": {
+                  "line": 27,
+                  "column": 3
+                },
+                "end": {
+                  "line": 27,
+                  "column": 39
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 25,
+              "column": 1
+            },
+            "end": {
+              "line": 28,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "summary",
+          "parameters": [
+            {
+              "name": "count",
+              "type": {
+                "kind": "integer"
+              }
+            }
+          ],
+          "result": {
+            "kind": "string"
+          },
+          "body": [
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": "==",
+                "left": {
+                  "kind": "local",
+                  "name": "count",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": 0,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "return",
+                  "value": {
+                    "kind": "literal",
+                    "value": "All done",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Todos.vue",
+                    "start": {
+                      "line": 31,
+                      "column": 20
+                    },
+                    "end": {
+                      "line": 31,
+                      "column": 37
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Todos.vue",
+                "start": {
+                  "line": 31,
+                  "column": 3
+                },
+                "end": {
+                  "line": 31,
+                  "column": 37
+                }
+              }
+            },
+            {
+              "kind": "return",
+              "value": {
+                "kind": "conditional",
+                "condition": {
+                  "kind": "comparison",
+                  "operator": "==",
+                  "left": {
+                    "kind": "local",
+                    "name": "count",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": {
+                  "kind": "literal",
+                  "value": "1 task left",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "else": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "local",
+                      "name": "count",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    {
+                      "kind": "literal",
+                      "value": " tasks left",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Todos.vue",
+                "start": {
+                  "line": 32,
+                  "column": 3
+                },
+                "end": {
+                  "line": 32,
+                  "column": 61
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Todos.vue",
+            "start": {
+              "line": 30,
+              "column": 1
+            },
+            "end": {
+              "line": 33,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "effects": [],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "input",
+            "text": {
+              "kind": "state",
+              "name": "draft",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "hint": {
+              "kind": "literal",
+              "value": "What needs doing?",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Todos.vue",
+              "start": {
+                "line": 38,
+                "column": 5
+              },
+              "end": {
+                "line": 38,
+                "column": 59
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Add",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "add",
+                "arguments": [],
+                "span": {
+                  "file": "nativescript-vue/Todos.vue",
+                  "start": {
+                    "line": 39,
+                    "column": 30
+                  },
+                  "end": {
+                    "line": 39,
+                    "column": 33
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Todos.vue",
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 39,
+                "column": 37
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "invoke",
+              "function": "summary",
+              "arguments": [
+                {
+                  "kind": "computed",
+                  "name": "remaining",
+                  "type": {
+                    "kind": "integer"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Todos.vue",
+              "start": {
+                "line": 40,
+                "column": 5
+              },
+              "end": {
+                "line": 40,
+                "column": 41
+              }
+            }
+          },
+          {
+            "kind": "toggle",
+            "on": {
+              "kind": "state",
+              "name": "hideDone",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Todos.vue",
+              "start": {
+                "line": 41,
+                "column": 5
+              },
+              "end": {
+                "line": 41,
+                "column": 34
+              }
+            }
+          },
+          {
+            "kind": "each",
+            "items": {
+              "kind": "state",
+              "name": "todos",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Todo"
+                }
+              }
+            },
+            "item": "todo",
+            "key": {
+              "kind": "member",
+              "of": {
+                "kind": "local",
+                "name": "todo",
+                "type": {
+                  "kind": "object",
+                  "name": "Todo"
+                }
+              },
+              "name": "id",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            "children": [
+              {
+                "kind": "when",
+                "condition": {
+                  "kind": "not",
+                  "operand": {
+                    "kind": "logical",
+                    "operator": "&&",
+                    "left": {
+                      "kind": "state",
+                      "name": "hideDone",
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "right": {
+                      "kind": "member",
+                      "of": {
+                        "kind": "local",
+                        "name": "todo",
+                        "type": {
+                          "kind": "object",
+                          "name": "Todo"
+                        }
+                      },
+                      "name": "done",
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "type": {
+                      "kind": "boolean"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": [
+                  {
+                    "kind": "stack",
+                    "axis": "horizontal",
+                    "spacing": 0,
+                    "children": [
+                      {
+                        "kind": "text",
+                        "content": {
+                          "kind": "member",
+                          "of": {
+                            "kind": "local",
+                            "name": "todo",
+                            "type": {
+                              "kind": "object",
+                              "name": "Todo"
+                            }
+                          },
+                          "name": "title",
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        "span": {
+                          "file": "nativescript-vue/Todos.vue",
+                          "start": {
+                            "line": 48,
+                            "column": 7
+                          },
+                          "end": {
+                            "line": 48,
+                            "column": 35
+                          }
+                        }
+                      },
+                      {
+                        "kind": "button",
+                        "label": {
+                          "kind": "conditional",
+                          "condition": {
+                            "kind": "member",
+                            "of": {
+                              "kind": "local",
+                              "name": "todo",
+                              "type": {
+                                "kind": "object",
+                                "name": "Todo"
+                              }
+                            },
+                            "name": "done",
+                            "type": {
+                              "kind": "boolean"
+                            }
+                          },
+                          "then": {
+                            "kind": "literal",
+                            "value": "Undo",
+                            "type": {
+                              "kind": "string"
+                            }
+                          },
+                          "else": {
+                            "kind": "literal",
+                            "value": "Done",
+                            "type": {
+                              "kind": "string"
+                            }
+                          },
+                          "type": {
+                            "kind": "string"
+                          }
+                        },
+                        "action": [
+                          {
+                            "kind": "call",
+                            "function": "toggle",
+                            "arguments": [
+                              {
+                                "kind": "local",
+                                "name": "todo",
+                                "type": {
+                                  "kind": "object",
+                                  "name": "Todo"
+                                }
+                              }
+                            ],
+                            "span": {
+                              "file": "nativescript-vue/Todos.vue",
+                              "start": {
+                                "line": 49,
+                                "column": 57
+                              },
+                              "end": {
+                                "line": 49,
+                                "column": 69
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "file": "nativescript-vue/Todos.vue",
+                          "start": {
+                            "line": 49,
+                            "column": 7
+                          },
+                          "end": {
+                            "line": 49,
+                            "column": 73
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/Todos.vue",
+                      "start": {
+                        "line": 42,
+                        "column": 5
+                      },
+                      "end": {
+                        "line": 50,
+                        "column": 19
+                      }
+                    }
+                  }
+                ],
+                "else": [],
+                "span": {
+                  "file": "nativescript-vue/Todos.vue",
+                  "start": {
+                    "line": 42,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 50,
+                    "column": 19
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Todos.vue",
+              "start": {
+                "line": 42,
+                "column": 5
+              },
+              "end": {
+                "line": 50,
+                "column": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Todos.vue",
+          "start": {
+            "line": 37,
+            "column": 3
+          },
+          "end": {
+            "line": 51,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Todos.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 53,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

@@ -6,28 +6,43 @@ import {
   arrayOf,
   assign,
   button,
+  call,
   choose,
   compare,
   component,
   computed,
   declare,
+  declareFunction,
   derive,
   double,
   each,
+  effect,
+  giveBack,
+  input,
   integer,
+  invoke,
   lengthOf,
   list,
   literal,
   local,
   logical,
+  member,
+  model,
   negate,
   not,
+  object,
+  objectOf,
+  parameter,
+  sequence,
   span,
   stack,
   state,
   text,
   toDouble,
+  toggle,
   watch,
+  watchAll,
+  watched,
   when,
 } from '../../../test/support/ir.js'
 import { expression } from '../src/emit/expression.js'
@@ -35,7 +50,7 @@ import { swiftui } from '../src/index.js'
 
 function emit(node: ir.Expression): string {
   const diagnostics: ir.Diagnostic[] = []
-  const swift = expression(node, { span, diagnostics, locals: new Set() })
+  const swift = expression(node, { span, diagnostics, locals: new Set(), results: new Set() })
   expect(diagnostics).toEqual([])
   return swift
 }
@@ -56,6 +71,20 @@ function body(parts: Partial<ir.Component>): string[] {
   const start = lines.indexOf('    var body: some View {')
   const end = lines.indexOf('    }', start)
   return lines.slice(start + 1, end).map((line) => line.slice(8))
+}
+
+/** What the view declares, without its body: one line each, as the view indents them. */
+function members(parts: Partial<ir.Component>): string[] {
+  const { files, diagnostics } = swiftui.emit({
+    version: ir.IR_VERSION,
+    components: [component(parts)],
+  })
+  expect(diagnostics).toEqual([])
+  const lines = files[0]!.contents.split('\n')
+  const start = lines.indexOf('struct Example: View {')
+  const before = lines.slice(start + 1, lines.indexOf('    var body: some View {'))
+  const after = lines.slice(lines.indexOf('    }', start + before.length) + 1, -2)
+  return [...before, ...after].filter((line) => line !== '').map((line) => line.slice(4))
 }
 
 const [a, b, c] = ['a', 'b', 'c'].map((name) => state(name, 'integer')) as [
@@ -224,13 +253,7 @@ describe('views', () => {
     const view = each({
       items: state('counts', arrayOf('integer')),
       item: 'count',
-      children: [
-        button('Keep', assign(count, '=', local('count', 'integer')), {
-          kind: 'call',
-          function: 'reset',
-          span,
-        }),
-      ],
+      children: [button('Keep', assign(count, '=', local('count', 'integer')), call('reset'))],
     })
     expect(body({ view }).slice(1, 4)).toEqual([
       '    Button {',
@@ -244,7 +267,7 @@ describe('watchers', () => {
   const count = state('count', 'integer')
 
   it('names the previous value first, as onChange does', () => {
-    const named = (parts: Partial<ir.Watcher>) =>
+    const named = (parts: Partial<ir.Watched> & Partial<Pick<ir.Watcher, 'immediate'>>) =>
       body({ watchers: [watch({ source: count, ...parts })] }).at(-2)
 
     expect(named({})).toBe('.onChange(of: count) {')
@@ -288,8 +311,7 @@ describe('components', () => {
           state: [declare('count', integer(0)), declare('title', ir.text('Total'))],
           computed: [derive('isEmpty', compare(count, '==', integer(0)))],
           functions: [
-            {
-              name: 'reset',
+            declareFunction('reset', {
               body: [
                 {
                   kind: 'if',
@@ -299,8 +321,7 @@ describe('components', () => {
                   span,
                 },
               ],
-              span,
-            },
+            }),
           ],
           view: {
             ...stack(text(state('title', 'string')), button('Reset')),
@@ -339,5 +360,299 @@ struct Example: View {
     }
 }
 `)
+  })
+})
+
+describe('objects', () => {
+  const point = objectOf('Point')
+  const origin = state('origin', point)
+  const other = local('other', point)
+
+  it('declares a model as an observable class with an initializer for its fields', () => {
+    expect(members({ models: [model('Point', { x: 'integer', label: 'string' })] })).toEqual([
+      '@Observable',
+      'final class Point {',
+      '    var x: Int',
+      '    var label: String',
+      '    init(x: Int, label: String) {',
+      '        self.x = x',
+      '        self.label = label',
+      '    }',
+      '}',
+    ])
+  })
+
+  it('makes an object, reads a field and tells two objects apart', () => {
+    expect(emit(object('Point', { x: integer(1), y: double(2) }))).toBe('Point(x: 1, y: 2.0)')
+    expect(emit(member(origin, 'x', 'integer'))).toBe('origin.x')
+    expect(emit(member(choose(ready, origin, other), 'x', 'integer'))).toBe(
+      '(ready ? origin : other).x',
+    )
+    expect(emit(compare(other, '==', origin))).toBe('other === origin')
+    expect(emit(logical(compare(other, '!=', origin), '&&', ready))).toBe(
+      'other !== origin && ready',
+    )
+  })
+
+  it('assigns and appends through a field', () => {
+    const view = button(
+      'Move',
+      assign(member(origin, 'x', 'integer'), '+=', integer(1)),
+      append(member(origin, 'tags', arrayOf('string')), ir.text('moved')),
+    )
+    expect(body({ view }).slice(1, 3)).toEqual([
+      '    origin.x += 1',
+      '    origin.tags.append("moved")',
+    ])
+  })
+
+  it('refuses a model named like a type the view uses, and an object as text', () => {
+    expect(refusals(component({ models: [model('Text', { value: 'string' })] }))).toEqual([
+      'reserved-name',
+    ])
+    expect(refusals(component({ view: text(ir.interpolate([ir.text('At '), origin])) }))).toEqual([
+      'unsupported-object-text',
+    ])
+  })
+})
+
+describe('functions', () => {
+  it('declares parameters without labels and a result', () => {
+    const twice = declareFunction('twice', {
+      parameters: [parameter('value', 'integer'), parameter('label', 'string')],
+      result: { kind: 'integer' },
+      body: [giveBack(arithmetic(local('value', 'integer'), '*', integer(2), 'integer'))],
+    })
+    expect(members({ functions: [twice] })).toEqual([
+      'private func twice(_ value: Int, _ label: String) -> Int {',
+      '    return value * 2',
+      '}',
+    ])
+    expect(emit(invoke('twice', [a, ir.text('a')], 'integer'))).toBe('twice(a, "a")')
+  })
+
+  it('drops a result in so many words, and writes nothing after a return', () => {
+    const functions = [
+      declareFunction('twice', { result: { kind: 'integer' }, body: [giveBack(integer(2))] }),
+      declareFunction('run', {
+        body: [call('twice'), call('run'), giveBack(), assign(a, '=', integer(1))],
+      }),
+    ]
+    expect(members({ functions }).slice(3)).toEqual([
+      'private func run() {',
+      '    _ = twice()',
+      '    run()',
+      '    return',
+      '}',
+    ])
+  })
+})
+
+describe('inputs', () => {
+  const form = state('form', objectOf('Form'))
+  const draft = state('draft', 'string')
+
+  it('binds a text field to a state or to a field reached from one', () => {
+    expect(body({ view: input(draft, 'Name') })).toEqual([
+      'TextField(text: $draft) {',
+      '    Text(verbatim: "Name")',
+      '}',
+    ])
+    const city = member(member(form, 'address', objectOf('Address')), 'city', 'string')
+    expect(body({ view: input(city) })[0]).toBe('TextField(text: $form.address.city) {')
+  })
+
+  it('binds through the object when no state leads to the field', () => {
+    const todo = local('todo', objectOf('Todo'))
+    const view = each({
+      items: state('todos', arrayOf(objectOf('Todo'))),
+      item: 'todo',
+      children: [toggle(member(todo, 'done', 'boolean'))],
+    })
+    expect(body({ view }).slice(1, 3)).toEqual([
+      '    Toggle(isOn: Bindable(todo).done) {}',
+      '        .labelsHidden()',
+    ])
+  })
+
+  it('reaches the projection of a state that a local hides through self', () => {
+    const view = each({ items: names, item: 'draft', children: [input(draft)] })
+    expect(body({ view })[1]).toBe('    TextField(text: self.$draft) {')
+  })
+
+  it('lines a modifier up under the one a switch already has', () => {
+    expect(body({ view: toggle(ready), watchers: [watch({ source: ready })] })).toEqual([
+      'Toggle(isOn: $ready) {}',
+      '    .labelsHidden()',
+      '    .onChange(of: ready) {',
+      '    }',
+    ])
+  })
+})
+
+describe('repetitions', () => {
+  const rows = state('rows', 'integer')
+  const todos = state('todos', arrayOf(objectOf('Todo')))
+  const todo = local('todo', objectOf('Todo'))
+  const row = local('row', 'integer')
+
+  it('tells objects apart by a field', () => {
+    const repeated = (parts: Partial<ir.Each>) =>
+      body({ view: each({ items: todos, item: 'todo', ...parts }) })[0]
+
+    expect(repeated({ key: member(todo, 'id', 'integer') })).toBe(
+      'ForEach(todos, id: \\.id) { todo in',
+    )
+    expect(repeated({ index: 'at', key: member(todo, 'id', 'integer') })).toBe(
+      'ForEach(Array(todos.enumerated()), id: \\.element.id) { at, todo in',
+    )
+    const owner = member(todo, 'owner', objectOf('Person'))
+    expect(repeated({ key: member(owner, 'name', 'string') })).toBe(
+      'ForEach(todos, id: \\.owner.name) { todo in',
+    )
+  })
+
+  it('counts from 1 over a range that may be empty', () => {
+    const repeated = (count: ir.Expression, parts: Partial<ir.Each> = {}) =>
+      body({ view: each({ items: sequence(count, 'integer'), item: 'row', ...parts }) })[0]
+
+    expect(repeated(rows)).toBe('ForEach(1..<rows + 1, id: \\.self) { row in')
+    expect(repeated(integer(5), { key: row })).toBe('ForEach(1...5, id: \\.self) { row in')
+    expect(repeated(choose(ready, a, b))).toBe(
+      'ForEach(1..<(ready ? a : b) + 1, id: \\.self) { row in',
+    )
+    expect(repeated(rows, { index: 'at' })).toBe(
+      'ForEach(Array((1..<rows + 1).enumerated()), id: \\.offset) { at, row in',
+    )
+    expect(emit(lengthOf(sequence(rows, 'integer')))).toBe('Array(1..<rows + 1).count')
+  })
+
+  it('refuses a key or a count that Swift cannot take', () => {
+    const keyed = (key: ir.Expression) =>
+      refusals(component({ view: each({ items: todos, item: 'todo', key }) }))
+
+    expect(keyed(todo)).toEqual(['unsupported-key'])
+    expect(keyed(member(todo, 'tags', arrayOf('string')))).toEqual(['unsupported-key'])
+    expect(keyed(arithmetic(member(todo, 'id', 'integer'), '+', integer(1), 'integer'))).toEqual([
+      'unsupported-key',
+    ])
+    const half = each({ items: sequence(state('half', 'double'), 'integer'), item: 'row' })
+    expect(refusals(component({ view: half }))).toEqual(['unsupported-count'])
+  })
+})
+
+describe('several sources', () => {
+  const count = state('count', 'integer')
+  const title = state('title', 'string')
+
+  it('watches them as one value and names what the callback asked for', () => {
+    const watcher = watchAll([watched(count, 'count'), watched(title)], {
+      immediate: true,
+      body: [assign(a, '=', local('count', 'integer'))],
+    })
+    expect(body({ watchers: [watcher] }).slice(-5)).toEqual([
+      '}',
+      '.onChange(of: [count, title] as [AnyHashable], initial: true) {',
+      '    let count = self.count',
+      '    a = count',
+      '}',
+    ])
+  })
+
+  it('refuses their previous values', () => {
+    const watcher = watchAll([watched(count, 'next', 'last'), watched(title)])
+    expect(refusals(component({ watchers: [watcher] }))).toEqual(['unsupported-watch'])
+  })
+})
+
+describe('effects', () => {
+  const count = state('count', 'integer')
+  const total = state('total', 'integer')
+  const form = state('form', objectOf('Form'))
+  const twice = computed('twice', 'integer')
+  const derived = [derive('twice', arithmetic(count, '*', integer(2), 'integer'))]
+
+  const ran = (parts: Partial<ir.Component>, ...statements: ir.Statement[]) =>
+    body({ ...parts, effects: [effect(...statements)] }).find((line) => line.startsWith('.on'))
+
+  it('runs again for the one thing it reads', () => {
+    expect(body({ effects: [effect(assign(total, '=', count))] }).slice(-3)).toEqual([
+      '.onChange(of: count, initial: true) {',
+      '    total = count',
+      '}',
+    ])
+  })
+
+  it('reads through conditions, fields, computed values and the functions it calls', () => {
+    const name = member(form, 'name', 'string')
+    const functions = [
+      declareFunction('label', {
+        parameters: [parameter('prefix', 'string')],
+        result: { kind: 'string' },
+        body: [giveBack(ir.interpolate([local('prefix', 'string'), name]))],
+      }),
+    ]
+    const statement: ir.Statement = {
+      kind: 'if',
+      condition: ready,
+      then: [assign(state('title', 'string'), '=', invoke('label', [ir.text('To ')], 'string'))],
+      else: [assign(total, '=', twice)],
+      span,
+    }
+    expect(ran({ functions, computed: derived }, statement)).toBe(
+      '.onChange(of: [ready, form.name, twice] as [AnyHashable], initial: true) {',
+    )
+  })
+
+  it('counts an object it uses whole by which object it is', () => {
+    const picked = state('picked', objectOf('Form'))
+    expect(ran({}, assign(picked, '=', form))).toBe(
+      '.onChange(of: ObjectIdentifier(form), initial: true) {',
+    )
+    const all = state('all', arrayOf(objectOf('Form')))
+    const kept = state('kept', arrayOf(objectOf('Form')))
+    expect(ran({}, assign(kept, '=', all), assign(total, '=', count))).toBe(
+      '.onChange(of: [all.map { ObjectIdentifier($0) }, count] as [AnyHashable], initial: true) {',
+    )
+  })
+
+  it('lets an effect change a field of an object that it reads another field of', () => {
+    const statement = assign(member(form, 'label', 'string'), '=', member(form, 'name', 'string'))
+    expect(ran({}, statement)).toBe(
+      '.onChange(of: [ObjectIdentifier(form), form.name] as [AnyHashable], initial: true) {',
+    )
+  })
+
+  it('refuses an effect that would run itself again', () => {
+    const refused = (parts: Partial<ir.Component>, ...statements: ir.Statement[]) => {
+      const { diagnostics } = swiftui.emit({
+        version: ir.IR_VERSION,
+        components: [component({ ...parts, effects: [effect(...statements)] })],
+      })
+      return diagnostics.map(({ message }) => message)
+    }
+    const changes = (path: string) =>
+      `An effect that changes what it reads is not supported yet, and this one changes ${path}`
+
+    expect(refused({}, assign(count, '+=', integer(1)))).toEqual([changes('count')])
+    expect(refused({}, append(names, ir.text('again')))).toEqual([changes('names')])
+    expect(
+      refused({ computed: derived }, assign(total, '=', twice), assign(count, '=', integer(0))),
+    ).toEqual([changes('count')])
+    expect(
+      refused({}, assign(total, '=', member(form, 'age', 'integer')), assign(form, '=', form)),
+    ).toEqual([changes('form')])
+    expect(refused({}, assign(total, '=', integer(0)))).toEqual([
+      'An effect that reads nothing is not supported yet',
+    ])
+  })
+
+  it('refuses an effect whose reads depend on an object it is handed', () => {
+    const functions = [
+      declareFunction('rename', { parameters: [parameter('who', objectOf('Form'))] }),
+    ]
+    expect(refusals(component({ functions, effects: [effect(call('rename', form))] }))).toEqual([
+      'unsupported-effect',
+    ])
   })
 })

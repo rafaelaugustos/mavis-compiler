@@ -1,8 +1,14 @@
-8:7 unsupported-watch: watch needs a ref, a computed value or a getter as its source
-9:7 unsupported-watch: Watching an array is not supported yet
-10:14 unsupported-watch: A watch callback takes the new value and the previous one, and cannot be async yet
-11:14 unsupported-watch: A watch callback takes the new value and the previous one, and cannot be async yet
-12:26 unsupported-watch: Only immediate, written as true or false, is supported among the options of watch
-15:11 unsupported-watch: With immediate, the first run has no previous value, which is not supported yet
-20:1 unsupported-watch: watchEffect is not supported yet: say what to watch with watch
-23:7 unsupported-declaration: Only imports from vue, refs, computed values, watchers and functions are supported at the top of a script
+17:24 unsupported-watch: With several sources, a watch callback names their values as [first, second]
+18:7 unsupported-watch: Without deep: true a watcher only sees an array being replaced, which is not supported yet
+19:22 unsupported-watch: A change inside an array gives the same array as both values, so its previous value is not supported
+20:14 unsupported-watch: A watch callback takes the new value and the previous one, and cannot be async yet
+21:14 unsupported-watch: A watch callback takes the new value and the previous one, and cannot be async yet
+22:26 unsupported-watch: Only immediate and deep, written as true or false, are supported among the options of watch
+23:26 unsupported-watch: Only immediate and deep, written as true or false, are supported among the options of watch
+24:7 unsupported-watch: Watching an object is not supported yet: watch one of its fields with a getter
+25:14 unsupported-watch: announce takes parameters: call it from a function written here
+28:11 unsupported-watch: With immediate, the first run has no previous value, which is not supported yet
+33:13 unsupported-watch: watchEffect takes a function without parameters, which cannot be async yet
+34:13 unsupported-watch: watchEffect takes a function without parameters, which cannot be async yet
+35:1 unsupported-watch: watchEffect takes one function and no options, for now
+36:7 unsupported-declaration: Only imports from vue, types, refs, computed values, watchers and functions are supported at the top of a script

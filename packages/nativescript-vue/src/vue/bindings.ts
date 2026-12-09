@@ -1,5 +1,5 @@
 import type * as ir from '@typewing/ir'
-import type { Bindings } from '@typewing/typescript'
+import type { Bindings, Signature } from '@typewing/typescript'
 import ts from 'typescript'
 
 type Names = ReadonlyMap<ts.Symbol, string>
@@ -8,7 +8,7 @@ type Held = ir.StateReference | ir.ComputedReference
 /** A ref or a computed value is `name.value` in the script and `name` in the template. */
 export class ComponentBindings implements Bindings {
   private readonly held = new Map<string, Held>()
-  private readonly functions = new Set<string>()
+  private readonly functions = new Map<string, Signature>()
   private readonly declared = new Map<ts.Symbol, string>()
 
   constructor(
@@ -26,8 +26,8 @@ export class ComponentBindings implements Bindings {
     this.declare(name)
   }
 
-  declareFunction(name: ts.Identifier): void {
-    this.functions.add(name.text)
+  declareFunction(name: ts.Identifier, signature: Signature): void {
+    this.functions.set(name.text, signature)
     this.declare(name)
   }
 
@@ -42,9 +42,9 @@ export class ComponentBindings implements Bindings {
     return this.holding(this.named(this.declared, node))
   }
 
-  function(node: ts.Node): string | undefined {
+  function(node: ts.Node): Signature | undefined {
     const name = this.named(this.declared, node) ?? this.named(this.exposed, node)
-    return name !== undefined && this.functions.has(name) ? name : undefined
+    return name === undefined ? undefined : this.functions.get(name)
   }
 
   private declare(name: ts.Identifier): void {

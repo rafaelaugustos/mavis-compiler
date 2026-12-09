@@ -1,8 +1,9 @@
 {
-  "version": 2,
+  "version": 3,
   "components": [
     {
       "name": "Counter",
+      "models": [],
       "state": [
         {
           "name": "count",
@@ -33,6 +34,7 @@
       "functions": [
         {
           "name": "increment",
+          "parameters": [],
           "body": [
             {
               "kind": "assign",
@@ -78,6 +80,7 @@
         }
       ],
       "watchers": [],
+      "effects": [],
       "view": {
         "kind": "stack",
         "axis": "vertical",
@@ -132,6 +135,7 @@
               {
                 "kind": "call",
                 "function": "increment",
+                "arguments": [],
                 "span": {
                   "file": "nativescript-vue/Counter.vue",
                   "start": {

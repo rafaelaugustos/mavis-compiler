@@ -1,6 +1,7 @@
 import type * as ir from '@typewing/ir'
 import {
   createProject,
+  Models,
   typeErrors,
   type AuthoredFile,
   type Context,
@@ -34,10 +35,12 @@ export function lowerSfc(
   const source = project.program.getSourceFile(virtualPath)
   if (!source) throw new Error(`${virtualPath} is not in the program`)
 
-  const locate = (range: Range) => module.origin.locate(range) ?? file.span(0, 0)
+  const nowhere = file.span(0, 0)
+  const locate = (range: Range) => module.origin.locate(range) ?? nowhere
   const errors = typeErrors(project, source, locate)
   if (errors.length > 0) {
-    diagnostics.push(...errors)
+    const written = errors.filter((error) => error.span !== nowhere)
+    diagnostics.push(...(written.length > 0 ? written : errors))
     return undefined
   }
 
@@ -46,6 +49,7 @@ export function lowerSfc(
   const context: Context = {
     checker: project.checker,
     bindings,
+    models: new Models(project.checker),
     locals: new Map(),
     diagnostics,
     span: (node) => locate({ start: node.getStart(), end: node.getEnd() }),

@@ -33,6 +33,28 @@ const KEYWORDS = new Set([
 ])
 
 const VIEW_MEMBERS = new Set(['body'])
+
+const USED_TYPES = new Set([
+  'AnyHashable',
+  'Array',
+  'Bindable',
+  'Bool',
+  'Button',
+  'Double',
+  'ForEach',
+  'Group',
+  'HStack',
+  'Int',
+  'ObjectIdentifier',
+  'Observable',
+  'State',
+  'String',
+  'Text',
+  'TextField',
+  'Toggle',
+  'VStack',
+  'View',
+])
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 const ESCAPES = new Map([
@@ -64,6 +86,14 @@ export function member(name: string, site: Site): string {
   return local(name, site)
 }
 
+/** A type that the view declares inside itself, where it would hide one of the same name. */
+export function nested(name: string, site: Site): string {
+  if (USED_TYPES.has(name)) {
+    refuse(site, 'reserved-name', `${name} is a type that the generated view itself uses`)
+  }
+  return local(name, site)
+}
+
 /** A member of the view where it is used, since a local of the same name would hide it. */
 export function owned(name: string, site: Site): string {
   return site.locals.has(name) ? `self.${identifier(name)}` : identifier(name)
@@ -81,6 +111,8 @@ export function typeName(type: Type): string {
       return 'Bool'
     case 'array':
       return `[${typeName(type.element)}]`
+    case 'object':
+      return identifier(type.name)
   }
 }
 

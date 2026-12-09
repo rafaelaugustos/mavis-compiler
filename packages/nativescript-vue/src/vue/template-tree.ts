@@ -54,9 +54,9 @@ export interface StaticProp {
   span: ir.Span
 }
 
-/** `:name="…"` or `@name="…"`, with where its expression is written in the file. */
+/** `:name="…"`, `@name="…"` or `v-model="…"`, with where its expression is written in the file. */
 export interface WrittenProp {
-  kind: 'bound' | 'event'
+  kind: 'bound' | 'event' | 'model'
   name: string
   written: Range
   span: ir.Span
@@ -89,8 +89,10 @@ export function readTemplate(
     const kind = name === 'bind' ? 'bound' : name === 'on' ? 'event' : undefined
     const isPlain = arg?.type === NodeTypes.SIMPLE_EXPRESSION && arg.isStatic
     const expression = written(directive.exp)
-    if (kind && isPlain && expression && directive.modifiers.length === 0) {
-      return { kind, name: arg.content, written: expression, span: span(directive.loc) }
+    if (expression && directive.modifiers.length === 0) {
+      const at = span(directive.loc)
+      if (name === 'model' && !arg) return { kind: 'model', name, written: expression, span: at }
+      if (kind && isPlain) return { kind, name: arg.content, written: expression, span: at }
     }
     report('unsupported-directive', `${spelled(directive)} is not supported yet`, directive.loc)
     return undefined
@@ -111,10 +113,30 @@ export function readTemplate(
     span: span(node.loc),
   })
 
+  /**
+   * NativeScript collapses an element whose `v-show` is false, so it takes no room: on screen
+   * that is the element inside a condition.
+   */
+  const shown = (node: ElementNode, props: Prop[]): TemplateNode => {
+    const [show] = directives(props, ['show'])
+    if (!show) return element(node, props)
+    const inner = element(
+      node,
+      props.filter((candidate) => candidate !== show),
+    )
+    const condition = written(show.exp)
+    if (!condition || show.arg || show.modifiers.length > 0) {
+      report('invalid-template', 'v-show needs a condition and nothing else', show.loc)
+      return inner
+    }
+    const branch = { condition, body: [inner], span: inner.span }
+    return { kind: 'condition', branches: [branch], span: inner.span }
+  }
+
   /** What a `v-if` or a `v-for` applies to: its element, or all that its `<template>` wraps. */
   const body = (node: ElementNode, taken: (Prop | undefined)[]): TemplateNode[] => {
     const rest = node.props.filter((candidate) => !taken.includes(candidate))
-    if (node.tag !== 'template') return [element(node, rest)]
+    if (node.tag !== 'template') return [shown(node, rest)]
     for (const extra of rest) {
       report('unknown-attribute', `${spelled(extra)} is not supported on <template> yet`, extra.loc)
     }
@@ -163,8 +185,8 @@ export function readTemplate(
     let inText = false
 
     const structural = (node: ElementNode): TemplateNode | undefined => {
-      const [condition, second] = directives(node, CONDITIONS)
-      const [repeat] = directives(node, ['for'])
+      const [condition, second] = directives(node.props, CONDITIONS)
+      const [repeat] = directives(node.props, ['for'])
       const previous = chain
       chain = undefined
       if (condition && repeat) {
@@ -180,7 +202,7 @@ export function readTemplate(
         return undefined
       }
       if (repeat) return loop(node, repeat)
-      if (!condition) return element(node, node.props)
+      if (!condition) return shown(node, node.props)
 
       const next = branch(node, condition)
       if (condition.name === 'if') {
@@ -227,8 +249,8 @@ export function readTemplate(
   return undefined
 }
 
-function directives(node: ElementNode, names: string[]): DirectiveNode[] {
-  return node.props.filter(
+function directives(props: Prop[], names: string[]): DirectiveNode[] {
+  return props.filter(
     (candidate): candidate is DirectiveNode =>
       candidate.type === NodeTypes.DIRECTIVE && names.includes(candidate.name),
   )

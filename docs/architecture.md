@@ -8,7 +8,7 @@ intermediate representation (IR).
 source files
   │  frontend: one per source framework
   ▼
-IR: components with their state, computed values, functions, watchers and view tree, as plain data
+IR: components with their models, state, computed values, functions, watchers and view tree, as plain data
   │  backend: one per target
   ▼
 target source files
@@ -46,7 +46,17 @@ listed there.
   shows its children once per element of an array. An `else if` is a `when` alone in an `else`.
 - **Three kinds of names.** An expression reads `state`, a `computed` value or a `local`. A local is
   bound by what surrounds the expression: the item and the position of an `each`, the new and the
-  previous value of a watcher. Only state is assigned.
+  previous value of a watcher, the parameter of a function.
+- **Objects are shared.** A component declares its `models`, each a name with its fields, and an
+  `object` type names one. Two holders of an object hold the same one, as in JavaScript, and two
+  objects are compared by identity. An array is a value: each holder has its own.
+- **Places.** What is assigned, appended to or bound to an input is a `Place`: a state, or a
+  `member` of an object, however deep.
+- **Functions have signatures.** A function declares its parameters and the type of its result. A
+  call that uses the result is an `invoke` expression, and one that drops it is a `call` statement.
+- **Watchers and effects.** A watcher lists its sources and runs its body when any of them changes.
+  An effect is only a body: what makes it run again is what the body reads, and a backend works
+  that out.
 - **Identity is said.** An `each` carries the `key` that tells its elements apart between updates,
   as an expression over its locals. Without one, they are told apart by position.
 - **Located.** Components, state, functions, statements and views carry the span of the source they
@@ -69,12 +79,13 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 
 `@typewing/nativescript-vue` has two halves that do not import each other:
 
-- `src/vue/` is the syntax: single-file components, `ref`, `computed`, `watch`, templates and their
-  directives. It ends in a tree of nodes (`src/element.ts`): tags with their attributes as IR
-  expressions and their events as IR statements, and the `when` and `each` that `v-if` and `v-for`
-  become around them.
-- `src/elements/` is the vocabulary: what `StackLayout`, `Label` and `Button` mean. Each definition
-  reads an `Element` through an `ElementReader` and returns an IR view. Whatever the definition did
+- `src/vue/` is the syntax: single-file components, `ref`, `computed`, `watch`, `watchEffect`,
+  templates and their directives. It ends in a tree of nodes (`src/element.ts`): tags with their
+  attributes as IR expressions, their events as IR statements and their `v-model` as an IR place,
+  and the `when` and `each` that `v-if`, `v-show` and `v-for` become around them.
+- `src/elements/` is the vocabulary: what `StackLayout`, `Label`, `Button`, `TextField` and
+  `Switch` mean. Each definition reads an `Element` through an `ElementReader` and returns an IR
+  view. Whatever the definition did
   not read is refused, so an attribute Typewing does not know is never dropped silently. A `when`
   and an `each` already mean what they say, and only their children are resolved.
 
@@ -104,31 +115,62 @@ A condition has to be a boolean. JavaScript asks any value whether it is truthy,
 a number, a string or an array is a rule of its own each time, so `lowerCondition` refuses and
 leaves the comparison to be written.
 
+### Objects
+
+An interface, a `type` written as an object, and the object given to a `ref` with no type each
+declare a model. `Models` (`packages/typescript/src/lower/models.ts`) finds the model of a
+TypeScript type again wherever it shows up. That is not always the declared type: Vue unwraps the
+refs inside a `ref`, so the item of a `ref<Todo[]>` is an anonymous type with the fields of `Todo`.
+A type is a model when all its properties were declared at that model's declaration and the two are
+assignable both ways.
+
+TypeScript is structural and the IR is not. `conform` checks every value against the type of the
+place it goes to, and refuses an object of one model where another is expected, even when
+TypeScript takes it.
+
+`sharedArrays` covers the other side of sharing. Two holders of a JavaScript array see each other's
+changes, and an IR array belongs to its holder. The two only differ once an array is changed in
+place, so in a component that appends to any array, storing one that something else already holds
+is refused.
+
 The package uses the TypeScript 6 compiler API. TypeScript 7 does not offer `createProgram` and the
 checker to JavaScript, so the version is pinned until its own API is stable.
 
 ### Numbers
 
-`narrowIntegers` runs on the IR once a component is lowered. A number starts as a `double`. A state
-or a computed value becomes an `integer` when every value it is given is one: its initial value,
-each value assigned to it, each element pushed onto it. An array is narrowed by its elements, and
-the item of an `each` follows its array. A length and a position are integers from the start.
+`narrowIntegers` runs on the IR once a component is lowered. A number starts as a `double`. What
+holds a number becomes an `integer` when every value it is given is one. The holders are a state, a
+computed value, a field of a model, a parameter of a function and the result of a function: a field
+is given a value by every object written and every assignment to it, a parameter by every call. An
+array is narrowed by its elements, and the item of an `each` follows its array. A length, a
+position and the item of a counted `each` are integers from the start.
 
-One name depends on another, as when a state is assigned a computed value, so the pass starts from
-the guess that every number is an integer, rewrites the component, drops the names that the rewrite
-refuted and starts again until none is. Where an integer meets a double, the pass inserts a
+One holder depends on another, as when a state is assigned a computed value, so the pass starts
+from the guess that every number is an integer, rewrites the component, drops the holders that the
+rewrite refuted and starts again until none is. Where an integer meets a double, the pass inserts a
 conversion, also inside a comparison.
 
 ## A backend
 
 `@typewing/swiftui` walks the IR and writes Swift, one file per component. `src/emit/` has one
-module per IR family (component, view, statement, expression, watcher); `src/swift.ts` holds what
-is about Swift itself: names, keywords, literals, escaping.
+module per IR family (component, model, view, statement, expression, place, watcher, effect);
+`src/swift.ts` holds what is about Swift itself: names, keywords, literals, escaping.
 
 A computed value is a computed property, a `when` is an `if` in the view builder, an `each` is a
 `ForEach` and a watcher is an `onChange` on the root view. Where the IR is more general than
-SwiftUI, the backend refuses: a `key` that is neither the item nor its position has no key path to
-become.
+SwiftUI, the backend refuses: a `key` that is not the item, one of its fields or its position has
+no key path to become.
+
+A model is an `@Observable final class` nested in the view: a class because the IR's objects are
+shared, observable because a view that read a field has to be drawn again when the field changes.
+A place becomes a binding: `$name.field` from a state, `Bindable(object).field` from a local.
+
+SwiftUI has to be told what an `onChange` depends on, and an effect does not say. `src/trace.ts`
+follows the body of an effect, through the functions it calls, and collects every state and field
+it could read and every one it could change. The reads become the value the `onChange` watches,
+with `initial: true`. That is a superset of what one run reads, so the effect runs at least as
+often as it would in Vue, which is only safe when running it again changes nothing: an effect whose
+changes reach what it reads is refused, and so is one whose reads cannot be told ahead.
 
 ## Tests
 

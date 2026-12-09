@@ -1,9 +1,10 @@
 import type * as ir from '@typewing/ir'
 import { at, binding, refuse, type Site } from '../site.js'
-import { local } from '../swift.js'
+import { identifier, local } from '../swift.js'
 import type { Writer } from '../writer.js'
 import { branches } from './branch.js'
-import { expression, primary } from './expression.js'
+import { expression, primary, range } from './expression.js'
+import { projected } from './place.js'
 import { statements } from './statement.js'
 
 export function view(node: ir.View, out: Writer, parent: Site): void {
@@ -25,6 +26,15 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
       out.indent(() => statements(node.action, out, site))
       out.block('} label: {', () => out.line(text(node.label, site)))
       break
+    case 'input':
+      out.block(`TextField(text: ${projected(node.text, site)}) {`, () =>
+        out.line(text(node.hint, site)),
+      )
+      break
+    case 'toggle':
+      out.line(`Toggle(isOn: ${projected(node.on, site)}) {}`)
+      out.indent(() => out.line('.labelsHidden()'))
+      break
     case 'when':
       branches(node, out, site, (nested) => (nested.kind === 'when' ? nested : undefined), views)
       break
@@ -34,6 +44,11 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
       )
       break
   }
+}
+
+/** Whether a view ends on a line that a modifier is indented under, not on a closing brace. */
+export function endsOpen(node: ir.View): boolean {
+  return node.kind === 'text' || node.kind === 'toggle'
 }
 
 /** `verbatim`, because a string literal given to `Text` is a localization key and Markdown. */
@@ -48,17 +63,39 @@ function text(content: ir.Expression, site: Site): string {
 function repetition(node: ir.Each, site: Site): string {
   const item = local(node.item, site)
   const index = node.index === undefined ? undefined : local(node.index, site)
-  const identity = identityOf(node, site)
-  if (identity === 'element' && !index) {
-    return `ForEach(${expression(node.items, site)}, id: \\.self) { ${item} in`
+  const key = identityOf(node, site)
+  const counted = node.items.kind === 'sequence' ? range(node.items, site) : undefined
+  if (!index && (key !== undefined || counted)) {
+    const items = counted ?? expression(node.items, site)
+    return `ForEach(${items}, id: \\.${key ?? 'self'}) { ${item} in`
   }
-  const pairs = `Array(${primary(node.items, site)}.enumerated())`
+  const pairs = `Array(${counted ? `(${counted})` : primary(node.items, site)}.enumerated())`
+  const identity = key === undefined ? 'offset' : key === 'self' ? 'element' : `element.${key}`
   return `ForEach(${pairs}, id: \\.${identity}) { ${index ?? '_'}, ${item} in`
 }
 
-function identityOf({ key, item, index }: ir.Each, site: Site): 'offset' | 'element' {
-  if (!key || (key.kind === 'local' && key.name === index)) return 'offset'
-  if (key.kind === 'local' && key.name === item) return 'element'
-  refuse(site, 'unsupported-key', 'Only the item or its position can be a key for now')
-  return 'offset'
+/**
+ * The key path from an element to what tells it from the others, or nothing when its position
+ * does. The numbers of a count are their own positions.
+ */
+function identityOf({ key, item, index }: ir.Each, site: Site): string | undefined {
+  if (!key || (key.kind === 'local' && key.name === index)) return undefined
+  const path = pathFrom(item, key)
+  if (path && key.type.kind !== 'object' && key.type.kind !== 'array') {
+    return path.length === 0 ? 'self' : path.map(identifier).join('.')
+  }
+  refuse(
+    site,
+    'unsupported-key',
+    key.type.kind === 'object'
+      ? 'An object cannot be a key: use one of its fields'
+      : 'Only the item, one of its fields or its position can be a key for now',
+  )
+  return undefined
+}
+
+function pathFrom(item: string, node: ir.Expression): string[] | undefined {
+  if (node.kind === 'local') return node.name === item ? [] : undefined
+  const before = node.kind === 'member' ? pathFrom(item, node.of) : undefined
+  return before && node.kind === 'member' ? [...before, node.name] : undefined
 }

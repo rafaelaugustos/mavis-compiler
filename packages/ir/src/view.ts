@@ -1,8 +1,8 @@
-import type { Expression } from './expression.js'
+import type { Expression, Place } from './expression.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 
-export type View = Stack | Text | Button | When | Each
+export type View = Stack | Text | Button | TextInput | Toggle | When | Each
 
 export interface Stack {
   kind: 'stack'
@@ -23,6 +23,22 @@ export interface Button {
   kind: 'button'
   label: Expression
   action: Statement[]
+  span: Span
+}
+
+/** One line of text that the user edits, kept in `text` as they type. */
+export interface TextInput {
+  kind: 'input'
+  text: Place
+  /** What it shows while it is empty. */
+  hint: Expression
+  span: Span
+}
+
+/** A switch that shows `on` and changes it when flipped. */
+export interface Toggle {
+  kind: 'toggle'
+  on: Place
   span: Span
 }
 

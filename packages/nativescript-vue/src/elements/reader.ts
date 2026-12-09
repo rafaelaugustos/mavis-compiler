@@ -1,9 +1,12 @@
 import type * as ir from '@typewing/ir'
-import type { Attribute, Element, Event, Node } from '../element.js'
+import { describeType } from '@typewing/typescript'
+import type { Attribute, Element, Event, Model, Node } from '../element.js'
+
+const NEEDED = { string: 'a string', boolean: 'a boolean' }
 
 /** Reads one element for its definition and reports whatever the definition left unread. */
 export class ElementReader {
-  private readonly unread: Set<Attribute | Event>
+  private readonly unread: Set<Attribute | Event | Model>
   private readChildren = false
 
   constructor(
@@ -12,6 +15,7 @@ export class ElementReader {
     private readonly resolve: (child: Node) => ir.View | undefined,
   ) {
     this.unread = new Set([...element.attributes, ...element.events])
+    if (element.model) this.unread.add(element.model)
   }
 
   get span(): ir.Span {
@@ -40,13 +44,42 @@ export class ElementReader {
     return this.take(this.element.events, name)?.action
   }
 
+  /** Where `v-model` keeps the element's value, which the element needs and is of one kind. */
+  model(kind: keyof typeof NEEDED): ir.Place | undefined {
+    const { tag, model, span } = this.element
+    if (!model) {
+      this.diagnostics.push({
+        code: 'missing-model',
+        message: `${tag} needs a v-model for now`,
+        span,
+      })
+      return undefined
+    }
+    this.unread.delete(model)
+    const { place } = model
+    if (!place || place.type.kind === kind) return place
+    this.diagnostics.push({
+      code: 'unsupported-model',
+      message: `v-model on ${tag} needs ${NEEDED[kind]}, and this is ${describeType(place.type)}`,
+      span: model.span,
+    })
+    return undefined
+  }
+
   children(): ir.View[] {
     this.readChildren = true
     return this.element.children.flatMap((child) => this.resolve(child) ?? [])
   }
 
   finish(): void {
-    const { tag, attributes, events, children } = this.element
+    const { tag, attributes, events, model, children } = this.element
+    if (model && this.unread.has(model)) {
+      this.diagnostics.push({
+        code: 'unknown-attribute',
+        message: `v-model is not supported on ${tag} yet`,
+        span: model.span,
+      })
+    }
     for (const attribute of attributes.filter((attribute) => this.unread.has(attribute))) {
       this.diagnostics.push({
         code: 'unknown-attribute',

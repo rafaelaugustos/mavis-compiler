@@ -5,15 +5,24 @@ import {
   arithmetic,
   arrayOf,
   assign,
+  call,
   choose,
   compare,
   double,
+  giveBack,
+  invoke,
   lengthOf,
   list,
   literal,
+  local,
   logical,
+  member,
+  model,
   negate,
   not,
+  object,
+  objectOf,
+  span,
   state,
   withoutSpans,
 } from '../../../test/support/ir.js'
@@ -57,7 +66,7 @@ describe('statements', () => {
 
   it('calls a function of the component', () => {
     expect(body('function run() { reset() }\nfunction reset() {}')).toEqual([
-      { kind: 'call', function: 'reset' },
+      { kind: 'call', function: 'reset', arguments: [] },
     ])
   })
 
@@ -188,7 +197,7 @@ describe('refusals', () => {
 
   it('reports every refused statement of a body', () => {
     expect(
-      refusals('let count = 0\nfunction run() {\n  return\n  count %= 2\n  count++\n}'),
+      refusals('let count = 0\nfunction run() {\n  for (;;) {}\n  count %= 2\n  count++\n}'),
     ).toEqual(['3:3 unsupported-statement', '4:9 unsupported-operator'])
   })
 
@@ -197,10 +206,19 @@ describe('refusals', () => {
     expect(refusals("let pair: [number, string] = [1, 'a']")).toEqual(['1:5 unsupported-type'])
   })
 
-  it('only assigns state', () => {
-    expect(refusals('const fixed = { value: 0 }\nfunction run() { fixed.value = 1 }')).toEqual([
-      '1:7 unsupported-type',
+  it('only assigns state and the fields of an object', () => {
+    expect(refusals('function run(amount: number) { amount = 1 }')).toEqual([
+      '1:32 unsupported-assignment',
+    ])
+    expect(refusals("let names = ['Ana']\nfunction run() { names.length = 0 }")).toEqual([
       '2:18 unsupported-assignment',
+    ])
+  })
+
+  it('says which name it cannot read', () => {
+    const { diagnostics } = lower('let count = 0\nfunction run() { count = NaN }')
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      'NaN is not a state, a computed value or a local, so it cannot be read here',
     ])
   })
 
@@ -247,5 +265,168 @@ function run() {
       '4:3 unsupported-statement',
       '5:12 unsupported-expression',
     ])
+  })
+})
+
+describe('functions', () => {
+  const amount = local('amount')
+
+  it('binds a parameter as a local of the body', () => {
+    expect(body('let count = 0\nfunction add(amount: number) { count += amount }')).toEqual([
+      withoutSpans(assign(state('count'), '+=', amount)),
+    ])
+  })
+
+  it('passes arguments in a call made for what it does', () => {
+    const source =
+      'function run() { add(2) }\nlet count = 0\nfunction add(amount: number) { count += amount }'
+    expect(body(source)).toEqual([withoutSpans(call('add', double(2)))])
+  })
+
+  it('returns a value from a function that gives one', () => {
+    const { functions, diagnostics } = lower(
+      'function half(amount: number) { if (amount === 0) return 0\n return amount / 2 }',
+    )
+    expect(diagnostics).toEqual([])
+    expect(functions[0]!.result).toEqual({ kind: 'double' })
+    expect(withoutSpans(functions[0]!.body)).toEqual(
+      withoutSpans([
+        {
+          kind: 'if',
+          condition: compare(amount, '==', double(0)),
+          then: [giveBack(double(0))],
+          else: [],
+          span,
+        },
+        giveBack(arithmetic(amount, '/', double(2))),
+      ]),
+    )
+  })
+
+  it('reads the result of a call as a value', () => {
+    const source =
+      'let count = 0\nfunction run() { count = twice(count) + 1 }\nfunction twice(value: number) { return value * 2 }'
+    expect(body(source)).toEqual([
+      withoutSpans(
+        assign(state('count'), '=', arithmetic(invoke('twice', [state('count')]), '+', double(1))),
+      ),
+    ])
+  })
+
+  it('ends a function that gives nothing with a bare return', () => {
+    expect(body('let count = 0\nfunction run() { if (count > 1) return\n count++ }')).toEqual(
+      withoutSpans([
+        {
+          kind: 'if',
+          condition: compare(state('count'), '>', double(1)),
+          then: [giveBack()],
+          else: [],
+          span,
+        },
+        assign(state('count'), '+=', double(1)),
+      ]),
+    )
+  })
+
+  it('refuses a result where there is none to use, and a value where none is given back', () => {
+    expect(
+      refusals('let count = 0\nfunction run() { count = reset() as never }\nfunction reset() {}'),
+    ).toEqual(['2:26 unsupported-expression'])
+    expect(refusals('let count = 0\nfunction run() { count = Math.abs(count) }')).toEqual([
+      '2:26 unsupported-expression',
+    ])
+  })
+})
+
+describe('objects', () => {
+  const POINT = 'interface Point { x: number; y: number }\n'
+  const point = objectOf('Point')
+  const origin = state('origin', point)
+
+  it('declares a model for an interface', () => {
+    const { models, diagnostics } = lower(`${POINT}interface Shape { at: Point; names: string[] }`)
+    expect(diagnostics).toEqual([])
+    expect(withoutSpans(models)).toEqual(
+      withoutSpans([
+        model('Point', { x: 'double', y: 'double' }),
+        model('Shape', { at: point, names: arrayOf('string') }),
+      ]),
+    )
+  })
+
+  it('writes the fields of a new object in the order of its model', () => {
+    expect(initial(`${POINT}let origin: Point = { y: 2, x: 1 }`)).toEqual(
+      object('Point', { x: double(1), y: double(2) }),
+    )
+  })
+
+  it('takes a parameter named like a field as that field', () => {
+    expect(
+      body(
+        `${POINT}let origin: Point = { x: 0, y: 0 }\nfunction move(x: number) { origin = { x, y: 0 } }`,
+      ),
+    ).toEqual([withoutSpans(assign(origin, '=', object('Point', { x: local('x'), y: double(0) })))])
+  })
+
+  it('reads and assigns a field, through however many objects', () => {
+    const source = `${POINT}interface Line { from: Point }
+let line: Line = { from: { x: 0, y: 0 } }
+function run(to: Point) { line.from.x = to.x + 1; to.y++ }`
+    const from = member(state('line', objectOf('Line')), 'from', point)
+    const to = local('to', point)
+    expect(body(source)).toEqual(
+      withoutSpans([
+        assign(member(from, 'x'), '=', arithmetic(member(to, 'x'), '+', double(1))),
+        assign(member(to, 'y'), '+=', double(1)),
+      ]),
+    )
+  })
+
+  it('appends to an array that a field holds', () => {
+    const source = `interface Group { names: string[] }
+let group: Group = { names: [] }
+function run() { group.names.push('Ana') }`
+    const names = member(state('group', objectOf('Group')), 'names', arrayOf('string'))
+    expect(body(source)).toEqual([withoutSpans(append(names, literal('Ana', 'string')))])
+  })
+
+  it('compares two objects as the one object they may be', () => {
+    const source = `${POINT}let origin: Point = { x: 0, y: 0 }\nlet same = false\nfunction run(other: Point) { same = other === origin }`
+    expect(body(source)).toEqual([
+      withoutSpans(
+        assign(state('same', 'boolean'), '=', compare(local('other', point), '==', origin)),
+      ),
+    ])
+  })
+
+  it('takes an object only as its own model', () => {
+    const source = `${POINT}interface Place { x: number; y: number; name: string }
+let origin: Point = { x: 0, y: 0 }
+function run(place: Place) { origin = place }`
+    const { diagnostics } = lower(source)
+    expect(diagnostics.map(({ code, message }) => `${code}: ${message}`)).toEqual([
+      'unsupported-type: This is a Place where a Point is expected, which is not supported yet',
+    ])
+  })
+
+  it('refuses what it cannot take for an object or one of its fields', () => {
+    expect(
+      refusals(`${POINT}let origin: Point = { x: 0, y: 0 }\nlet copy: Point = { ...origin }`),
+    ).toEqual(['3:21 unsupported-expression'])
+    expect(refusals('let loose = { x: 0 }')).toEqual(['1:5 unsupported-type'])
+    expect(refusals(`${POINT}let origin: Point = { x: 0, y: 0 }\nlet size = origin.z`)).toEqual([
+      '3:19 typescript',
+    ])
+    expect(
+      refusals("let name = ''\nlet size = 0\nfunction run() { size = name.at.length }"),
+    ).toEqual(['3:30 unsupported-expression'])
+  })
+})
+
+describe('types', () => {
+  it('takes a union of values of one kind as that kind', () => {
+    expect(initial("let filter: 'all' | 'done' = 'all'").type).toEqual({ kind: 'string' })
+    expect(initial('let level: 1 | 2 | 3 = 1').type).toEqual({ kind: 'double' })
+    expect(refusals("let mixed: 'all' | 1 = 1")).toEqual(['1:5 unsupported-type'])
   })
 })

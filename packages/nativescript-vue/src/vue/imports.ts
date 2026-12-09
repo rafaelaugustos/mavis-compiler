@@ -1,10 +1,15 @@
 import ts from 'typescript'
 
-/** What a name was imported from vue as, if it was. */
+/** `nativescript-vue` hands Vue's own API on to the app. */
+const VUE_MODULES = new Set(['vue', 'nativescript-vue'])
+
+export function isVueModule(specifier: ts.Expression): specifier is ts.StringLiteral {
+  return ts.isStringLiteral(specifier) && VUE_MODULES.has(specifier.text)
+}
+
 export function importedFromVue(node: ts.Expression, checker: ts.TypeChecker): string | undefined {
   const specifier = checker.getSymbolAtLocation(node)?.declarations?.[0]
   if (!specifier || !ts.isImportSpecifier(specifier)) return undefined
-  const source = specifier.parent.parent.parent.moduleSpecifier
-  if (!ts.isStringLiteral(source) || source.text !== 'vue') return undefined
+  if (!isVueModule(specifier.parent.parent.parent.moduleSpecifier)) return undefined
   return (specifier.propertyName ?? specifier.name).text
 }
