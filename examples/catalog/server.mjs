@@ -8,7 +8,11 @@ let next = 3
 
 const server = createServer(async (request, response) => {
   const send = (status, value) => {
-    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+    // Android's adb reverse can keep an idle tunnel open after Node has closed its socket.
+    response.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      Connection: 'close',
+    })
     response.end(value === undefined ? undefined : JSON.stringify(value))
   }
   const url = new URL(request.url, 'http://localhost')

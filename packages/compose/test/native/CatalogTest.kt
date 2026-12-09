@@ -78,7 +78,8 @@ class CatalogTest {
             waitUntil(8_000) { slow.count == 0L }
             onNodeWithText("Loading books").assertExists()
             search.performTextReplacement("A+B & café")
-            visible("A+B & café")
+            val latestRow = hasText("A+B & café") and hasClickAction() and !hasSetTextAction()
+            waitUntil(8_000) { onAllNodes(latestRow).fetchSemanticsNodes().isNotEmpty() }
             release.countDown()
             waitUntil(8_000) { "A+B & café" in queries }
             onNodeWithText("slow").assertDoesNotExist()
