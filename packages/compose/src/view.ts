@@ -106,18 +106,23 @@ function intrinsic(node: ir.Stack | ir.Layers, components: Scope['components']):
     size += '.width(IntrinsicSize.Max)'
   return size
 }
+interface BackAction {
+  name: string
+  optional?: boolean
+}
+
 export function view(
   node: ir.View,
   out: ir.Writer,
   scope: Scope,
   parent?: Parent,
   base = 'Modifier',
-  back?: string,
+  back?: BackAction,
 ): void {
   const ctx = { ...scope, span: node.span }
   const read = (e: ir.Expression) => expr(e, ctx)
-  const children = (list: ir.View[], inside: Parent) =>
-    list.forEach((child) => view(child, out, ctx, inside))
+  const children = (list: ir.View[], inside: Parent, backAction?: BackAction) =>
+    list.forEach((child) => view(child, out, ctx, inside, 'Modifier', backAction))
   const natural =
     node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx.components) : ''
   const m = 'style' in node ? modifier(node.style, parent, base) + natural : base
@@ -128,8 +133,9 @@ export function view(
       else {
         out.line(`TwNavigation(${control(route.path, ctx)}, ${base}, root = {`)
         out.indent(() => view(node.root, out, ctx))
-        out.block(`}) { ${name(route.item)}, __twBack ->`, () =>
-          view(route.screen, out, ctx, undefined, 'Modifier', '__twBack'),
+        const backName = route.item === '__twBack' ? '__twGoBack' : '__twBack'
+        out.block(`}) { ${name(route.item)}, ${backName} ->`, () =>
+          view(route.screen, out, ctx, undefined, 'Modifier', { name: backName }),
         )
       }
       break
@@ -142,7 +148,12 @@ export function view(
           out.block(
             'Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {',
             () => {
-              if (back) out.line(`TwAction("Back", null, ${back})`)
+              if (back)
+                out.line(
+                  back.optional
+                    ? `${back.name}?.let { TwAction("Back", null, it) }`
+                    : `TwAction("Back", null, ${back.name})`,
+                )
               if (!bar) return
               barItems(bar.items, 'leading', out, ctx)
               if (!bar.isLarge)
@@ -219,8 +230,8 @@ export function view(
       out.line(`TwToggle(${control(node.on, ctx)}, ${m})`)
       break
     case 'when':
-      out.block(`if (${read(node.condition)}) {`, () => children(node.then, parent))
-      if (node.else.length) out.block('else {', () => children(node.else, parent))
+      out.block(`if (${read(node.condition)}) {`, () => children(node.then, parent, back))
+      if (node.else.length) out.block('else {', () => children(node.else, parent, back))
       break
     case 'each': {
       const indexed = node.index !== undefined
@@ -241,6 +252,7 @@ export function view(
       out.line(`${name(node.component)}(`)
       out.indent(() => {
         out.line(`__twModifier = ${parentModifier},`)
+        if (back) out.line(`__twBack = ${back.name},`)
         for (const arg of node.props) out.line(`${name(arg.name)} = ${read(arg.value)},`)
         for (const handler of node.handlers) {
           const event = target.events.find((e) => e.name === handler.event)!

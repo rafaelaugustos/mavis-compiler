@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://typewing.rafaelaugusto.dev"><b>Documentation</b></a> ·
   <a href="https://typewing.rafaelaugusto.dev/guide/quick-start">Quick start</a> ·
+  <a href="https://typewing.rafaelaugusto.dev/guide/native-components">Native components</a> ·
   <a href="https://typewing.rafaelaugusto.dev/guide/example">The example app</a> ·
   <a href="https://typewing.rafaelaugusto.dev/guide/status">Status and limits</a>
 </p>
@@ -578,9 +579,7 @@ A child fills the available space across a stack by default. Along the stack it 
 
 `Icon` takes a semantic name, width and height. Available names are `add`, `close`, `check-circle`, `circle`, `bookmark`, `edit` and `star`. SwiftUI maps these to SF Symbols and Compose draws the corresponding vector. A toolbar action can also display text on platforms without a corresponding graphic.
 
-Bind `Navigation` to a list of string or numeric IDs. The first `Screen` is the root. Repeat a second `Screen` over the same list to describe a destination. Appending an ID opens it. Back removes the last ID and restores the previous screen, including its local state and scroll position.
-
-Expenses passes the selected ID to `ExpenseDetail`. Marking it paid updates the list and totals on return. See the [Vue, React and Dart navigation examples](https://typewing.rafaelaugusto.dev/guide/screens#opening-a-detail-screen).
+Bind `Navigation` to a path of IDs or typed route models. Each entry can open an app component rooted at `Screen`, with its own toolbar, props and events. In Expenses, the list opens a detail screen and the detail opens an editor. Back returns to the previous screen with its state intact. [Navigation examples in Vue, React and Dart](https://typewing.rafaelaugusto.dev/guide/screens#choosing-between-screen-components)
 
 ### Glass
 
@@ -893,7 +892,7 @@ The table describes Vue syntax and the shared TypeScript and UI features. The [R
 | Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                            |
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`           |
 | Elements        | `Column`, `Row`, `Stack`, `Box`, `Grid`, `Text` and `Button` with text children or `:text`, `Input` and `Toggle` with `v-model`                          |
-| Screens         | Typed `Navigation` paths with Back, `Screen`, `Toolbar`, `Action`, `Scroll` and semantic icons                                                           |
+| Screens         | Typed `Navigation` paths, app-defined screens with Back, `Screen`, `Toolbar`, `Action`, `Scroll` and semantic icons                                      |
 | An app          | `--app` creates an Apple Swift package or a Gradle project for Android or desktop                                                                        |
 | Glass           | `Glass` and `GlassGroup` with a native Apple material and a Compose translucent fallback                                                                 |
 | Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font         |

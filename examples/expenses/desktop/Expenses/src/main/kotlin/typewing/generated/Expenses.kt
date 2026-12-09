@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.*
 private class TypewingState_Expenses(
 ) {
     var expenses: List<Expense> by mutableStateOf(listOf<Expense>(Expense(id = 1L, title = "Rent", amount = 950.0, isPaid = true), Expense(id = 2L, title = "Groceries", amount = 82.4, isPaid = false), Expense(id = 3L, title = "Train pass", amount = 49.0, isPaid = false)))
-    var path: List<Long> by mutableStateOf(listOf<Long>())
+    var path: List<ExpenseRoute> by mutableStateOf(listOf<ExpenseRoute>())
     var nextId: Long by mutableStateOf(4L)
     var title: String by mutableStateOf("")
     var amount: String by mutableStateOf("")
@@ -49,8 +49,18 @@ private class TypewingState_Expenses(
         expense.isPaid = true
     }
 
-    fun openExpense(id: Long): Unit {
-        this.path += listOf(id)
+    fun showExpense(screen: String, expense: Expense): Unit {
+        val route: ExpenseRoute = ExpenseRoute(screen = screen, expense = expense)
+        this.path += listOf(route)
+    }
+
+    fun goBack(): Unit {
+        this.path = this.path.twRemove(-1L, 1L)
+    }
+
+    fun saveAmount(expense: Expense, value: Double): Unit {
+        expense.amount = value
+        this.goBack()
     }
 
     fun remove(expense: Expense): Unit {
@@ -104,7 +114,7 @@ fun Expenses(
                                         __twModifier = Modifier,
                                         expense = expense,
                                         onOpen = twHandler@{
-                                            __twState.openExpense(expense.id)
+                                            __twState.showExpense("detail", expense)
                                         },
                                         onToggle = twHandler@{
                                             expense.isPaid = (!expense.isPaid)
@@ -137,22 +147,33 @@ fun Expenses(
                 }
             }
         }
-    }) { id, __twBack ->
-        Column(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TwAction("Back", null, __twBack)
-                BasicText("Expense details", Modifier.weight(1f), style = TwTextStyle.current.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))
-            }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                ExpenseDetail(
-                    __twModifier = Modifier,
-                    expenseId = id,
-                    expenses = __twState.expenses,
-                    onPay = twHandler@{ expense ->
-                        __twState.pay(expense)
-                    },
-                )
-            }
+    }) { route, __twBack ->
+        if ((route.screen == "detail")) {
+            ExpenseDetail(
+                __twModifier = Modifier,
+                __twBack = __twBack,
+                expenseId = route.expense.id,
+                expenses = __twState.expenses,
+                onEdit = twHandler@{ expense ->
+                    __twState.showExpense("edit", expense)
+                },
+                onPay = twHandler@{ expense ->
+                    __twState.pay(expense)
+                },
+            )
+        }
+        else {
+            ExpenseEditor(
+                __twModifier = Modifier,
+                __twBack = __twBack,
+                originalAmount = route.expense.amount,
+                onSave = twHandler@{ value ->
+                    __twState.saveAmount(route.expense, value)
+                },
+                onCancel = twHandler@{
+                    __twState.goBack()
+                },
+            )
         }
     }
 }

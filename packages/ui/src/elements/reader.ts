@@ -43,7 +43,7 @@ export interface Reading {
   room: Room
   /** Whether the element is the root of its component. */
   isRoot: boolean
-  resolve(child: Node, room: Room, isRoot?: boolean): ir.View | undefined
+  resolve(child: Node, room: Room, isRoot?: boolean, screenSlot?: boolean): ir.View | undefined
 }
 
 /** Reads one element for its definition and reports whatever the definition left unread. */
@@ -252,8 +252,8 @@ export class ElementReader {
   }
 
   /** A child that is what its element would be without it: a root when the element is one. */
-  stead(child: Node, room: Room): ir.View | undefined {
-    return this.reading.resolve(child, room, this.isRoot)
+  stead(child: Node, room: Room, screenSlot = false): ir.View | undefined {
+    return this.reading.resolve(child, room, this.isRoot, screenSlot)
   }
 
   finish(): void {

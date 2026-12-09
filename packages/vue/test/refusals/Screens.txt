@@ -1,1 +1,1 @@
-8:5 unsupported-page: Settings owns a screen. Place its content inside a destination Screen to show it from Navigation
+8:5 unsupported-page: Settings owns a screen. Show it directly as a Navigation entry

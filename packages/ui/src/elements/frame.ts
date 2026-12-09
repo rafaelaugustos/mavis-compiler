@@ -1,4 +1,5 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
+import type { Node } from '../element.js'
 import type { ElementReader } from './reader.js'
 import { SCREEN } from './room.js'
 
@@ -19,23 +20,25 @@ export function frame(element: ElementReader): ir.Navigation | undefined {
         span: other.span,
       })
   }
-  if (first?.kind !== 'element' || first.tag !== 'Screen') {
+  if (!first || !isScreenView(first)) {
     element.refuse(CODE, 'A Navigation holds the Screen it starts with')
     return undefined
   }
-  const root = element.stead(first, SCREEN)
-  if (root?.kind !== 'screen') return undefined
+  const root = screenView(element, first)
+  if (!root) return undefined
   const navigation: ir.Navigation = { kind: 'navigation', root, span: element.span }
   if (!model?.place) return navigation
   const path = ir.controlRead(model.place)
   if (
     (path.kind !== 'state' && path.kind !== 'prop') ||
     path.type.kind !== 'array' ||
-    (path.type.element.kind !== 'string' && !ir.isNumeric(path.type.element))
+    (path.type.element.kind !== 'string' &&
+      path.type.element.kind !== 'object' &&
+      !ir.isNumeric(path.type.element))
   ) {
     element.report({
       code: 'unsupported-model',
-      message: 'Bind the navigation path to a list of string or numeric IDs',
+      message: 'Bind the navigation path to a list of strings, numbers, or route models',
       span: model.span,
     })
     return navigation
@@ -56,24 +59,48 @@ export function frame(element: ElementReader): ir.Navigation | undefined {
   if (loop.index || (loop.key && (loop.key.kind !== 'local' || loop.key.name !== loop.item))) {
     element.report({
       code: CODE,
-      message: 'A destination uses the path ID as its key and takes no index',
+      message: 'Navigation uses the path entry itself as its key and takes no index',
       span: loop.span,
     })
     return navigation
   }
-  const [child] = loop.children
-  if (loop.children.length !== 1 || child?.kind !== 'element' || child.tag !== 'Screen') {
-    element.report({
-      code: CODE,
-      message: 'Each navigation path entry must show one Screen',
-      span: loop.span,
-    })
-    return navigation
-  }
-  const screen = element.stead(child, SCREEN)
-  if (screen?.kind === 'screen')
+  const screen = destination(element, loop.children, loop.span)
+  if (screen)
     navigation.destination = { path: navigationBinding(model.place), item: loop.item, screen }
   return navigation
+}
+
+function isScreenView(node: Node): boolean {
+  return node.kind === 'instance' || (node.kind === 'element' && node.tag === 'Screen')
+}
+
+function screenView(element: ElementReader, node: Node): ir.ScreenView | undefined {
+  const view = element.stead(node, SCREEN, true)
+  return view?.kind === 'screen' || view?.kind === 'instance' ? view : undefined
+}
+
+function destination(
+  element: ElementReader,
+  nodes: Node[],
+  span: ir.Span,
+): ir.Destination | undefined {
+  const [node] = nodes
+  if (nodes.length === 1 && node) {
+    if (isScreenView(node)) return screenView(element, node)
+    if (node.kind === 'when') {
+      const yes = destination(element, node.then, node.span)
+      const no = destination(element, node.else, node.span)
+      if (yes && no) return { ...node, then: [yes], else: [no] }
+      return undefined
+    }
+  }
+  element.report({
+    code: CODE,
+    message:
+      'Each navigation path entry must show one Screen in every branch, including the fallback',
+    span: node?.span ?? span,
+  })
+  return undefined
 }
 
 /** A direct setter in a controlled frontend is the same writable state as a Vue model. */

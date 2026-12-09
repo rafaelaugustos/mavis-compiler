@@ -7,10 +7,12 @@ import { expression } from './expression.js'
 import { model } from './model.js'
 import { statements } from './statement.js'
 import { support } from './support.js'
-import { endsOpen, view } from './view.js'
+import { endsOpen, pushedParameter, view } from './view.js'
 import { dependencyKeys, watcher } from './watcher.js'
 
-export function component(node: ir.Component, whole: Whole): string {
+export function component(node: ir.Component, whole: Whole, pushed = false): string {
+  const visibility =
+    pushed && node.view.kind === 'screen' && !node.view.bar ? pushedParameter(node) : undefined
   const results = node.functions.filter(({ result }) => result).map(({ name }) => name)
   const site = start(whole, node.span, results)
   const out = new Writer()
@@ -19,6 +21,7 @@ export function component(node: ir.Component, whole: Whole): string {
   out.line('import SwiftUI')
   out.line()
   out.block(`struct ${viewName(node.name, site)}: View {`, () => {
+    if (visibility) out.line(`var ${visibility} = false`)
     for (const prop of node.props) {
       const declared = at(site, prop.span)
       out.line(`let ${member(prop.name, declared)}: ${typeName(prop.type)}`)
@@ -61,7 +64,7 @@ export function component(node: ir.Component, whole: Whole): string {
       )
       out.line()
     }
-    out.block('var body: some View {', () => body(node, out, site))
+    out.block('var body: some View {', () => body(node, out, site, visibility))
     for (const declaration of node.functions) {
       out.line()
       declared(declaration, out, at(site, declaration.span))
@@ -113,7 +116,7 @@ function declared(node: ir.FunctionDeclaration, out: Writer, site: Site): void {
  * Watchers and effects are modifiers of the root view. A root that is a condition or a
  * repetition is not one view to modify, so a `Group` holds it.
  */
-function body(node: ir.Component, out: Writer, site: Site): void {
+function body(node: ir.Component, out: Writer, site: Site, visibility?: string): void {
   for (const memo of node.computed.filter((c) => c.dependencies))
     out.line(`let _ = ${member(memo.name, site)}`)
   for (const capture of node.captures ?? [])
@@ -123,7 +126,7 @@ function body(node: ir.Component, out: Writer, site: Site): void {
   if (isWatched && (root.kind === 'when' || root.kind === 'each')) {
     out.block('Group {', () => view(root, out, site))
   } else {
-    view(root, out, site)
+    view(root, out, site, visibility && `${visibility} ? .visible : .hidden`)
   }
   const modifiers = () => {
     for (const watched of node.watchers) watcher(watched, out, site)

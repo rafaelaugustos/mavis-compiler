@@ -576,6 +576,46 @@ describe('a page', () => {
       })
     })
 
+    it('resolves model routes through nested choices of app screens', () => {
+      const path = state('path', { kind: 'array', element: { kind: 'object', name: 'Route' } })
+      const screen = (component: string): Node => ({
+        kind: 'instance',
+        shown: { kind: 'instance', component, props: [], handlers: [], span },
+        attributes: [],
+        span,
+      })
+      const choice: Node = {
+        kind: 'when',
+        condition: literal(true, 'boolean'),
+        then: [screen('Detail')],
+        else: [root],
+        span,
+      }
+      const { view, refused } = navigate(
+        {
+          items: path,
+          key: undefined,
+          children: [{ ...choice, then: [screen('Search')], else: [choice] }],
+        },
+        path,
+      )
+      expect(refused).toEqual([])
+      expect(view).toMatchObject({
+        destination: {
+          screen: {
+            kind: 'when',
+            then: [{ component: 'Search' }],
+            else: [{ then: [{ component: 'Detail' }], else: [{ kind: 'screen' }] }],
+          },
+        },
+      })
+      for (const fallback of [[], [label()], [root, root]]) {
+        expect(navigate({ children: [{ ...choice, else: fallback }] }).refused).toEqual([
+          'unsupported-page',
+        ])
+      }
+    })
+
     it('requires IDs from the bound list and a single destination Screen', () => {
       expect(navigate({ items: { ...path, name: 'other' } }).refused).toEqual(['unsupported-page'])
       expect(navigate({ index: 'i' }).refused).toEqual(['unsupported-page'])

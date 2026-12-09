@@ -146,10 +146,7 @@ A `Scroll` offers what it holds its own extent across the way it scrolls and onl
 needs along it, so it has to have an extent of its own there: the definition refuses one that
 would require measuring unbounded content along its scroll axis.
 
-A `Screen` can be a component root, the starting screen of a `Navigation` or its repeated
-destination. The shared element resolver checks that the repetition reads the bound path and binds
-each ID in the destination's scope. A screen can pass the ID to a child component. The frontends
-use their existing typed props, event handlers and list syntax for this.
+A `Navigation` root or destination accepts an inline `Screen` or a component whose root resolves to `Screen`. Each bound path contains strings, numbers or instances of one route model. The element resolver binds the current entry and requires every conditional branch to provide one screen. A second placement pass checks imported screen roots. Props and events use the ordinary frontend type checks.
 
 The root of a component has the room of whatever shows it. `packages/frontend/src/index.ts` therefore gives the tags
 their meaning in a second pass, each component after the ones that show it: a draft holds what the
@@ -309,8 +306,7 @@ bring their own. A helper is only worth having where Swift's own function differ
 
 A `screen` is written as what it holds followed by the modifiers that give its title and its
 items to its navigation stack. A bound path becomes `NavigationStack(path:)` and a typed
-`navigationDestination(for:)`. Compose retains the entries below the active screen and removes the
-last ID through the path binding when Back is pressed. Liquid Glass is two more helpers, `glass()` and `GlassGroup`,
+`navigationDestination(for:)`. A model route uses a file-private `Hashable` wrapper with reference identity so edits to its fields preserve its place. Compose retains the entries below the active screen. Back removes the last entry through the same path binding. Liquid Glass is two more helpers, `glass()` and `GlassGroup`,
 which choose with `#available` between the system's glass and a material on a system before it.
 
 `src/emit/style.ts` writes the modifiers of a view from its `style`, from its text out to its

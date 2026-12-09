@@ -1,9 +1,24 @@
 import type { Expression } from './expression.js'
-import type { Component } from './module.js'
+import type { Component, Module } from './module.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Type } from './type.js'
-import type { BarEntry, BarItem, BarWhen, Screen, View } from './view.js'
+import type { BarEntry, BarItem, BarWhen, Destination, Screen, View } from './view.js'
+
+/** Screen components which can be pushed, including through conditional destinations. */
+export function destinationComponents(module: Module): Set<string> {
+  const components = new Set<string>()
+  function collect(node: Destination): void {
+    if (node.kind === 'instance') components.add(node.component)
+    else if (node.kind === 'when') {
+      collect(node.then[0])
+      collect(node.else[0])
+    }
+  }
+  for (const { view } of module.components)
+    if (view.kind === 'navigation' && view.destination) collect(view.destination.screen)
+  return components
+}
 
 /** The expressions written directly inside an expression. */
 export function operands(node: Expression): Expression[] {

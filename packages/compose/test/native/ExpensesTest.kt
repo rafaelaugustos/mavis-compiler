@@ -35,6 +35,39 @@ class ExpensesTest {
         Unit
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun editOnASecondDestinationAndReturnThroughTheSameStack() = with(ui) {
+        setContent { Expenses() }
+        onNode(isToggleable()).performClick()
+        onNodeWithText("Groceries").performClick()
+
+        fun edit() {
+            onNodeWithText("Edit amount").performClick()
+            onNodeWithContentDescription("Amount").assertTextContains("82.40")
+                .performTextReplacement("80.00")
+        }
+
+        edit()
+        onNodeWithText("Cancel").performClick()
+        onNodeWithText("82.40").assertIsDisplayed()
+
+        edit()
+        onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+        onNodeWithText("82.40").assertIsDisplayed()
+
+        edit()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Expense details").assertIsDisplayed()
+        onNodeWithText("80.00").assertIsDisplayed()
+        onNodeWithText("Back").performClick()
+        onNode(isToggleable()).assertIsOn()
+        onNodeWithText("Groceries").assertIsDisplayed()
+        onNodeWithText("Rent").assertDoesNotExist()
+        onNodeWithText("1079.00 in all").assertIsDisplayed()
+        onNodeWithText("129.00 to pay").assertIsDisplayed()
+        Unit
+    }
+
     @Test fun repeatedIdsKeepSeparateStateUntilPopped() = with(ui) {
         setContent {
             var path by remember { mutableStateOf(emptyList<String>()) }

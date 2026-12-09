@@ -120,10 +120,19 @@ export interface Toggle {
  */
 export interface Navigation {
   kind: 'navigation'
-  root: Screen
+  root: ScreenView
   /** The screen shown for each value pushed onto the two-way path. */
-  destination?: { path: ControlValue; item: string; screen: Screen }
+  destination?: { path: ControlValue; item: string; screen: Destination }
   span: Span
+}
+
+/** A navigation entry owns a screen, either inline or through an app component. */
+export type ScreenView = Screen | Instance
+export type Destination = ScreenView | DestinationChoice
+
+export interface DestinationChoice extends When {
+  then: [Destination]
+  else: [Destination]
 }
 
 /**

@@ -1,6 +1,6 @@
 # Expenses
 
-The Vue, React and Dart versions of Expenses share the same desktop interaction test. Each records expenses, filters open items and shows both totals. Open **Groceries** from the filtered list, choose **Mark as paid**, then go back to see the remaining 49.00. See [Expenses.vue](src/Expenses.vue), [Expenses.tsx](react/Expenses.tsx) and [expenses.dart](dart/expenses.dart).
+The Vue, React and Dart versions of Expenses exercise the same native interactions. Filter the list to open expenses, open **Groceries**, and choose **Edit amount**. Change 82.40 to 80.00 and save. Back on the list, the filter is still on and the total to pay is 129.00. Cancel or native Back from the editor discards the draft. [Vue](src/Expenses.vue), [React](react/Expenses.tsx), [Dart](dart/expenses.dart)
 
 | Build                       | Project                                    |
 | --------------------------- | ------------------------------------------ |

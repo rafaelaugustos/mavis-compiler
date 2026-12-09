@@ -21,7 +21,7 @@
 
 ## Opening a detail screen
 
-Bind `Navigation` to a list of string or numeric IDs. The first `Screen` is the root. Repeat a second `Screen` over the same list to describe a destination. Appending an ID opens it. Back removes the last ID and restores the previous screen, including its local state and scroll position.
+Bind `Navigation` to a list. The first child is the starting screen. Appending a value pushes a screen. Back removes the last entry and reveals the previous screen with its local state and scroll position. For a single kind of detail, the path can be a list of string or numeric IDs.
 
 ::: code-group
 
@@ -95,6 +95,82 @@ class Expenses extends Component {
 
 :::
 
-SwiftUI uses `NavigationStack(path:)` and the system Back control on iOS and macOS. Compose supplies a Back button, handles Android system Back, and accepts Escape on desktop.
+SwiftUI uses `NavigationStack(path:)` and the system Back control on iOS and macOS. Compose supplies a Back button, handles Android system Back, and accepts Escape on desktop. While editing text, Android can use Back to dismiss the keyboard and leave text editing before it pops the screen. The toolbar Back button goes directly to the previous screen.
 
-Each stack declares one destination screen for its ID type. The screen can pass that ID to another component as a prop. Expenses uses it to look up the current expense in the full list, so paying an item keeps its detail visible even when the root list filters out paid expenses. [Expenses source for all three languages](https://github.com/rafaelaugustos/typewing/tree/main/examples/expenses)
+## Choosing between screen components
+
+Use a route model when different entries should open different screens. In Expenses, each entry holds a screen name and a typed `Expense`. Selecting a row appends a detail entry. Choosing **Edit amount** on the detail screen appends an editor entry for that expense.
+
+`ExpenseRoute` is an ordinary model. In TypeScript its `screen` field accepts `'detail' | 'edit'`. The Dart class uses a `String` for the same choice. The `expense` field in all three versions has type `Expense`.
+
+| Frontend | Declare the path                                       | Push a route                                |
+| -------- | ------------------------------------------------------ | ------------------------------------------- |
+| Vue      | `const path = ref<ExpenseRoute[]>([])`                 | `path.value.push(route)`                    |
+| React    | `const [path, setPath] = useState<ExpenseRoute[]>([])` | `setPath(previous => [...previous, route])` |
+| Dart     | `List<ExpenseRoute> path = [];`                        | `path.add(route);`                          |
+
+The destination declaration goes immediately after the starting screen inside `Navigation`. Each branch can render an inline `Screen` or import a component that has `Screen` as its root. Its props and events are checked just like those of any other component. The starting screen can also be an imported screen component.
+
+::: code-group
+
+```vue [Vue]
+<template v-for="route in path">
+  <ExpenseDetail
+    v-if="route.screen === 'detail'"
+    :expense-id="route.expense.id"
+    :expenses="expenses"
+    @edit="(expense) => showExpense('edit', expense)"
+    @pay="pay"
+  />
+  <ExpenseEditor
+    v-else
+    :original-amount="route.expense.amount"
+    @save="(value) => saveAmount(route.expense, value)"
+    @cancel="goBack"
+  />
+</template>
+```
+
+```tsx [React]
+{
+  path.map((route) =>
+    route.screen === 'detail' ? (
+      <ExpenseDetail
+        expenseId={route.expense.id}
+        expenses={expenses}
+        onEdit={(expense) => showExpense('edit', expense)}
+        onPay={(expense) => setPaid(expense.id, true)}
+      />
+    ) : (
+      <ExpenseEditor
+        originalAmount={route.expense.amount}
+        onSave={(value) => saveAmount(route, value)}
+        onCancel={() => dismiss(route)}
+      />
+    ),
+  )
+}
+```
+
+```dart [Dart]
+for (final route in path)
+  if (route.screen == 'detail')
+    ExpenseDetail(
+      expenseId: route.expense.id,
+      expenses: expenses,
+      onEdit: (expense) => showExpense('edit', expense),
+      onPay: (expense) => expense.isPaid = true,
+    )
+  else
+    ExpenseEditor(
+      originalAmount: route.expense.amount,
+      onSave: (value) => saveAmount(route.expense, value),
+      onCancel: goBack,
+    ),
+```
+
+:::
+
+Every path entry must produce exactly one screen. Finish a conditional declaration with a fallback. For a model path, the stack uses the route object's identity, so changing an expense field keeps its screen on the stack. Append a fresh route when opening another screen.
+
+The editor owns its draft. Save sends the amount to the parent and removes the editor entry. Cancel and native Back discard the draft. Back from the detail screen returns to the filtered list with the current totals. [Complete Vue, React and Dart examples](https://github.com/rafaelaugustos/typewing/tree/main/examples/expenses)

@@ -1,5 +1,6 @@
 import {
   byPosition,
+  destinationComponents,
   type Backend,
   type Diagnostic,
   type OutputFile,
@@ -19,6 +20,7 @@ export const swiftui: Backend = {
       diagnostics,
       platform,
     }
+    const pushed = destinationComponents(module)
     const sources: OutputFile[] = [
       ...module.models.map((node) => ({
         path: `${node.name}.swift`,
@@ -26,7 +28,7 @@ export const swiftui: Backend = {
       })),
       ...module.components.map((node) => ({
         path: `${node.name}.swift`,
-        contents: component(node, whole),
+        contents: component(node, whole, pushed.has(node.name)),
       })),
     ]
     const root = app && whole.components.get(app.root)

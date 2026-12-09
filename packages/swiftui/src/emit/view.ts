@@ -25,7 +25,7 @@ const SYMBOLS: Record<ir.SymbolName, string> = {
   star: 'star.fill',
 }
 
-export function view(node: ir.View, out: Writer, parent: Site): void {
+export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: string): void {
   const site = at(parent, node.span)
   const views = (nodes: ir.View[], inside = site) => {
     for (const child of nodes) view(child, out, inside)
@@ -49,18 +49,27 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
       }
       const pathType = ir.controlRead(route.path).type
       if (pathType.kind !== 'array') throw new Error('Navigation paths must be arrays')
-      out.block(`NavigationStack(path: ${control(route.path, site)}) {`, () => {
+      const model = pathType.element.kind === 'object'
+      const path = control(route.path, site)
+      const type = typeName(pathType.element)
+      const entryType = model ? `_TypewingRoute<${type}>` : type
+      const item = local(route.item, site)
+      if (model) site.needs.add('routePath')
+      out.block(`NavigationStack(path: ${model ? `${entryType}.path(${path})` : path}) {`, () => {
         // A stable, non-lazy host keeps the registration alive when the root content changes.
         out.block('ZStack {', () => view(node.root, out, site))
         out.block(
-          `.navigationDestination(for: ${typeName(pathType.element)}.self) { ${local(route.item, site)} in`,
-          () => screen(route.screen, out, binding(site, [route.item]), true),
+          `.navigationDestination(for: ${entryType}.self) {${model ? '' : ` ${item} in`}`,
+          () => {
+            if (model) out.line(`let ${item} = $0.value`)
+            view(route.screen, out, binding(site, [route.item]), '.visible')
+          },
         )
       })
       break
     }
     case 'screen':
-      screen(node, out, site)
+      screen(node, out, site, barVisibility)
       break
     case 'stack': {
       const stack = node.axis === 'vertical' ? 'VStack' : 'HStack'
@@ -132,10 +141,18 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
       break
     }
     case 'instance':
-      instance(node, out, site)
+      instance(node, out, site, !!barVisibility)
       break
     case 'when':
-      branches(node, out, site, (nested) => (nested.kind === 'when' ? nested : undefined), views)
+      branches(
+        node,
+        out,
+        site,
+        (nested) => (nested.kind === 'when' ? nested : undefined),
+        (nodes) => {
+          for (const child of nodes) view(child, out, site, barVisibility)
+        },
+      )
       break
     case 'each':
       out.block(repetition(node, site), () =>
@@ -171,12 +188,12 @@ const BARS: Record<ir.Platform, { bar: string; leading: string; trailing: string
  * What a screen shows, with the title and the items that the navigation stack it is in draws. A
  * window on a Mac has one size of title.
  */
-function screen(node: ir.Screen, out: Writer, site: Site, destination = false): void {
+function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidden'): void {
   view(node.content, out, { ...site, within: undefined })
   const lines = () => {
     if (node.background) out.line(`.background(${color(node.background)})`)
     if (!node.bar) {
-      out.line(`.toolbar(.${destination ? 'visible' : 'hidden'}, for: .${BARS[site.platform].bar})`)
+      out.line(`.toolbar(${barVisibility}, for: .${BARS[site.platform].bar})`)
       return
     }
     out.line(`.navigationTitle(${text(node.bar.title, site)})`)
@@ -260,11 +277,24 @@ function barLabel({ label, icon }: ir.BarItem, out: Writer, site: Site): void {
   out.block('} icon: {', () => out.line(`Image(systemName: ${quoted(symbol)})`))
 }
 
+/** Keep the native back affordance for a pushed screen that hides its own toolbar. */
+export function pushedParameter(component: ir.Component): string {
+  const used = new Set(
+    [...component.props, ...component.state, ...component.computed, ...component.functions].map(
+      ({ name }) => name,
+    ),
+  )
+  for (const state of component.state) used.add(`_${state.name}`)
+  let parameter = '__twPushed'
+  while (used.has(parameter)) parameter += '_'
+  return parameter
+}
+
 /**
  * The view of another component, given its props and its handlers in the order that view declares
  * them. With handlers it takes one line for each thing it is given.
  */
-function instance(node: ir.Instance, out: Writer, site: Site): void {
+function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): void {
   const shown = site.components.get(node.component)
   if (!shown) {
     refuse(site, 'unknown-component', `${node.component} is not a component of this module`)
@@ -275,6 +305,8 @@ function instance(node: ir.Instance, out: Writer, site: Site): void {
     const given = node.props.find((prop) => prop.name === name)
     return given ? [`${identifier(name)}: ${expression(given.value, site)}`] : []
   })
+  if (pushed && shown.view.kind === 'screen' && !shown.view.bar)
+    props.unshift(`${pushedParameter(shown)}: true`)
   const handlers = shown.events.flatMap((event) => {
     const handler = node.handlers.find((candidate) => candidate.event === event.name)
     return handler ? [{ event, handler }] : []

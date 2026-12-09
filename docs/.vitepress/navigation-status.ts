@@ -26,7 +26,7 @@ const marks: Record<string, { status: Status; edition: string; what: string }> =
   screens: {
     status: 'new',
     edition: '2026.12',
-    what: 'Screen, Toolbar and Action, also under v-if',
+    what: 'App-defined screen components, typed paths and native Back',
   },
   glass: { status: 'new', edition: '2026.12', what: 'Glass and GlassGroup' },
   'strings-and-numbers': {

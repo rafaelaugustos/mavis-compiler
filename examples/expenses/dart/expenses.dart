@@ -1,6 +1,7 @@
 import 'package:typewing/typewing.dart';
 import 'expense_row.dart';
 import 'expense_detail.dart';
+import 'expense_editor.dart';
 import 'models.dart';
 
 @Stylesheet('expenses.css')
@@ -10,7 +11,7 @@ class Expenses extends Component {
     Expense(id: 2, title: 'Groceries', amount: 82.4, isPaid: false),
     Expense(id: 3, title: 'Train pass', amount: 49, isPaid: false),
   ];
-  List<int> path = [];
+  List<ExpenseRoute> path = [];
   int nextId = 4;
   String title = '';
   String amount = '';
@@ -43,6 +44,19 @@ class Expenses extends Component {
     close();
   }
 
+  void showExpense(String screen, Expense expense) {
+    path.add(ExpenseRoute(screen: screen, expense: expense));
+  }
+
+  void goBack() {
+    removeItems(path, -1, 1);
+  }
+
+  void saveAmount(Expense expense, double value) {
+    expense.amount = value;
+    goBack();
+  }
+
   void remove(Expense expense) {
     final at = expenses.indexOf(expense);
     if (at != -1) {
@@ -51,7 +65,7 @@ class Expenses extends Component {
   }
 
   @override
-  View build() => Navigation<int>(
+  View build() => Navigation<ExpenseRoute>(
     path: path,
     onChange: (next) => path = next,
     children: [
@@ -103,7 +117,7 @@ class Expenses extends Component {
                         ExpenseRow(
                           key: expense.id,
                           expense: expense,
-                          onOpen: () => path.add(expense.id),
+                          onOpen: () => showExpense('detail', expense),
                           onToggle: () => expense.isPaid = !expense.isPaid,
                           onRemove: () => remove(expense),
                         ),
@@ -165,19 +179,20 @@ class Expenses extends Component {
           ),
         ],
       ),
-      for (final id in path)
-        Screen(
-          key: id,
-          className: 'page',
-          children: [
-            Toolbar(title: 'Expense details'),
-            ExpenseDetail(
-              expenseId: id,
-              expenses: expenses,
-              onPay: (expense) => expense.isPaid = true,
-            ),
-          ],
-        ),
+      for (final route in path)
+        if (route.screen == 'detail')
+          ExpenseDetail(
+            expenseId: route.expense.id,
+            expenses: expenses,
+            onEdit: (expense) => showExpense('edit', expense),
+            onPay: (expense) => expense.isPaid = true,
+          )
+        else
+          ExpenseEditor(
+            originalAmount: route.expense.amount,
+            onSave: (value) => saveAmount(route.expense, value),
+            onCancel: goBack,
+          ),
     ],
   );
 }

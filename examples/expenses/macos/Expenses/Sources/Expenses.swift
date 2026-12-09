@@ -4,7 +4,7 @@ import SwiftUI
 
 struct Expenses: View {
     @State private var expenses: [Expense] = [Expense(id: 1, title: "Rent", amount: 950.0, isPaid: true), Expense(id: 2, title: "Groceries", amount: 82.4, isPaid: false), Expense(id: 3, title: "Train pass", amount: 49.0, isPaid: false)]
-    @State private var path: [Int] = []
+    @State private var path: [ExpenseRoute] = []
     @State private var nextId: Int = 4
     @State private var title: String = ""
     @State private var amount: String = ""
@@ -32,7 +32,7 @@ struct Expenses: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: _TypewingRoute<ExpenseRoute>.path($path)) {
             ZStack {
                 ZStack {
                     ScrollView {
@@ -59,7 +59,7 @@ struct Expenses: View {
                                 ExpenseRow(
                                     expense: expense,
                                     onOpen: {
-                                        openExpense(expense.id)
+                                        showExpense("detail", expense)
                                     },
                                     onToggle: {
                                         expense.isPaid = !expense.isPaid
@@ -160,16 +160,30 @@ struct Expenses: View {
                     }
                 }
             }
-            .navigationDestination(for: Int.self) { id in
-                ExpenseDetail(
-                    expenseId: id,
-                    expenses: expenses,
-                    onPay: { expense in
-                        pay(expense)
-                    }
-                )
-                .background(Color(red: 242 / 255, green: 242 / 255, blue: 247 / 255))
-                .navigationTitle(Text(verbatim: "Expense details"))
+            .navigationDestination(for: _TypewingRoute<ExpenseRoute>.self) {
+                let route = $0.value
+                if route.screen == "detail" {
+                    ExpenseDetail(
+                        expenseId: route.expense.id,
+                        expenses: expenses,
+                        onPay: { expense in
+                            pay(expense)
+                        },
+                        onEdit: { expense in
+                            showExpense("edit", expense)
+                        }
+                    )
+                } else {
+                    ExpenseEditor(
+                        originalAmount: route.expense.amount,
+                        onSave: { value in
+                            saveAmount(route.expense, value)
+                        },
+                        onCancel: {
+                            goBack()
+                        }
+                    )
+                }
             }
         }
     }
@@ -193,8 +207,18 @@ struct Expenses: View {
         expense.isPaid = true
     }
 
-    private func openExpense(_ id: Int) {
-        path.append(id)
+    private func showExpense(_ screen: String, _ expense: Expense) {
+        let route = ExpenseRoute(screen: screen, expense: expense)
+        path.append(route)
+    }
+
+    private func goBack() {
+        path.remove(from: -1, count: 1)
+    }
+
+    private func saveAmount(_ expense: Expense, _ value: Double) {
+        expense.amount = value
+        goBack()
     }
 
     private func remove(_ expense: Expense) {
@@ -288,5 +312,18 @@ private extension View {
         } else {
             background(.regularMaterial, in: shape)
         }
+    }
+}
+
+private struct _TypewingRoute<Value: AnyObject>: Swift.Hashable {
+    let value: Value
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.value === rhs.value }
+    func hash(into hasher: inout Swift.Hasher) { hasher.combine(ObjectIdentifier(value)) }
+
+    static func path(_ source: SwiftUI.Binding<[Value]>) -> SwiftUI.Binding<[Self]> {
+        SwiftUI.Binding(get: { source.wrappedValue.map { Self(value: $0) } },
+                        set: { entries, transaction in
+                            source.transaction(transaction).wrappedValue = entries.map { $0.value }
+                        })
     }
 }

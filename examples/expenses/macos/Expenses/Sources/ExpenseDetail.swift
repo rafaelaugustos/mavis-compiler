@@ -6,6 +6,7 @@ struct ExpenseDetail: View {
     let expenseId: Int
     let expenses: [Expense]
     var onPay: (Expense) -> Void = { _ in }
+    var onEdit: (Expense) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +22,13 @@ struct ExpenseDetail: View {
                     Text(verbatim: expense.isPaid ? "Paid" : "Still to pay")
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        onEdit(expense)
+                    } label: {
+                        Text(verbatim: "Edit amount")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.link)
                     if !expense.isPaid {
                         Button {
                             onPay(expense)
@@ -36,6 +44,7 @@ struct ExpenseDetail: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .navigationTitle(Text(verbatim: "Expense details"))
     }
 }
 

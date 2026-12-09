@@ -1,11 +1,13 @@
 ---
 title: 'The example app'
-description: 'Explore the Expenses list and detail screens in Vue, React and Dart and the native projects generated from them.'
+description: 'Explore the Expenses list, detail and editor screens in Vue, React and Dart and the native projects generated from them.'
 ---
 
 # The example app
 
 Expenses has a filterable list, an entry form and two totals on glass. Turn on the open-expenses filter, open **Groceries**, choose **Mark as paid** and go back. The filter stays on, Groceries leaves the list, and the outstanding total falls from 131.40 to 49.00. Compare the code for all three languages on the [homepage](/#stage-title) or browse the [native projects and sources](https://github.com/rafaelaugustos/typewing/tree/main/examples/expenses).
+
+From the detail screen, **Edit amount** opens a second destination with its own draft. Save returns the edited amount to the list and detail, while Cancel or Back discards the draft. [How the app declares its screens](/guide/screens#choosing-between-screen-components)
 
 ```sh
 open examples/expenses/ios/Expenses.swiftpm
@@ -24,10 +26,11 @@ The [Compose guide](/guide/compose) includes the Android SDK requirements and Gr
 | In the source                                                           | Where it is covered                                                                    |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | A `Screen` with a `Toolbar` whose items change while the form is open   | [Screens and bars](/guide/screens)                                                     |
+| A typed path with separate detail and editor screen components          | [Navigation](/guide/screens#choosing-between-screen-components)                        |
 | A `Scroll` under a `Glass`                                              | [Liquid Glass](/guide/glass)                                                           |
 | `reduce` for the totals, `filter` for what is shown                     | [Variables and arrays](/guide/variables-and-arrays)                                    |
 | `Number()`, `trim()` and `toFixed()` for what is typed and what is read | [Strings and numbers](/guide/strings-and-numbers)                                      |
-| An `Expense` shared by two components, one of which is given the object | [Objects and functions](/guide/objects-and-functions), [Components](/guide/components) |
+| An `Expense` shared between components using typed props                | [Objects and functions](/guide/objects-and-functions), [Components](/guide/components) |
 | Scoped styles for the cards, the colors and the spacing                 | [Layout and style](/guide/layout-and-style)                                            |
 
 ## The screen
@@ -37,6 +40,8 @@ The [Compose guide](/guide/compose) includes the Android SDK requirements and Gr
 <<< ../../examples/expenses/src/Expenses.vue [Expenses.vue]
 
 <<< ../../examples/expenses/react/Expenses.tsx [Expenses.tsx]
+
+<<< ../../examples/expenses/dart/expenses.dart [expenses.dart]
 
 <<< ../../examples/expenses/ios/Expenses.swiftpm/Sources/Expenses.swift [Expenses.swift]
 

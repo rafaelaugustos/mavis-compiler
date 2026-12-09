@@ -14,6 +14,7 @@ export type Helper =
   | 'roundedHalfUp'
   | 'glass'
   | 'glassGroup'
+  | 'routePath'
 
 /** A helper that is written with another: `toFixed` writes a number too large for it as any number is written. */
 const REQUIRED: Partial<Record<Helper, Helper>> = { fixed: 'text', parsing: 'trimmed' }
@@ -39,11 +40,31 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
       })
     })
   }
+  if (needed.has('routePath')) {
+    out.line()
+    ROUTE_PATH.forEach((line) => out.line(line))
+  }
   if (needed.has('glassGroup')) {
     out.line()
     GLASS_GROUP.forEach((line) => out.line(line))
   }
 }
+
+// NavigationStack needs Hashable entries. A model keeps its identity when its fields change.
+const ROUTE_PATH = [
+  'private struct _TypewingRoute<Value: AnyObject>: Swift.Hashable {',
+  '    let value: Value',
+  '    static func == (lhs: Self, rhs: Self) -> Bool { lhs.value === rhs.value }',
+  '    func hash(into hasher: inout Swift.Hasher) { hasher.combine(ObjectIdentifier(value)) }',
+  '',
+  '    static func path(_ source: SwiftUI.Binding<[Value]>) -> SwiftUI.Binding<[Self]> {',
+  '        SwiftUI.Binding(get: { source.wrappedValue.map { Self(value: $0) } },',
+  '                        set: { entries, transaction in',
+  '                            source.transaction(transaction).wrappedValue = entries.map { $0.value }',
+  '                        })',
+  '    }',
+  '}',
+]
 
 type Helpers = [Helper, string[]][]
 

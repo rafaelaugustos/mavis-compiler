@@ -15,7 +15,8 @@ import {
 } from '@rafaelaugusto/typewing-react/ui'
 import ExpenseRow from './ExpenseRow'
 import ExpenseDetail from './ExpenseDetail'
-import type { Expense } from '../src/models'
+import ExpenseEditor from './ExpenseEditor'
+import type { Expense, ExpenseRoute } from '../src/models'
 import './Expenses.css'
 
 export default function Expenses() {
@@ -24,7 +25,7 @@ export default function Expenses() {
     { id: 2, title: 'Groceries', amount: 82.4, isPaid: false },
     { id: 3, title: 'Train pass', amount: 49, isPaid: false },
   ])
-  const [path, setPath] = useState<number[]>([])
+  const [path, setPath] = useState<ExpenseRoute[]>([])
   const [nextId, setNextId] = useState(4)
   const [title, setTitle] = useState('')
   const [amount, setAmount] = useState('')
@@ -60,6 +61,22 @@ export default function Expenses() {
       previous.map((expense) => (expense.id === id ? { ...expense, isPaid: paid } : expense)),
     )
   }
+  function showExpense(screen: 'detail' | 'edit', expense: Expense) {
+    const route: ExpenseRoute = { screen, expense }
+    setPath((previous) => [...previous, route])
+  }
+  function dismiss(route: ExpenseRoute) {
+    setPath((previous) => previous.filter((entry) => entry !== route))
+  }
+  function saveAmount(route: ExpenseRoute, value: number) {
+    setExpenses((previous) =>
+      previous.map((expense) =>
+        expense.id === route.expense.id ? { ...expense, amount: value } : expense,
+      ),
+    )
+    dismiss(route)
+  }
+
   function remove(id: number) {
     setExpenses((previous) => previous.filter((expense) => expense.id !== id))
   }
@@ -89,7 +106,7 @@ export default function Expenses() {
                 <ExpenseRow
                   key={expense.id}
                   expense={expense}
-                  onOpen={() => setPath((previous) => [...previous, expense.id])}
+                  onOpen={() => showExpense('detail', expense)}
                   onToggle={() => setPaid(expense.id, !expense.isPaid)}
                   onRemove={() => remove(expense.id)}
                 />
@@ -131,16 +148,22 @@ export default function Expenses() {
           )}
         </Box>
       </Screen>
-      {path.map((id) => (
-        <Screen key={id} className="page">
-          <Toolbar title="Expense details" />
+      {path.map((route) =>
+        route.screen === 'detail' ? (
           <ExpenseDetail
-            expenseId={id}
+            expenseId={route.expense.id}
             expenses={expenses}
+            onEdit={(expense) => showExpense('edit', expense)}
             onPay={(expense) => setPaid(expense.id, true)}
           />
-        </Screen>
-      ))}
+        ) : (
+          <ExpenseEditor
+            originalAmount={route.expense.amount}
+            onSave={(value) => saveAmount(route, value)}
+            onCancel={() => dismiss(route)}
+          />
+        ),
+      )}
     </Navigation>
   )
 }

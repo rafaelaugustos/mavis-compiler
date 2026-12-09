@@ -2,14 +2,15 @@
 import { computed, ref } from 'vue'
 import ExpenseRow from './ExpenseRow.vue'
 import ExpenseDetail from './ExpenseDetail.vue'
-import type { Expense } from './models'
+import ExpenseEditor from './ExpenseEditor.vue'
+import type { Expense, ExpenseRoute } from './models'
 
 const expenses = ref<Expense[]>([
   { id: 1, title: 'Rent', amount: 950, isPaid: true },
   { id: 2, title: 'Groceries', amount: 82.4, isPaid: false },
   { id: 3, title: 'Train pass', amount: 49, isPaid: false },
 ])
-const path = ref<number[]>([])
+const path = ref<ExpenseRoute[]>([])
 const nextId = ref(4)
 const title = ref('')
 const amount = ref('')
@@ -48,8 +49,18 @@ function pay(expense: Expense) {
   expense.isPaid = true
 }
 
-function openExpense(id: number) {
-  path.value.push(id)
+function showExpense(screen: 'detail' | 'edit', expense: Expense) {
+  const route: ExpenseRoute = { screen, expense }
+  path.value.push(route)
+}
+
+function goBack() {
+  path.value.splice(-1, 1)
+}
+
+function saveAmount(expense: Expense, value: number) {
+  expense.amount = value
+  goBack()
 }
 
 function remove(expense: Expense) {
@@ -78,7 +89,7 @@ function remove(expense: Expense) {
               v-for="expense in shown"
               :key="expense.id"
               :expense="expense"
-              @open="openExpense(expense.id)"
+              @open="showExpense('detail', expense)"
               @toggle="expense.isPaid = !expense.isPaid"
               @remove="remove(expense)"
             />
@@ -103,10 +114,21 @@ function remove(expense: Expense) {
         </Glass>
       </Box>
     </Screen>
-    <Screen v-for="id in path" :key="id" class="page">
-      <Toolbar title="Expense details" />
-      <ExpenseDetail :expense-id="id" :expenses="expenses" @pay="pay" />
-    </Screen>
+    <template v-for="route in path">
+      <ExpenseDetail
+        v-if="route.screen === 'detail'"
+        :expense-id="route.expense.id"
+        :expenses="expenses"
+        @edit="(expense) => showExpense('edit', expense)"
+        @pay="pay"
+      />
+      <ExpenseEditor
+        v-else
+        :original-amount="route.expense.amount"
+        @save="(value) => saveAmount(route.expense, value)"
+        @cancel="goBack"
+      />
+    </template>
   </Navigation>
 </template>
 

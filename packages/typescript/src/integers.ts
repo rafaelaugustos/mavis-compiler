@@ -322,6 +322,20 @@ class Narrowing {
     return { ...node, type: whole ? withNumbers(node.type, 'integer') : node.type }
   }
 
+  private screenView(node: ir.ScreenView): ir.ScreenView {
+    return node.kind === 'screen' ? this.screen(node) : this.instance(node)
+  }
+
+  private destination(node: ir.Destination): ir.Destination {
+    if (node.kind !== 'when') return this.screenView(node)
+    return {
+      ...node,
+      condition: this.retype(node.condition),
+      then: [this.destination(node.then[0])],
+      else: [this.destination(node.else[0])],
+    }
+  }
+
   private screen(node: ir.Screen): ir.Screen {
     return { ...node, bar: node.bar && this.bar(node.bar), content: this.view(node.content) }
   }
@@ -374,14 +388,14 @@ class Narrowing {
       case 'scroll':
         return { ...node, content: this.view(node.content) }
       case 'navigation': {
-        const root = this.screen(node.root)
+        const root = this.screenView(node.root)
         if (!node.destination) return { ...node, root }
         const { path, item, screen } = node.destination
         const inside = this.within([bind(item, this.isIntegral(ir.controlRead(path)))])
         return {
           ...node,
           root,
-          destination: { path: this.control(path), item, screen: inside.screen(screen) },
+          destination: { path: this.control(path), item, screen: inside.destination(screen) },
         }
       }
       case 'screen':
