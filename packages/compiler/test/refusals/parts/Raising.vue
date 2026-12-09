@@ -23,5 +23,5 @@ watchEffect(() => {
 </script>
 
 <template>
-  <Label :text="`${onChange} ${twice} ${half}`" />
+  <Text :text="`${onChange} ${twice} ${half}`" />
 </template>

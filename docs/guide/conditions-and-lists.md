@@ -8,15 +8,15 @@ description: 'v-if, v-else, v-show and v-for become if, else and ForEach.'
 `v-if`, `v-else-if` and `v-else` become one `if`, and `v-for` becomes a `ForEach`. Each of them also goes on a `<template>` that wraps several elements.
 
 ```vue
-<Label v-if="isEmpty" text="Nobody yet" />
+<Text v-if="isEmpty" text="Nobody yet" />
 <template v-else>
-  <Label :text="`${count} invited`" />
-  <Label v-for="(guest, index) in guests" :key="index" :text="`${index + 1}. ${guest}`" />
+  <Text :text="`${count} invited`" />
+  <Text v-for="(guest, index) in guests" :key="index" :text="`${index + 1}. ${guest}`" />
 </template>
-<StackLayout v-for="name in waiting" :key="name" orientation="horizontal">
-  <Label :text="name" />
-  <Button text="Seat" @tap="guests.push(name)" />
-</StackLayout>
+<Stack v-for="name in waiting" :key="name" axis="horizontal">
+  <Text :text="name" />
+  <Button text="Seat" @click="guests.push(name)" />
+</Stack>
 ```
 
 ```swift
@@ -47,7 +47,7 @@ Vue tells the elements of a list apart by their `:key`, and by their position wh
 `v-for` also takes a number, and goes over the whole numbers from 1 to it, as Vue does:
 
 ```vue
-<Button v-for="star in stars" :key="star" :text="symbol(star)" @tap="rate(star)" />
+<Button v-for="star in stars" :key="star" :text="symbol(star)" @click="rate(star)" />
 ```
 
 ```swift
@@ -62,15 +62,15 @@ ForEach(1..<stars + 1, id: \.self) { star in
 
 ## Hidden with v-show
 
-NativeScript collapses an element whose `v-show` is false, so that it takes no room. On screen that is the element inside an `if`, and that is what `v-show` becomes.
+Typewing removes a view from layout while its `v-show` expression is false. Both backends emit a conditional for it.
 
 ## A condition is a boolean
 
 A condition has to be a boolean. JavaScript also takes a number, a string or an array there, and Typewing does not guess what was meant:
 
 ```vue
-<Label v-if="items.length" :text="`${items.length} items`" />
-<Label v-if="note" :text="note" />
+<Text v-if="items.length" :text="`${items.length} items`" />
+<Text v-if="note" :text="note" />
 ```
 
 ```

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'nativescript-vue'
+import { computed, ref } from 'vue'
 import TaskRow from './TaskRow.vue'
 import type { Task } from './models'
 
@@ -27,30 +27,30 @@ function clear() {
 </script>
 
 <template>
-  <Frame>
-    <Page>
-      <ActionBar title="__TITLE__">
-        <ActionItem v-if="left < tasks.length" text="Clear" ios.position="right" @tap="clear" />
-      </ActionBar>
-      <GridLayout>
-        <ScrollView>
-          <StackLayout class="list">
-            <Label :text="left === 0 ? 'Nothing left to do' : `${left} to do`" class="count" />
+  <Navigation>
+    <Screen>
+      <Toolbar title="__TITLE__">
+        <Action v-if="left < tasks.length" text="Clear" placement="end" @click="clear" />
+      </Toolbar>
+      <Box>
+        <Scroll>
+          <Column class="list">
+            <Text class="count">{{ left === 0 ? 'Nothing left to do' : `${left} to do` }}</Text>
             <TaskRow
               v-for="task in tasks"
               :key="task.id"
               :task="task"
               @toggle="task.isDone = !task.isDone"
             />
-          </StackLayout>
-        </ScrollView>
-        <GlassView columns="*, auto" verticalAlignment="bottom" glassRadius="26" class="composer">
-          <TextField col="0" v-model="draft" hint="Something to do" class="field" />
-          <Button col="1" text="Add" class="add" @tap="add" />
-        </GlassView>
-      </GridLayout>
-    </Page>
-  </Frame>
+          </Column>
+        </Scroll>
+        <Glass columns="1fr auto" vertical-alignment="bottom" radius="26" class="composer">
+          <Input col="0" v-model="draft" placeholder="Something to do" class="field" />
+          <Button col="1" class="add" @click="add">Add</Button>
+        </Glass>
+      </Box>
+    </Screen>
+  </Navigation>
 </template>
 
 <style scoped>

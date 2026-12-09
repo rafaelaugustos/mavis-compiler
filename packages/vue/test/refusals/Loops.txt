@@ -1,0 +1,4 @@
+9:11 invalid-template: v-for is written as "item in items"
+10:30 unsupported-loop: v-for over an object is not supported yet
+11:18 unsupported-loop: v-for can only name the item and its position for now
+12:49 unknown-attribute: :text is not supported on <template> yet

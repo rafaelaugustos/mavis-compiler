@@ -6,26 +6,23 @@ const emit = defineEmits<{ toggle: []; remove: [] }>()
 </script>
 
 <template>
-  <StackLayout class="card">
-    <GridLayout columns="auto, *, auto">
-      <GridLayout col="0" class="mark">
-        <Image v-if="expense.isPaid" src="sys://checkmark.circle.fill" class="icon paid" />
-        <Image v-else src="sys://circle" class="icon" />
-      </GridLayout>
-      <Label col="1" :text="expense.title" class="title" />
-      <Label col="2" :text="expense.amount.toFixed(2)" class="amount" />
-    </GridLayout>
-    <GridLayout columns="*, auto, auto" class="actions">
-      <Label col="0" :text="expense.isPaid ? 'Paid' : 'Still to pay'" class="status" />
-      <Button
-        col="1"
-        :text="expense.isPaid ? 'Undo' : 'Pay'"
-        class="action"
-        @tap="emit('toggle')"
-      />
-      <Button col="2" text="Remove" class="action remove" @tap="emit('remove')" />
-    </GridLayout>
-  </StackLayout>
+  <Column class="card">
+    <Grid columns="auto 1fr auto">
+      <Box col="0" class="mark">
+        <Icon v-if="expense.isPaid" name="check-circle" class="icon paid" />
+        <Icon v-else name="circle" class="icon" />
+      </Box>
+      <Text col="1" class="title">{{ expense.title }}</Text>
+      <Text col="2" class="amount">{{ expense.amount.toFixed(2) }}</Text>
+    </Grid>
+    <Grid columns="1fr auto auto" class="actions">
+      <Text col="0" class="status">{{ expense.isPaid ? 'Paid' : 'Still to pay' }}</Text>
+      <Button col="1" class="action" @click="emit('toggle')">{{
+        expense.isPaid ? 'Undo' : 'Pay'
+      }}</Button>
+      <Button col="2" class="action remove" @click="emit('remove')">Remove</Button>
+    </Grid>
+  </Column>
 </template>
 
 <style scoped>

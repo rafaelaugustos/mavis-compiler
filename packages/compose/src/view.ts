@@ -1,0 +1,266 @@
+import type * as ir from '@rafaelaugusto/typewing-ir'
+import { eventName, expr, name, quote, statements, type Context } from './kotlin.js'
+
+type Parent = 'box' | 'column' | 'row' | undefined
+const horizontal = { start: 'Start', center: 'CenterHorizontally', end: 'End' }
+const vertical = { start: 'Top', center: 'CenterVertically', end: 'Bottom' }
+
+export function color(c: ir.Color): string {
+  const hex = [Math.round(c.alpha * 255), c.red, c.green, c.blue]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+  return `Color(0x${hex.toUpperCase()})`
+}
+const dp = (n: number) => `${n}.dp`
+const pad = (e: ir.Edges) =>
+  `.padding(start = ${dp(e.leading)}, top = ${dp(e.top)}, end = ${dp(e.trailing)}, bottom = ${dp(e.bottom)})`
+
+/** Weight and alignment belong to the parent's scope, including at a child component call. */
+function inParent(s: ir.Style, parent: Parent): string {
+  if (parent === 'row')
+    return (
+      (s.width === 'fill' ? '.weight(1f)' : '') +
+      (s.vertical ? `.align(Alignment.${vertical[s.vertical]})` : '')
+    )
+  if (parent === 'column')
+    return (
+      (s.height === 'fill' ? '.weight(1f)' : '') +
+      (s.horizontal ? `.align(Alignment.${horizontal[s.horizontal]})` : '')
+    )
+  if (parent === 'box' && (s.vertical || s.horizontal)) {
+    const y = { start: 'Top', center: 'Center', end: 'Bottom' }[s.vertical ?? 'center']
+    const x = { start: 'Start', center: 'Center', end: 'End' }[s.horizontal ?? 'center']
+    const alignment = y === 'Center' && x === 'Center' ? 'Center' : `${y}${x}`
+    return `.align(Alignment.${alignment})`
+  }
+  return ''
+}
+
+function modifier(s: ir.Style, parent: Parent, base: string): string {
+  let m = base + inParent(s, parent)
+  if (s.margin) m += pad(s.margin)
+  if (s.width === 'fill') m += '.fillMaxWidth()'
+  else if (typeof s.width === 'number') m += `.width(${dp(s.width)})`
+  if (s.height === 'fill') m += '.fillMaxHeight()'
+  else if (typeof s.height === 'number') m += `.height(${dp(s.height)})`
+  if (s.opacity !== undefined) m += `.alpha(${s.opacity}f)`
+  if (s.glass) {
+    const shape =
+      s.glass.cornerRadius === undefined
+        ? 'CircleShape'
+        : `RoundedCornerShape(${dp(s.glass.cornerRadius)})`
+    const surface = s.glass.tint
+      ? color(s.glass.tint)
+      : s.glass.variant === 'clear'
+        ? 'Color.White.copy(alpha = 0.66f)'
+        : 'Color.White.copy(alpha = 0.90f)'
+    m += `.clip(${shape}).background(${surface})`
+  } else {
+    if (s.cornerRadius !== undefined) m += `.clip(RoundedCornerShape(${dp(s.cornerRadius)}))`
+    if (s.background) m += `.background(${color(s.background)})`
+  }
+  if (s.padding) m += pad(s.padding)
+  return m
+}
+function textStyle(s: ir.Style, alignment?: ir.Placement): string {
+  const props: string[] = []
+  if (s.color) props.push(`color = ${color(s.color)}`)
+  if (s.fontSize !== undefined) props.push(`fontSize = ${s.fontSize}.sp`)
+  if (s.fontWeight) props.push(`fontWeight = FontWeight(${s.fontWeight})`)
+  if (alignment)
+    props.push(
+      `textAlign = TextAlign.${{ start: 'Start', center: 'Center', end: 'End' }[alignment]}`,
+    )
+  return props.length
+    ? `TwTextStyle.current.merge(TextStyle(${props.join(', ')}))`
+    : 'TwTextStyle.current'
+}
+
+interface Scope extends Context {
+  components: Map<string, ir.Component>
+}
+/** A wrapping container constrains filling children to the space its content actually needs. */
+function intrinsic(node: ir.Stack | ir.Layers, components: Scope['components']): string {
+  const fills = (child: ir.View, extent: 'width' | 'height'): boolean => {
+    if ('style' in child) return child.style[extent] === 'fill'
+    if (child.kind === 'when') return [...child.then, ...child.else].some((v) => fills(v, extent))
+    if (child.kind === 'each') return child.children.some((v) => fills(v, extent))
+    if (child.kind === 'instance') {
+      const shown = components.get(child.component)
+      return !!shown && fills(shown.view, extent)
+    }
+    return false
+  }
+  const wrap = (extent: 'width' | 'height') =>
+    node.style[extent] === undefined && node.children.some((c) => fills(c, extent))
+  let size = ''
+  if ((node.kind === 'layers' || node.axis === 'horizontal') && wrap('height'))
+    size += '.height(IntrinsicSize.Min)'
+  if ((node.kind === 'layers' || node.axis === 'vertical') && wrap('width'))
+    size += '.width(IntrinsicSize.Max)'
+  return size
+}
+export function view(
+  node: ir.View,
+  out: ir.Writer,
+  scope: Scope,
+  parent?: Parent,
+  base = 'Modifier',
+): void {
+  const ctx = { ...scope, span: node.span }
+  const read = (e: ir.Expression) => expr(e, ctx)
+  const children = (list: ir.View[], inside: Parent) =>
+    list.forEach((child) => view(child, out, ctx, inside))
+  const natural =
+    node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx.components) : ''
+  const m = 'style' in node ? modifier(node.style, parent, base) + natural : base
+  switch (node.kind) {
+    case 'navigation':
+      view(node.root, out, ctx, parent, base)
+      break
+    case 'screen': {
+      const background = node.background ? color(node.background) : 'Color.White'
+      out.block(`Column(${base}.fillMaxSize().background(${background})) {`, () => {
+        const bar = node.bar
+        if (bar) {
+          out.block(
+            'Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {',
+            () => {
+              barItems(bar.items, 'leading', out, ctx)
+              if (!bar.isLarge)
+                out.line(
+                  `BasicText(${read(bar.title)}, Modifier.weight(1f), style = TwTextStyle.current.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))`,
+                )
+              else out.line('Spacer(Modifier.weight(1f))')
+              barItems(bar.items, 'trailing', out, ctx)
+            },
+          )
+          if (bar.isLarge)
+            out.line(
+              `BasicText(${read(bar.title)}, Modifier.padding(16.dp), style = TwTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))`,
+            )
+        }
+        out.block('Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {', () =>
+          view(node.content, out, ctx, 'box'),
+        )
+      })
+      break
+    }
+    case 'layers':
+    case 'stack':
+    case 'scroll': {
+      const body = () => {
+        if (node.kind === 'scroll') {
+          const scroll = node.axis === 'vertical' ? 'verticalScroll' : 'horizontalScroll'
+          out.block(`Box(${m}.${scroll}(rememberScrollState())) {`, () =>
+            view(node.content, out, ctx, 'box'),
+          )
+        } else if (node.kind === 'layers') {
+          out.block(`Box(${m}, contentAlignment = Alignment.Center) {`, () =>
+            children(node.children, 'box'),
+          )
+        } else {
+          const column = node.axis === 'vertical'
+          const container = column ? 'Column' : 'Row'
+          const align = column
+            ? 'horizontalAlignment = Alignment.CenterHorizontally'
+            : 'verticalAlignment = Alignment.CenterVertically'
+          const space = column ? 'verticalArrangement' : 'horizontalArrangement'
+          out.block(
+            `${container}(${m}, ${align}, ${space} = Arrangement.spacedBy(${dp(node.spacing)})) {`,
+            () => children(node.children, column ? 'column' : 'row'),
+          )
+        }
+      }
+      if (node.style.color || node.style.fontWeight || node.style.fontSize)
+        out.block(`CompositionLocalProvider(TwTextStyle provides ${textStyle(node.style)}) {`, body)
+      else body()
+      break
+    }
+    case 'text':
+      out.line(
+        `BasicText(${read(node.content)}, modifier = ${m}, style = ${textStyle(node.style, node.alignment)}, maxLines = ${node.wraps ? 'Int.MAX_VALUE' : '1'}, overflow = TextOverflow.Ellipsis)`,
+      )
+      break
+    case 'image':
+      out.line(
+        `TwIcon(${quote(node.source.name)}, ${m}, ${node.tint ? color(node.tint) : 'TwAccent'}, ${quote(node.source.name)})`,
+      )
+      break
+    case 'button':
+      out.block(`TwButton(${read(node.label)}, ${m}, ${textStyle(node.style)}) twClick@{`, () =>
+        statements(node.action, out, ctx, 'twClick'),
+      )
+      break
+    case 'input':
+      out.line(
+        `TwInput(${read(node.text)}, { ${read(node.text)} = it }, ${read(node.hint)}, ${m}, ${textStyle(node.style)})`,
+      )
+      break
+    case 'toggle':
+      out.line(`TwToggle(${read(node.on)}, { ${read(node.on)} = it }, ${m})`)
+      break
+    case 'when':
+      out.block(`if (${read(node.condition)}) {`, () => children(node.then, parent))
+      if (node.else.length) out.block('else {', () => children(node.else, parent))
+      break
+    case 'each': {
+      const indexed = node.index !== undefined
+      const lambda = indexed
+        ? `forEachIndexed { __twIndex, ${name(node.item)} ->`
+        : `forEach { ${name(node.item)} ->`
+      out.block(`${read(node.items)}.${lambda}`, () => {
+        if (indexed) out.line(`val ${name(node.index!)} = __twIndex.toLong()`)
+        if (node.key) out.block(`key(${read(node.key)}) {`, () => children(node.children, parent))
+        else children(node.children, parent)
+      })
+      break
+    }
+    case 'instance': {
+      const target = scope.components.get(node.component)!
+      const root = target.view
+      const parentModifier = 'style' in root ? base + inParent(root.style, parent) : base
+      out.line(`${name(node.component)}(`)
+      out.indent(() => {
+        out.line(`__twModifier = ${parentModifier},`)
+        for (const arg of node.props) out.line(`${name(arg.name)} = ${read(arg.value)},`)
+        for (const handler of node.handlers) {
+          const event = target.events.find((e) => e.name === handler.event)!
+          const args = event.parameters.map((_, i) =>
+            handler.parameters[i] ? name(handler.parameters[i]!) : '_',
+          )
+          out.line(
+            `${name(eventName(handler.event))} = twHandler@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`,
+          )
+          out.indent(() => statements(handler.body, out, ctx, 'twHandler'))
+          out.line('},')
+        }
+      })
+      out.line(')')
+      break
+    }
+  }
+}
+function barItems(
+  entries: ir.BarEntry[],
+  side: ir.BarItem['placement'],
+  out: ir.Writer,
+  ctx: Scope,
+): void {
+  const matches = (item: ir.BarEntry): boolean =>
+    item.kind === 'item' ? item.placement === side : [...item.then, ...item.else].some(matches)
+  for (const item of entries.filter(matches)) {
+    if (item.kind === 'when') {
+      out.block(`if (${expr(item.condition, ctx)}) {`, () => barItems(item.then, side, out, ctx))
+      if (item.else.some(matches)) out.block('else {', () => barItems(item.else, side, out, ctx))
+      continue
+    }
+    const icon = item.icon?.kind === 'symbol' ? item.icon.name : item.icon?.action
+    const label = item.label
+      ? expr(item.label, ctx)
+      : quote(icon ? icon[0]!.toUpperCase() + icon.slice(1) : '')
+    out.block(`TwAction(${label}, ${icon ? quote(icon) : 'null'}) twClick@{`, () =>
+      statements(item.action, out, ctx, 'twClick'),
+    )
+  }
+}

@@ -21,14 +21,14 @@ const marks: Record<string, { status: Status; edition: string; what: string }> =
   'layout-and-style': {
     status: 'new',
     edition: '2026.12',
-    what: 'Layouts place their children as NativeScript does, and scoped CSS is read',
+    what: 'Typewing layouts and scoped CSS compile on both backends',
   },
   screens: {
     status: 'new',
     edition: '2026.12',
-    what: 'Page, ActionBar and ActionItem, also under v-if',
+    what: 'Screen, Toolbar and Action, also under v-if',
   },
-  glass: { status: 'new', edition: '2026.12', what: 'GlassView and GlassContainer' },
+  glass: { status: 'new', edition: '2026.12', what: 'Glass and GlassGroup' },
   'strings-and-numbers': {
     status: 'new',
     edition: '2026.12',

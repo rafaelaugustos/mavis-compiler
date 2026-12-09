@@ -1,0 +1,229 @@
+import type * as ir from '@rafaelaugusto/typewing-ir'
+
+export interface Context {
+  component: ir.Component
+  helpers: Set<Helper>
+  diagnostics: ir.Diagnostic[]
+  span: ir.Span
+  owner: string
+}
+export type Helper = 'text' | 'parse' | 'fixed' | 'trim' | 'round' | 'splice' | 'index'
+
+export function reject(ctx: Context, code: string, message: string): void {
+  ctx.diagnostics.push({ code, message, span: ctx.span })
+}
+
+const keywords = new Set(
+  'as break class continue do else false for fun if in interface is null object package return super this throw true try typealias typeof val var when while'.split(
+    ' ',
+  ),
+)
+export function name(value: string): string {
+  return /^[A-Za-z_]\w*$/.test(value) && !/^_+$/.test(value) && !keywords.has(value)
+    ? value
+    : '`' + value + '`'
+}
+
+export function quote(value: string): string {
+  return JSON.stringify(value).replaceAll('$', '\\$').replaceAll('\\f', '\\u000c')
+}
+
+export function type(t: ir.Type, ctx: Context): string {
+  switch (t.kind) {
+    case 'integer':
+      return 'Long'
+    case 'double':
+      return 'Double'
+    case 'boolean':
+      return 'Boolean'
+    case 'string':
+      return 'String'
+    case 'array':
+      return `List<${type(t.element, ctx)}>`
+    case 'object':
+      return name(
+        ctx.component.models.some((m) => m.name === t.name)
+          ? `${ctx.component.name}_${t.name}`
+          : t.name,
+      )
+  }
+}
+
+export const eventName = (event: string) =>
+  'on' +
+  event
+    .split(/[^A-Za-z0-9]+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('')
+
+function needed(ctx: Context, kind: Helper, call: string): string {
+  ctx.helpers.add(kind)
+  return call
+}
+
+export function expr(e: ir.Expression, ctx: Context): string {
+  const read = (value: ir.Expression) => expr(value, ctx)
+  const double = (v: ir.Expression) =>
+    v.type.kind === 'integer' ? `${read(v)}.toDouble()` : read(v)
+  switch (e.kind) {
+    case 'literal': {
+      if (typeof e.value === 'string') return quote(e.value)
+      if (typeof e.value === 'boolean') return String(e.value)
+      if (e.type.kind === 'integer') {
+        if (!Number.isSafeInteger(e.value))
+          reject(
+            ctx,
+            'unsupported-number',
+            'This integer literal exceeds the exact JavaScript integer range',
+          )
+        return `${e.value}L`
+      }
+      return /^[+-]?\d+$/.test(String(e.value)) ? `${e.value}.0` : String(e.value)
+    }
+    case 'state':
+    case 'prop':
+    case 'computed':
+      return `${ctx.owner}.${name(e.name)}`
+    case 'local':
+      return name(e.name)
+    case 'member':
+      return `${read(e.of)}.${name(e.name)}`
+    case 'invoke':
+      return `${ctx.owner}.${name(e.function)}(${e.arguments.map(read).join(', ')})`
+    case 'arithmetic':
+    case 'logical':
+    case 'comparison': {
+      const op =
+        e.kind === 'comparison' && e.left.type.kind === 'object' ? e.operator + '=' : e.operator
+      return `(${read(e.left)} ${op} ${read(e.right)})`
+    }
+    case 'negation':
+      return `(-${read(e.operand)})`
+    case 'not':
+      return `(!${read(e.operand)})`
+    case 'conditional':
+      return `(if (${read(e.condition)}) ${read(e.then)} else ${read(e.else)})`
+    case 'array':
+      return `listOf<${type(e.type.element, ctx)}>(${e.elements.map(read).join(', ')})`
+    case 'concat':
+      return `(${e.parts.map(read).join(' + ')})`
+    case 'object':
+      return `${type(e.type, ctx)}(${e.fields.map((f) => `${name(f.name)} = ${read(f.value)}`).join(', ')})`
+    case 'sequence':
+      if (e.count.type.kind !== 'integer')
+        reject(ctx, 'unsupported-count', 'Only whole numbers can say how many times to repeat')
+      return `(1L..${read(e.count)}).toList()`
+    case 'length':
+      return `${read(e.of)}.${e.of.type.kind === 'string' ? 'length' : 'size'}.toLong()`
+    case 'interpolation': {
+      const parts = e.parts.map((p) => {
+        if (p.type.kind === 'object' || p.type.kind === 'array')
+          reject(ctx, 'unsupported-text', 'Only primitive values can be displayed as text')
+        if (p.type.kind === 'string') return read(p)
+        if (p.type.kind === 'double') return needed(ctx, 'text', `twText(${read(p)})`)
+        return `${read(p)}.toString()`
+      })
+      return parts.length ? `(${parts.join(' + ')})` : '""'
+    }
+    case 'convert': {
+      const convert = (v: string, t: ir.Type): string =>
+        t.kind === 'array' ? `${v}.map { ${convert('it', t.element)} }` : `${v}.to${type(t, ctx)}()`
+      return convert(read(e.value), e.type)
+    }
+    case 'fold':
+      return `${read(e.of)}.fold(${read(e.initial)}) { ${name(e.total)}, ${name(e.item)} -> ${read(e.body)} }`
+    case 'traverse': {
+      const method = {
+        filter: 'filter',
+        map: 'map',
+        some: 'any',
+        every: 'all',
+        findIndex: 'indexOfFirst',
+      }[e.method]
+      const indexed = e.index !== undefined
+      const items = indexed ? `${read(e.of)}.withIndex()` : read(e.of)
+      const params = indexed
+        ? `(__twIndex, ${name(e.item)}) -> val ${name(e.index!)} = __twIndex.toLong(); `
+        : `${name(e.item)} -> `
+      const call = `${items}.${method} { ${params}${read(e.body)} }`
+      return e.method === 'findIndex'
+        ? call + '.toLong()'
+        : indexed && e.method === 'filter'
+          ? call + '.map { it.value }'
+          : call
+    }
+    case 'search': {
+      if (e.method === 'includes') {
+        if (e.value.type.kind !== 'double') return `${read(e.of)}.contains(${read(e.value)})`
+        return needed(
+          ctx,
+          'index',
+          `(${read(e.of)}.twIndexOf(${read(e.value)}) { a, b -> a == b || (a.isNaN() && b.isNaN()) } >= 0L)`,
+        )
+      }
+      return needed(ctx, 'index', `${read(e.of)}.twIndexOf(${read(e.value)}) { a, b -> a == b }`)
+    }
+    case 'rewrite': {
+      if (e.method === 'trim') return needed(ctx, 'trim', `twTrim(${read(e.of)})`)
+      return `${read(e.of)}.${e.method === 'toUpperCase' ? 'uppercase' : 'lowercase'}()`
+    }
+    case 'match':
+      return `${read(e.of)}.${e.method === 'includes' ? 'contains' : e.method}(${read(e.value)})`
+    case 'parse':
+      return needed(ctx, 'parse', `twNumber(${read(e.text)})`)
+    case 'fixed':
+      return needed(ctx, 'fixed', `twFixed(${double(e.value)}, ${e.digits})`)
+    case 'isNaN':
+      return `${double(e.operand)}.isNaN()`
+    case 'abs':
+      return `kotlin.math.abs(${read(e.operand)})`
+    case 'round': {
+      if (e.operand.type.kind === 'integer') return read(e.operand)
+      if (e.method === 'round') return needed(ctx, 'round', `twRound(${read(e.operand)})`)
+      return `kotlin.math.${e.method === 'trunc' ? 'truncate' : e.method}(${read(e.operand)})`
+    }
+  }
+}
+
+export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, label = ''): void {
+  for (const node of nodes) {
+    const here = { ...ctx, span: node.span }
+    const read = (e: ir.Expression) => expr(e, here)
+    switch (node.kind) {
+      case 'let':
+        out.line(
+          `${node.mutable ? 'var' : 'val'} ${name(node.name)}: ${type(node.type, ctx)} = ${read(node.value)}`,
+        )
+        break
+      case 'assign':
+        out.line(`${read(node.target)} ${node.operator} ${read(node.value)}`)
+        break
+      case 'append':
+        out.line(`${read(node.target)} += listOf(${read(node.value)})`)
+        break
+      case 'remove':
+        if (node.start.type.kind !== 'integer' || node.count.type.kind !== 'integer')
+          reject(here, 'unsupported-position', 'Array positions and counts must be whole numbers')
+        ctx.helpers.add('splice')
+        out.line(
+          `${read(node.target)} = ${read(node.target)}.twRemove(${read(node.start)}, ${read(node.count)})`,
+        )
+        break
+      case 'emit':
+        out.line(
+          `${ctx.owner}.${name(eventName(node.event))}(${node.arguments.map(read).join(', ')})`,
+        )
+        break
+      case 'call':
+        out.line(`${ctx.owner}.${name(node.function)}(${node.arguments.map(read).join(', ')})`)
+        break
+      case 'return':
+        out.line(`return${label ? '@' + label : ''}${node.value ? ' ' + read(node.value) : ''}`)
+        break
+      case 'if':
+        out.block(`if (${read(node.condition)}) {`, () => statements(node.then, out, here, label))
+        if (node.else.length) out.block('else {', () => statements(node.else, out, here, label))
+        break
+    }
+  }
+}

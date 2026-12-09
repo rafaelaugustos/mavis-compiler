@@ -6,13 +6,13 @@ import { onceVisible, useMotion } from '../motion'
 const root = ref<HTMLElement>()
 
 const sources = [
-  { name: 'NativeScript-Vue', state: 'now' },
-  { name: 'React Native', state: 'planned' },
+  { name: 'Vue', state: 'now' },
+  { name: 'React', state: 'planned' },
   { name: 'Flutter', state: 'planned' },
 ]
 const targets = [
   { name: 'SwiftUI', state: 'now' },
-  { name: 'Jetpack Compose', state: 'planned' },
+  { name: 'Compose', state: 'now' },
 ]
 
 const traits = ['plain data', 'a span on every node', 'versioned']
@@ -73,7 +73,7 @@ useMotion((motion) => {
       </svg>
       <div class="pipe-stop">
         <p class="pipe-name">Backend</p>
-        <p class="pipe-file">Counter.swift</p>
+        <p class="pipe-file">Counter.swift · Counter.kt</p>
         <ul>
           <li v-for="target in targets" :key="target.name" class="pipe-chip" :class="target.state">
             {{ target.name }}<span>{{ target.state }}</span>

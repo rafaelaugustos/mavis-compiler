@@ -1,0 +1,9 @@
+12:12 unsupported-model: v-model on Input needs a string, and this is a number
+13:13 unsupported-model: v-model on Toggle needs a boolean, and this is a string
+14:5 missing-model: Input needs a v-model for now
+15:5 missing-model: Toggle needs a v-model for now
+16:11 unknown-attribute: v-model is not supported on Text yet
+17:21 unsupported-assignment: Only component state, a variable and the fields of an object can be assigned
+18:43 unsupported-assignment: Only component state, a variable and the fields of an object can be assigned
+19:27 unknown-attribute: text is not supported on Input yet
+20:19 unsupported-condition: A condition has to be a boolean for now, and this is a number

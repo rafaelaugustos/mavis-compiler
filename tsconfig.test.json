@@ -9,11 +9,29 @@
   },
   "include": ["packages/*/test/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"],
   "references": [
-    { "path": "packages/ir" },
-    { "path": "packages/typescript" },
-    { "path": "packages/nativescript-vue" },
-    { "path": "packages/swiftui" },
-    { "path": "packages/compiler" },
-    { "path": "packages/create-typewing" }
+    {
+      "path": "packages/ir"
+    },
+    {
+      "path": "packages/typescript"
+    },
+    {
+      "path": "packages/vue"
+    },
+    {
+      "path": "packages/swiftui"
+    },
+    {
+      "path": "packages/compiler"
+    },
+    {
+      "path": "packages/create-typewing"
+    },
+    {
+      "path": "packages/ui"
+    },
+    {
+      "path": "packages/compose"
+    }
   ]
 }

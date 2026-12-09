@@ -1,7 +1,7 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
 import { at, start, type Site, type Whole } from '../site.js'
 import { local, modelName, typeName } from '../swift.js'
-import { Writer } from '../writer.js'
+import { Writer } from '@rafaelaugusto/typewing-ir'
 
 /**
  * A class, since an object is shared by whatever holds it, and observable, so a view that read

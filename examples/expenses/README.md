@@ -1,45 +1,42 @@
 # Expenses
 
-What is owed and what is paid, on one screen: a list with a filter, a form that opens from the bar, and two totals on glass.
+One Vue screen records expenses, marks them as paid, filters open items and shows both totals. `src/Expenses.vue` owns the list, `src/ExpenseRow.vue` emits row actions and `src/models.ts` defines the shared expense.
 
-| File                                             | What it shows                                                      |
-| ------------------------------------------------ | ------------------------------------------------------------------ |
-| [`src/Expenses.vue`](./src/Expenses.vue)         | The screen: its bar, the list, the form and the totals             |
-| [`src/ExpenseRow.vue`](./src/ExpenseRow.vue)     | One expense, which is given the object and says when it is pressed |
-| [`src/models.ts`](./src/models.ts)               | What an expense is, shared by both                                 |
-| [`ios/Expenses.swiftpm`](./ios/Expenses.swiftpm) | What Typewing writes from them: an app that Xcode opens            |
-| [`macos/Expenses`](./macos/Expenses)             | The same app written for a Mac, which `swift run` runs             |
+| Build                       | Project                                    |
+| --------------------------- | ------------------------------------------ |
+| SwiftUI for iOS             | [Expenses.swiftpm](ios/Expenses.swiftpm)   |
+| SwiftUI for macOS           | [Swift package](macos/Expenses)            |
+| Jetpack Compose for Android | [Android Gradle project](android/Expenses) |
+| Compose Desktop             | [Desktop Gradle project](desktop/Expenses) |
 
-It uses a `Page` with an `ActionBar` whose items change while the form is open, a `ScrollView` under a `GlassView`, `reduce` for the totals, `filter` for what is shown, and `Number()`, `trim()` and `toFixed()` for what is typed and what is read.
+![Expenses rendered by the generated Compose desktop app](../../docs/public/expenses-compose.png)
 
-## Running it
+## Rebuild and run
 
-```sh
-open ios/Expenses.swiftpm
-```
-
-Xcode opens the package as an app: choose a simulator and run. It needs iOS 17, and shows Liquid Glass from iOS 26.
-
-On a Mac, with macOS 14 or later:
+Use Node.js 22 or later. From this checkout, build the compiler and try both targets on a component:
 
 ```sh
-swift run --package-path macos/Expenses
-```
-
-## Building it again
-
-From the root of the repository, once:
-
-```sh
-npm install
+npm ci
 npm run build
+node packages/compiler/dist/cli.js build fixtures/counter/vue/Counter.vue --target swiftui --out out/swift
+node packages/compiler/dist/cli.js build fixtures/counter/vue/Counter.vue --target compose --out out/kotlin
 ```
 
-Then here:
+For a runnable app, the compiler follows the root component's imports and generates its host project. The same source works for all four:
 
 ```sh
-node ../../packages/compiler/dist/cli.js build src/Expenses.vue --out ios --app Expenses
-node ../../packages/compiler/dist/cli.js build src/Expenses.vue --out macos --app Expenses --platform desktop
+cd examples/expenses
+node ../../packages/compiler/dist/cli.js build src/Expenses.vue --app Expenses --out ios
+node ../../packages/compiler/dist/cli.js build src/Expenses.vue --app Expenses --platform desktop --out macos
+node ../../packages/compiler/dist/cli.js build src/Expenses.vue --app Expenses --target compose --out android
+node ../../packages/compiler/dist/cli.js build src/Expenses.vue --app Expenses --target compose --platform desktop --out desktop
 ```
 
-`ios/` and `macos/` are what those commands write, and the test suite fails when they differ.
+| Host            | Run from `examples/expenses`                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| iOS 17+         | `open ios/Expenses.swiftpm` and run in Xcode                                                            |
+| macOS 14+       | `swift run --package-path macos/Expenses`                                                               |
+| Android         | `cd android/Expenses && ./gradlew assembleDebug` to build the APK, or open the folder in Android Studio |
+| Compose Desktop | `cd desktop/Expenses && ./gradlew run`                                                                  |
+
+Compose projects need JDK 17 and a first Gradle dependency download. Android builds also need Android SDK 36.

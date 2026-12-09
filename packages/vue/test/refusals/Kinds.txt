@@ -1,0 +1,7 @@
+5:1 unsupported-import: Only vue, components in .vue files and types can be imported for now
+14:7 unsupported-type: The type { name: string; } is not supported yet
+16:19 unsupported-expression: LIMIT is not a state, a computed value or a local, so it cannot be read here
+22:19 unsupported-type: This is a Stray where a Pet is expected, which is not supported yet
+23:18 unsupported-expression: other is not a state, a computed value or a local, so it cannot be read here
+parts/kinds.ts:3:3 unsupported-type: A field that may be missing is not supported yet
+parts/more/kinds.ts:1:1 unsupported-type: Two kinds of object are named Pet

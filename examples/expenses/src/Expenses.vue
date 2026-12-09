@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'nativescript-vue'
+import { computed, ref } from 'vue'
 import ExpenseRow from './ExpenseRow.vue'
 import type { Expense } from './models'
 
@@ -49,21 +49,21 @@ function remove(expense: Expense) {
 </script>
 
 <template>
-  <Frame>
-    <Page class="page">
-      <ActionBar title="Expenses" iosLargeTitle="true">
-        <ActionItem v-if="isAdding" ios.systemIcon="24" ios.position="left" @tap="close" />
-        <ActionItem v-if="isAdding" text="Save" ios.position="right" @tap="save" />
-        <ActionItem v-else ios.systemIcon="4" ios.position="right" @tap="isAdding = true" />
-      </ActionBar>
-      <GridLayout>
-        <ScrollView>
-          <StackLayout class="list">
-            <GridLayout columns="*, auto" class="filter">
-              <Label col="0" text="Only what is still to pay" class="caption" />
-              <Switch col="1" v-model="onlyOpen" />
-            </GridLayout>
-            <Label v-if="shown.length === 0" text="Nothing to show" class="empty" />
+  <Navigation>
+    <Screen class="page">
+      <Toolbar title="Expenses" large-title>
+        <Action v-if="isAdding" action="close" placement="start" @click="close" />
+        <Action v-if="isAdding" text="Save" placement="end" @click="save" />
+        <Action v-else action="add" placement="end" @click="isAdding = true" />
+      </Toolbar>
+      <Box>
+        <Scroll>
+          <Column class="list">
+            <Grid columns="1fr auto" class="filter">
+              <Text col="0" class="caption">Only what is still to pay</Text>
+              <Toggle col="1" v-model="onlyOpen" />
+            </Grid>
+            <Text v-if="shown.length === 0" class="empty">Nothing to show</Text>
             <ExpenseRow
               v-for="expense in shown"
               :key="expense.id"
@@ -71,28 +71,28 @@ function remove(expense: Expense) {
               @toggle="expense.isPaid = !expense.isPaid"
               @remove="remove(expense)"
             />
-          </StackLayout>
-        </ScrollView>
-        <GlassView v-if="isAdding" verticalAlignment="bottom" glassRadius="26" class="composer">
-          <StackLayout>
-            <TextField v-model="title" hint="What was it for?" class="field" />
-            <TextField v-model="amount" hint="How much?" class="field" />
-            <Label v-if="!canSave" text="A name and an amount above zero" class="hint" />
-          </StackLayout>
-        </GlassView>
-        <GlassView
+          </Column>
+        </Scroll>
+        <Glass v-if="isAdding" vertical-alignment="bottom" radius="26" class="composer">
+          <Column>
+            <Input v-model="title" placeholder="What was it for?" class="field" />
+            <Input v-model="amount" placeholder="How much?" class="field" />
+            <Text v-if="!canSave" class="hint">A name and an amount above zero</Text>
+          </Column>
+        </Glass>
+        <Glass
           v-else
-          columns="auto, auto"
-          verticalAlignment="bottom"
-          horizontalAlignment="center"
+          columns="auto auto"
+          vertical-alignment="bottom"
+          horizontal-alignment="center"
           class="totals"
         >
-          <Label col="0" :text="`${total.toFixed(2)} in all`" class="figure" />
-          <Label col="1" :text="`${open.toFixed(2)} to pay`" class="figure due" />
-        </GlassView>
-      </GridLayout>
-    </Page>
-  </Frame>
+          <Text col="0" class="figure">{{ total.toFixed(2) }} in all</Text>
+          <Text col="1" class="figure due">{{ open.toFixed(2) }} to pay</Text>
+        </Glass>
+      </Box>
+    </Screen>
+  </Navigation>
 </template>
 
 <style scoped>

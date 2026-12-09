@@ -19,10 +19,10 @@ function visit() {
 </script>
 
 <template>
-  <StackLayout>
-    <Label :text="`Visits: ${visits}`" letterSpacing="2" />
-    <Button text="Visit" @tap="visit" />
-  </StackLayout>
+  <Stack>
+    <Text :text="`Visits: ${visits}`" letterSpacing="2" />
+    <Button text="Visit" @click="visit" />
+  </Stack>
 </template>
 ```
 

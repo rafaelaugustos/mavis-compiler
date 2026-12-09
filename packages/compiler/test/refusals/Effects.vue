@@ -37,5 +37,5 @@ watch([count, total], ([value], [previous]) => {
 </script>
 
 <template>
-  <Label :text="`${count} ${total}`" />
+  <Text :text="`${count} ${total}`" />
 </template>

@@ -32,14 +32,14 @@ const { version } = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ) as { version: string }
 
-export const HELP = `Create Typewing: a project that compiles to SwiftUI
+export const HELP = `Create Typewing: a Vue project for native UI
 
   npm create @rafaelaugusto/typewing@latest
-  npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop
+  npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop,android,compose-desktop
 
-  --platforms mobile,desktop   where it runs: an iPhone and an iPad, a Mac, or both.
-                               Mobile, when it is not said
-  --framework vue              what it is written in: Vue, with NativeScript-Vue
+  --platforms <list>           mobile (iOS), desktop (macOS), android, compose-desktop.
+                               Comma separated. Defaults to mobile
+  --framework vue              what it is written in: Vue with Typewing components
   --package-manager npm|pnpm|yarn|bun
                                the one that started the creator, when it is not said
   --install, --no-install      install its packages now, or leave that for later

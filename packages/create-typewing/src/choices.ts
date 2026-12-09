@@ -1,7 +1,9 @@
 /** Where a project runs, in the words of `typewing build --platform`. */
 export const PLATFORMS = {
-  mobile: { label: 'Mobile', hint: 'iPhone and iPad' },
-  desktop: { label: 'Desktop', hint: 'Mac' },
+  mobile: { label: 'iOS', hint: 'iPhone and iPad' },
+  desktop: { label: 'macOS', hint: 'Mac' },
+  android: { label: 'Android', hint: 'Jetpack Compose' },
+  'compose-desktop': { label: 'Compose Desktop', hint: 'Desktop JVM' },
 } as const
 
 export type Platform = keyof typeof PLATFORMS
@@ -10,9 +12,9 @@ export type Platform = keyof typeof PLATFORMS
 export const FRAMEWORKS = {
   vue: {
     label: 'Vue',
-    hint: 'NativeScript-Vue',
+    hint: 'Typewing components',
     entry: 'src/App.vue',
-    packages: { 'nativescript-vue': '^3.1.3' },
+    packages: { vue: '^3.5.47' },
   },
 } as const
 
@@ -20,7 +22,7 @@ export type Framework = keyof typeof FRAMEWORKS
 
 /** What a project is to be written in too. They are shown, and cannot be chosen yet. */
 export const PLANNED = {
-  react: { label: 'React', hint: 'React Native' },
+  react: { label: 'React', hint: 'JSX with Typewing components' },
   flutter: { label: 'Flutter', hint: 'Dart' },
 } as const
 
@@ -55,7 +57,9 @@ export function parsePlatforms(given: string): Platform[] {
   const asked = given.split(',').map((name) => name.trim())
   const unknown = asked.find((name) => !among(keys(PLATFORMS), name))
   if (unknown !== undefined || given.trim() === '') {
-    throw new Error(`--platforms is mobile, desktop or both with a comma, and not ${given}`)
+    throw new Error(
+      `--platforms takes mobile, desktop, android or compose-desktop, separated by commas, and not ${given}`,
+    )
   }
   return keys(PLATFORMS).filter((name) => asked.includes(name))
 }

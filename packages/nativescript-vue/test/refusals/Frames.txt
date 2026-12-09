@@ -1,2 +1,0 @@
-2:3 unsupported-page: A Frame holds the Page it starts with
-6:5 unexpected-children: A Frame holds the Page it starts with, and nothing else

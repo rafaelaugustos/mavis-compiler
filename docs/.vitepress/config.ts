@@ -3,7 +3,7 @@ import { withStatus } from './navigation-status'
 
 const repository = 'https://github.com/rafaelaugustos/typewing'
 const description =
-  'An experimental compiler that turns NativeScript-Vue components into the SwiftUI views a developer would have written by hand.'
+  'Compile Vue components to SwiftUI for Apple and Compose for Android and desktop.'
 
 export default defineConfig({
   title: 'Typewing',
@@ -34,7 +34,8 @@ export default defineConfig({
         items: [
           { text: 'What Typewing is', link: '/guide/' },
           { text: 'Quick start', link: '/guide/quick-start' },
-          { text: 'An app that runs', link: '/guide/app' },
+          { text: 'Native app projects', link: '/guide/app' },
+          { text: 'Jetpack Compose and Desktop', link: '/guide/compose' },
           { text: 'The example app', link: '/guide/example' },
         ],
       },
@@ -65,7 +66,7 @@ export default defineConfig({
           { text: 'Refusals', link: '/guide/refusals' },
           { text: 'Numbers', link: '/guide/numbers' },
           { text: 'Strings and numbers', link: '/guide/strings-and-numbers' },
-          { text: 'Differences from NativeScript', link: '/guide/differences' },
+          { text: 'Platform behaviour', link: '/guide/differences' },
           { text: 'Status and limits', link: '/guide/status' },
         ],
       },

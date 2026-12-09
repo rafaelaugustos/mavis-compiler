@@ -41,7 +41,7 @@ export async function ask(
   given: Given,
   refuse: (name: string) => string | undefined,
 ): Promise<Answers | undefined> {
-  prompts.intro('Typewing: a project that compiles to SwiftUI')
+  prompts.intro('Typewing: a Vue project for native UI')
   try {
     const name = await answer<string>(given.name, () =>
       prompts.text({

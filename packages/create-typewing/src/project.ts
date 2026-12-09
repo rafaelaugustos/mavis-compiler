@@ -14,6 +14,12 @@ const TEMPLATES = fileURLToPath(new URL('../templates/', import.meta.url))
 const BUILDS: Record<Platform, { out: string; script: string; flags: string }> = {
   mobile: { out: 'ios', script: 'ios', flags: '' },
   desktop: { out: 'macos', script: 'mac', flags: ' --platform desktop' },
+  android: { out: 'android', script: 'android', flags: ' --target compose' },
+  'compose-desktop': {
+    out: 'desktop',
+    script: 'desktop',
+    flags: ' --target compose --platform desktop',
+  },
 }
 
 const words = (name: string) =>
@@ -42,6 +48,9 @@ function build({ name, framework }: Choices, platform: Platform): string {
 /** What starts the app of a platform once it is built: Xcode for an iPhone, the app itself on a Mac. */
 function start(name: string, platform: Platform): string {
   const app = appName(name)
+  if (platform === 'android')
+    return `cd android/${app} && ./gradlew installDebug && adb shell am start -n com.example.${app.toLowerCase()}/typewing.generated.TypewingActivity`
+  if (platform === 'compose-desktop') return `cd desktop/${app} && ./gradlew run`
   return platform === 'mobile' ? `open ios/${app}.swiftpm` : `swift run --package-path macos/${app}`
 }
 
@@ -66,6 +75,8 @@ function manifest(choices: Choices, version: string): string {
 const RUNS: Record<Platform, string> = {
   mobile: 'writes the app into `ios/` and opens it in Xcode: choose a simulator and run',
   desktop: 'writes the app into `macos/` and runs it on this Mac',
+  android: 'builds and opens the app on a connected Android device or emulator',
+  'compose-desktop': 'builds and runs the desktop app using Gradle',
 }
 
 function readme(choices: Choices): string {
@@ -76,10 +87,18 @@ function readme(choices: Choices): string {
     (platform, index) => `${scripts[index]!.padEnd(width)}   # ${RUNS[platform]}`,
   )
   const written = platforms.map((platform) => `\`${BUILDS[platform].out}/\``).join(' and ')
+  const composeRequirements =
+    platforms.includes('android') || platforms.includes('compose-desktop')
+      ? '\nCompose builds require JDK 17 and a first Gradle dependency download.' +
+        (platforms.includes('android')
+          ? ' Android also requires SDK 36 and a device or emulator for the android script.'
+          : '') +
+        '\n'
+      : ''
   return `# ${title(name)}
 
-An app written in NativeScript-Vue, which [Typewing](https://typewing.rafaelaugusto.dev) compiles to SwiftUI.
-
+An app written in Vue with Typewing components, which [Typewing](https://typewing.rafaelaugusto.dev) compiles to native UI.
+${composeRequirements}
 \`\`\`sh
 ${manager} install
 ${runs.join('\n')}

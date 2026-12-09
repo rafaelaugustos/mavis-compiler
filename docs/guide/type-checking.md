@@ -8,8 +8,8 @@ description: 'The script and the template are checked by TypeScript, with errors
 Before anything is translated, the component is checked by TypeScript: the script, and every expression of the template with refs unwrapped as a template unwraps them. A component with a type error is not compiled, and the error points at the `.vue` file:
 
 ```vue
-<Label :text="`Total: ${total}`" />
-<Button text="Add" @tap="count = 'one'" />
+<Text :text="`Total: ${total}`" />
+<Button text="Add" @click="count = 'one'" />
 ```
 
 ```

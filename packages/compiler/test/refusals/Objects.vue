@@ -16,11 +16,11 @@ const half = ref(1.5)
 </script>
 
 <template>
-  <StackLayout>
-    <Label :text="`${title}`" />
-    <Label v-for="row in rows" :key="row" text="By object" />
-    <Label v-for="row in rows" :key="row.tags" text="By array" />
-    <Label v-for="row in rows" :key="row.id + 1" text="By sum" />
-    <Label v-for="step in half" :text="`${step}`" />
-  </StackLayout>
+  <Stack>
+    <Text :text="`${title}`" />
+    <Text v-for="row in rows" :key="row" text="By object" />
+    <Text v-for="row in rows" :key="row.tags" text="By array" />
+    <Text v-for="row in rows" :key="row.id + 1" text="By sum" />
+    <Text v-for="step in half" :text="`${step}`" />
+  </Stack>
 </template>

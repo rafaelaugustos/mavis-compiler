@@ -1,37 +1,11 @@
 # @rafaelaugusto/create-typewing
 
-Starts a project that [Typewing](https://typewing.rafaelaugusto.dev) compiles to SwiftUI.
+The project creator in this checkout offers Vue and a choice of iOS, macOS, Android and Compose Desktop. To inspect a starter before the packages in this checkout are published, run the local creator from the repository root:
 
 ```sh
-npm create @rafaelaugusto/typewing@latest
+node packages/create-typewing/dist/cli.js my-app --platforms mobile,desktop,android,compose-desktop --no-install
 ```
 
-It asks what the project is called, where it runs (an iPhone and an iPad, a Mac, or both) and what it is written in, which today is Vue with NativeScript-Vue. Then:
+The starter includes `src/App.vue`, `src/TaskRow.vue`, `src/models.ts`, a TypeScript config and one run script per selected platform. It pins the compiler's release series in `package.json`. Install the matching packages for that version before running the starter. The checked-in Expenses example above uses the local compiler directly.
 
-```sh
-cd my-app
-npm install
-npm run ios   # writes the app into ios/ and opens it in Xcode
-npm run mac   # writes the app into macos/ and runs it on this Mac
-```
-
-`pnpm create @rafaelaugusto/typewing`, `yarn create @rafaelaugusto/typewing` and `bunx @rafaelaugusto/create-typewing` do the same, and the project is then run with the one that made it.
-
-## Without the questions
-
-```sh
-npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop --no-install
-```
-
-| Flag                                     | What it says                                                      |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| `--platforms mobile,desktop`             | Where it runs. Mobile, when it is not said                        |
-| `--framework vue`                        | What it is written in. React and Flutter are planned, and refused |
-| `--package-manager npm\|pnpm\|yarn\|bun` | The one that started the creator, when it is not said             |
-| `--install`, `--no-install`              | Install its packages now, or leave that for later                 |
-| `--yes`, `-y`                            | Ask nothing: what is not said is as above                         |
-| `--dry-run`                              | Show the files and write none                                     |
-
-Where there is nobody to ask, as in CI, it asks nothing and wants the name. A folder that is already there is never written into.
-
-It needs Node.js 22 or later, and Xcode to run what the project writes.
+The creator accepts `--framework vue` and npm, pnpm, yarn or bun. Pass `--yes` for defaults and `--dry-run` to inspect the file list. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) explains the run scripts.

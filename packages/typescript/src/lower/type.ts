@@ -1,4 +1,5 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
+import { describeType } from '@rafaelaugusto/typewing-ir'
 import ts from 'typescript'
 import { refuse, type Context, type Typing } from './context.js'
 
@@ -62,18 +63,4 @@ export function conform(
   )
 }
 
-export function describeType(type: ir.Type): string {
-  switch (type.kind) {
-    case 'integer':
-    case 'double':
-      return 'a number'
-    case 'string':
-      return 'a string'
-    case 'boolean':
-      return 'a boolean'
-    case 'array':
-      return 'an array'
-    case 'object':
-      return `a ${type.name}`
-  }
-}
+export { describeType } from '@rafaelaugusto/typewing-ir'

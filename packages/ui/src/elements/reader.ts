@@ -1,0 +1,318 @@
+import type * as ir from '@rafaelaugusto/typewing-ir'
+import { describeType } from '@rafaelaugusto/typewing-ir'
+import type { Attribute, Element, Event, Model, Node } from '../element.js'
+import { cascade } from '../style/cascade.js'
+import { propertyOf, type Alignment, type Declared } from '../style/declared.js'
+import { CODE, type Sheet } from '../style/sheet.js'
+import type { Room } from './room.js'
+
+const NEEDED = { string: 'a string', boolean: 'a boolean' }
+
+type Side = 'Top' | 'Right' | 'Bottom' | 'Left'
+
+const BOX = [
+  'width',
+  'height',
+  'horizontalAlignment',
+  'verticalAlignment',
+  'marginTop',
+  'marginRight',
+  'marginBottom',
+  'marginLeft',
+  'paddingTop',
+  'paddingRight',
+  'paddingBottom',
+  'paddingLeft',
+  'backgroundColor',
+  'borderRadius',
+  'opacity',
+  'color',
+  'fontSize',
+  'fontWeight',
+] as const satisfies (keyof Declared)[]
+
+const AXES = {
+  width: { alignment: 'horizontalAlignment', track: 'column' },
+  height: { alignment: 'verticalAlignment', track: 'row' },
+} as const
+
+export interface Reading {
+  diagnostics: ir.Diagnostic[]
+  sheet: Sheet
+  /** What the element is offered by what holds it. */
+  room: Room
+  /** Whether the element is the root of its component. */
+  isRoot: boolean
+  resolve(child: Node, room: Room, isRoot?: boolean): ir.View | undefined
+}
+
+/** Reads one element for its definition and reports whatever the definition left unread. */
+export class ElementReader {
+  /** What the styles of the element come to, whatever the definition makes of them. */
+  readonly declared: Declared
+  private readonly unread: Set<Attribute | Event | Model>
+  private readonly untaken: Set<keyof Declared>
+  private readChildren = false
+
+  constructor(
+    private readonly element: Element,
+    private readonly reading: Reading,
+  ) {
+    const { declared, read } = cascade(element, reading.sheet, reading.diagnostics)
+    this.declared = declared
+    this.untaken = new Set(Object.keys(declared) as (keyof Declared)[])
+    this.unread = new Set([...element.attributes, ...element.events])
+    for (const attribute of read) this.unread.delete(attribute)
+    if (element.model) this.unread.add(element.model)
+  }
+
+  get span(): ir.Span {
+    return this.element.span
+  }
+
+  get tag(): string {
+    return this.element.tag
+  }
+
+  get isRoot(): boolean {
+    return this.reading.isRoot
+  }
+
+  /** A reader for an element that this one gives a meaning to itself, such as the items of a bar. */
+  part(child: Element): ElementReader {
+    return new ElementReader(child, this.reading)
+  }
+
+  refuse(code: string, message: string): void {
+    this.report({ code, message, span: this.span })
+  }
+
+  report(diagnostic: ir.Diagnostic): void {
+    this.reading.diagnostics.push(diagnostic)
+  }
+
+  attribute(name: string): ir.Expression | undefined {
+    return this.take(this.element.attributes, name)?.value
+  }
+
+  constant<const T extends string>(name: string, allowed: readonly T[]): T | undefined {
+    const attribute = this.take(this.element.attributes, name)
+    if (!attribute) return undefined
+    const { value } = attribute
+    const match = value.kind === 'literal' && allowed.find((option) => option === value.value)
+    if (match) return match
+    this.reading.diagnostics.push({
+      code: 'unsupported-value',
+      message: `${name} must be written as ${allowed.join(' or ')}`,
+      span: attribute.span,
+    })
+    return undefined
+  }
+
+  /** Accept both a Vue boolean attribute and its explicit literal forms. */
+  boolean(name: string): boolean | undefined {
+    const attribute = this.take(this.element.attributes, name)
+    if (!attribute) return undefined
+    const { value } = attribute
+    if (value.kind === 'literal') {
+      if (value.value === '' || value.value === 'true' || value.value === true) return true
+      if (value.value === 'false' || value.value === false) return false
+    }
+    this.report({
+      code: 'unsupported-value',
+      message: `${name} must be written as true or false`,
+      span: attribute.span,
+    })
+    return undefined
+  }
+
+  /** An attribute that is text written in the template, with nothing to work out. */
+  written(name: string): string | undefined {
+    const attribute = this.take(this.element.attributes, name)
+    if (!attribute) return undefined
+    const { value } = attribute
+    if (value.kind === 'literal' && typeof value.value === 'string') return value.value
+    this.reading.diagnostics.push({
+      code: 'unsupported-value',
+      message: `${name} has to be written out for now`,
+      span: attribute.span,
+    })
+    return undefined
+  }
+
+  event(name: string): ir.Statement[] | undefined {
+    return this.take(this.element.events, name)?.action
+  }
+
+  /** Where `v-model` keeps the element's value, which the element needs and is of one kind. */
+  model(kind: keyof typeof NEEDED): ir.Place | undefined {
+    const { tag, model, span } = this.element
+    if (!model) {
+      this.reading.diagnostics.push({
+        code: 'missing-model',
+        message: `${tag} needs a v-model for now`,
+        span,
+      })
+      return undefined
+    }
+    this.unread.delete(model)
+    const { place } = model
+    if (!place || place.type.kind === kind) return place
+    this.reading.diagnostics.push({
+      code: 'unsupported-model',
+      message: `v-model on ${tag} needs ${NEEDED[kind]}, and this is ${describeType(place.type)}`,
+      span: model.span,
+    })
+    return undefined
+  }
+
+  /** How the element is sized, placed and drawn in the room it has. */
+  box(): ir.Style {
+    const { declared } = this
+    for (const field of BOX) this.untaken.delete(field)
+    const across = this.along('width')
+    const down = this.along('height')
+    const edges = (of: 'margin' | 'padding'): ir.Edges | undefined => {
+      const side = (name: Side) => declared[`${of}${name}`] ?? 0
+      const all = {
+        top: side('Top'),
+        trailing: side('Right'),
+        bottom: side('Bottom'),
+        leading: side('Left'),
+      }
+      return Object.values(all).some((points) => points > 0) ? all : undefined
+    }
+    const style: ir.Style = {
+      width: across.extent,
+      height: down.extent,
+      horizontal: across.position,
+      vertical: down.position,
+      padding: edges('padding'),
+      margin: edges('margin'),
+      background: declared.backgroundColor,
+      cornerRadius: declared.borderRadius || undefined,
+      opacity: declared.opacity,
+      color: declared.color,
+      fontSize: declared.fontSize,
+      fontWeight: declared.fontWeight,
+    }
+    return Object.fromEntries(Object.entries(style).filter(([, value]) => value !== undefined))
+  }
+
+  /** The one style of an element that has no box of its own: what is drawn behind it. */
+  background(): ir.Color | undefined {
+    this.untaken.delete('backgroundColor')
+    return this.declared.backgroundColor
+  }
+
+  /** The color it is drawn in, where it has one of its own that is no text color. */
+  tint(): ir.Color | undefined {
+    this.untaken.delete('tintColor')
+    return this.declared.tintColor
+  }
+
+  /** Whether a style was declared, for an element that asks more of it than its box does. */
+  declares(field: keyof Declared): boolean {
+    return this.declared[field] !== undefined
+  }
+
+  /** Where the lines of its text stand. */
+  textAlignment(): ir.Placement {
+    this.untaken.delete('textAlignment')
+    return this.declared.textAlignment ?? 'start'
+  }
+
+  /** Whether its text goes on to another line, which it does not do unless it is told to. */
+  wraps(): boolean {
+    this.untaken.delete('textWrap')
+    return this.declared.textWrap ?? false
+  }
+
+  children(room: Room): ir.View[] {
+    return this.nodes().flatMap((child) => this.place(child, room) ?? [])
+  }
+
+  /** The children as they were read, for a definition that gives each a room of its own. */
+  nodes(): Node[] {
+    this.readChildren = true
+    return this.element.children
+  }
+
+  place(child: Node, room: Room): ir.View | undefined {
+    return this.reading.resolve(child, room)
+  }
+
+  /** A child that is what its element would be without it: a root when the element is one. */
+  stead(child: Node, room: Room): ir.View | undefined {
+    return this.reading.resolve(child, room, this.isRoot)
+  }
+
+  finish(): void {
+    const { tag, attributes, events, model, children } = this.element
+    const { diagnostics } = this.reading
+    if (model && this.unread.has(model)) {
+      diagnostics.push({
+        code: 'unknown-attribute',
+        message: `v-model is not supported on ${tag} yet`,
+        span: model.span,
+      })
+    }
+    for (const attribute of attributes.filter((attribute) => this.unread.has(attribute))) {
+      diagnostics.push({
+        code: 'unknown-attribute',
+        message: `${attribute.name} is not supported on ${tag} yet`,
+        span: attribute.span,
+      })
+    }
+    for (const event of events.filter((event) => this.unread.has(event))) {
+      diagnostics.push({
+        code: 'unknown-event',
+        message: `The ${event.name} event is not supported on ${tag} yet`,
+        span: event.span,
+      })
+    }
+    for (const field of this.untaken) {
+      const { css, attribute } = propertyOf(field)
+      const name = attributes.some((written) => written.name === attribute) ? attribute : css
+      this.refuse(CODE, `${name} is not supported on ${tag} yet`)
+    }
+    const [child] = children
+    if (child && !this.readChildren) {
+      diagnostics.push({
+        code: 'unexpected-children',
+        message: `${tag} cannot have children`,
+        span: child.span,
+      })
+    }
+  }
+
+  /**
+   * How large the element is along an axis and where it stands. One that is given its size and
+   * told to stretch cannot do both: it keeps its size and stands in the middle.
+   */
+  private along(axis: 'width' | 'height'): { extent?: ir.Extent; position?: ir.Placement } {
+    const offer = this.reading.room[axis]
+    const size = this.declared[axis]
+    const { alignment, track } = AXES[axis]
+    const told: Alignment = this.declared[alignment] ?? 'stretch'
+    if (offer === 'content') return { extent: size }
+    if (offer === 'room') {
+      if (size !== undefined)
+        return { extent: size, position: told === 'stretch' ? 'center' : told }
+      return told === 'stretch' ? { extent: 'fill' } : { position: told }
+    }
+    if (size !== undefined || told !== 'stretch') {
+      this.refuse(
+        CODE,
+        `${this.element.tag} takes the whole of its ${track} for now: ${axis} and ${alignment} are not supported in a ${track} that is * or a number of points`,
+      )
+    }
+    return { extent: offer.size }
+  }
+
+  private take<T extends Attribute | Event>(from: T[], name: string): T | undefined {
+    const found = from.find((candidate) => candidate.name === name)
+    if (found) this.unread.delete(found)
+    return found
+  }
+}

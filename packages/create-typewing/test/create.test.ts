@@ -20,7 +20,6 @@ import {
   parsePlatforms,
   refuseName,
   type Choices,
-  type Platform,
 } from '../src/choices.js'
 import { create, type IO } from '../src/create.js'
 import { appName, project, title } from '../src/project.js'
@@ -69,7 +68,7 @@ describe('what the command line says', () => {
     expect(parsePlatforms('desktop')).toEqual(['desktop'])
     expect(parsePlatforms('desktop, mobile,desktop')).toEqual(['mobile', 'desktop'])
     for (const given of ['', 'tv', 'mobile,tv']) {
-      expect(() => parsePlatforms(given)).toThrow('mobile, desktop or both')
+      expect(() => parsePlatforms(given)).toThrow('mobile, desktop, android or compose-desktop')
     }
   })
 
@@ -102,7 +101,7 @@ describe('a project', () => {
       'src/models.ts',
       'tsconfig.json',
     ])
-    expect(file(made, 'src/App.vue')).toContain('<ActionBar title="My App">')
+    expect(file(made, 'src/App.vue')).toContain('<Toolbar title="My App">')
     expect(made.map(({ contents }) => contents).join('')).not.toMatch(/__[A-Z]+__/)
   })
 
@@ -110,8 +109,24 @@ describe('a project', () => {
     const root = read(join(repository, 'package.json'))
     expect(JSON.parse(file(project(choices(), '1.2.3'), 'package.json')).devDependencies).toEqual({
       '@rafaelaugusto/typewing': '^1.2.3',
-      'nativescript-vue': root.devDependencies['nativescript-vue'],
+      vue: root.devDependencies['vue'],
     })
+  })
+
+  it('generates Gradle build and run scripts for Android and desktop from one Vue screen', () => {
+    const platforms = parsePlatforms('compose-desktop,android')
+    const made = project(choices({ platforms }), '0.2.0')
+    const manifest = JSON.parse(file(made, 'package.json'))
+    expect(platforms).toEqual(['android', 'compose-desktop'])
+    expect(manifest.scripts.android).toContain(
+      '--target compose && cd android/MyApp && ./gradlew installDebug',
+    )
+    expect(manifest.scripts.desktop).toContain(
+      '--target compose --platform desktop && cd desktop/MyApp && ./gradlew run',
+    )
+    expect(file(made, 'src/App.vue')).toContain("from 'vue'")
+    expect(file(made, 'src/App.vue')).toContain('<Box>')
+    expect(file(made, 'README.md')).toContain('JDK 17')
   })
 
   it('has a script for each platform it runs on, and keeps what they write out of git', () => {
@@ -205,7 +220,7 @@ describe('the creator', () => {
     [[], 'Say what the project is called'],
     [['notes', 'other'], 'One project at a time'],
     [['notes', '--framework', 'react'], 'React is planned'],
-    [['notes', '--platforms', 'watch'], '--platforms is mobile, desktop'],
+    [['notes', '--platforms', 'watch'], '--platforms takes mobile, desktop'],
     [['notes', '--package-manager', 'deno'], '--package-manager is npm, pnpm, yarn, bun'],
     [['notes', '--template', 'x'], "Unknown option '--template'"],
   ])('refuses %j', async (argv, message) => {
@@ -277,7 +292,7 @@ describe('the creator', () => {
   })
 })
 
-describe.each<Platform>(['mobile', 'desktop'])('what is made for %s', (platform) => {
+describe.each(['mobile', 'desktop'] as const)('what is made for %s', (platform) => {
   /** The project in a folder of its own, where it finds its packages as it would once installed. */
   function built() {
     const directory = mkdtempSync(join(tmpdir(), 'create-typewing-'))

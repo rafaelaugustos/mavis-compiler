@@ -54,17 +54,15 @@ useMotion((motion) => {
     <span class="hero-glow blue" aria-hidden="true"></span>
     <p class="hero-chip">
       <span class="chip-dot"></span>Experimental ·
-      <a :href="npm">{{ compiler.version }} on npm</a>
+      <a :href="npm">npm packages</a>
     </p>
     <h1>
-      <span>TypeScript in.</span>
-      <span class="hero-accent">SwiftUI out.</span>
-      <span>Nothing guessed.</span>
+      <span>Write it in Vue.</span>
+      <span class="hero-accent">SwiftUI and Compose.</span>
     </h1>
     <p class="hero-lede">
-      Typewing reads a NativeScript-Vue component at build time and writes the SwiftUI view a
-      developer would have written by hand. What it cannot translate faithfully it refuses, with the
-      file and the line.
+      Build for iOS, macOS, Android and desktop from the same Vue component. Typewing turns state,
+      layouts and events into native Swift and Kotlin.
     </p>
     <div class="hero-actions">
       <a class="hero-button primary" :href="withBase('/guide/quick-start')">Quick start</a>
@@ -72,7 +70,7 @@ useMotion((motion) => {
     </div>
     <p class="hero-command">
       <span aria-hidden="true">$</span>
-      <code>npm create @rafaelaugusto/typewing@latest</code>
+      <code>typewing build src/App.vue --target compose --out android</code>
     </p>
   </section>
 </template>

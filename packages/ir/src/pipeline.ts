@@ -20,6 +20,9 @@ export interface Frontend {
 export interface OutputFile {
   path: string
   contents: string
+  /** Binary assets are carried as base64; text is UTF-8 by default. */
+  encoding?: 'base64'
+  executable?: boolean
 }
 
 export interface BackendResult {

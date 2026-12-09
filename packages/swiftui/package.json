@@ -1,6 +1,6 @@
 {
   "name": "@rafaelaugusto/typewing-swiftui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The SwiftUI backend of Typewing: its IR to Swift views and apps.",
   "type": "module",
   "exports": {
@@ -19,7 +19,7 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.1.0"
+    "@rafaelaugusto/typewing-ir": "0.2.0"
   },
   "repository": {
     "type": "git",

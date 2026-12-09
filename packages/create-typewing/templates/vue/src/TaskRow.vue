@@ -6,14 +6,16 @@ const emit = defineEmits<{ toggle: [] }>()
 </script>
 
 <template>
-  <GridLayout columns="auto, *, auto" class="row">
-    <GridLayout col="0" class="mark">
-      <Image v-if="task.isDone" src="sys://checkmark.circle.fill" class="icon done" />
-      <Image v-else src="sys://circle" class="icon" />
-    </GridLayout>
-    <Label col="1" :text="task.title" class="title" />
-    <Button col="2" :text="task.isDone ? 'Undo' : 'Done'" class="action" @tap="emit('toggle')" />
-  </GridLayout>
+  <Grid columns="auto 1fr auto" class="row">
+    <Box col="0" class="mark">
+      <Icon v-if="task.isDone" name="check-circle" class="icon done" />
+      <Icon v-else name="circle" class="icon" />
+    </Box>
+    <Text col="1" class="title">{{ task.title }}</Text>
+    <Button col="2" class="action" @click="emit('toggle')">{{
+      task.isDone ? 'Undo' : 'Done'
+    }}</Button>
+  </Grid>
 </template>
 
 <style scoped>

@@ -66,8 +66,18 @@ export interface Image {
   span: Span
 }
 
-/** A symbol is one of the system's own, by the name Apple's SF Symbols give it. */
-export type ImageSource = { kind: 'symbol'; name: string }
+/** A portable icon name resolved to a graphic by each target. */
+export const SYMBOL_NAMES = [
+  'add',
+  'close',
+  'check-circle',
+  'circle',
+  'bookmark',
+  'edit',
+  'star',
+] as const
+export type SymbolName = (typeof SYMBOL_NAMES)[number]
+export type ImageSource = { kind: 'symbol'; name: SymbolName }
 
 /** Its label stands in its middle when it is larger than the label, and all of it can be pressed. */
 export interface Button {
@@ -151,7 +161,7 @@ export interface BarItem {
 }
 
 /** A standard icon is whatever the target shows for an action every app has. */
-export type Icon = { kind: 'standard'; action: StandardAction } | { kind: 'symbol'; name: string }
+export type Icon = { kind: 'standard'; action: StandardAction } | ImageSource
 
 export type StandardAction =
   | 'done'

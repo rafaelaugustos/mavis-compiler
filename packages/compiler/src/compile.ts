@@ -7,10 +7,15 @@ import type {
   OutputFile,
   Platform,
 } from '@rafaelaugusto/typewing-ir'
-import { nativescriptVue } from '@rafaelaugusto/typewing-nativescript-vue'
+import { vueFrontend } from '@rafaelaugusto/typewing-vue'
+import { compose } from '@rafaelaugusto/typewing-compose'
 import { swiftui } from '@rafaelaugusto/typewing-swiftui'
 
+export const targets = { swiftui, compose }
+export type Target = keyof typeof targets
+
 export interface CompileOptions {
+  target?: Target
   /** Diagnostics and generated files name sources relative to this directory. */
   root: string
   files: string[]
@@ -32,8 +37,9 @@ export function compile({
   files,
   app,
   platform,
-  frontend = nativescriptVue,
-  backend = swiftui,
+  frontend = vueFrontend,
+  target = 'swiftui',
+  backend = targets[target],
 }: CompileOptions): CompileResult {
   const lowered = frontend.lower({ root, files })
   if (lowered.diagnostics.length > 0) return { files: [], diagnostics: lowered.diagnostics }

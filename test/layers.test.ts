@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
@@ -8,9 +8,11 @@ const packages = fileURLToPath(new URL('../packages/', import.meta.url))
 const allowed: Record<string, string[]> = {
   ir: [],
   typescript: ['ir'],
-  'nativescript-vue': ['ir', 'typescript'],
+  ui: ['ir'],
+  vue: ['ir', 'typescript', 'ui'],
+  compose: ['ir'],
   swiftui: ['ir'],
-  compiler: ['ir', 'nativescript-vue', 'swiftui'],
+  compiler: ['ir', 'vue', 'swiftui', 'compose'],
   'create-typewing': [],
 }
 
@@ -48,15 +50,4 @@ it.each(Object.entries(allowed))('%s imports only the packages below it', (name,
 
   const declared = Object.keys(manifest(name).dependencies ?? {}).flatMap(folderOf)
   expect(declared.sort()).toEqual([...below].sort())
-})
-
-it('keeps the Vue syntax and the NativeScript elements apart', () => {
-  const frontend = join(packages, 'nativescript-vue', 'src')
-  const crossing = ['vue', 'elements'].flatMap((side) => {
-    const other = side === 'vue' ? 'elements' : 'vue'
-    return sources(join(frontend, side))
-      .filter((file) => imports(file).some((specifier) => specifier.includes(`/${other}/`)))
-      .map((file) => relative(frontend, file))
-  })
-  expect(crossing).toEqual([])
 })

@@ -9,7 +9,7 @@ A component shows another one by importing its file. What it gives it are props,
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'nativescript-vue'
+import { ref } from 'vue'
 
 const props = defineProps<{
   position: number

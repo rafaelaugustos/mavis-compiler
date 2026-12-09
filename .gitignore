@@ -7,3 +7,9 @@ packages/*/dist/
 xcuserdata/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
+
+.gradle/
+.kotlin/
+examples/expenses/android/**/build/
+examples/expenses/desktop/**/build/
+local.properties

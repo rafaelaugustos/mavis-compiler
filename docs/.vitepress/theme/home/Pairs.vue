@@ -9,9 +9,9 @@ const pairs: [source: string, written: string][] = [
   ['const count = ref(0)', '@State private var count: Int = 0'],
   ['const isFull = computed(() => left.value === 0)', 'private var isFull: Bool { left == 0 }'],
   ['interface Todo { id: number; title: string }', '@Observable final class Todo { … }'],
-  ['<Label v-for="todo in todos" :key="todo.id" … />', 'ForEach(todos, id: \\.id) { todo in … }'],
+  ['<Text v-for="todo in todos" :key="todo.id" … />', 'ForEach(todos, id: \\.id) { todo in … }'],
   [
-    '<TextField v-model="draft" hint="Name" />',
+    '<Input v-model="draft" placeholder="Name" />',
     'TextField(text: $draft) { Text(verbatim: "Name") }',
   ],
   [
@@ -20,7 +20,7 @@ const pairs: [source: string, written: string][] = [
   ],
   ['watch(score, (value, previous) => { … })', '.onChange(of: score) { previous, value in … }'],
   [
-    '<ActionItem ios.systemIcon="24" @tap="close" />',
+    '<Action action="close" @click="close" />',
     'ToolbarItem(placement: .topBarLeading) { Button { … } }',
   ],
 ]
@@ -42,11 +42,11 @@ useMotion((motion) => {
   <section ref="root" class="band pairs" aria-labelledby="pairs-title">
     <header class="band-head">
       <p class="band-kicker">What becomes what</p>
-      <h2 id="pairs-title">The Swift you would have written.</h2>
+      <h2 id="pairs-title">Vue state and views in SwiftUI.</h2>
       <p>
         A <code>ref</code> becomes <code>@State</code>, a <code>computed</code> a computed property,
-        an interface a class, the template <code>body</code>. No JavaScript engine is left at run
-        time, and nothing of NativeScript.
+        an interface a class, and the template <code>body</code>. The Compose backend reads the same
+        component and emits Kotlin.
       </p>
     </header>
     <ul class="pair-list">

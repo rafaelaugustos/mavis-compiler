@@ -193,11 +193,11 @@ describe('the items of a bar', () => {
   })
 
   it('show a symbol, and say what it is called when it is called something', () => {
-    expect(labelOf({ icon: { kind: 'symbol', name: 'gear' } })).toEqual([
-      'Image(systemName: "gear")',
+    expect(labelOf({ icon: { kind: 'symbol', name: 'edit' } })).toEqual([
+      'Image(systemName: "square.and.pencil")',
     ])
     expect(
-      labelOf({ icon: { kind: 'symbol', name: 'plus' }, label: literal('New', 'string') }),
+      labelOf({ icon: { kind: 'symbol', name: 'add' }, label: literal('New', 'string') }),
     ).toEqual(['Label {', 'Text(verbatim: "New")', '} icon: {', 'Image(systemName: "plus")', '}'])
   })
 
