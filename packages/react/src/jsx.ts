@@ -217,11 +217,13 @@ export function render(
       name === 'Navigation' && props.some((p) => ['path', 'onChange'].includes(propName(p)))
     const control = controlsPath
       ? 'path'
-      : name === 'Input'
-        ? 'value'
-        : name === 'Toggle'
-          ? 'checked'
-          : undefined
+      : name === 'Alert' || name === 'Sheet'
+        ? 'open'
+        : name === 'Input' || name === 'Picker'
+          ? 'value'
+          : name === 'Toggle'
+            ? 'checked'
+            : undefined
     let model: Element['model']
     if (control) {
       const v = props.find((p) => propName(p) === control),
@@ -249,10 +251,14 @@ export function render(
     for (const p of props) {
       const key = propName(p)
       if (control && (key === control || key === 'onChange')) continue
-      if (key === 'onClick') {
+      if (key === 'onClick' || key === 'onConfirm') {
         const v = attrValue(p)
         if (!v) return fail(p, 'onClick needs a function')
-        events.push({ name: 'click', action: action(v, []).body, span: c.span(p) })
+        events.push({
+          name: key === 'onConfirm' ? 'confirm' : 'click',
+          action: action(v, []).body,
+          span: c.span(p),
+        })
         continue
       }
       if (key === 'style') {

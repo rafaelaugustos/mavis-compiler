@@ -14,6 +14,8 @@ import {
   recover,
   refuse,
   supportedType,
+  storedInitial,
+  STORAGE_MODULE,
   type Context,
   type PendingModel,
   type Signature,
@@ -249,7 +251,11 @@ export function lowerScript(
   const declare = (statement: ts.Statement) => {
     if (isTypeDeclaration(statement)) return
     if (ts.isImportDeclaration(statement)) {
-      const isKnown = isVueModule(statement.moduleSpecifier) || isComponent(statement)
+      const isKnown =
+        isVueModule(statement.moduleSpecifier) ||
+        isComponent(statement) ||
+        (ts.isStringLiteral(statement.moduleSpecifier) &&
+          statement.moduleSpecifier.text === STORAGE_MODULE)
       if (isKnown || importsTypes(statement, checker)) return
       throw refuse(context, statement, 'unsupported-import', IMPORTS)
     }
@@ -310,10 +316,14 @@ export function lowerScript(
     },
   }
 
-  const initial = ({ call, type }: PendingValue): ir.Expression => {
+  const initial = ({ call, type }: PendingValue): Pick<ir.State, 'initial' | 'storageKey'> => {
     const [value] = call.arguments
     if (!value) throw refuse(context, call, 'unsupported-state', 'A ref needs one initial value')
-    return conform(lowerExpression(value, initially), type, value, context)
+    const seed = storedInitial(value, context)
+    return {
+      initial: conform(lowerExpression(seed.value, initially, type), type, seed.value, context),
+      ...(seed.storageKey && { storageKey: seed.storageKey }),
+    }
   }
 
   const derived = ({ call, type }: PendingValue): ir.Expression => {
@@ -349,7 +359,7 @@ export function lowerScript(
           {
             name: pending.name.text,
             type: pending.type,
-            initial: initial(pending),
+            ...initial(pending),
             span: context.span(pending.declaration),
           },
         ]) ?? [],

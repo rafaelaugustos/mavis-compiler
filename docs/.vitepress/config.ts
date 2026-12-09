@@ -45,6 +45,7 @@ export default defineConfig({
           { text: 'Writing components in Dart', link: '/guide/dart' },
           { text: 'Writing components in React', link: '/guide/react' },
           { text: 'Native components', link: '/guide/native-components' },
+          { text: 'Lists and local storage', link: '/guide/reading-list' },
           { text: 'Views and state', link: '/guide/views' },
           { text: 'Conditions and lists', link: '/guide/conditions-and-lists' },
           { text: 'Objects and functions', link: '/guide/objects-and-functions' },

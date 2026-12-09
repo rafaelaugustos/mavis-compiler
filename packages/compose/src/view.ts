@@ -173,8 +173,42 @@ export function view(
           view(node.content, out, ctx, 'box'),
         )
       })
+      for (const modal of node.presentations ?? []) {
+        const open = control(modal.open, ctx)
+        if (modal.kind === 'sheet')
+          out.block(`TwSheet(${open}) {`, () => view(modal.content, out, ctx))
+        else
+          out.block(
+            `TwAlert(${open}, ${read(modal.title)}, ${read(modal.message)}, ${read(modal.confirmText)}, ${read(modal.cancelText)}) twConfirm@{`,
+            () => statements(modal.confirm, out, ctx, 'twConfirm'),
+          )
+      }
       break
     }
+    case 'list': {
+      const rows = node.rows
+      const item = name(rows.item)
+      out.block(`androidx.compose.foundation.lazy.LazyColumn(${m}) {`, () => {
+        const items = read(rows.items)
+        out.line(`val __twRows = ${items}`)
+        out.block(`items(count = __twRows.size, key = { __twIndex ->`, () => {
+          out.line(`val ${item} = __twRows[__twIndex]`)
+          if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+          out.line(read(rows.key!))
+        })
+        out.block(') { __twIndex ->', () => {
+          out.line(`val ${item} = __twRows[__twIndex]`)
+          if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+          children(rows.children, undefined)
+        })
+      })
+      break
+    }
+    case 'picker':
+      out.line(
+        `TwPicker(${control(node.selection, ctx)}, ${read(node.options)}, ${read(node.label)}, ${m})`,
+      )
+      break
     case 'layers':
     case 'stack':
     case 'scroll': {

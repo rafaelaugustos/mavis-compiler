@@ -4,7 +4,7 @@ import type { Statement } from './statement.js'
 import type { Type } from './type.js'
 import type { View } from './view.js'
 
-export const IR_VERSION = 15
+export const IR_VERSION = 16
 
 export interface Module {
   version: typeof IR_VERSION
@@ -66,6 +66,8 @@ export interface Field {
 }
 
 export interface State {
+  /** Stable app-scoped key used to restore and persist this state. */
+  storageKey?: string
   name: string
   type: Type
   initial: Expression

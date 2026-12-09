@@ -4,6 +4,10 @@
   "description": "Compile Vue, React and Dart components to SwiftUI and Kotlin Compose for Apple, Android and desktop.",
   "type": "module",
   "exports": {
+    "./storage": {
+      "types": "./dist/storage.d.ts",
+      "default": "./dist/storage.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

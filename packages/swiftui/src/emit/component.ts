@@ -1,6 +1,6 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, start, type Site, type Whole } from '../site.js'
-import { handlerName, local, member, typeName, viewName } from '../swift.js'
+import { escaped, handlerName, local, member, typeName, viewName } from '../swift.js'
 import { Writer } from '@rafaelaugusto/typewing-ir'
 import { effect } from './effect.js'
 import { expression } from './expression.js'
@@ -36,7 +36,10 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
       const declared = at(site, state.span)
       const name = member(state.name, declared)
       const initial = expression(state.initial, declared)
-      out.line(`@State private var ${name}: ${typeName(state.type)} = ${initial}`)
+      const seed = state.storageKey
+        ? `TypewingStorage.read("${escaped(state.storageKey)}", default: ${initial})`
+        : initial
+      out.line(`@State private var ${name}: ${typeName(state.type)} = ${seed}`)
     }
     if (node.state.length > 0) out.line()
     if (node.computed.some((c) => c.dependencies)) {
@@ -122,13 +125,19 @@ function body(node: ir.Component, out: Writer, site: Site, visibility?: string):
   for (const capture of node.captures ?? [])
     out.line(`let ${local(capture.name, site)} = ${expression(capture.value, site)}`)
   const root = node.view
-  const isWatched = node.watchers.length + node.effects.length > 0
+  const stored = node.state.filter((s) => s.storageKey)
+  const isWatched = node.watchers.length + node.effects.length + stored.length > 0
   if (isWatched && (root.kind === 'when' || root.kind === 'each')) {
     out.block('Group {', () => view(root, out, site))
   } else {
     view(root, out, site, visibility && `${visibility} ? .visible : .hidden`)
   }
   const modifiers = () => {
+    for (const state of stored)
+      out.block(
+        `.onChange(of: TypewingStorage.snapshot(${member(state.name, site)})) { _, data in`,
+        () => out.line(`TypewingStorage.write(data, key: "${escaped(state.storageKey!)}")`),
+      )
     for (const watched of node.watchers) watcher(watched, out, site)
     for (const ran of node.effects) effect(ran, node, out, site)
   }

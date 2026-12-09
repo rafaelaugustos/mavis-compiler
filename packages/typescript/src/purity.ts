@@ -61,6 +61,10 @@ function shown(node: ir.View): ir.Expression[] {
       return [node.label]
     case 'input':
       return node.text.kind === 'binding' ? [node.hint, node.text.value] : [node.hint]
+    case 'picker':
+      return [ir.controlRead(node.selection), node.label, node.options]
+    case 'list':
+      return []
     case 'instance':
       return node.props.map(({ value }) => value)
     case 'when':
@@ -70,6 +74,10 @@ function shown(node: ir.View): ir.Expression[] {
     case 'screen':
       return [
         ...(node.bar ? [node.bar.title] : []),
+        ...(node.presentations ?? []).flatMap((p) => [
+          ir.controlRead(p.open),
+          ...(p.kind === 'alert' ? [p.title, p.message, p.confirmText, p.cancelText] : []),
+        ]),
         ...ir.barConditions(node).map(({ condition }) => condition),
         ...ir.barItems(node).flatMap(({ label }) => label ?? []),
       ]

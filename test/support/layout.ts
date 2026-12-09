@@ -14,6 +14,10 @@ export function layout(view: View): unknown {
       return [view.kind, view.axis, view.spacing, view.style, view.children.map(layout)]
     case 'layers':
       return [view.kind, view.style, view.children.map(layout)]
+    case 'list':
+      return [view.kind, view.style, layout(view.rows)]
+    case 'picker':
+      return [view.kind, literal(view.label), view.style]
     case 'scroll':
       return [view.kind, view.axis, view.style, layout(view.content)]
     case 'screen':

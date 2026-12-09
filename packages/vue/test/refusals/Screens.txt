@@ -1,1 +1,1 @@
-8:5 unsupported-page: Settings owns a screen. Show it directly as a Navigation entry
+8:5 unsupported-page: Settings owns a screen. Show it directly in Navigation or Sheet

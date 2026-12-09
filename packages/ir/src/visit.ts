@@ -3,6 +3,7 @@ import type { Component, Module } from './module.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Type } from './type.js'
+import { controlRead } from './view.js'
 import type { BarEntry, BarItem, BarWhen, Destination, Screen, View } from './view.js'
 
 /** Screen components which can be pushed, including through conditional destinations. */
@@ -129,15 +130,23 @@ export function bodies(component: Component): Statement[][] {
     view(node) {
       if (node.kind === 'button') found.push(node.action)
       const control =
-        node.kind === 'input'
-          ? node.text
-          : node.kind === 'toggle'
-            ? node.on
-            : node.kind === 'navigation'
-              ? node.destination?.path
-              : undefined
+        node.kind === 'picker'
+          ? node.selection
+          : node.kind === 'input'
+            ? node.text
+            : node.kind === 'toggle'
+              ? node.on
+              : node.kind === 'navigation'
+                ? node.destination?.path
+                : undefined
       if (control?.kind === 'binding') found.push(control.body)
-      if (node.kind === 'screen') found.push(...barItems(node).map(({ action }) => action))
+      if (node.kind === 'screen') {
+        found.push(...barItems(node).map(({ action }) => action))
+        for (const modal of node.presentations ?? []) {
+          if (modal.open.kind === 'binding') found.push(modal.open.body)
+          if (modal.kind === 'alert') found.push(modal.confirm)
+        }
+      }
       if (node.kind === 'instance') found.push(...node.handlers.map(({ body }) => body))
     },
   })
@@ -210,6 +219,15 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
       case 'layers':
         visitViews(node.children, visitor)
         break
+      case 'picker':
+        read(controlRead(node.selection))
+        if (node.selection.kind === 'binding') visitStatements(node.selection.body, visitor)
+        read(node.options)
+        read(node.label)
+        break
+      case 'list':
+        visitViews([node.rows], visitor)
+        break
       case 'scroll':
         visitViews([node.content], visitor)
         break
@@ -225,6 +243,16 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         }
         break
       case 'screen':
+        for (const modal of node.presentations ?? []) {
+          visitExpression(controlRead(modal.open), modal.span, visitor)
+          if (modal.open.kind === 'binding') visitStatements(modal.open.body, visitor)
+          if (modal.kind === 'sheet') visitViews([modal.content], visitor)
+          else {
+            for (const value of [modal.title, modal.message, modal.confirmText, modal.cancelText])
+              visitExpression(value, modal.span, visitor)
+            visitStatements(modal.confirm, visitor)
+          }
+        }
         if (node.bar) read(node.bar.title)
         for (const { condition, span } of barConditions(node)) {
           visitExpression(condition, span, visitor)

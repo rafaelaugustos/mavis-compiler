@@ -13,6 +13,8 @@ import {
   readFields,
   refuse,
   supportedType,
+  storedInitial,
+  STORAGE_MODULE,
   type Context,
   type PendingModel,
   type Signature,
@@ -75,6 +77,7 @@ function componentFunction(
       if (
         from === 'react' ||
         from === UI ||
+        from === STORAGE_MODULE ||
         c?.isTypeOnly ||
         (!c && from.startsWith('.') && from.endsWith('.css')) ||
         (c?.name && imports.has(c.name.text))
@@ -398,7 +401,9 @@ export function lowerComponent(
     }
   }
   for (const entry of values) {
-    const { held, value } = entry
+    const { held } = entry
+    const { value, storageKey } =
+      held.kind === 'state' && !entry.ref ? storedInitial(entry.value, c) : { value: entry.value }
     let lowered = lowerExpression(value, c, held.type)
     if (held.kind === 'state') {
       if (entry.ref && lowered.kind === 'state') {
@@ -424,6 +429,7 @@ export function lowerComponent(
         },
       })
       out.state.push({
+        ...(storageKey && { storageKey }),
         name: held.name,
         type: held.type,
         initial: conform(lowered, held.type, value, c),

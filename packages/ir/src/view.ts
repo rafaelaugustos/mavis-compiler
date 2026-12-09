@@ -6,7 +6,8 @@ import type { Color, Placement, Style } from './style.js'
 export type View = Boxed | Screen | Navigation | Instance | When | Each
 
 /** A view that takes up room of its own, with a `style` that says how. */
-export type Boxed = Stack | Layers | Scroll | Text | Image | Button | TextInput | Toggle
+export type Boxed =
+  Stack | Layers | Scroll | NativeList | Picker | Text | Image | Button | TextInput | Toggle
 
 export type Axis = 'vertical' | 'horizontal'
 
@@ -44,6 +45,36 @@ export interface Scroll {
   style: Style
   span: Span
 }
+
+/** One keyed repetition, rendered by a native lazy list. */
+export interface NativeList {
+  kind: 'list'
+  rows: Each
+  style: Style
+  span: Span
+}
+
+export interface Picker {
+  kind: 'picker'
+  selection: ControlValue
+  options: Expression
+  label: Expression
+  style: Style
+  span: Span
+}
+
+export type Presentation =
+  | {
+      kind: 'alert'
+      open: ControlValue
+      title: Expression
+      message: Expression
+      confirmText: Expression
+      cancelText: Expression
+      confirm: Statement[]
+      span: Span
+    }
+  | { kind: 'sheet'; open: ControlValue; content: ScreenView; span: Span }
 
 export interface Text {
   kind: 'text'
@@ -142,6 +173,7 @@ export interface DestinationChoice extends When {
  */
 export interface Screen {
   kind: 'screen'
+  presentations?: Presentation[]
   /** Absent when it is shown with no bar. */
   bar: Bar | undefined
   /** Behind the content and the bar. */

@@ -1,6 +1,7 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
 import type { Node } from '../element.js'
 import type { Sheet } from '../style/sheet.js'
+import { nativeList, picker } from './collections.js'
 import { button } from './button.js'
 import { frame } from './frame.js'
 import { glassContainer, glassView } from './glass.js'
@@ -21,6 +22,8 @@ const definitions = new Map<string, Definition>([
   ['Navigation', frame],
   ['Screen', page],
   ['Scroll', scrollView],
+  ['List', nativeList],
+  ['Picker', picker],
   ['Stack', stackLayout],
   ['Column', (el) => stackLayout(el, 'vertical')],
   ['Row', (el) => stackLayout(el, 'horizontal')],

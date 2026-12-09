@@ -2,6 +2,7 @@ import * as ir from '@rafaelaugusto/typewing-ir'
 import type { Element, Node } from '../element.js'
 import type { ElementReader } from './reader.js'
 import { isSymbol } from './image.js'
+import { isScreenView, screenView } from './frame.js'
 import { SCREEN } from './room.js'
 
 const CODE = 'unsupported-page'
@@ -43,7 +44,15 @@ export function page(element: ElementReader): ir.Screen | undefined {
     child.kind === 'element' && child.tag === 'Toolbar'
   const nodes = element.nodes()
   const bars = nodes.filter(tagged)
-  const [content, ...others] = nodes.filter((child) => !tagged(child))
+  const modal = (child: Node): child is Element =>
+    child.kind === 'element' && (child.tag === 'Alert' || child.tag === 'Sheet')
+  const presentations = nodes.filter(modal).flatMap((child) => {
+    const part = element.part(child)
+    const result = presentation(part)
+    part.finish()
+    return result ? [result] : []
+  })
+  const [content, ...others] = nodes.filter((child) => !tagged(child) && !modal(child))
   for (const extra of [...bars.slice(1), ...others]) {
     element.report({
       code: 'unexpected-children',
@@ -60,12 +69,43 @@ export function page(element: ElementReader): ir.Screen | undefined {
   return (
     held && {
       kind: 'screen',
+      ...(presentations.length ? { presentations } : {}),
       bar: isShown ? bar : undefined,
       background,
       content: held,
       span: element.span,
     }
   )
+}
+
+function presentation(element: ElementReader): ir.Presentation | undefined {
+  const open = element.model('boolean')
+  const span = element.span
+  if (element.tag === 'Alert') {
+    const title = element.attribute('title')
+    const message = element.attribute('message') ?? ir.text('')
+    const confirmText = element.attribute('confirmText') ?? ir.text('OK')
+    const cancelText = element.attribute('cancelText') ?? ir.text('Cancel')
+    const confirm = element.event('confirm') ?? []
+    if (
+      !title ||
+      [title, message, confirmText, cancelText].some((text) => text.type.kind !== 'string')
+    ) {
+      element.refuse('unsupported-value', 'An Alert needs a text title and text labels')
+      return
+    }
+    return open && { kind: 'alert', open, title, message, confirmText, cancelText, confirm, span }
+  }
+  const [child, ...others] = element.nodes()
+  if (!child || others.length || !isScreenView(child)) {
+    element.refuse(
+      'unsupported-page',
+      'A Sheet presents one Screen or an app component rooted at Screen',
+    )
+    return
+  }
+  const content = screenView(element, child)
+  return open && content ? { kind: 'sheet', open, content, span } : undefined
 }
 
 function actionBar(element: ElementReader): ir.Bar {

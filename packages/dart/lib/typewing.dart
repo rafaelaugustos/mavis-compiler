@@ -119,6 +119,52 @@ class Action extends View {
   });
 }
 
+/// A lazy list. The Dart name keeps the core List<T> collection available.
+class ListView extends View {
+  const ListView({
+    required List<View> children,
+    super.className,
+    super.style,
+    super.row,
+    super.col,
+    super.key,
+  });
+}
+
+class Picker extends View {
+  const Picker({
+    required String label,
+    required List<String> options,
+    required String value,
+    required void Function(String) onChange,
+    super.className,
+    super.style,
+    super.row,
+    super.col,
+    super.key,
+  });
+}
+
+class Alert extends View {
+  const Alert({
+    required bool open,
+    required void Function(bool) onChange,
+    required String title,
+    String? message,
+    String? confirmText,
+    String? cancelText,
+    void Function()? onConfirm,
+  });
+}
+
+class Sheet extends View {
+  const Sheet({
+    required bool open,
+    required void Function(bool) onChange,
+    required List<View> children,
+  });
+}
+
 class Column extends View {
   const Column({
     List<View>? children,
@@ -307,6 +353,7 @@ class Icon extends View {
 }
 
 /// Portable operations with the same meaning across Typewing frontends.
+external T stored<T>(String key, T initial);
 external List<int> range(int count);
 external double parseNumber(String text);
 external String fixed(num value, int digits);
