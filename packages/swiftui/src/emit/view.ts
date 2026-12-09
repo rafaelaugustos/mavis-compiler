@@ -1,12 +1,22 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { escaped, handlerName, identifier, local } from '../swift.js'
-import type { Writer } from '../writer.js'
+import type { Writer } from '@rafaelaugusto/typewing-ir'
 import { branches } from './branch.js'
 import { expression, primary, range } from './expression.js'
 import { projected } from './place.js'
 import { statements } from './statement.js'
 import { alone, color, isBoxed, modifiers } from './style.js'
+
+const SYMBOLS: Record<ir.SymbolName, string> = {
+  add: 'plus',
+  close: 'xmark',
+  'check-circle': 'checkmark.circle.fill',
+  bookmark: 'bookmark.fill',
+  edit: 'square.and.pencil',
+  circle: 'circle',
+  star: 'star.fill',
+}
 
 export function view(node: ir.View, out: Writer, parent: Site): void {
   const site = at(parent, node.span)
@@ -61,7 +71,7 @@ export function view(node: ir.View, out: Writer, parent: Site): void {
     }
     case 'image': {
       const { inner, outer } = modifiers(node, site)
-      out.line(`Image(systemName: ${quoted(node.source.name)})`)
+      out.line(`Image(systemName: ${quoted(SYMBOLS[node.source.name])})`)
       modified([...inner, ...outer], true)
       break
     }
@@ -210,7 +220,7 @@ function barItem(node: ir.BarItem, out: Writer, site: Site): void {
  */
 function barLabel({ label, icon }: ir.BarItem, out: Writer, site: Site): void {
   const standard = icon?.kind === 'standard' ? STANDARD[icon.action] : undefined
-  const symbol = icon?.kind === 'symbol' ? icon.name : standard?.symbol
+  const symbol = icon?.kind === 'symbol' ? SYMBOLS[icon.name] : standard?.symbol
   const title = label ? text(label, site) : standard && `Text(${quoted(standard.title)})`
   if (symbol === undefined) {
     out.line(title ?? 'EmptyView()')

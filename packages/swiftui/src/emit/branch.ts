@@ -1,6 +1,6 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
 import { at, before, type Site } from '../site.js'
-import type { Writer } from '../writer.js'
+import type { Writer } from '@rafaelaugusto/typewing-ir'
 import { expression } from './expression.js'
 
 interface Branch<Node> {

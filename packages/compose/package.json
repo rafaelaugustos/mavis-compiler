@@ -1,0 +1,35 @@
+{
+  "name": "@rafaelaugusto/typewing-compose",
+  "version": "0.2.0",
+  "description": "The Jetpack Compose and Compose Desktop backend for Typewing.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "dependencies": {
+    "@rafaelaugusto/typewing-ir": "0.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "directory": "packages/compose"
+  },
+  "homepage": "https://typewing.rafaelaugusto.dev",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
+}

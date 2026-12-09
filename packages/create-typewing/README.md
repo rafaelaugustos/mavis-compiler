@@ -1,37 +1,26 @@
 # @rafaelaugusto/create-typewing
 
-Starts a project that [Typewing](https://typewing.rafaelaugusto.dev) compiles to SwiftUI.
+The creator's platform picker accepts any combination of the four destinations. On the command line, pass a comma-separated list to `--platforms`. The default is iOS.
+
+| Destination                   | `--platforms` value | Run script        |
+| ----------------------------- | ------------------- | ----------------- |
+| iOS (SwiftUI)                 | `mobile`            | `npm run ios`     |
+| Android (Jetpack Compose)     | `android`           | `npm run android` |
+| macOS (SwiftUI)               | `desktop`           | `npm run mac`     |
+| Desktop JVM (Compose Desktop) | `compose-desktop`   | `npm run desktop` |
+
+From the repository root, after `npm run build`, either example creates a Vue starter:
 
 ```sh
-npm create @rafaelaugusto/typewing@latest
+# iOS and Android
+node packages/create-typewing/dist/cli.js phone-app --platforms mobile,android --yes --no-install
+
+# All four destinations
+node packages/create-typewing/dist/cli.js my-app --platforms mobile,android,desktop,compose-desktop --yes --no-install
 ```
 
-It asks what the project is called, where it runs (an iPhone and an iPad, a Mac, or both) and what it is written in, which today is Vue with NativeScript-Vue. Then:
+In the starter, `npm run build` generates a native project for each selected destination. Each run script launches its own platform. A direct `typewing build` invocation generates one target and platform combination.
 
-```sh
-cd my-app
-npm install
-npm run ios   # writes the app into ios/ and opens it in Xcode
-npm run mac   # writes the app into macos/ and runs it on this Mac
-```
+The starter includes `src/App.vue`, `src/TaskRow.vue`, `src/models.ts`, a TypeScript config and one run script per selected platform. It pins the compiler's release series in `package.json`. Install the matching packages for that version before running the starter. The checked-in Expenses example above uses the local compiler directly.
 
-`pnpm create @rafaelaugusto/typewing`, `yarn create @rafaelaugusto/typewing` and `bunx @rafaelaugusto/create-typewing` do the same, and the project is then run with the one that made it.
-
-## Without the questions
-
-```sh
-npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop --no-install
-```
-
-| Flag                                     | What it says                                                      |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| `--platforms mobile,desktop`             | Where it runs. Mobile, when it is not said                        |
-| `--framework vue`                        | What it is written in. React and Flutter are planned, and refused |
-| `--package-manager npm\|pnpm\|yarn\|bun` | The one that started the creator, when it is not said             |
-| `--install`, `--no-install`              | Install its packages now, or leave that for later                 |
-| `--yes`, `-y`                            | Ask nothing: what is not said is as above                         |
-| `--dry-run`                              | Show the files and write none                                     |
-
-Where there is nobody to ask, as in CI, it asks nothing and wants the name. A folder that is already there is never written into.
-
-It needs Node.js 22 or later, and Xcode to run what the project writes.
+The creator accepts `--framework vue` and npm, pnpm, yarn or bun. Pass `--yes` for defaults and `--dry-run` to inspect the file list. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) explains the run scripts.

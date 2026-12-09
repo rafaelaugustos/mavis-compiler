@@ -1,7 +1,7 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { handlerName, local, owned, typeName } from '../swift.js'
-import type { Writer } from '../writer.js'
+import type { Writer } from '@rafaelaugusto/typewing-ir'
 import { branches } from './branch.js'
 import { expression, invocation } from './expression.js'
 

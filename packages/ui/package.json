@@ -1,0 +1,35 @@
+{
+  "name": "@rafaelaugusto/typewing-ui",
+  "version": "0.2.0",
+  "description": "The Typewing component vocabulary and layout shared by source frontends.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "dependencies": {
+    "@rafaelaugusto/typewing-ir": "0.2.0",
+    "postcss": "^8.5.34"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "directory": "packages/ui"
+  },
+  "homepage": "https://typewing.rafaelaugusto.dev",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
+}

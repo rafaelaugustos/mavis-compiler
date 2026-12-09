@@ -1,7 +1,7 @@
 ---
 layout: home
 title: Typewing
-titleTemplate: NativeScript-Vue to SwiftUI
+titleTemplate: Vue to SwiftUI and Compose
 markdownStyles: false
 ---
 

@@ -1,7 +1,0 @@
-3:5 unsupported-layout: A ScrollView needs a height of its own where it is, since what it holds has none to give it: make it what a Page holds, put it in a * row or give it a height
-6:30 unsupported-value: orientation must be written as vertical or horizontal
-8:7 unexpected-children: A ScrollView holds one element: put these in a layout
-11:7 unsupported-layout: A ScrollView needs a width of its own where it is, since what it holds has none to give it: make it what a Page holds, put it in a * column or give it a width
-15:5 unsupported-image: An Image shows a symbol of the system for now, as in src="sys://star.fill"
-16:5 unsupported-image: An Image needs a width and a height for now
-17:5 unsupported-image: An Image shows a symbol of the system for now, as in src="sys://star.fill"

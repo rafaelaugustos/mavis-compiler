@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { support, type Helper } from '../src/emit/support.js'
 import { escaped } from '../src/swift.js'
-import { Writer } from '../src/writer.js'
+import { Writer } from '@rafaelaugusto/typewing-ir'
 
 const hasSwift = spawnSync('xcrun', ['--find', 'swiftc']).status === 0
 

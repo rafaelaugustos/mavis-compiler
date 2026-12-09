@@ -1,7 +1,7 @@
 {
   "name": "@rafaelaugusto/create-typewing",
-  "version": "0.1.0",
-  "description": "Start a project that Typewing compiles to SwiftUI, for an iPhone and an iPad or for a Mac.",
+  "version": "0.2.0",
+  "description": "Start a Vue project for SwiftUI, Android Jetpack Compose or Compose Desktop.",
   "type": "module",
   "bin": {
     "create-typewing": "dist/cli.js"
@@ -20,7 +20,7 @@
     "@clack/prompts": "^1.9.0"
   },
   "devDependencies": {
-    "@rafaelaugusto/typewing": "0.1.0"
+    "@rafaelaugusto/typewing": "0.2.0"
   },
   "repository": {
     "type": "git",

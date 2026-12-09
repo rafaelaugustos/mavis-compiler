@@ -347,7 +347,7 @@ describe('a scroll view', () => {
 
 describe('an image', () => {
   it('is a symbol that fits the size it is given, in the color of the app or its own', () => {
-    expect(body(styled(symbol('star.fill'), { width: 24, height: 24 }))).toEqual([
+    expect(body(styled(symbol('star'), { width: 24, height: 24 }))).toEqual([
       'Image(systemName: "star.fill")',
       '    .resizable()',
       '    .scaledToFit()',

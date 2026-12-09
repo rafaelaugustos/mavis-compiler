@@ -1,0 +1,12 @@
+8:42 unsupported-expression: padStart is not supported on a string yet
+9:41 unsupported-expression: split is not supported on a string yet
+10:29 unsupported-expression: includes takes one value, for now
+11:51 unsupported-expression: toFixed takes how many digits to write as a number from 0 to 100, written here, for now
+12:43 unsupported-expression: toPrecision is not supported on a number yet
+13:30 unsupported-expression: parseFloat is not supported yet
+14:29 unsupported-expression: Number takes a string or a number, and this is a boolean
+15:29 unsupported-expression: Math.max is not supported yet
+16:44 unsupported-expression: join is not supported on an array yet
+21:23 unsupported-expression: replace is not supported on a string yet
+22:23 unsupported-expression: toLocaleString is not supported on a number yet
+23:26 unsupported-expression: at is not supported on a string yet

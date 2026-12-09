@@ -11,7 +11,7 @@ A component becomes one `View`. Its state, its functions and its template keep t
 
 ```vue [Counter.vue]
 <script setup lang="ts">
-import { ref } from 'nativescript-vue'
+import { ref } from 'vue'
 
 const count = ref(0)
 
@@ -21,10 +21,10 @@ function increment() {
 </script>
 
 <template>
-  <StackLayout>
-    <Label :text="`Count: ${count}`" />
-    <Button text="Increment" @tap="increment" />
-  </StackLayout>
+  <Stack>
+    <Text :text="`Count: ${count}`" />
+    <Button text="Increment" @click="increment" />
+  </Stack>
 </template>
 ```
 
@@ -55,19 +55,19 @@ struct Counter: View {
 
 ## What becomes what
 
-| NativeScript-Vue                                         | SwiftUI                                                   |
+| Vue                                                      | SwiftUI                                                   |
 | -------------------------------------------------------- | --------------------------------------------------------- |
 | `const count = ref(0)`                                   | `@State private var count: Int = 0`                       |
 | `const title = ref('Scoreboard')`                        | `@State private var title: String = "Scoreboard"`         |
 | `function increment() { count.value++ }`                 | `private func increment() { count += 1 }`                 |
 | `const reset = () => { home.value = 0 }`                 | `private func reset() { home = 0 }`                       |
-| `<StackLayout>`                                          | `VStack(spacing: 0) { … }`                                |
-| `<StackLayout orientation="horizontal">`                 | `HStack(spacing: 0) { … }`                                |
-| `<Label :text="title" />`                                | `Text(verbatim: title)`                                   |
-| ``<Label :text="`Count: ${count}`" />``                  | `Text(verbatim: "Count: \(count)")`                       |
-| `<Label :text="'Total: ' + (home + away)" />`            | `Text(verbatim: "Total: \(home + away)")`                 |
-| `<Button text="Reset" @tap="reset" />`                   | `Button { reset() } label: { Text(verbatim: "Reset") }`   |
-| `@tap="home++"`                                          | `home += 1`                                               |
+| `<Stack>`                                                | `VStack(spacing: 0) { … }`                                |
+| `<Stack axis="horizontal">`                              | `HStack(spacing: 0) { … }`                                |
+| `<Text :text="title" />`                                 | `Text(verbatim: title)`                                   |
+| ``<Text :text="`Count: ${count}`" />``                   | `Text(verbatim: "Count: \(count)")`                       |
+| `<Text :text="'Total: ' + (home + away)" />`             | `Text(verbatim: "Total: \(home + away)")`                 |
+| `<Button text="Reset" @click="reset" />`                 | `Button { reset() } label: { Text(verbatim: "Reset") }`   |
+| `@click="home++"`                                        | `home += 1`                                               |
 | `const names = ref<string[]>([])`                        | `@State private var names: [String] = []`                 |
 | `names.value.push(name)`                                 | `names.append(name)`                                      |
 | `names.value.length`                                     | `names.count`                                             |
@@ -75,11 +75,11 @@ struct Counter: View {
 | `watch(score, (value, previous) => { … })`               | `.onChange(of: score) { previous, value in … }`           |
 | `if (count.value > 9) { … } else { … }`                  | `if count > 9 { … } else { … }`                           |
 | `ready && !busy ? 'Go' : 'Wait'`                         | `ready && !busy ? "Go" : "Wait"`                          |
-| `<Label v-if="isFull" … />`, `v-else-if`, `v-else`       | `if isFull { … } else if … { … } else { … }`              |
-| `<Label v-for="name in names" :key="name" … />`          | `ForEach(names, id: \.self) { name in … }`                |
-| `<Label v-for="todo in todos" :key="todo.id" … />`       | `ForEach(todos, id: \.id) { todo in … }`                  |
-| `<Label v-for="row in rows" … />`, `rows` a number       | `ForEach(1..<rows + 1, id: \.self) { row in … }`          |
-| `<Label v-show="saved" … />`                             | `if saved { … }`                                          |
+| `<Text v-if="isFull" … />`, `v-else-if`, `v-else`        | `if isFull { … } else if … { … } else { … }`              |
+| `<Text v-for="name in names" :key="name" … />`           | `ForEach(names, id: \.self) { name in … }`                |
+| `<Text v-for="todo in todos" :key="todo.id" … />`        | `ForEach(todos, id: \.id) { todo in … }`                  |
+| `<Text v-for="row in rows" … />`, `rows` a number        | `ForEach(1..<rows + 1, id: \.self) { row in … }`          |
+| `<Text v-show="saved" … />`                              | `if saved { … }`                                          |
 | `interface Todo { id: number; title: string }`           | `@Observable final class Todo { … }`                      |
 | `todos.value.push({ id: 1, title: 'Milk' })`             | `todos.append(Todo(id: 1, title: "Milk"))`                |
 | `function toggle(todo: Todo) { … }`                      | `private func toggle(_ todo: Todo) { … }`                 |
@@ -99,15 +99,15 @@ struct Counter: View {
 | `defineEmits<{ change: [value: number] }>()`             | `var onChange: (Int) -> Void = { _ in }`                  |
 | `emit('change', props.value + 1)`                        | `onChange(value + 1)`                                     |
 | `<Row :title="name" @change="total = $event" />`         | `Row(title: name, onChange: { value in total = value })`  |
-| `<TextField v-model="draft" hint="Name" />`              | `TextField(text: $draft) { Text(verbatim: "Name") }`      |
-| `<Switch v-model="form.newsletter" />`                   | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`        |
-| `<Frame><Page>…</Page></Frame>`                          | `NavigationStack { … }`                                   |
-| `<ActionBar title="Journal" />`                          | `.navigationTitle(Text(verbatim: "Journal"))`             |
-| `<ActionItem ios.systemIcon="24" @tap="close" />`        | `ToolbarItem(placement: .topBarLeading) { Button { … } }` |
-| `<ScrollView>`                                           | `ScrollView { … }`                                        |
-| `<Image src="sys://star.fill" />`                        | `Image(systemName: "star.fill")`                          |
-| `<GlassView>`                                            | `.glass()`, Liquid Glass from iOS 26                      |
+| `<Input v-model="draft" placeholder="Name" />`           | `TextField(text: $draft) { Text(verbatim: "Name") }`      |
+| `<Toggle v-model="form.newsletter" />`                   | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`        |
+| `<Navigation><Screen>…</Screen></Navigation>`            | `NavigationStack { … }`                                   |
+| `<Toolbar title="Journal" />`                            | `.navigationTitle(Text(verbatim: "Journal"))`             |
+| `<Action action="close" @click="close" />`               | `ToolbarItem(placement: .topBarLeading) { Button { … } }` |
+| `<Scroll>`                                               | `ScrollView { … }`                                        |
+| `<Icon name="star" />`                                   | `Image(systemName: "star.fill")`                          |
+| `<Glass>`                                                | `.glass()`, Liquid Glass from iOS 26                      |
 | `watchEffect(() => { total.value = a.value })`           | `.onChange(of: a, initial: true) { total = a }`           |
 | `watch([a, b], () => { … })`                             | `.onChange(of: [a, b] as [AnyHashable]) { … }`            |
 
-A view is also written with the modifiers that size and place it as NativeScript does, which this table leaves out: see [Layout and style](/guide/layout-and-style). [`fixtures/`](https://github.com/rafaelaugustos/typewing/tree/main/fixtures) holds complete components with the Swift each one produces.
+Sizing and placement are resolved from the Typewing layout. See [Layout and style](/guide/layout-and-style). [`fixtures/`](https://github.com/rafaelaugustos/typewing/tree/main/fixtures) holds complete components with the Swift each one produces.

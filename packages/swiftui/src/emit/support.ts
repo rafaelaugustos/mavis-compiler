@@ -1,4 +1,4 @@
-import type { Writer } from '../writer.js'
+import type { Writer } from '@rafaelaugusto/typewing-ir'
 
 /**
  * What the source has and Swift does not have, or has only on the newest systems, which a file

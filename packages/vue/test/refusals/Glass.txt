@@ -1,0 +1,8 @@
+3:5 unsupported-glass: Use tint and radius to style a Glass surface
+3:5 unsupported-glass: tint takes a color, as in #336699, rgb(51, 102, 153) or white
+3:5 unsupported-glass: radius takes capsule or a number of points
+4:7 unsupported-value: variant must be written as regular or clear
+12:5 unsupported-glass: spacing takes a number of points from 0 to 200
+13:14 unsupported-value: fallback must be written as blur
+13:30 unsupported-value: interactive must be written as true or false
+17:5 unsupported-grid: A Glass with rows and columns is not supported yet: it is one row of columns, one column of rows, or its children on top of one another

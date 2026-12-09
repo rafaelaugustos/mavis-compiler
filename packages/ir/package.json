@@ -1,6 +1,6 @@
 {
   "name": "@rafaelaugusto/typewing-ir",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The intermediate representation of Typewing: what a frontend hands to a backend.",
   "type": "module",
   "exports": {

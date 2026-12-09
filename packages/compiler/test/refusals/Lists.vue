@@ -5,8 +5,8 @@ const names = ref(['Ana'])
 </script>
 
 <template>
-  <StackLayout>
-    <Label :text="`Guests: ${names}`" />
-    <Label v-for="(name, index) in names" :key="`${index}-${name}`" :text="name" />
-  </StackLayout>
+  <Stack>
+    <Text :text="`Guests: ${names}`" />
+    <Text v-for="(name, index) in names" :key="`${index}-${name}`" :text="name" />
+  </Stack>
 </template>

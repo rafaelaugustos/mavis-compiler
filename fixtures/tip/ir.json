@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "models": [],
   "components": [
     {
@@ -21,7 +21,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 4,
               "column": 7
@@ -45,7 +45,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 5,
               "column": 7
@@ -69,7 +69,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 6,
               "column": 7
@@ -101,7 +101,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 8,
               "column": 7
@@ -200,7 +200,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 9,
               "column": 7
@@ -258,7 +258,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 10,
               "column": 7
@@ -316,7 +316,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 11,
               "column": 7
@@ -351,7 +351,7 @@
                 }
               },
               "span": {
-                "file": "nativescript-vue/Tip.vue",
+                "file": "vue/Tip.vue",
                 "start": {
                   "line": 14,
                   "column": 3
@@ -364,7 +364,7 @@
             }
           ],
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 13,
               "column": 1
@@ -421,7 +421,7 @@
                     }
                   },
                   "span": {
-                    "file": "nativescript-vue/Tip.vue",
+                    "file": "vue/Tip.vue",
                     "start": {
                       "line": 18,
                       "column": 25
@@ -435,7 +435,7 @@
               ],
               "else": [],
               "span": {
-                "file": "nativescript-vue/Tip.vue",
+                "file": "vue/Tip.vue",
                 "start": {
                   "line": 18,
                   "column": 3
@@ -448,7 +448,7 @@
             }
           ],
           "span": {
-            "file": "nativescript-vue/Tip.vue",
+            "file": "vue/Tip.vue",
             "start": {
               "line": 17,
               "column": 1
@@ -463,7 +463,7 @@
       "watchers": [],
       "effects": [],
       "span": {
-        "file": "nativescript-vue/Tip.vue",
+        "file": "vue/Tip.vue",
         "start": {
           "line": 1,
           "column": 1
@@ -502,14 +502,14 @@
               "width": "fill"
             },
             "span": {
-              "file": "nativescript-vue/Tip.vue",
+              "file": "vue/Tip.vue",
               "start": {
                 "line": 24,
                 "column": 5
               },
               "end": {
                 "line": 24,
-                "column": 45
+                "column": 48
               }
             }
           },
@@ -549,14 +549,14 @@
                       }
                     },
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 26,
-                        "column": 32
+                        "column": 34
                       },
                       "end": {
                         "line": 26,
-                        "column": 44
+                        "column": 46
                       }
                     }
                   }
@@ -565,14 +565,14 @@
                   "height": "fill"
                 },
                 "span": {
-                  "file": "nativescript-vue/Tip.vue",
+                  "file": "vue/Tip.vue",
                   "start": {
                     "line": 26,
                     "column": 7
                   },
                   "end": {
                     "line": 26,
-                    "column": 48
+                    "column": 50
                   }
                 }
               },
@@ -604,14 +604,14 @@
                       }
                     },
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 27,
-                        "column": 32
+                        "column": 34
                       },
                       "end": {
                         "line": 27,
-                        "column": 44
+                        "column": 46
                       }
                     }
                   }
@@ -620,14 +620,14 @@
                   "height": "fill"
                 },
                 "span": {
-                  "file": "nativescript-vue/Tip.vue",
+                  "file": "vue/Tip.vue",
                   "start": {
                     "line": 27,
                     "column": 7
                   },
                   "end": {
                     "line": 27,
-                    "column": 48
+                    "column": 50
                   }
                 }
               },
@@ -659,14 +659,14 @@
                       }
                     },
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 28,
-                        "column": 32
+                        "column": 34
                       },
                       "end": {
                         "line": 28,
-                        "column": 44
+                        "column": 46
                       }
                     }
                   }
@@ -675,27 +675,27 @@
                   "height": "fill"
                 },
                 "span": {
-                  "file": "nativescript-vue/Tip.vue",
+                  "file": "vue/Tip.vue",
                   "start": {
                     "line": 28,
                     "column": 7
                   },
                   "end": {
                     "line": 28,
-                    "column": 48
+                    "column": 50
                   }
                 }
               }
             ],
             "span": {
-              "file": "nativescript-vue/Tip.vue",
+              "file": "vue/Tip.vue",
               "start": {
                 "line": 25,
                 "column": 5
               },
               "end": {
                 "line": 29,
-                "column": 19
+                "column": 13
               }
             }
           },
@@ -722,14 +722,14 @@
                     "function": "leave",
                     "arguments": [],
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 31,
-                        "column": 30
+                        "column": 32
                       },
                       "end": {
                         "line": 31,
-                        "column": 35
+                        "column": 37
                       }
                     }
                   }
@@ -738,14 +738,14 @@
                   "height": "fill"
                 },
                 "span": {
-                  "file": "nativescript-vue/Tip.vue",
+                  "file": "vue/Tip.vue",
                   "start": {
                     "line": 31,
                     "column": 7
                   },
                   "end": {
                     "line": 31,
-                    "column": 39
+                    "column": 41
                   }
                 }
               },
@@ -779,14 +779,14 @@
                   "height": "fill"
                 },
                 "span": {
-                  "file": "nativescript-vue/Tip.vue",
+                  "file": "vue/Tip.vue",
                   "start": {
                     "line": 32,
                     "column": 7
                   },
                   "end": {
                     "line": 32,
-                    "column": 43
+                    "column": 42
                   }
                 }
               },
@@ -805,14 +805,14 @@
                     "function": "join",
                     "arguments": [],
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 33,
-                        "column": 30
+                        "column": 32
                       },
                       "end": {
                         "line": 33,
-                        "column": 34
+                        "column": 36
                       }
                     }
                   }
@@ -821,27 +821,27 @@
                   "height": "fill"
                 },
                 "span": {
-                  "file": "nativescript-vue/Tip.vue",
+                  "file": "vue/Tip.vue",
                   "start": {
                     "line": 33,
                     "column": 7
                   },
                   "end": {
                     "line": 33,
-                    "column": 38
+                    "column": 40
                   }
                 }
               }
             ],
             "span": {
-              "file": "nativescript-vue/Tip.vue",
+              "file": "vue/Tip.vue",
               "start": {
                 "line": 30,
                 "column": 5
               },
               "end": {
                 "line": 34,
-                "column": 19
+                "column": 13
               }
             }
           },
@@ -893,14 +893,14 @@
                       "width": "fill"
                     },
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 36,
                         "column": 7
                       },
                       "end": {
                         "line": 36,
-                        "column": 50
+                        "column": 49
                       }
                     }
                   },
@@ -962,14 +962,14 @@
                       "width": "fill"
                     },
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 37,
                         "column": 7
                       },
                       "end": {
                         "line": 37,
-                        "column": 63
+                        "column": 62
                       }
                     }
                   },
@@ -1038,14 +1038,14 @@
                       "width": "fill"
                     },
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 38,
                         "column": 7
                       },
                       "end": {
                         "line": 38,
-                        "column": 89
+                        "column": 88
                       }
                     }
                   },
@@ -1120,27 +1120,27 @@
                       "width": "fill"
                     },
                     "span": {
-                      "file": "nativescript-vue/Tip.vue",
+                      "file": "vue/Tip.vue",
                       "start": {
                         "line": 39,
                         "column": 7
                       },
                       "end": {
                         "line": 39,
-                        "column": 104
+                        "column": 103
                       }
                     }
                   }
                 ],
                 "span": {
-                  "file": "nativescript-vue/Tip.vue",
+                  "file": "vue/Tip.vue",
                   "start": {
                     "line": 35,
                     "column": 5
                   },
                   "end": {
                     "line": 40,
-                    "column": 19
+                    "column": 13
                   }
                 }
               }
@@ -1161,40 +1161,40 @@
                   "width": "fill"
                 },
                 "span": {
-                  "file": "nativescript-vue/Tip.vue",
+                  "file": "vue/Tip.vue",
                   "start": {
                     "line": 41,
                     "column": 5
                   },
                   "end": {
                     "line": 41,
-                    "column": 43
+                    "column": 42
                   }
                 }
               }
             ],
             "span": {
-              "file": "nativescript-vue/Tip.vue",
+              "file": "vue/Tip.vue",
               "start": {
                 "line": 35,
                 "column": 5
               },
               "end": {
                 "line": 40,
-                "column": 19
+                "column": 13
               }
             }
           }
         ],
         "span": {
-          "file": "nativescript-vue/Tip.vue",
+          "file": "vue/Tip.vue",
           "start": {
             "line": 23,
             "column": 3
           },
           "end": {
             "line": 42,
-            "column": 17
+            "column": 11
           }
         }
       }

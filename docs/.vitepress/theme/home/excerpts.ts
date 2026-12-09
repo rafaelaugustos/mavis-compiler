@@ -30,7 +30,7 @@ export const excerpts: Record<Part, Excerpt> = {
   bar: {
     label: 'Bar',
     note: 'Bar items come and go with the form',
-    source: lines(screen, '<ActionBar title="Expenses"', 5),
+    source: lines(screen, '<Toolbar title="Expenses"', 5),
     written: lines(screenSwift, '.navigationTitle(', 16),
   },
   list: {
@@ -45,7 +45,7 @@ export const excerpts: Record<Part, Excerpt> = {
     source: [
       ...lines(screen, 'const shown = computed', 1),
       '',
-      ...lines(screen, '<Switch col="1"', 1),
+      ...lines(screen, '<Toggle col="1"', 1),
     ],
     written: [
       ...lines(screenSwift, 'private var shown', 3),
@@ -56,7 +56,7 @@ export const excerpts: Record<Part, Excerpt> = {
   form: {
     label: 'Form',
     note: 'Two fields on glass, read with trim() and Number()',
-    source: lines(screen, '<GlassView v-if="isAdding"', 7),
+    source: lines(screen, '<Glass v-if="isAdding"', 7),
     written: [
       ...lines(screenSwift, 'TextField(text: $title)', 4),
       '',
@@ -69,7 +69,7 @@ export const excerpts: Record<Part, Excerpt> = {
     source: [
       ...lines(screen, 'const total = computed', 1),
       '',
-      ...lines(screen, '<Label col="0" :text="`${total', 2),
+      ...lines(screen, '<Text col="0" class="figure"', 2),
     ],
     written: [
       ...lines(screenSwift, 'private var total', 3),

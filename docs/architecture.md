@@ -18,14 +18,16 @@ With N sources and M targets there are N frontends and M backends to write, not 
 
 ## Packages
 
-| Package                                    | What it holds                                                                                | May import         |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------ |
-| `@rafaelaugusto/typewing-ir`               | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                           | nothing            |
-| `@rafaelaugusto/typewing-typescript`       | Typed TypeScript lowered to IR, for any frontend written in it                               | `ir`               |
-| `@rafaelaugusto/typewing-nativescript-vue` | Frontend: NativeScript-Vue components                                                        | `ir`, `typescript` |
-| `@rafaelaugusto/typewing-swiftui`          | Backend: SwiftUI                                                                             | `ir`               |
-| `@rafaelaugusto/typewing`                  | The pipeline and the command line                                                            | all of the above   |
-| `@rafaelaugusto/create-typewing`           | What `npm create @rafaelaugusto/typewing` runs: the questions, and what a project is made of | nothing            |
+| Package                              | What it holds                                                                                | May import               |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------ |
+| `@rafaelaugusto/typewing-ir`         | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                           | nothing                  |
+| `@rafaelaugusto/typewing-typescript` | Typed TypeScript lowered to IR, for any frontend written in it                               | `ir`                     |
+| `@rafaelaugusto/typewing-vue`        | Vue SFC syntax and type checking                                                             | `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/typewing-ui`         | Portable components, layout and style                                                        | `ir`                     |
+| `@rafaelaugusto/typewing-compose`    | Kotlin and Gradle hosts                                                                      | `ir`                     |
+| `@rafaelaugusto/typewing-swiftui`    | Backend: SwiftUI                                                                             | `ir`                     |
+| `@rafaelaugusto/typewing`            | The pipeline and the command line                                                            | all of the above         |
+| `@rafaelaugusto/create-typewing`     | What `npm create @rafaelaugusto/typewing` runs: the questions, and what a project is made of | nothing                  |
 
 `test/layers.test.ts` fails when a package imports one it may not, and when a new package is not
 listed there.
@@ -37,7 +39,7 @@ listed there.
 - **Plain data.** A module is JSON, with a `version` that changes whenever the shape of the IR
   does. A frontend can be written in another language and hand its module over as a file.
 - **Nothing implicit.** A value that changes what is shown is written in the IR. A `stack` carries
-  its `spacing`, because a NativeScript `StackLayout` has none and a SwiftUI `VStack` has some by
+  its `spacing`, because Typewing stacks default to zero and a SwiftUI `VStack` has some by
   default.
 - **Typed.** Every expression carries its type. JavaScript's one number type is already split into
   `integer` and `double` (see [Numbers](#numbers)), so a backend only spells what it is given.
@@ -116,49 +118,30 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 
 ## A frontend
 
-`@rafaelaugusto/typewing-nativescript-vue` has three parts, and the first does not import the others:
+`packages/vue/src/vue/` reads SFCs, script setup, imports, templates, text interpolation and directives. Component bindings and Vue state are type-checked against the project's Vue types. Its output is a tree of elements, instances, branches and loops. The adapter passes these and the scoped stylesheet to `@rafaelaugusto/typewing-ui`.
 
-- `src/vue/` is the syntax: single-file components, `ref`, `computed`, `watch`, `watchEffect`,
-  `defineProps`, `defineEmits`, templates and their directives. It ends in a tree of nodes
-  (`src/element.ts`): tags with their attributes as IR expressions, their events as IR statements
-  and their `v-model` as an IR place, and the `when` and `each` that `v-if`, `v-show` and `v-for`
-  become around them. A tag that names an imported component is no element to look up: it is
-  already an `instance`, since what it can be given is what that component declares.
-- `src/elements/` is the vocabulary: what `Frame`, `Page`, `ScrollView`, `StackLayout`,
-  `GridLayout`, `Label`, `Image`, `Button`, `TextField` and `Switch` mean, and Jolt's `GlassView`
-  and `GlassContainer`. Each definition reads an `Element` through an `ElementReader` and returns
-  an IR view. Whatever the definition did not read is refused, so an attribute Typewing does not
-  know is never dropped silently. A `when` and an `each` already mean what they say, and only
-  their children are resolved. An element that is no view by itself, such as an `ActionBar` and
-  its `ActionItem`s, is read by the definition that gives it a meaning, through a reader of its
-  own (`ElementReader.part()`), and is refused anywhere else.
-- `src/style/` reads the styles: the `<style scoped>` blocks into rules (`sheet.ts`), the
-  properties and their values (`declared.ts`), and what the rules and the attributes of one
-  element come to (`cascade.ts`). It knows CSS and NativeScript's names, and nothing of layout.
-
-NativeScript with React shares the vocabulary and replaces the syntax. React Native shares that
-syntax and replaces the vocabulary.
+`packages/ui/src/element.ts` defines that input contract. `elements/` resolves each component's attributes, children and events. `Toolbar` and `Action` are interpreted within a `Screen`. `style/` resolves scoped CSS and layout properties. The shared package is independent of Vue and the native toolkits. React can reuse it once a JSX and hooks frontend is built.
 
 ### Layout
 
 What an element declares is not yet how it is laid out. `horizontalAlignment` is `stretch` unless
 it is given, and what stretching does depends on the layout around the element: across a
-`StackLayout` it fills, along it there is nothing to fill, and in a `*` column it takes the column.
+`Stack` it fills, along it there is nothing to fill, and in a `1fr` column it takes the column.
 So every definition resolves its children with the `Room` it offers them (`elements/room.ts`), and
 `ElementReader.box()` turns what was declared, in that room, into the `style` of the IR: an extent
-and a placement for each axis. The rules are NativeScript's own, read from its layouts: an element
+and a placement for each axis. An element
 that is given a size and told to stretch keeps its size and stands in the middle, and an alignment
 along a stack is ignored.
 
-A `GridLayout` with one row or one column is a stack whose `*` children fill along it. With no
+A `Grid` with one row or one column is a stack whose `1fr` children fill along it. With no
 rows and no columns it is `layers`: its children one over another, each with the whole of it for
 room. A grid with both is neither, and is refused until the IR has a view for it.
 
-A `ScrollView` offers what it holds its own extent across the way it scrolls and only what that
+A `Scroll` offers what it holds its own extent across the way it scrolls and only what that
 needs along it, so it has to have an extent of its own there: the definition refuses one that
-would be as large as what it holds, which NativeScript sizes in a way no SwiftUI scroll view does.
+would require measuring unbounded content along its scroll axis.
 
-A `Page` is the root of its component, or what the `Frame` that is the root starts with. A
+A `Screen` is the root of its component, or what the `Navigation` that is the root starts with. A
 definition knows which from `ElementReader.isRoot`, and `src/app.ts` refuses a component with a
 screen for a root that another component shows, until there is going from one screen to another.
 
@@ -269,6 +252,8 @@ conversion, also inside a comparison.
 
 ## A backend
 
+`@rafaelaugusto/typewing-compose` reads the same IR. `src/kotlin.ts` emits expressions and statements. `src/view.ts` maps layout and controls. `src/index.ts` emits composables, observable models and effects. `src/project.ts` adds the Android or desktop host and Gradle Wrapper. Foundation controls live in the Kotlin templates shipped with the backend. Shared watcher analysis lives in `packages/ir/src/trace.ts`.
+
 `@rafaelaugusto/typewing-swiftui` walks the IR and writes Swift, one file per component. `src/emit/` has one
 module per IR family (component, model, view, statement, expression, place, watcher, effect);
 `src/swift.ts` holds what is about Swift itself: names, keywords, literals, escaping.
@@ -346,15 +331,15 @@ as read through the other.
 
 ## Tests
 
-- `fixtures/<name>/` is one app at every stage: `nativescript-vue/` holds the source, `ir.json` the
+- `fixtures/<name>/` is one app at every stage: `vue/` holds the source, `ir.json` the
   module, `swiftui/` the output. The frontend is tested from source to `ir.json`, the backend from
-  `ir.json` to Swift, and the compiler from source to Swift. A second frontend adds its own source
+  `ir.json` to Swift, and the compiler from source to Swift. The Compose backend consumes every fixture IR. The compiler tests compare all four Expenses projects with their checked-in output. A second frontend adds its own source
   folder next to the first, and a second backend its own output folder.
 - `packages/*/test/refusals/` holds a source file per family of refusals, each with the report it
   must produce. The components those files import are in `parts/`.
 - On a Mac with Xcode, the Swift of every fixture is type-checked with `swiftc`, as it is written
   for iOS and as it is written for macOS.
-- `examples/<name>/` is a whole app: `src/` holds the source, and `ios/` and `macos/` the apps that
+- `examples/<name>/` is a whole app: `src/` holds the source, and `ios/`, `macos/`, `android/` and `desktop/` the apps that
   `--app` writes from it for each platform. The compiler builds them again and compares,
   type-checks the sources of each together, and type-checks each manifest against the modules
   Xcode reads a package with.
@@ -367,11 +352,11 @@ runs: the first writes `ir.json`, the second the output that is read from it.
 **A statement, an expression or a view.** Add it to `packages/ir/src` and change `IR_VERSION`. The
 compiler then points at every place that has to handle it: `narrowIntegers` and each backend.
 
-**A style property.** Add it to `packages/nativescript-vue/src/style/declared.ts` with how its
+**A style property.** Add it to `packages/ui/src/style/declared.ts` with how its
 value is read, to `Style` in `packages/ir/src/style.ts`, and to `ElementReader.box()`. The backend
 writes it in `packages/swiftui/src/emit/style.ts`.
 
-**An element.** Add a definition under `packages/nativescript-vue/src/elements/`, register it in
+**An element.** Add a definition under `packages/ui/src/elements/`, register it in
 `index.ts`, and extend a fixture. It reads its own style with `box()` and resolves its children
 with the room it offers them. If no IR view fits, add one to `packages/ir/src/view.ts` first;
 the compiler then points at each backend that has to handle it.

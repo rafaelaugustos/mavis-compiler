@@ -1,16 +1,16 @@
 ---
 title: 'Inputs'
-description: 'v-model on a TextField or a Switch becomes a binding.'
+description: 'v-model on an Input or a Toggle becomes a binding.'
 ---
 
 # Inputs
 
-`v-model` on a `TextField` or a `Switch` becomes a binding to the state, or to the field, that it names:
+`v-model` on an `Input` or a `Toggle` becomes a binding to the state, or to the field, that it names:
 
 ```vue
-<TextField v-model="form.name" hint="Name" />
-<Switch v-model="form.newsletter" />
-<Switch v-for="todo in todos" :key="todo.id" v-model="todo.done" />
+<Input v-model="form.name" placeholder="Name" />
+<Toggle v-model="form.newsletter" />
+<Toggle v-for="todo in todos" :key="todo.id" v-model="todo.done" />
 ```
 
 ```swift
@@ -25,4 +25,4 @@ ForEach(todos, id: \.id) { todo in
 }
 ```
 
-A `TextField` takes a string and a `Switch` a boolean. Both need their `v-model` for now.
+An `Input` takes a string and a `Toggle` a boolean. Both need their `v-model` for now.

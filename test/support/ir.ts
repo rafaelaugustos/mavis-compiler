@@ -384,7 +384,7 @@ export function scroll(content: ir.View, axis: ir.Axis = 'vertical'): ir.Scroll 
   return { kind: 'scroll', axis, content, style: { width: 'fill', height: 'fill' }, span }
 }
 
-export function symbol(name: string, tint?: ir.Color): ir.Image {
+export function symbol(name: ir.SymbolName, tint?: ir.Color): ir.Image {
   return { kind: 'image', source: { kind: 'symbol', name }, tint, style: {}, span }
 }
 

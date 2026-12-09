@@ -41,3 +41,19 @@ export function sameType(first: Type, second: Type): boolean {
   if (first.kind === 'object' && second.kind === 'object') return first.name === second.name
   return first.kind === second.kind
 }
+
+export function describeType(type: Type): string {
+  switch (type.kind) {
+    case 'integer':
+    case 'double':
+      return 'a number'
+    case 'string':
+      return 'a string'
+    case 'boolean':
+      return 'a boolean'
+    case 'array':
+      return 'an array'
+    case 'object':
+      return `a ${type.name}`
+  }
+}

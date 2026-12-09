@@ -11,7 +11,7 @@ describe.each(fixtures)('$name', (fixture) => {
   it('compiles from source to Swift', () => {
     const { files, diagnostics } = compile({
       root: fixture.root,
-      files: fixture.sources('nativescript-vue', '.vue'),
+      files: fixture.sources('vue', '.vue'),
     })
     expect(diagnostics).toEqual([])
     expect(files.length).toBeGreaterThan(0)
@@ -24,7 +24,7 @@ describe.each(fixtures)('$name', (fixture) => {
 describe('imports', () => {
   it('compiles the components that the files it is given import', () => {
     const fixture = fixtures.find(({ name }) => name === 'checklist')!
-    const sources = fixture.sources('nativescript-vue', '.vue')
+    const sources = fixture.sources('vue', '.vue')
     const entry = sources.filter((path) => path.endsWith('Checklist.vue'))
     const whole = compile({ root: fixture.root, files: sources })
     const followed = compile({ root: fixture.root, files: entry })
@@ -40,7 +40,7 @@ describe('imports', () => {
 
 describe('an app', () => {
   const fixture = fixtures.find(({ name }) => name === 'checklist')!
-  const sources = fixture.sources('nativescript-vue', '.vue')
+  const sources = fixture.sources('vue', '.vue')
   const first = (name: string) => [
     ...sources.filter((path) => path.endsWith(name)),
     ...sources.filter((path) => !path.endsWith(name)),
@@ -79,7 +79,7 @@ describe('an app', () => {
     })
     expect(files).toEqual([])
     expect(diagnostics.map(formatDiagnostic)).toEqual([
-      'nativescript-vue/ChecklistItem.vue:1:1: error: An app opens on a component that is given nothing, and ChecklistItem has props [unsupported-app]',
+      'vue/ChecklistItem.vue:1:1: error: An app opens on a component that is given nothing, and ChecklistItem has props [unsupported-app]',
     ])
   })
 

@@ -1,8 +1,0 @@
-11:12 invalid-template: v-show needs a condition and nothing else
-12:12 invalid-template: v-show needs a condition and nothing else
-13:16 unsupported-directive: v-model.trim is not supported yet
-14:16 unsupported-directive: v-model:text is not supported yet
-15:25 unsupported-directive: @tap.once is not supported yet
-16:13 unsupported-directive: :[visible] is not supported yet
-17:28 unsupported-directive: @tap is not supported yet
-18:30 unknown-attribute: v-show is not supported on <template> yet

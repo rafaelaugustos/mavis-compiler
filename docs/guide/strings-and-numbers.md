@@ -17,7 +17,7 @@ const tip = computed(() => (amount.value * percent.value) / 100)
 ```
 
 ```vue
-<Label :text="`Tip ${tip.toFixed(2)} at ${percent}%, on ${amount}`" />
+<Text :text="`Tip ${tip.toFixed(2)} at ${percent}%, on ${amount}`" />
 ```
 
 ```swift

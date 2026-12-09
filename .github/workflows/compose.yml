@@ -1,0 +1,43 @@
+name: Compose
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  expenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci && npm run typecheck && npm test
+      - name: Generate the Android and desktop projects
+        working-directory: examples/expenses
+        run: |
+          node ../../packages/compiler/dist/cli.js build src/Expenses.vue --target compose --app Expenses --out "$RUNNER_TEMP/android"
+          node ../../packages/compiler/dist/cli.js build src/Expenses.vue --target compose --platform desktop --app Expenses --out "$RUNNER_TEMP/desktop"
+      - name: Assemble the Android debug APK
+        run: |
+          cd "$RUNNER_TEMP/android/Expenses"
+          ./gradlew assembleDebug
+      - name: Build desktop and exercise the Expenses screen
+        run: |
+          cd "$RUNNER_TEMP/desktop/Expenses"
+          mkdir -p src/test/kotlin
+          cp "$GITHUB_WORKSPACE/packages/compose/test/native/ExpensesTest.kt" src/test/kotlin
+          cat >> build.gradle.kts <<'GRADLE'
+          dependencies {
+              testImplementation(compose.desktop.uiTestJUnit4)
+              testImplementation("junit:junit:4.13.2")
+          }
+          GRADLE
+          xvfb-run -a ./gradlew build

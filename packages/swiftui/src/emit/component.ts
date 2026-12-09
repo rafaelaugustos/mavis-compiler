@@ -1,7 +1,7 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, start, type Site, type Whole } from '../site.js'
 import { handlerName, local, member, typeName, viewName } from '../swift.js'
-import { Writer } from '../writer.js'
+import { Writer } from '@rafaelaugusto/typewing-ir'
 import { effect } from './effect.js'
 import { expression } from './expression.js'
 import { model } from './model.js'

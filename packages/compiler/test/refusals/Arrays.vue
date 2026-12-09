@@ -32,5 +32,5 @@ watchEffect(() => {
 </script>
 
 <template>
-  <Button text="Drop" @tap="drop" />
+  <Button text="Drop" @click="drop" />
 </template>

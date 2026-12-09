@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "models": [],
   "components": [
     {
@@ -21,7 +21,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Rating.vue",
+            "file": "vue/Rating.vue",
             "start": {
               "line": 4,
               "column": 7
@@ -45,7 +45,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Rating.vue",
+            "file": "vue/Rating.vue",
             "start": {
               "line": 5,
               "column": 7
@@ -75,7 +75,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Rating.vue",
+            "file": "vue/Rating.vue",
             "start": {
               "line": 6,
               "column": 7
@@ -99,7 +99,7 @@
             }
           },
           "span": {
-            "file": "nativescript-vue/Rating.vue",
+            "file": "vue/Rating.vue",
             "start": {
               "line": 7,
               "column": 7
@@ -142,7 +142,7 @@
                 }
               },
               "span": {
-                "file": "nativescript-vue/Rating.vue",
+                "file": "vue/Rating.vue",
                 "start": {
                   "line": 10,
                   "column": 3
@@ -173,7 +173,7 @@
                 }
               },
               "span": {
-                "file": "nativescript-vue/Rating.vue",
+                "file": "vue/Rating.vue",
                 "start": {
                   "line": 11,
                   "column": 3
@@ -186,7 +186,7 @@
             }
           ],
           "span": {
-            "file": "nativescript-vue/Rating.vue",
+            "file": "vue/Rating.vue",
             "start": {
               "line": 9,
               "column": 1
@@ -255,7 +255,7 @@
                 }
               },
               "span": {
-                "file": "nativescript-vue/Rating.vue",
+                "file": "vue/Rating.vue",
                 "start": {
                   "line": 15,
                   "column": 3
@@ -268,7 +268,7 @@
             }
           ],
           "span": {
-            "file": "nativescript-vue/Rating.vue",
+            "file": "vue/Rating.vue",
             "start": {
               "line": 14,
               "column": 1
@@ -325,7 +325,7 @@
                 }
               },
               "span": {
-                "file": "nativescript-vue/Rating.vue",
+                "file": "vue/Rating.vue",
                 "start": {
                   "line": 21,
                   "column": 5
@@ -338,7 +338,7 @@
             }
           ],
           "span": {
-            "file": "nativescript-vue/Rating.vue",
+            "file": "vue/Rating.vue",
             "start": {
               "line": 18,
               "column": 1
@@ -352,7 +352,7 @@
       ],
       "effects": [],
       "span": {
-        "file": "nativescript-vue/Rating.vue",
+        "file": "vue/Rating.vue",
         "start": {
           "line": 1,
           "column": 1
@@ -438,14 +438,14 @@
                           }
                         ],
                         "span": {
-                          "file": "nativescript-vue/Rating.vue",
+                          "file": "vue/Rating.vue",
                           "start": {
                             "line": 30,
-                            "column": 76
+                            "column": 78
                           },
                           "end": {
                             "line": 30,
-                            "column": 86
+                            "column": 88
                           }
                         }
                       }
@@ -454,40 +454,40 @@
                       "height": "fill"
                     },
                     "span": {
-                      "file": "nativescript-vue/Rating.vue",
+                      "file": "vue/Rating.vue",
                       "start": {
                         "line": 30,
                         "column": 7
                       },
                       "end": {
                         "line": 30,
-                        "column": 90
+                        "column": 92
                       }
                     }
                   }
                 ],
                 "span": {
-                  "file": "nativescript-vue/Rating.vue",
+                  "file": "vue/Rating.vue",
                   "start": {
                     "line": 30,
                     "column": 7
                   },
                   "end": {
                     "line": 30,
-                    "column": 90
+                    "column": 92
                   }
                 }
               }
             ],
             "span": {
-              "file": "nativescript-vue/Rating.vue",
+              "file": "vue/Rating.vue",
               "start": {
                 "line": 29,
                 "column": 5
               },
               "end": {
                 "line": 31,
-                "column": 19
+                "column": 13
               }
             }
           },
@@ -556,27 +556,27 @@
                   "width": "fill"
                 },
                 "span": {
-                  "file": "nativescript-vue/Rating.vue",
+                  "file": "vue/Rating.vue",
                   "start": {
                     "line": 32,
                     "column": 5
                   },
                   "end": {
                     "line": 32,
-                    "column": 82
+                    "column": 81
                   }
                 }
               }
             ],
             "span": {
-              "file": "nativescript-vue/Rating.vue",
+              "file": "vue/Rating.vue",
               "start": {
                 "line": 32,
                 "column": 5
               },
               "end": {
                 "line": 32,
-                "column": 82
+                "column": 81
               }
             }
           },
@@ -638,14 +638,14 @@
               "width": "fill"
             },
             "span": {
-              "file": "nativescript-vue/Rating.vue",
+              "file": "vue/Rating.vue",
               "start": {
                 "line": 33,
                 "column": 5
               },
               "end": {
                 "line": 33,
-                "column": 68
+                "column": 67
               }
             }
           },
@@ -677,14 +677,14 @@
                   }
                 },
                 "span": {
-                  "file": "nativescript-vue/Rating.vue",
+                  "file": "vue/Rating.vue",
                   "start": {
                     "line": 34,
-                    "column": 37
+                    "column": 39
                   },
                   "end": {
                     "line": 34,
-                    "column": 44
+                    "column": 46
                   }
                 }
               }
@@ -693,27 +693,27 @@
               "width": "fill"
             },
             "span": {
-              "file": "nativescript-vue/Rating.vue",
+              "file": "vue/Rating.vue",
               "start": {
                 "line": 34,
                 "column": 5
               },
               "end": {
                 "line": 34,
-                "column": 48
+                "column": 50
               }
             }
           }
         ],
         "span": {
-          "file": "nativescript-vue/Rating.vue",
+          "file": "vue/Rating.vue",
           "start": {
             "line": 28,
             "column": 3
           },
           "end": {
             "line": 35,
-            "column": 17
+            "column": 11
           }
         }
       }

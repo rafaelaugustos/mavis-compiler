@@ -5,5 +5,18 @@
     "outDir": "dist"
   },
   "include": ["src"],
-  "references": [{ "path": "../ir" }, { "path": "../nativescript-vue" }, { "path": "../swiftui" }]
+  "references": [
+    {
+      "path": "../ir"
+    },
+    {
+      "path": "../vue"
+    },
+    {
+      "path": "../swiftui"
+    },
+    {
+      "path": "../compose"
+    }
+  ]
 }

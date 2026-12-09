@@ -1,0 +1,17 @@
+9:3 unsupported-style: textAlignment is not supported on Stack yet
+9:10 unsupported-style: There is no .wide in the styles of this component, and the styles of other files are not read yet
+10:24 unsupported-style: class has to be written out for now: a style that changes is not supported yet
+10:38 unsupported-style: fontSize has to be written out for now: a style that changes is not supported yet
+11:24 unsupported-style: width takes a number of points, as in 16, or auto
+11:36 unsupported-style: height takes a number of points, as in 16, or auto
+11:50 unsupported-style: margin takes one to four numbers of points, as in 8 16
+11:69 unsupported-style: padding takes one to four numbers of points, as in 8 16
+12:24 unsupported-style: color takes a color, as in #336699, rgb(51, 102, 153) or white
+12:39 unsupported-style: backgroundColor takes a color, as in #336699, rgb(51, 102, 153) or white
+12:64 unsupported-style: opacity takes a number from 0 to 1
+12:76 unsupported-style: fontWeight takes normal, bold or a hundred from 100 to 900
+13:25 unsupported-style: horizontalAlignment takes left, start, center, right, end or stretch
+13:54 unsupported-style: verticalAlignment takes top, middle, center, bottom or stretch
+13:79 unsupported-style: textAlignment takes left, center or right
+14:5 unsupported-style: textWrap is not supported on Button yet
+15:5 unsupported-style: A Stack with a height that is told where to stand holds its children there too, which is not supported yet: leave out its height or its verticalAlignment

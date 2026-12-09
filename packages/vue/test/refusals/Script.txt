@@ -1,0 +1,8 @@
+3:1 unsupported-import: Only vue, components in .vue files and types can be imported for now
+6:7 unsupported-type: The type string | null is not supported yet
+7:15 unsupported-state: A ref needs one initial value
+8:18 unsupported-initializer: An initial value cannot read props, state or computed values yet
+10:1 unsupported-declaration: Only imports, types, props, events, refs, computed values, watchers and functions are supported at the top of a script
+12:1 unsupported-function: Async functions, generators and generic functions are not supported yet
+16:15 unsupported-operator: The operator %= is not supported yet
+17:3 unsupported-assignment: Only component state, a variable and the fields of an object can be assigned

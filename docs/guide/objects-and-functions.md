@@ -84,11 +84,11 @@ const emit = defineEmits<{ archive: [message: Message] }>()
 </script>
 
 <template>
-  <StackLayout orientation="horizontal">
-    <Label :text="message.subject" />
-    <Switch v-model="message.isRead" />
-    <Button text="Archive" @tap="emit('archive', message)" />
-  </StackLayout>
+  <Stack axis="horizontal">
+    <Text :text="message.subject" />
+    <Toggle v-model="message.isRead" />
+    <Button text="Archive" @click="emit('archive', message)" />
+  </Stack>
 </template>
 ```
 
