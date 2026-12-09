@@ -45,13 +45,22 @@ listed there.
 - **Conditions and repetitions are views.** A `when` shows one of two lists of views, and an `each`
   shows its children once per element of an array. An `else if` is a `when` alone in an `else`.
 - **Three kinds of names.** An expression reads `state`, a `computed` value or a `local`. A local is
-  bound by what surrounds the expression: the item and the position of an `each`, the new and the
-  previous value of a watcher, the parameter of a function.
+  bound by what surrounds the expression: the item and the position of an `each` or of a
+  `traverse`, the new and the previous value of a watcher, the parameter of a function, and a `let`
+  for the statements after it.
+- **Variables say whether they change.** A `let` carries `mutable`, so a backend that tells a
+  constant from a variable does not have to look for the assignments.
 - **Objects are shared.** A component declares its `models`, each a name with its fields, and an
   `object` type names one. Two holders of an object hold the same one, as in JavaScript, and two
   objects are compared by identity. An array is a value: each holder has its own.
-- **Places.** What is assigned, appended to or bound to an input is a `Place`: a state, or a
-  `member` of an object, however deep.
+- **Places.** What is assigned, appended to, taken from or bound to an input is a `Place`: a state,
+  a variable, or a `member` of an object, however deep.
+- **Array methods are few nodes.** `filter`, `map`, `some`, `every` and `findIndex` are one
+  `traverse`: an array, the names of the element and of its position, and the expression worked
+  out for each. `includes` and `indexOf` are a `search`, and an array literal with a spread is a
+  `concat` of arrays. A position that is not found is -1 in the IR, as in JavaScript. `push` is an
+  `append` and `splice` a `remove`, both statements, with JavaScript's rules for a start or a count
+  outside the array.
 - **Functions have signatures.** A function declares its parameters and the type of its result. A
   call that uses the result is an `invoke` expression, and one that drops it is a `call` statement.
 - **Watchers and effects.** A watcher lists its sources and runs its body when any of them changes.
@@ -130,8 +139,14 @@ TypeScript takes it.
 
 `sharedArrays` covers the other side of sharing. Two holders of a JavaScript array see each other's
 changes, and an IR array belongs to its holder. The two only differ once an array is changed in
-place, so in a component that appends to any array, storing one that something else already holds
-is refused.
+place, so in a component that appends to any array or takes elements out of one, storing an array
+that something else already holds is refused. A new array is one that was just written: a literal,
+a `concat`, what `filter` or `map` gives, what a function makes and gives back. A variable that
+made its array hands it on when the store is the last time the variable is read.
+
+`changingReads` keeps reads apart from changes. A computed value, a watcher's source, what a view
+shows and the function given to an array method may run any number of times in a backend, and in an
+order it does not choose, so none of them can call a function that changes state.
 
 The package uses the TypeScript 6 compiler API. TypeScript 7 does not offer `createProgram` and the
 checker to JavaScript, so the version is pinned until its own API is stable.
@@ -140,10 +155,12 @@ checker to JavaScript, so the version is pinned until its own API is stable.
 
 `narrowIntegers` runs on the IR once a component is lowered. A number starts as a `double`. What
 holds a number becomes an `integer` when every value it is given is one. The holders are a state, a
-computed value, a field of a model, a parameter of a function and the result of a function: a field
-is given a value by every object written and every assignment to it, a parameter by every call. An
-array is narrowed by its elements, and the item of an `each` follows its array. A length, a
-position and the item of a counted `each` are integers from the start.
+computed value, a field of a model, a parameter of a function, the result of a function and a
+variable that is assigned again: a field is given a value by every object written and every
+assignment to it, a parameter by every call. A variable that is never assigned again is no holder,
+it has the type of its first value. An array is narrowed by its elements, and the item of an `each`
+or of a `traverse` follows its array. A length, a position and the item of a counted `each` are
+integers from the start.
 
 One holder depends on another, as when a state is assigned a computed value, so the pass starts
 from the guess that every number is an integer, rewrites the component, drops the holders that the
@@ -165,12 +182,23 @@ A model is an `@Observable final class` nested in the view: a class because the 
 shared, observable because a view that read a field has to be drawn again when the field changes.
 A place becomes a binding: `$name.field` from a state, `Bindable(object).field` from a local.
 
+A `traverse` is a method of the array with a closure, over `enumerated()` when the position is
+asked for. Swift does not take a trailing closure before the brace of an `if`, so the `Site` an
+expression is written at says whether a brace follows, and the closure is then an argument. A
+`remove` calls `remove(from:count:)`, which Swift does not have: a file that needs it ends with a
+private extension of `Array` that counts as `splice` does, where Swift's own methods would stop the
+app on a position outside the array.
+
 SwiftUI has to be told what an `onChange` depends on, and an effect does not say. `src/trace.ts`
 follows the body of an effect, through the functions it calls, and collects every state and field
-it could read and every one it could change. The reads become the value the `onChange` watches,
+it could read and every one it could change. A variable that names an object which state holds is
+followed back to it, and the element of a `traverse` stands for every element of its array, so a
+field read on it is watched across the array. The reads become the value the `onChange` watches,
 with `initial: true`. That is a superset of what one run reads, so the effect runs at least as
 often as it would in Vue, which is only safe when running it again changes nothing: an effect whose
-changes reach what it reads is refused, and so is one whose reads cannot be told ahead.
+changes reach what it reads is refused, and so is one whose reads cannot be told ahead. Two names
+for objects of one model may be names for one object, so a field that is changed through one counts
+as read through the other.
 
 ## Tests
 

@@ -6,9 +6,14 @@ import {
   assign,
   button,
   choose,
+  compare,
   component,
+  concat,
   declare,
   declareFunction,
+  giveBack,
+  invoke,
+  lengthOf,
   list,
   literal,
   local,
@@ -16,7 +21,10 @@ import {
   object,
   objectOf,
   parameter,
+  remove,
   state,
+  traverse,
+  variable,
 } from '../../../test/support/ir.js'
 import { sharedArrays } from '../src/index.js'
 
@@ -78,6 +86,66 @@ describe('arrays', () => {
     })
     const lines = sharedArrays(component({ functions: [keep] })).map(({ span }) => span.start.line)
     expect(lines).toEqual([0, 1, 2])
+  })
+
+  it('takes what a method or a spread makes as new', () => {
+    const long = compare(lengthOf(local('name', 'string')), '>', literal(3, 'double'))
+    const store = declareFunction('store', {
+      body: [
+        assign(kept, '=', traverse('filter', { of: names, item: 'name', body: long })),
+        assign(kept, '=', concat([names, list([ana], 'string')], 'string')),
+      ],
+    })
+    expect(refused({ functions: [store], view: grow })).toEqual([])
+  })
+
+  it('counts taking elements out as a change in place', () => {
+    const copy = declareFunction('copy', { body: [assign(kept, '=', names)] })
+    const shrink = button('Shrink', remove(names, literal(0, 'double'), literal(1, 'double')))
+    expect(refused({ functions: [copy], view: shrink })).toEqual(['unsupported-sharing'])
+  })
+
+  it('refuses a variable that would be a second name for an array', () => {
+    const alias = declareFunction('alias', { body: [variable('same', names)] })
+    expect(refused({ functions: [alias], view: grow })).toEqual(['unsupported-sharing'])
+  })
+
+  it('lets a variable hand on the array it made, unless it is read again', () => {
+    const made = variable('made', concat([names], 'string'), true)
+    const held = local('made', arrayOf('string'))
+    const handOn = [made, append(held, ana), assign(kept, '=', held)]
+    expect(refused({ functions: [declareFunction('run', { body: handOn })], view: grow })).toEqual(
+      [],
+    )
+    const keep = [...handOn, append(held, ana)]
+    expect(refused({ functions: [declareFunction('run', { body: keep })], view: grow })).toEqual([
+      'unsupported-sharing',
+    ])
+  })
+
+  it('follows an array through the function that gives it back', () => {
+    const type = arrayOf('string')
+    const made = variable('made', concat([names], 'string'))
+    const functions = [
+      declareFunction('copied', { result: type, body: [made, giveBack(local('made', type))] }),
+      declareFunction('same', { result: type, body: [giveBack(names)] }),
+      declareFunction('passed', {
+        parameters: [parameter('given', type)],
+        result: type,
+        body: [giveBack(local('given', type))],
+      }),
+    ]
+    const stored = (name: string) =>
+      refused({
+        functions: [
+          ...functions,
+          declareFunction('run', { body: [assign(kept, '=', invoke(name, [], type))] }),
+        ],
+        view: grow,
+      })
+    expect(stored('copied')).toEqual([])
+    expect(stored('same')).toEqual(['unsupported-sharing'])
+    expect(stored('passed')).toEqual(['unsupported-sharing'])
   })
 
   it('does not mind an array that is only read', () => {

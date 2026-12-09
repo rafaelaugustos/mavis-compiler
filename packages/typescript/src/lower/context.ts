@@ -16,6 +16,8 @@ export interface Context {
   bindings: Bindings
   models: Models
   locals: Map<ts.Symbol, ir.LocalReference>
+  /** The statement that declared each variable among the locals. */
+  variables: Map<ts.Symbol, ir.Let>
   /** The type of what the function being lowered gives back, when it gives anything. */
   result?: ir.Type | undefined
   diagnostics: ir.Diagnostic[]

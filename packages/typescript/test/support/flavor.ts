@@ -49,6 +49,7 @@ export function lower(source: string): Lowered {
     },
     models,
     locals: new Map(),
+    variables: new Map(),
     diagnostics: typeErrors(project, file, (range) => origin.locate(range)!),
     span: (node) => origin.locate({ start: node.getStart(), end: node.getEnd() })!,
   }

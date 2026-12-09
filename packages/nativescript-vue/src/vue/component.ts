@@ -51,6 +51,7 @@ export function lowerSfc(
     bindings,
     models: new Models(project.checker),
     locals: new Map(),
+    variables: new Map(),
     diagnostics,
     span: (node) => locate({ start: node.getStart(), end: node.getEnd() }),
   }

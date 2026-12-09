@@ -1,5 +1,5 @@
 import type * as ir from '@typewing/ir'
-import { at, type Site } from '../site.js'
+import { at, before, type Site } from '../site.js'
 import type { Writer } from '../writer.js'
 import { expression } from './expression.js'
 
@@ -18,7 +18,7 @@ export function branches<Node>(
   asBranch: (node: Node) => Branch<Node> | undefined,
   body: (nodes: Node[]) => void,
 ): void {
-  out.line(`if ${expression(first.condition, site)} {`)
+  out.line(`if ${expression(first.condition, before(site, true))} {`)
   for (let branch = first; ;) {
     out.indent(() => body(branch.then))
     const [only] = branch.else
@@ -31,7 +31,7 @@ export function branches<Node>(
       out.line('}')
       return
     }
-    out.line(`} else if ${expression(next.condition, at(site, next.span))} {`)
+    out.line(`} else if ${expression(next.condition, before(at(site, next.span), true))} {`)
     branch = next
   }
 }

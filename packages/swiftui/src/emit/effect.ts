@@ -1,6 +1,6 @@
 import type * as ir from '@typewing/ir'
 import { at, refuse, type Site } from '../site.js'
-import { reaches, sources, trace } from '../trace.js'
+import { trace } from '../trace.js'
 import type { Writer } from '../writer.js'
 import { statements } from './statement.js'
 import { together } from './watcher.js'
@@ -12,9 +12,7 @@ import { together } from './watcher.js'
  */
 export function effect(node: ir.Effect, component: ir.Component, out: Writer, parent: Site): void {
   const site = at(parent, node.span)
-  const { reads, changes, unknown } = trace(node.body, component)
-  const read = [...sources(reads, component)]
-  const own = [...changes].find((changed) => read.some((path) => reaches(changed, path)))
+  const { reads, own, unknown } = trace(node.body, component)
   if (unknown) {
     refuse(site, 'unsupported-effect', `What this effect reads cannot be told ahead: ${unknown}`)
   } else if (own) {
@@ -23,10 +21,10 @@ export function effect(node: ir.Effect, component: ir.Component, out: Writer, pa
       'unsupported-effect',
       `An effect that changes what it reads is not supported yet, and this one changes ${own}`,
     )
-  } else if (reads.size === 0) {
+  } else if (reads.length === 0) {
     refuse(site, 'unsupported-effect', 'An effect that reads nothing is not supported yet')
   }
-  out.block(`.onChange(of: ${together([...reads.values()], site)}, initial: true) {`, () =>
+  out.block(`.onChange(of: ${together(reads, site)}, initial: true) {`, () =>
     statements(node.body, out, site),
   )
 }

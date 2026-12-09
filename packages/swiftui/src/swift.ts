@@ -49,6 +49,7 @@ const USED_TYPES = new Set([
   'Observable',
   'State',
   'String',
+  'Swift',
   'Text',
   'TextField',
   'Toggle',
@@ -70,10 +71,12 @@ export function identifier(name: string): string {
   return KEYWORDS.has(name) ? `\`${name}\`` : name
 }
 
-/** A name that a closure binds. */
+/** A name that a closure or a declaration binds, which hides whatever else has that name. */
 export function local(name: string, site: Site): string {
   if (!NAME.test(name) || name === '_') {
     refuse(site, 'unsupported-name', `${name} cannot be a Swift name`)
+  } else if (USED_TYPES.has(name)) {
+    refuse(site, 'reserved-name', `${name} is a type that the generated view itself uses`)
   }
   return identifier(name)
 }
@@ -82,14 +85,6 @@ export function local(name: string, site: Site): string {
 export function member(name: string, site: Site): string {
   if (VIEW_MEMBERS.has(name)) {
     refuse(site, 'reserved-name', `${name} is taken by the SwiftUI view itself`)
-  }
-  return local(name, site)
-}
-
-/** A type that the view declares inside itself, where it would hide one of the same name. */
-export function nested(name: string, site: Site): string {
-  if (USED_TYPES.has(name)) {
-    refuse(site, 'reserved-name', `${name} is a type that the generated view itself uses`)
   }
   return local(name, site)
 }

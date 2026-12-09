@@ -12,7 +12,10 @@ export type Expression =
   | Not
   | Conditional
   | ArrayLiteral
+  | Concatenation
   | Sequence
+  | Traversal
+  | Search
   | ObjectLiteral
   | Member
   | Invocation
@@ -38,7 +41,7 @@ export interface ComputedReference {
   type: Type
 }
 
-/** A name bound by what surrounds the expression: a parameter, the item of an `each`. */
+/** A name bound by what surrounds the expression: a parameter, a variable, the item of an `each`. */
 export interface LocalReference {
   kind: 'local'
   name: string
@@ -102,11 +105,50 @@ export interface ArrayLiteral {
   type: ArrayType
 }
 
+/** Arrays put end to end into a new one. */
+export interface Concatenation {
+  kind: 'concat'
+  parts: Expression[]
+  type: ArrayType
+}
+
 /** The whole numbers from 1 to `count`, in order. */
 export interface Sequence {
   kind: 'sequence'
   count: Expression
   type: ArrayType
+}
+
+export type TraversalMethod = 'filter' | 'map' | 'some' | 'every' | 'findIndex'
+
+/**
+ * One of JavaScript's array methods that hand every element, in order, to a function: the
+ * elements it accepts, what it gives for each, whether it accepts any or all of them, or the
+ * position of the first it accepts, which is -1 when it accepts none.
+ */
+export interface Traversal {
+  kind: 'traverse'
+  method: TraversalMethod
+  of: Expression
+  /** The local that holds the element. */
+  item: string
+  /** The local that holds the element's position, counted from 0. */
+  index: string | undefined
+  /** What the function gives back for one element. */
+  body: Expression
+  type: Type
+}
+
+/**
+ * Whether a value is among the elements of an array, or the position where it first is, which
+ * is -1 when it is nowhere. Two objects are the same when they are one object.
+ */
+export interface Search {
+  kind: 'search'
+  method: 'includes' | 'indexOf'
+  of: Expression
+  value: Expression
+  type: Type
 }
 
 /** A new object, with a value for every field of its model, in the model's order. */
@@ -136,8 +178,8 @@ export interface Invocation {
   type: Type
 }
 
-/** What holds a value that can be replaced: a state, or a field of an object. */
-export type Place = StateReference | Member
+/** What holds a value that can be replaced: a state, a variable, or a field of an object. */
+export type Place = StateReference | LocalReference | Member
 
 /** How many elements an array has, or how many UTF-16 code units a string has. */
 export interface Length {

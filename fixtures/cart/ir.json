@@ -1,0 +1,2040 @@
+{
+  "version": 4,
+  "components": [
+    {
+      "name": "Cart",
+      "models": [
+        {
+          "name": "Item",
+          "fields": [
+            {
+              "name": "name",
+              "type": {
+                "kind": "string"
+              }
+            },
+            {
+              "name": "price",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "quantity",
+              "type": {
+                "kind": "integer"
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 4,
+              "column": 1
+            },
+            "end": {
+              "line": 8,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "state": [
+        {
+          "name": "catalog",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "string"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [
+              {
+                "kind": "literal",
+                "value": "Tea",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": "Milk",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              {
+                "kind": "literal",
+                "value": "Bread",
+                "type": {
+                  "kind": "string"
+                }
+              }
+            ],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 10,
+              "column": 7
+            },
+            "end": {
+              "line": 10,
+              "column": 46
+            }
+          }
+        },
+        {
+          "name": "items",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "object",
+              "name": "Item"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "object",
+                "name": "Item"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 11,
+              "column": 7
+            },
+            "end": {
+              "line": 11,
+              "column": 30
+            }
+          }
+        },
+        {
+          "name": "coupons",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "string"
+            }
+          },
+          "initial": {
+            "kind": "array",
+            "elements": [],
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 12,
+              "column": 7
+            },
+            "end": {
+              "line": 12,
+              "column": 34
+            }
+          }
+        },
+        {
+          "name": "code",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 13,
+              "column": 7
+            },
+            "end": {
+              "line": 13,
+              "column": 21
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "lines",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "string"
+            }
+          },
+          "value": {
+            "kind": "traverse",
+            "method": "map",
+            "of": {
+              "kind": "state",
+              "name": "items",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              }
+            },
+            "item": "item",
+            "index": "index",
+            "body": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "arithmetic",
+                  "operator": "+",
+                  "left": {
+                    "kind": "local",
+                    "name": "index",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": ". ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "member",
+                  "of": {
+                    "kind": "local",
+                    "name": "item",
+                    "type": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  },
+                  "name": "quantity",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " x ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "member",
+                  "of": {
+                    "kind": "local",
+                    "name": "item",
+                    "type": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  },
+                  "name": "name",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "string"
+              }
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 15,
+              "column": 7
+            },
+            "end": {
+              "line": 17,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "isEmpty",
+          "type": {
+            "kind": "boolean"
+          },
+          "value": {
+            "kind": "traverse",
+            "method": "every",
+            "of": {
+              "kind": "state",
+              "name": "items",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              }
+            },
+            "item": "item",
+            "body": {
+              "kind": "comparison",
+              "operator": "==",
+              "left": {
+                "kind": "member",
+                "of": {
+                  "kind": "local",
+                  "name": "item",
+                  "type": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                },
+                "name": "quantity",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "right": {
+                "kind": "literal",
+                "value": 0,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 18,
+              "column": 7
+            },
+            "end": {
+              "line": 18,
+              "column": 81
+            }
+          }
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "parameters": [
+            {
+              "name": "name",
+              "type": {
+                "kind": "string"
+              }
+            }
+          ],
+          "body": [
+            {
+              "kind": "let",
+              "name": "at",
+              "type": {
+                "kind": "integer"
+              },
+              "value": {
+                "kind": "traverse",
+                "method": "findIndex",
+                "of": {
+                  "kind": "state",
+                  "name": "items",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  }
+                },
+                "item": "item",
+                "body": {
+                  "kind": "comparison",
+                  "operator": "==",
+                  "left": {
+                    "kind": "member",
+                    "of": {
+                      "kind": "local",
+                      "name": "item",
+                      "type": {
+                        "kind": "object",
+                        "name": "Item"
+                      }
+                    },
+                    "name": "name",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "right": {
+                    "kind": "local",
+                    "name": "name",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "mutable": false,
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 21,
+                  "column": 9
+                },
+                "end": {
+                  "line": 21,
+                  "column": 65
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": "==",
+                "left": {
+                  "kind": "local",
+                  "name": "at",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": -1,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "state",
+                    "name": "items",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "object",
+                        "name": "Item"
+                      }
+                    }
+                  },
+                  "operator": "=",
+                  "value": {
+                    "kind": "concat",
+                    "parts": [
+                      {
+                        "kind": "state",
+                        "name": "items",
+                        "type": {
+                          "kind": "array",
+                          "element": {
+                            "kind": "object",
+                            "name": "Item"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "array",
+                        "elements": [
+                          {
+                            "kind": "object",
+                            "fields": [
+                              {
+                                "name": "name",
+                                "value": {
+                                  "kind": "local",
+                                  "name": "name",
+                                  "type": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              {
+                                "name": "price",
+                                "value": {
+                                  "kind": "length",
+                                  "of": {
+                                    "kind": "local",
+                                    "name": "name",
+                                    "type": {
+                                      "kind": "string"
+                                    }
+                                  },
+                                  "type": {
+                                    "kind": "integer"
+                                  }
+                                }
+                              },
+                              {
+                                "name": "quantity",
+                                "value": {
+                                  "kind": "literal",
+                                  "value": 1,
+                                  "type": {
+                                    "kind": "integer"
+                                  }
+                                }
+                              }
+                            ],
+                            "type": {
+                              "kind": "object",
+                              "name": "Item"
+                            }
+                          }
+                        ],
+                        "type": {
+                          "kind": "array",
+                          "element": {
+                            "kind": "object",
+                            "name": "Item"
+                          }
+                        }
+                      }
+                    ],
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "object",
+                        "name": "Item"
+                      }
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Cart.vue",
+                    "start": {
+                      "line": 23,
+                      "column": 5
+                    },
+                    "end": {
+                      "line": 23,
+                      "column": 78
+                    }
+                  }
+                },
+                {
+                  "kind": "return",
+                  "span": {
+                    "file": "nativescript-vue/Cart.vue",
+                    "start": {
+                      "line": 24,
+                      "column": 5
+                    },
+                    "end": {
+                      "line": 24,
+                      "column": 11
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 22,
+                  "column": 3
+                },
+                "end": {
+                  "line": 25,
+                  "column": 4
+                }
+              }
+            },
+            {
+              "kind": "let",
+              "name": "found",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              },
+              "value": {
+                "kind": "traverse",
+                "method": "filter",
+                "of": {
+                  "kind": "state",
+                  "name": "items",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  }
+                },
+                "item": "item",
+                "body": {
+                  "kind": "comparison",
+                  "operator": "==",
+                  "left": {
+                    "kind": "member",
+                    "of": {
+                      "kind": "local",
+                      "name": "item",
+                      "type": {
+                        "kind": "object",
+                        "name": "Item"
+                      }
+                    },
+                    "name": "name",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "right": {
+                    "kind": "local",
+                    "name": "name",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                }
+              },
+              "mutable": false,
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 26,
+                  "column": 9
+                },
+                "end": {
+                  "line": 26,
+                  "column": 65
+                }
+              }
+            },
+            {
+              "kind": "call",
+              "function": "increase",
+              "arguments": [
+                {
+                  "kind": "local",
+                  "name": "found",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 27,
+                  "column": 3
+                },
+                "end": {
+                  "line": 27,
+                  "column": 18
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 20,
+              "column": 1
+            },
+            "end": {
+              "line": 28,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "increase",
+          "parameters": [
+            {
+              "name": "found",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "object",
+                  "name": "Item"
+                }
+              }
+            }
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "items",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "traverse",
+                "method": "map",
+                "of": {
+                  "kind": "state",
+                  "name": "items",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  }
+                },
+                "item": "item",
+                "body": {
+                  "kind": "object",
+                  "fields": [
+                    {
+                      "name": "name",
+                      "value": {
+                        "kind": "member",
+                        "of": {
+                          "kind": "local",
+                          "name": "item",
+                          "type": {
+                            "kind": "object",
+                            "name": "Item"
+                          }
+                        },
+                        "name": "name",
+                        "type": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    {
+                      "name": "price",
+                      "value": {
+                        "kind": "member",
+                        "of": {
+                          "kind": "local",
+                          "name": "item",
+                          "type": {
+                            "kind": "object",
+                            "name": "Item"
+                          }
+                        },
+                        "name": "price",
+                        "type": {
+                          "kind": "integer"
+                        }
+                      }
+                    },
+                    {
+                      "name": "quantity",
+                      "value": {
+                        "kind": "conditional",
+                        "condition": {
+                          "kind": "search",
+                          "method": "includes",
+                          "of": {
+                            "kind": "local",
+                            "name": "found",
+                            "type": {
+                              "kind": "array",
+                              "element": {
+                                "kind": "object",
+                                "name": "Item"
+                              }
+                            }
+                          },
+                          "value": {
+                            "kind": "local",
+                            "name": "item",
+                            "type": {
+                              "kind": "object",
+                              "name": "Item"
+                            }
+                          },
+                          "type": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "then": {
+                          "kind": "arithmetic",
+                          "operator": "+",
+                          "left": {
+                            "kind": "member",
+                            "of": {
+                              "kind": "local",
+                              "name": "item",
+                              "type": {
+                                "kind": "object",
+                                "name": "Item"
+                              }
+                            },
+                            "name": "quantity",
+                            "type": {
+                              "kind": "integer"
+                            }
+                          },
+                          "right": {
+                            "kind": "literal",
+                            "value": 1,
+                            "type": {
+                              "kind": "integer"
+                            }
+                          },
+                          "type": {
+                            "kind": "integer"
+                          }
+                        },
+                        "else": {
+                          "kind": "member",
+                          "of": {
+                            "kind": "local",
+                            "name": "item",
+                            "type": {
+                              "kind": "object",
+                              "name": "Item"
+                            }
+                          },
+                          "name": "quantity",
+                          "type": {
+                            "kind": "integer"
+                          }
+                        },
+                        "type": {
+                          "kind": "integer"
+                        }
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                },
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 31,
+                  "column": 3
+                },
+                "end": {
+                  "line": 37,
+                  "column": 4
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 30,
+              "column": 1
+            },
+            "end": {
+              "line": 38,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "dropFirst",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "remove",
+              "target": {
+                "kind": "state",
+                "name": "items",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "object",
+                    "name": "Item"
+                  }
+                }
+              },
+              "start": {
+                "kind": "literal",
+                "value": 0,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "count": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 41,
+                  "column": 3
+                },
+                "end": {
+                  "line": 41,
+                  "column": 27
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 40,
+              "column": 1
+            },
+            "end": {
+              "line": 42,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "units",
+          "parameters": [],
+          "result": {
+            "kind": "integer"
+          },
+          "body": [
+            {
+              "kind": "let",
+              "name": "count",
+              "type": {
+                "kind": "integer"
+              },
+              "value": {
+                "kind": "literal",
+                "value": 0,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "mutable": true,
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 45,
+                  "column": 7
+                },
+                "end": {
+                  "line": 45,
+                  "column": 16
+                }
+              }
+            },
+            {
+              "kind": "let",
+              "name": "doubled",
+              "type": {
+                "kind": "integer"
+              },
+              "value": {
+                "kind": "length",
+                "of": {
+                  "kind": "traverse",
+                  "method": "filter",
+                  "of": {
+                    "kind": "state",
+                    "name": "items",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "object",
+                        "name": "Item"
+                      }
+                    }
+                  },
+                  "item": "item",
+                  "body": {
+                    "kind": "comparison",
+                    "operator": ">",
+                    "left": {
+                      "kind": "member",
+                      "of": {
+                        "kind": "local",
+                        "name": "item",
+                        "type": {
+                          "kind": "object",
+                          "name": "Item"
+                        }
+                      },
+                      "name": "quantity",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "right": {
+                      "kind": "literal",
+                      "value": 1,
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "type": {
+                      "kind": "boolean"
+                    }
+                  },
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  }
+                },
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "mutable": false,
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 46,
+                  "column": 9
+                },
+                "end": {
+                  "line": 46,
+                  "column": 73
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "local",
+                "name": "count",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "length",
+                "of": {
+                  "kind": "state",
+                  "name": "items",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "object",
+                      "name": "Item"
+                    }
+                  }
+                },
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 47,
+                  "column": 3
+                },
+                "end": {
+                  "line": 47,
+                  "column": 30
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": ">",
+                "left": {
+                  "kind": "local",
+                  "name": "doubled",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": 0,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "local",
+                    "name": "count",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "operator": "=",
+                  "value": {
+                    "kind": "arithmetic",
+                    "operator": "+",
+                    "left": {
+                      "kind": "local",
+                      "name": "count",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "right": {
+                      "kind": "local",
+                      "name": "doubled",
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Cart.vue",
+                    "start": {
+                      "line": 48,
+                      "column": 20
+                    },
+                    "end": {
+                      "line": 48,
+                      "column": 43
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 48,
+                  "column": 3
+                },
+                "end": {
+                  "line": 48,
+                  "column": 43
+                }
+              }
+            },
+            {
+              "kind": "return",
+              "value": {
+                "kind": "local",
+                "name": "count",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 49,
+                  "column": 3
+                },
+                "end": {
+                  "line": 49,
+                  "column": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 44,
+              "column": 1
+            },
+            "end": {
+              "line": 50,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "redeem",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "let",
+              "name": "entered",
+              "type": {
+                "kind": "string"
+              },
+              "value": {
+                "kind": "state",
+                "name": "code",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "mutable": false,
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 53,
+                  "column": 9
+                },
+                "end": {
+                  "line": 53,
+                  "column": 29
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "logical",
+                "operator": "||",
+                "left": {
+                  "kind": "comparison",
+                  "operator": "==",
+                  "left": {
+                    "kind": "local",
+                    "name": "entered",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": "",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "right": {
+                  "kind": "search",
+                  "method": "includes",
+                  "of": {
+                    "kind": "state",
+                    "name": "coupons",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "local",
+                    "name": "entered",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "return",
+                  "span": {
+                    "file": "nativescript-vue/Cart.vue",
+                    "start": {
+                      "line": 54,
+                      "column": 58
+                    },
+                    "end": {
+                      "line": 54,
+                      "column": 64
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 54,
+                  "column": 3
+                },
+                "end": {
+                  "line": 54,
+                  "column": 64
+                }
+              }
+            },
+            {
+              "kind": "let",
+              "name": "next",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "string"
+                }
+              },
+              "value": {
+                "kind": "concat",
+                "parts": [
+                  {
+                    "kind": "state",
+                    "name": "coupons",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "kind": "array",
+                    "elements": [
+                      {
+                        "kind": "local",
+                        "name": "entered",
+                        "type": {
+                          "kind": "string"
+                        }
+                      }
+                    ],
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "string"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "mutable": true,
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 55,
+                  "column": 7
+                },
+                "end": {
+                  "line": 55,
+                  "column": 41
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "operator": ">",
+                "left": {
+                  "kind": "length",
+                  "of": {
+                    "kind": "local",
+                    "name": "next",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": 2,
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "target": {
+                    "kind": "local",
+                    "name": "next",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  "operator": "=",
+                  "value": {
+                    "kind": "array",
+                    "elements": [
+                      {
+                        "kind": "local",
+                        "name": "entered",
+                        "type": {
+                          "kind": "string"
+                        }
+                      }
+                    ],
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  "span": {
+                    "file": "nativescript-vue/Cart.vue",
+                    "start": {
+                      "line": 56,
+                      "column": 24
+                    },
+                    "end": {
+                      "line": 56,
+                      "column": 40
+                    }
+                  }
+                }
+              ],
+              "else": [],
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 56,
+                  "column": 3
+                },
+                "end": {
+                  "line": 56,
+                  "column": 40
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "coupons",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "local",
+                "name": "next",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 57,
+                  "column": 3
+                },
+                "end": {
+                  "line": 57,
+                  "column": 23
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "code",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": "",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Cart.vue",
+                "start": {
+                  "line": 58,
+                  "column": 3
+                },
+                "end": {
+                  "line": 58,
+                  "column": 18
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Cart.vue",
+            "start": {
+              "line": 52,
+              "column": 1
+            },
+            "end": {
+              "line": 59,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [],
+      "effects": [],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "stack",
+            "axis": "horizontal",
+            "spacing": 0,
+            "children": [
+              {
+                "kind": "each",
+                "items": {
+                  "kind": "state",
+                  "name": "catalog",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "string"
+                    }
+                  }
+                },
+                "item": "name",
+                "key": {
+                  "kind": "local",
+                  "name": "name",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "children": [
+                  {
+                    "kind": "button",
+                    "label": {
+                      "kind": "local",
+                      "name": "name",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "action": [
+                      {
+                        "kind": "call",
+                        "function": "add",
+                        "arguments": [
+                          {
+                            "kind": "local",
+                            "name": "name",
+                            "type": {
+                              "kind": "string"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "file": "nativescript-vue/Cart.vue",
+                          "start": {
+                            "line": 65,
+                            "column": 70
+                          },
+                          "end": {
+                            "line": 65,
+                            "column": 79
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "file": "nativescript-vue/Cart.vue",
+                      "start": {
+                        "line": 65,
+                        "column": 7
+                      },
+                      "end": {
+                        "line": 65,
+                        "column": 83
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Cart.vue",
+                  "start": {
+                    "line": 65,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 65,
+                    "column": 83
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Cart.vue",
+              "start": {
+                "line": 64,
+                "column": 5
+              },
+              "end": {
+                "line": 66,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "computed",
+              "name": "isEmpty",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "Nothing yet",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Cart.vue",
+                  "start": {
+                    "line": 67,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 67,
+                    "column": 48
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "kind": "each",
+                "items": {
+                  "kind": "computed",
+                  "name": "lines",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "string"
+                    }
+                  }
+                },
+                "item": "line",
+                "key": {
+                  "kind": "local",
+                  "name": "line",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "children": [
+                  {
+                    "kind": "text",
+                    "content": {
+                      "kind": "local",
+                      "name": "line",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "span": {
+                      "file": "nativescript-vue/Cart.vue",
+                      "start": {
+                        "line": 69,
+                        "column": 7
+                      },
+                      "end": {
+                        "line": 69,
+                        "column": 63
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Cart.vue",
+                  "start": {
+                    "line": 69,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 69,
+                    "column": 63
+                  }
+                }
+              },
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "invoke",
+                      "function": "units",
+                      "arguments": [],
+                      "type": {
+                        "kind": "integer"
+                      }
+                    },
+                    {
+                      "kind": "literal",
+                      "value": " units",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Cart.vue",
+                  "start": {
+                    "line": 70,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 70,
+                    "column": 43
+                  }
+                }
+              },
+              {
+                "kind": "button",
+                "label": {
+                  "kind": "literal",
+                  "value": "Drop the first",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "action": [
+                  {
+                    "kind": "call",
+                    "function": "dropFirst",
+                    "arguments": [],
+                    "span": {
+                      "file": "nativescript-vue/Cart.vue",
+                      "start": {
+                        "line": 71,
+                        "column": 43
+                      },
+                      "end": {
+                        "line": 71,
+                        "column": 52
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "file": "nativescript-vue/Cart.vue",
+                  "start": {
+                    "line": 71,
+                    "column": 7
+                  },
+                  "end": {
+                    "line": 71,
+                    "column": 56
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Cart.vue",
+              "start": {
+                "line": 67,
+                "column": 5
+              },
+              "end": {
+                "line": 67,
+                "column": 48
+              }
+            }
+          },
+          {
+            "kind": "input",
+            "text": {
+              "kind": "state",
+              "name": "code",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "hint": {
+              "kind": "literal",
+              "value": "Coupon",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Cart.vue",
+              "start": {
+                "line": 73,
+                "column": 5
+              },
+              "end": {
+                "line": 73,
+                "column": 47
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Redeem",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "redeem",
+                "arguments": [],
+                "span": {
+                  "file": "nativescript-vue/Cart.vue",
+                  "start": {
+                    "line": 74,
+                    "column": 33
+                  },
+                  "end": {
+                    "line": 74,
+                    "column": 39
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Cart.vue",
+              "start": {
+                "line": 74,
+                "column": 5
+              },
+              "end": {
+                "line": 74,
+                "column": 43
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "length",
+                  "of": {
+                    "kind": "state",
+                    "name": "coupons",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " coupons, ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "arithmetic",
+                  "operator": "+",
+                  "left": {
+                    "kind": "search",
+                    "method": "indexOf",
+                    "of": {
+                      "kind": "state",
+                      "name": "coupons",
+                      "type": {
+                        "kind": "array",
+                        "element": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "value": {
+                      "kind": "literal",
+                      "value": "TEN",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": 1,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Cart.vue",
+              "start": {
+                "line": 75,
+                "column": 5
+              },
+              "end": {
+                "line": 75,
+                "column": 81
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Cart.vue",
+          "start": {
+            "line": 63,
+            "column": 3
+          },
+          "end": {
+            "line": 76,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Cart.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 78,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

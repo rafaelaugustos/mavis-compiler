@@ -7,6 +7,12 @@ export interface Site {
   locals: ReadonlySet<string>
   /** The functions that give a result, which Swift wants used or dropped in so many words. */
   results: ReadonlySet<string>
+  /** Whether a `{` is to follow, which a closure written after its call would be taken for. */
+  beforeBrace: boolean
+}
+
+export function before(site: Site, beforeBrace: boolean): Site {
+  return site.beforeBrace === beforeBrace ? site : { ...site, beforeBrace }
 }
 
 export function at(site: Site, span: Span): Site {

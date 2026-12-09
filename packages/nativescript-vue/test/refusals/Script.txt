@@ -6,4 +6,4 @@
 12:1 unsupported-function: Async functions, generators and generic functions are not supported yet
 15:17 unsupported-expression: Only the functions of the component can be called for now
 16:15 unsupported-operator: The operator %= is not supported yet
-17:3 unsupported-assignment: Only component state and the fields of an object can be assigned
+17:3 unsupported-assignment: Only component state, a variable and the fields of an object can be assigned

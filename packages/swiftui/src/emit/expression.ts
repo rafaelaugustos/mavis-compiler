@@ -1,6 +1,6 @@
 import type * as ir from '@typewing/ir'
-import { refuse, type Site } from '../site.js'
-import { doubleLiteral, escaped, identifier, owned, typeName } from '../swift.js'
+import { before, binding, refuse, type Site } from '../site.js'
+import { doubleLiteral, escaped, identifier, local, owned, typeName } from '../swift.js'
 
 type Infix = ir.Arithmetic | ir.Comparison | ir.Logical
 
@@ -45,8 +45,16 @@ export function expression(node: ir.Expression, site: Site): string {
     }
     case 'array':
       return `[${node.elements.map((element) => expression(element, site)).join(', ')}]`
+    case 'concat':
+      return node.parts.length === 1
+        ? node.parts.map((part) => expression(part, site)).join()
+        : node.parts.map((part) => primary(part, site)).join(' + ')
     case 'sequence':
       return `Array(${range(node, site)})`
+    case 'traverse':
+      return traversal(node, site)
+    case 'search':
+      return search(node, site)
     case 'object': {
       const fields = node.fields.map(
         (field) => `${identifier(field.name)}: ${expression(field.value, site)}`,
@@ -98,6 +106,69 @@ export function range({ count }: ir.Sequence, site: Site): string {
   return `1..<${expression(past, site)}`
 }
 
+/**
+ * Each method as Swift has it. A function that takes the position gets it from `enumerated`,
+ * and a position that was not found is -1, as it is in JavaScript.
+ */
+function traversal(node: ir.Traversal, site: Site): string {
+  const names = [node.index, node.item].flatMap((name) =>
+    name === undefined ? [] : [local(name, site)],
+  )
+  const inside = before(binding(site, [node.item, node.index]), false)
+  const closure = `{ ${names.join(', ')} in ${expression(node.body, inside)} }`
+  const isCounted = node.index !== undefined
+  const elements = `${primary(node.of, site)}${isCounted ? '.enumerated()' : ''}`
+  const call = (method: string, label = '') =>
+    site.beforeBrace
+      ? `${elements}.${method}(${label}${closure})`
+      : `${elements}.${method} ${closure}`
+  switch (node.method) {
+    case 'filter':
+      return isCounted ? `${call('filter')}.map(\\.element)` : call('filter')
+    case 'map':
+      return call('map')
+    case 'some':
+      return call('contains', 'where: ')
+    case 'every':
+      return call('allSatisfy')
+    case 'findIndex':
+      return isCounted
+        ? `${call('first', 'where: ')}?.offset ?? -1`
+        : `${call('firstIndex', 'where: ')} ?? -1`
+  }
+}
+
+/** Swift's `==` on two objects is not there to use: they are told apart by `===`. */
+function search(node: ir.Search, site: Site): string {
+  const of = primary(node.of, site)
+  const value = expression(node.value, before(site, false))
+  const element = node.of.type.kind === 'array' ? node.of.type.element : node.value.type
+  const where = (method: string) => {
+    const closure = `{ $0 === ${value} }`
+    return site.beforeBrace ? `${of}.${method}(where: ${closure})` : `${of}.${method} ${closure}`
+  }
+  if (node.method === 'indexOf') {
+    const found = element.kind === 'object' ? where('firstIndex') : `${of}.firstIndex(of: ${value})`
+    return `${found} ?? -1`
+  }
+  if (element.kind === 'double') {
+    refuse(
+      site,
+      'unsupported-search',
+      'includes on numbers that may have a fraction is not supported yet: it finds NaN, which no comparison does',
+    )
+  }
+  return element.kind === 'object' ? where('contains') : `${of}.contains(${value})`
+}
+
+/** Whether an expression ends in `?? -1`, which binds less than any operator it could meet. */
+function isCoalesced(node: ir.Expression): boolean {
+  return (
+    (node.kind === 'traverse' && node.method === 'findIndex') ||
+    (node.kind === 'search' && node.method === 'indexOf')
+  )
+}
+
 /** An expression that a member or a prefix operator applies to as a whole. */
 export function primary(node: ir.Expression, site: Site): string {
   const text = expression(node, site)
@@ -120,6 +191,11 @@ function isPrimary(node: ir.Expression): boolean {
     case 'interpolation':
     case 'convert':
       return true
+    case 'concat':
+      return node.parts.length === 1
+    case 'traverse':
+    case 'search':
+      return !isCoalesced(node)
     case 'arithmetic':
     case 'negation':
     case 'comparison':
@@ -139,7 +215,8 @@ function infix(node: Infix, site: Site): string {
   const own = PRECEDENCE[node.operator]
   const operand = (child: ir.Expression, isRight: boolean) => {
     if (!isInfix(child)) {
-      return child.kind === 'conditional' ? primary(child, site) : expression(child, site)
+      const groups = child.kind === 'conditional' || isCoalesced(child)
+      return groups ? primary(child, site) : expression(child, site)
     }
     const theirs = PRECEDENCE[child.operator]
     const groups = theirs < own || (theirs === own && (isRight || node.kind === 'comparison'))

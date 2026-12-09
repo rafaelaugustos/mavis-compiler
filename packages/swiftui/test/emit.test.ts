@@ -11,6 +11,7 @@ import {
   compare,
   component,
   computed,
+  concat,
   declare,
   declareFunction,
   derive,
@@ -33,6 +34,8 @@ import {
   object,
   objectOf,
   parameter,
+  remove,
+  search,
   sequence,
   span,
   stack,
@@ -40,6 +43,8 @@ import {
   text,
   toDouble,
   toggle,
+  traverse,
+  variable,
   watch,
   watchAll,
   watched,
@@ -50,7 +55,13 @@ import { swiftui } from '../src/index.js'
 
 function emit(node: ir.Expression): string {
   const diagnostics: ir.Diagnostic[] = []
-  const swift = expression(node, { span, diagnostics, locals: new Set(), results: new Set() })
+  const swift = expression(node, {
+    span,
+    diagnostics,
+    locals: new Set(),
+    results: new Set(),
+    beforeBrace: false,
+  })
   expect(diagnostics).toEqual([])
   return swift
 }
@@ -83,7 +94,7 @@ function members(parts: Partial<ir.Component>): string[] {
   const lines = files[0]!.contents.split('\n')
   const start = lines.indexOf('struct Example: View {')
   const before = lines.slice(start + 1, lines.indexOf('    var body: some View {'))
-  const after = lines.slice(lines.indexOf('    }', start + before.length) + 1, -2)
+  const after = lines.slice(lines.indexOf('    }', start + before.length) + 1, lines.indexOf('}'))
   return [...before, ...after].filter((line) => line !== '').map((line) => line.slice(4))
 }
 
@@ -195,6 +206,7 @@ describe('refusals', () => {
     expect(refusals(component({ view: each({ items: names, item: '$name' }) }))).toEqual([
       'unsupported-name',
     ])
+    expect(refusals(component({ state: [declare('Text', integer(0))] }))).toEqual(['reserved-name'])
   })
 
   it('tells items apart by themselves or by their position only', () => {
@@ -448,6 +460,189 @@ describe('functions', () => {
   })
 })
 
+describe('variables', () => {
+  const run = (...body: ir.Statement[]) =>
+    members({ functions: [declareFunction('run', { body })] }).slice(1, -1)
+
+  it('declares one that changes as var and any other as let', () => {
+    const total = local('total', 'integer')
+    expect(
+      run(
+        variable('total', integer(0), true),
+        variable('step', arithmetic(a, '+', integer(1), 'integer')),
+        assign(total, '+=', local('step', 'integer')),
+        assign(a, '=', total),
+      ),
+    ).toEqual(['    var total = 0', '    let step = a + 1', '    total += step', '    a = total'])
+  })
+
+  it('says the type of an array that is written with nothing in it', () => {
+    const empty = list([], 'string')
+    expect(
+      run(
+        variable('none', empty, true),
+        variable('either', choose(ready, empty, empty)),
+        variable('some', list([ir.text('Ana')], 'string')),
+      ),
+    ).toEqual([
+      '    var none: [String] = []',
+      '    let either: [String] = ready ? [] : []',
+      '    let some = ["Ana"]',
+    ])
+  })
+
+  it('reaches a member through self once a variable has its name', () => {
+    expect(
+      run(assign(b, '=', a), variable('a', integer(1)), assign(b, '=', local('a', 'integer'))),
+    ).toEqual(['    b = a', '    let a = 1', '    b = a'])
+    expect(run(variable('b', integer(1)), assign(a, '=', b))).toEqual([
+      '    let b = 1',
+      '    a = self.b',
+    ])
+  })
+})
+
+describe('array methods', () => {
+  const sizes = state('sizes', arrayOf('integer'))
+  const size = local('size', 'integer')
+  const at = local('at', 'integer')
+  const todos = state('todos', arrayOf(objectOf('Todo')))
+  const todo = local('todo', objectOf('Todo'))
+  const big = { of: sizes, item: 'size', body: compare(size, '>', integer(1)) }
+  const late = { ...big, index: 'at', body: compare(size, '>', at) }
+
+  it('hands each element to a closure that names it', () => {
+    expect(emit(traverse('filter', big))).toBe('sizes.filter { size in size > 1 }')
+    expect(
+      emit(traverse('map', { ...big, body: arithmetic(size, '*', integer(2), 'integer') })),
+    ).toBe('sizes.map { size in size * 2 }')
+    expect(emit(traverse('some', big))).toBe('sizes.contains { size in size > 1 }')
+    expect(emit(traverse('every', big))).toBe('sizes.allSatisfy { size in size > 1 }')
+    expect(emit(lengthOf(traverse('filter', big)))).toBe('sizes.filter { size in size > 1 }.count')
+  })
+
+  it('takes the position from enumerated when the function asks for it', () => {
+    expect(emit(traverse('filter', late))).toBe(
+      'sizes.enumerated().filter { at, size in size > at }.map(\\.element)',
+    )
+    expect(emit(traverse('map', { ...late, body: arithmetic(size, '+', at, 'integer') }))).toBe(
+      'sizes.enumerated().map { at, size in size + at }',
+    )
+    expect(emit(traverse('every', late))).toBe(
+      'sizes.enumerated().allSatisfy { at, size in size > at }',
+    )
+    expect(emit(traverse('findIndex', late))).toBe(
+      'sizes.enumerated().first { at, size in size > at }?.offset ?? -1',
+    )
+  })
+
+  it('gives -1 for a position that is not found, apart from what is around it', () => {
+    const where = traverse('findIndex', big)
+    const first = search('indexOf', sizes, integer(2))
+    expect(emit(where)).toBe('sizes.firstIndex { size in size > 1 } ?? -1')
+    expect(emit(first)).toBe('sizes.firstIndex(of: 2) ?? -1')
+    expect(emit(arithmetic(first, '+', integer(1), 'integer'))).toBe(
+      '(sizes.firstIndex(of: 2) ?? -1) + 1',
+    )
+    expect(emit(compare(where, '!=', integer(-1)))).toBe(
+      '(sizes.firstIndex { size in size > 1 } ?? -1) != -1',
+    )
+    expect(emit(choose(ready, first, integer(0)))).toBe('ready ? sizes.firstIndex(of: 2) ?? -1 : 0')
+  })
+
+  it('looks for a value by equality and for an object by which object it is', () => {
+    expect(emit(search('includes', sizes, a))).toBe('sizes.contains(a)')
+    expect(emit(search('includes', todos, todo))).toBe('todos.contains { $0 === todo }')
+    expect(emit(search('indexOf', todos, todo))).toBe('todos.firstIndex { $0 === todo } ?? -1')
+  })
+
+  it('writes a closure as an argument where a brace is to follow', () => {
+    const then = [assign(a, '=', integer(0))]
+    const branch = (condition: ir.Expression): ir.Statement => ({
+      kind: 'if',
+      condition,
+      then,
+      else: [],
+      span,
+    })
+    const conditions = members({
+      functions: [
+        declareFunction('run', {
+          body: [
+            branch(traverse('some', big)),
+            branch(compare(lengthOf(traverse('filter', late)), '>', integer(0))),
+            branch(traverse('every', { ...big, of: traverse('map', { ...big, body: size }) })),
+            branch(compare(traverse('findIndex', big), '>', search('indexOf', todos, todo))),
+            branch(search('includes', todos, todo)),
+          ],
+        }),
+      ],
+    })
+      .filter((line) => line.includes('if '))
+      .map((line) => line.trim())
+    expect(conditions).toEqual([
+      'if sizes.contains(where: { size in size > 1 }) {',
+      'if sizes.enumerated().filter({ at, size in size > at }).map(\\.element).count > 0 {',
+      'if sizes.map({ size in size }).allSatisfy({ size in size > 1 }) {',
+      'if (sizes.firstIndex(where: { size in size > 1 }) ?? -1) > (todos.firstIndex(where: { $0 === todo }) ?? -1) {',
+      'if todos.contains(where: { $0 === todo }) {',
+    ])
+    expect(body({ view: when(traverse('some', big), [text(ir.text('Big'))]) })[0]).toBe(
+      'if sizes.contains(where: { size in size > 1 }) {',
+    )
+  })
+
+  it('reaches a member through self inside a closure that names an element like it', () => {
+    const hidden = { of: sizes, item: 'b', body: compare(local('b', 'integer'), '>', b) }
+    expect(emit(traverse('filter', hidden))).toBe('sizes.filter { b in b > self.b }')
+  })
+
+  it('puts arrays end to end with +', () => {
+    const more = concat([sizes, list([integer(3)], 'integer'), sizes], 'integer')
+    expect(emit(more)).toBe('sizes + [3] + sizes')
+    expect(emit(concat([sizes], 'integer'))).toBe('sizes')
+    expect(emit(lengthOf(more))).toBe('(sizes + [3] + sizes).count')
+    expect(emit(concat([choose(ready, sizes, sizes), sizes], 'integer'))).toBe(
+      '(ready ? sizes : sizes) + sizes',
+    )
+  })
+
+  it('takes elements out through a helper that counts as splice does', () => {
+    const { files } = swiftui.emit({
+      version: ir.IR_VERSION,
+      components: [
+        component({
+          functions: [declareFunction('drop', { body: [remove(sizes, a, integer(1))] })],
+        }),
+      ],
+    })
+    const lines = files[0]!.contents.split('\n')
+    expect(lines).toContain('        sizes.remove(from: a, count: 1)')
+    expect(lines.slice(lines.indexOf('}') + 1)).toEqual([
+      '',
+      'private extension Array {',
+      "    /// JavaScript's `splice(start, count)`: a start below zero counts from the end, and",
+      '    /// what falls outside the array is left out.',
+      '    mutating func remove(from start: Int, count: Int) {',
+      '        let first = start < 0 ? Swift.max(self.count + start, 0) : Swift.min(start, self.count)',
+      '        removeSubrange(first..<first + Swift.min(Swift.max(count, 0), self.count - first))',
+      '    }',
+      '}',
+      '',
+    ])
+    const plain = swiftui.emit({ version: ir.IR_VERSION, components: [component({})] })
+    expect(plain.files[0]!.contents).not.toContain('extension')
+  })
+
+  it('refuses a position with a fraction and a search that finds NaN', () => {
+    const prices = state('prices', arrayOf('double'))
+    const drop = declareFunction('drop', { body: [remove(sizes, double(0.5), integer(1))] })
+    expect(refusals(component({ functions: [drop] }))).toEqual(['unsupported-position'])
+    const found = derive('found', search('includes', prices, double(1.5)))
+    expect(refusals(component({ computed: [found] }))).toEqual(['unsupported-search'])
+  })
+})
+
 describe('inputs', () => {
   const form = state('form', objectOf('Form'))
   const draft = state('draft', 'string')
@@ -644,6 +839,68 @@ describe('effects', () => {
     ).toEqual([changes('form')])
     expect(refused({}, assign(total, '=', integer(0)))).toEqual([
       'An effect that reads nothing is not supported yet',
+    ])
+  })
+
+  it('reads a field on every element that a function of a method goes through', () => {
+    const todos = state('todos', arrayOf(objectOf('Todo')))
+    const todo = local('todo', objectOf('Todo'))
+    const done = member(todo, 'done', 'boolean')
+    const open = traverse('filter', { of: todos, item: 'todo', body: not(done) })
+    const titles = traverse('map', {
+      of: open,
+      item: 'todo',
+      body: member(todo, 'title', 'string'),
+    })
+    expect(ran({}, assign(names, '=', titles))).toBe(
+      '.onChange(of: [todos.map { ObjectIdentifier($0) }, todos.map { todo in todo.done }, todos.map { todo in todo.title }] as [AnyHashable], initial: true) {',
+    )
+  })
+
+  it('reads through a variable that names an object which state holds', () => {
+    const held = local('held', objectOf('Form'))
+    expect(
+      ran(
+        {},
+        variable('held', form),
+        assign(state('title', 'string'), '=', member(held, 'name', 'string')),
+      ),
+    ).toBe('.onChange(of: [ObjectIdentifier(form), form.name] as [AnyHashable], initial: true) {')
+  })
+
+  it('takes two names for objects of one kind as names for one object', () => {
+    const picked = state('picked', objectOf('Form'))
+    const { diagnostics } = swiftui.emit({
+      version: ir.IR_VERSION,
+      components: [
+        component({
+          effects: [
+            effect(
+              assign(total, '=', member(form, 'age', 'integer')),
+              assign(member(picked, 'age', 'integer'), '=', integer(1)),
+            ),
+          ],
+        }),
+      ],
+    })
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      'An effect that changes what it reads is not supported yet, and this one changes picked.age',
+    ])
+  })
+
+  it('refuses an effect that reads an object which it only gets as it runs', () => {
+    const functions = [
+      declareFunction('current', { result: objectOf('Form'), body: [giveBack(form)] }),
+    ]
+    const name = member(invoke('current', [], objectOf('Form')), 'name', 'string')
+    const { diagnostics } = swiftui.emit({
+      version: ir.IR_VERSION,
+      components: [
+        component({ functions, effects: [effect(assign(state('title', 'string'), '=', name))] }),
+      ],
+    })
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      'What this effect reads cannot be told ahead: it reads an object that it only gets as it runs',
     ])
   })
 

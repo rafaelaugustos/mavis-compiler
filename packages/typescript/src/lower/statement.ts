@@ -1,9 +1,9 @@
 import * as ir from '@typewing/ir'
 import ts from 'typescript'
 import { recover } from '../refusal.js'
-import { refuse, type Context } from './context.js'
-import { lowerArguments, lowerCondition, lowerExpression } from './expression.js'
-import { conform } from './type.js'
+import { declareLocal, refuse, type Context } from './context.js'
+import { IN_PLACE, lowerArguments, lowerCondition, lowerExpression } from './expression.js'
+import { conform, lowerType } from './type.js'
 
 const assignments = new Map<ts.SyntaxKind, ir.AssignmentOperator>([
   [ts.SyntaxKind.EqualsToken, '='],
@@ -31,31 +31,67 @@ export function isEffect(node: ts.Expression): boolean {
     return steps.has(node.operator)
   }
   if (ts.isBinaryExpression(node)) return isAssignment(node.operatorToken.kind)
-  return ts.isCallExpression(node) && isPush(node.expression)
+  return ts.isCallExpression(node) && inPlace(node.expression) !== undefined
 }
 
 function lowerStatements(statements: readonly ts.Statement[], context: Context): ir.Statement[] {
   return statements.flatMap(
-    (statement) => recover(context.diagnostics, () => [lowerStatement(statement, context)]) ?? [],
+    (statement) => recover(context.diagnostics, () => lowerStatement(statement, context)) ?? [],
   )
 }
 
-function lowerStatement(node: ts.Statement, context: Context): ir.Statement {
-  if (ts.isExpressionStatement(node)) return lowerEffect(node.expression, context)
-  if (ts.isIfStatement(node)) return lowerIf(node, context)
+function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
+  if (ts.isVariableStatement(node)) return lowerVariables(node, context)
+  if (ts.isExpressionStatement(node)) return [lowerEffect(node.expression, context)]
+  if (ts.isIfStatement(node)) return [lowerIf(node, context)]
   if (ts.isReturnStatement(node)) {
-    if (node.expression) return giveBack(node.expression, node, context)
-    return { kind: 'return', value: undefined, span: context.span(node) }
+    if (node.expression) return [giveBack(node.expression, node, context)]
+    return [{ kind: 'return', value: undefined, span: context.span(node) }]
   }
-  if (ts.isVariableStatement(node)) {
+  throw unsupported(node, context)
+}
+
+function lowerVariables(node: ts.VariableStatement, context: Context): ir.Statement[] {
+  const list = node.declarationList
+  const declares = list.flags & ts.NodeFlags.BlockScoped
+  if (declares !== ts.NodeFlags.Let && declares !== ts.NodeFlags.Const) {
     throw refuse(
       context,
       node,
       'unsupported-statement',
-      'A variable inside a function is not supported yet',
+      'A variable is declared with const or let, for now',
     )
   }
-  throw unsupported(node, context)
+  return list.declarations.flatMap(
+    (declaration) =>
+      recover(context.diagnostics, () => [lowerVariable(declaration, context)]) ?? [],
+  )
+}
+
+/** The variable is in reach only after its value is read, which cannot name it. */
+function lowerVariable(node: ts.VariableDeclaration, context: Context): ir.Let {
+  const { name, initializer } = node
+  if (!ts.isIdentifier(name) || !initializer) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-statement',
+      'A variable is one name with a first value, for now',
+    )
+  }
+  const type = lowerType(context.checker.getTypeAtLocation(name), name, context)
+  const declared: ir.Let = {
+    kind: 'let',
+    name: name.text,
+    type,
+    value: conform(lowerExpression(initializer, context), type, initializer, context),
+    mutable: false,
+    span: context.span(node),
+  }
+  declareLocal(context, name, type)
+  const symbol = context.checker.getSymbolAtLocation(name)
+  if (symbol) context.variables.set(symbol, declared)
+  return declared
 }
 
 function giveBack(value: ts.Expression, node: ts.Node, context: Context): ir.Return {
@@ -115,8 +151,8 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     )
   }
   if (ts.isCallExpression(node)) {
-    const appended = lowerAppend(node, context)
-    if (appended) return appended
+    const changed = lowerInPlace(node, context)
+    if (changed) return changed
     const called = context.bindings.function(node.expression)
     if (called) {
       return {
@@ -126,37 +162,81 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
         span: context.span(node),
       }
     }
+    refuseCall(node, context)
   }
   throw unsupported(node, context)
 }
 
-function isPush(callee: ts.Expression): callee is ts.PropertyAccessExpression {
-  return ts.isPropertyAccessExpression(callee) && callee.name.text === 'push'
+/** A call that cannot be made is refused for what is wrong with it, as it is anywhere else. */
+function refuseCall(node: ts.CallExpression, context: Context): void {
+  lowerExpression(node, context)
 }
 
-function lowerAppend(node: ts.CallExpression, context: Context): ir.Append | undefined {
-  const callee = node.expression
-  if (!isPush(callee)) return undefined
+function inPlace(callee: ts.Expression): ts.PropertyAccessExpression | undefined {
+  const isMethod = ts.isPropertyAccessExpression(callee) && IN_PLACE.has(callee.name.text)
+  return isMethod ? callee : undefined
+}
+
+function lowerInPlace(node: ts.CallExpression, context: Context): ir.Statement | undefined {
+  const callee = inPlace(node.expression)
+  if (!callee) return undefined
+  const method = callee.name.text
   const array = lowerExpression(callee.expression, context)
   if (array.type.kind !== 'array') return undefined
-  if (array.kind !== 'state' && array.kind !== 'member') {
+  const target =
+    array.kind === 'state' || array.kind === 'member' ? array : variable(callee.expression, context)
+  if (!target) {
     throw refuse(
       context,
       callee.expression,
       'unsupported-statement',
-      'push only works on an array that a state or a field holds, for now',
+      `${method} only works on an array that a state, a variable or a field holds, for now`,
     )
   }
-  const [value] = node.arguments
-  if (!value || node.arguments.length > 1 || ts.isSpreadElement(value)) {
-    throw refuse(context, node, 'unsupported-statement', 'push takes exactly one value for now')
+  const values = node.arguments.map((argument) => {
+    if (ts.isSpreadElement(argument)) {
+      throw refuse(
+        context,
+        argument,
+        'unsupported-statement',
+        `${method} takes its values one by one, for now`,
+      )
+    }
+    return { argument, value: lowerExpression(argument, context) }
+  })
+  const [first, second, ...others] = values
+  if (method === 'push') {
+    if (!first || second) {
+      throw refuse(context, node, 'unsupported-statement', 'push takes exactly one value for now')
+    }
+    const value = conform(first.value, array.type.element, first.argument, context)
+    return { kind: 'append', target, value, span: context.span(node) }
+  }
+  if (!first || !second || others.length > 0) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-statement',
+      'splice takes where to start and how many elements to take out, and puts none in, for now',
+    )
   }
   return {
-    kind: 'append',
-    target: array,
-    value: conform(lowerExpression(value, context), array.type.element, value, context),
+    kind: 'remove',
+    target,
+    start: first.value,
+    count: second.value,
     span: context.span(node),
   }
+}
+
+/** A variable about to be changed, which is what makes it mutable. */
+function variable(node: ts.Expression, context: Context): ir.LocalReference | undefined {
+  if (ts.isParenthesizedExpression(node)) return variable(node.expression, context)
+  const symbol = ts.isIdentifier(node) ? context.checker.getSymbolAtLocation(node) : undefined
+  const declared = symbol && context.variables.get(symbol)
+  if (!declared) return undefined
+  declared.mutable = true
+  return context.locals.get(symbol)
 }
 
 function assign(
@@ -180,6 +260,8 @@ export function lowerPlace(node: ts.Expression, context: Context): ir.Place {
   if (ts.isParenthesizedExpression(node)) return lowerPlace(node.expression, context)
   const read = context.bindings.read(node)
   if (read?.kind === 'state') return read
+  const assigned = read ? undefined : variable(node, context)
+  if (assigned) return assigned
   if (!read && ts.isPropertyAccessExpression(node)) {
     const member = lowerExpression(node, context)
     if (member.kind === 'member') return member
@@ -188,7 +270,7 @@ export function lowerPlace(node: ts.Expression, context: Context): ir.Place {
     context,
     node,
     'unsupported-assignment',
-    'Only component state and the fields of an object can be assigned',
+    'Only component state, a variable and the fields of an object can be assigned',
   )
 }
 

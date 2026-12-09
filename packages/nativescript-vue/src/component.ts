@@ -1,5 +1,11 @@
 import type * as ir from '@typewing/ir'
-import { narrowIntegers, Refusal, sharedArrays, type AuthoredFile } from '@typewing/typescript'
+import {
+  changingReads,
+  narrowIntegers,
+  Refusal,
+  sharedArrays,
+  type AuthoredFile,
+} from '@typewing/typescript'
 import { resolveView } from './elements/index.js'
 import { lowerSfc } from './vue/component.js'
 
@@ -24,7 +30,7 @@ export function lowerComponent(
     view,
     span: file.span(0, file.text.length),
   }
-  diagnostics.push(...sharedArrays(component))
+  diagnostics.push(...sharedArrays(component), ...changingReads(component))
   return narrowIntegers(component)
 }
 

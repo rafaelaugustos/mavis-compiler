@@ -8,24 +8,35 @@ const INTEGER = { kind: 'integer' } as const
  * one, and a double otherwise.
  */
 export function narrowIntegers(component: ir.Component): ir.Component {
-  const integers = new Set(holders(component))
+  const integers = new Set<Holder>(holders(component))
   for (;;) {
-    const refuted = new Set<string>()
+    const refuted = new Set<Holder>()
     const narrowed = new Narrowing(component, integers, refuted).component()
     if (refuted.size === 0) return narrowed
     for (const name of refuted) integers.delete(name)
   }
 }
 
+/** A component's own holders by their names, and a variable by the statement that declares it. */
+type Holder = string | ir.Let
+
 const fieldOf = (model: string, field: string) => `${model}.${field}`
 const parameterOf = (declaration: string, parameter: string) => `${declaration}(${parameter})`
 const resultOf = (declaration: string) => `${declaration}()`
 
-/** Every name that could hold integers. A component's own names share one scope. */
-function holders({ models, state, computed, functions }: ir.Component): string[] {
+/** Whatever could hold integers. A component's own names share one scope. */
+function holders(component: ir.Component): Holder[] {
+  const { models, state, computed, functions } = component
   const numbers = <T extends { type: ir.Type }>(typed: T[]) =>
     typed.filter(({ type }) => leaf(type).kind === 'double')
+  const variables: ir.Let[] = []
+  ir.visit(component, {
+    statement(node) {
+      if (node.kind === 'let' && node.mutable) variables.push(node)
+    },
+  })
   return [
+    ...numbers(variables),
     ...numbers([...state, ...computed]).map(({ name }) => name),
     ...models.flatMap((model) =>
       numbers(model.fields).map((field) => fieldOf(model.name, field.name)),
@@ -52,21 +63,22 @@ function arrayOf(type: ir.ArrayType, kind: 'integer' | 'double'): ir.ArrayType {
   return { kind: 'array', element: withNumbers(type.element, kind) }
 }
 
-type Bound = [name: string | undefined, whole: boolean]
+type Bound = [name: string | undefined, whole: boolean, declared: ir.Let | undefined]
 
-function bind(name: string | undefined, whole: boolean): Bound {
-  return [name, whole]
+function bind(name: string | undefined, whole: boolean, declared?: ir.Let): Bound {
+  return [name, whole, declared]
 }
 
-/** What a place gives its values to. A field belongs to its model, whichever object it is on. */
-function holder(place: ir.Place): string {
-  if (place.kind === 'state') return place.name
-  return fieldOf(place.of.type.kind === 'object' ? place.of.type.name : '', place.name)
+/** A field belongs to its model, whichever object it is on. */
+function owner(member: ir.Member): string {
+  return fieldOf(member.of.type.kind === 'object' ? member.of.type.name : '', member.name)
 }
 
 interface Scope {
   /** Whether each local in reach holds integers. */
   locals: ReadonlyMap<string, boolean>
+  /** The statement behind each variable in reach that is given other values. */
+  variables: ReadonlyMap<string, ir.Let>
   /** What a `return` here gives its value to. */
   result: string | undefined
 }
@@ -75,9 +87,9 @@ interface Scope {
 class Narrowing {
   constructor(
     private readonly whole: ir.Component,
-    private readonly integers: ReadonlySet<string>,
-    private readonly refuted: Set<string>,
-    private readonly scope: Scope = { locals: new Map(), result: undefined },
+    private readonly integers: ReadonlySet<Holder>,
+    private readonly refuted: Set<Holder>,
+    private readonly scope: Scope = { locals: new Map(), variables: new Map(), result: undefined },
   ) {}
 
   component(): ir.Component {
@@ -144,18 +156,39 @@ class Narrowing {
 
   private within(bound: Bound[], result = this.scope.result): Narrowing {
     const locals = new Map(this.scope.locals)
-    for (const [name, whole] of bound) {
-      if (name !== undefined) locals.set(name, whole)
+    const variables = new Map(this.scope.variables)
+    for (const [name, whole, declared] of bound) {
+      if (name === undefined) continue
+      locals.set(name, whole)
+      if (declared) variables.set(name, declared)
+      else variables.delete(name)
     }
-    return new Narrowing(this.whole, this.integers, this.refuted, { locals, result })
+    return new Narrowing(this.whole, this.integers, this.refuted, { locals, variables, result })
   }
 
-  private held(key: string, type: ir.Type): ir.Type {
+  private traversing(node: ir.Traversal): Narrowing {
+    return this.within([bind(node.item, this.isIntegral(node.of)), bind(node.index, true)])
+  }
+
+  /** A variable holds what its first value is, unless other values are to follow. */
+  private declaring(node: ir.Let): Narrowing {
+    const whole = node.mutable ? this.integers.has(node) : this.isIntegral(node.value)
+    return this.within([bind(node.name, whole, node.mutable ? node : undefined)])
+  }
+
+  /** What a place gives its values to. */
+  private holder(place: ir.Place): Holder | undefined {
+    if (place.kind === 'state') return place.name
+    return place.kind === 'local' ? this.scope.variables.get(place.name) : owner(place)
+  }
+
+  private held(key: Holder, type: ir.Type): ir.Type {
     return this.integers.has(key) ? withNumbers(type, 'integer') : type
   }
 
   /** A value on its way into whatever the key names. */
-  private given(key: string, value: ir.Expression): ir.Expression {
+  private given(key: Holder | undefined, value: ir.Expression): ir.Expression {
+    if (key === undefined) return this.retype(value)
     if (!this.integers.has(key)) return this.widen(value)
     if (this.isIntegral(value)) return this.asInteger(value)
     this.refuted.add(key)
@@ -172,7 +205,11 @@ class Narrowing {
 
   private place(node: ir.Place): ir.Place {
     if (node.kind === 'state') return { ...node, type: this.held(node.name, node.type) }
-    return { ...node, of: this.retype(node.of), type: this.held(holder(node), node.type) }
+    if (node.kind === 'member') {
+      return { ...node, of: this.retype(node.of), type: this.held(owner(node), node.type) }
+    }
+    const whole = this.scope.locals.get(node.name) === true
+    return { ...node, type: whole ? withNumbers(node.type, 'integer') : node.type }
   }
 
   private views(nodes: ir.View[]): ir.View[] {
@@ -218,21 +255,44 @@ class Narrowing {
   }
 
   private statements(body: ir.Statement[]): ir.Statement[] {
-    return body.map((statement) => this.statement(statement))
+    let inside: Narrowing = this
+    return body.map((node) => {
+      const narrowed = inside.statement(node)
+      if (node.kind === 'let') inside = inside.declaring(node)
+      return narrowed
+    })
   }
 
   private statement(node: ir.Statement): ir.Statement {
     switch (node.kind) {
+      case 'let': {
+        if (node.mutable) {
+          return { ...node, type: this.held(node, node.type), value: this.given(node, node.value) }
+        }
+        const whole = this.isIntegral(node.value)
+        return {
+          ...node,
+          type: whole ? withNumbers(node.type, 'integer') : node.type,
+          value: this.retype(node.value),
+        }
+      }
       case 'assign': {
-        const key = holder(node.target)
-        if (node.operator === '/=' && this.integers.has(key)) this.refuted.add(key)
+        const key = this.holder(node.target)
+        if (node.operator === '/=' && key && this.integers.has(key)) this.refuted.add(key)
         return { ...node, target: this.place(node.target), value: this.given(key, node.value) }
       }
       case 'append':
         return {
           ...node,
           target: this.place(node.target),
-          value: this.given(holder(node.target), node.value),
+          value: this.given(this.holder(node.target), node.value),
+        }
+      case 'remove':
+        return {
+          ...node,
+          target: this.place(node.target),
+          start: this.retype(node.start),
+          count: this.retype(node.count),
         }
       case 'call':
         return { ...node, arguments: this.arguments(node.function, node.arguments) }
@@ -261,7 +321,7 @@ class Narrowing {
       case 'local':
         return this.scope.locals.get(node.name) === true
       case 'member':
-        return this.integers.has(holder(node))
+        return this.integers.has(owner(node))
       case 'invoke':
         return this.integers.has(resultOf(node.function))
       case 'arithmetic':
@@ -275,6 +335,14 @@ class Narrowing {
           ir.isNumeric(leaf(node.type)) &&
           node.elements.every((element) => this.isIntegral(element))
         )
+      case 'concat':
+        return ir.isNumeric(leaf(node.type)) && node.parts.every((part) => this.isIntegral(part))
+      case 'traverse':
+        if (node.method === 'filter') return this.isIntegral(node.of)
+        if (node.method === 'map') return this.traversing(node).isIntegral(node.body)
+        return node.method === 'findIndex'
+      case 'search':
+        return node.method === 'indexOf'
       case 'sequence':
       case 'length':
         return true
@@ -333,6 +401,12 @@ class Narrowing {
         }
       case 'array':
         return { ...node, elements: node.elements.map((element) => this.widen(element)) }
+      case 'concat':
+        return { ...node, parts: node.parts.map((part) => this.widen(part)) }
+      case 'traverse':
+        return this.traversed(node)
+      case 'search':
+        return this.searched(node)
       case 'sequence':
         return { ...node, count: this.retype(node.count) }
       case 'interpolation':
@@ -378,6 +452,16 @@ class Narrowing {
           elements: node.elements.map((element) => this.asInteger(element)),
           type: arrayOf(node.type, 'integer'),
         }
+      case 'concat':
+        return {
+          ...node,
+          parts: node.parts.map((part) => this.asInteger(part)),
+          type: arrayOf(node.type, 'integer'),
+        }
+      case 'traverse':
+        return this.traversed(node)
+      case 'search':
+        return this.searched(node)
       case 'sequence':
         return { ...node, count: this.retype(node.count), type: arrayOf(node.type, 'integer') }
       case 'length':
@@ -392,6 +476,23 @@ class Narrowing {
     }
   }
 
+  /** The numbers that a traversal gives follow its array, or else what it makes of each element. */
+  private traversed(node: ir.Traversal): ir.Traversal {
+    return {
+      ...node,
+      of: this.retype(node.of),
+      body: this.traversing(node).retype(node.body),
+      type: this.isIntegral(node) ? withNumbers(node.type, 'integer') : node.type,
+    }
+  }
+
+  /** A value is looked for among numbers of its own kind. */
+  private searched(node: ir.Search): ir.Search {
+    const whole = this.isIntegral(node.of) && this.isIntegral(node.value)
+    const side = (operand: ir.Expression) => (whole ? this.asInteger(operand) : this.widen(operand))
+    return { ...node, of: side(node.of), value: side(node.value) }
+  }
+
   /** An expression for a place that holds no integer, where an integral number becomes a double. */
   private widen(node: ir.Expression): ir.Expression {
     if (!this.isIntegral(node)) return this.retype(node)
@@ -400,6 +501,13 @@ class Narrowing {
       return {
         ...node,
         elements: node.elements.map((element) => this.widen(element)),
+        type: arrayOf(node.type, 'double'),
+      }
+    }
+    if (node.kind === 'concat') {
+      return {
+        ...node,
+        parts: node.parts.map((part) => this.widen(part)),
         type: arrayOf(node.type, 'double'),
       }
     }

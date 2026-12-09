@@ -1,12 +1,25 @@
 import * as ir from '@typewing/ir'
 import ts from 'typescript'
-import { refuse, type Context, type Signature } from './context.js'
+import { declareLocal, refuse, type Context, type Signature } from './context.js'
+import { inlineFunction, soleResult } from './getter.js'
 import { commonType, conform, describeType, supportedType } from './type.js'
 
 type Combine = (left: ir.Expression, right: ir.Expression) => ir.Expression | undefined
 
 const BOOLEAN = { kind: 'boolean' } as const
 const DOUBLE = { kind: 'double' } as const
+const INTEGER = { kind: 'integer' } as const
+
+const TRAVERSALS: ReadonlySet<string> = new Set<ir.TraversalMethod>([
+  'filter',
+  'map',
+  'some',
+  'every',
+  'findIndex',
+])
+
+/** The array methods that change the array they are called on. */
+export const IN_PLACE: ReadonlySet<string> = new Set(['push', 'splice'])
 
 const arithmetic =
   (operator: ir.ArithmeticOperator): Combine =>
@@ -81,7 +94,7 @@ export function lowerExpression(node: ts.Expression, context: Context): ir.Expre
   if (ts.isArrayLiteralExpression(node)) return lowerArray(node, context)
   if (ts.isObjectLiteralExpression(node)) return lowerObject(node, context)
   if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
-  if (ts.isCallExpression(node)) return lowerInvocation(node, context)
+  if (ts.isCallExpression(node)) return lowerCall(node, context)
   if (ts.isIdentifier(node)) {
     throw refuse(
       context,
@@ -204,10 +217,23 @@ function lowerArray(node: ts.ArrayLiteralExpression, context: Context): ir.Expre
       `The type ${checker.typeToString(written)} is not supported yet`,
     )
   }
-  const elements = node.elements.map((element) =>
-    conform(lowerExpression(element, context), type.element, element, context),
-  )
-  return { kind: 'array', elements, type }
+  const parts: ir.Expression[] = []
+  let elements: ir.Expression[] = []
+  const close = () => {
+    if (elements.length > 0) parts.push({ kind: 'array', elements, type })
+    elements = []
+  }
+  for (const element of node.elements) {
+    if (ts.isSpreadElement(element)) {
+      close()
+      parts.push(conform(lowerExpression(element.expression, context), type, element, context))
+    } else {
+      elements.push(conform(lowerExpression(element, context), type.element, element, context))
+    }
+  }
+  if (!node.elements.some(ts.isSpreadElement)) return { kind: 'array', elements, type }
+  close()
+  return { kind: 'concat', parts, type }
 }
 
 function lowerObject(node: ts.ObjectLiteralExpression, context: Context): ir.Expression {
@@ -280,6 +306,115 @@ function lowerMember(node: ts.PropertyAccessExpression, context: Context): ir.Ex
     'unsupported-expression',
     `${name} is not supported on ${describeType(of.type)} yet`,
   )
+}
+
+function lowerCall(node: ts.CallExpression, context: Context): ir.Expression {
+  const callee = node.expression
+  const isMethod = ts.isPropertyAccessExpression(callee) && !context.bindings.function(callee)
+  if (
+    isMethod &&
+    context.checker.isArrayType(context.checker.getTypeAtLocation(callee.expression))
+  ) {
+    return lowerArrayMethod(node, callee, context)
+  }
+  return lowerInvocation(node, context)
+}
+
+function lowerArrayMethod(
+  node: ts.CallExpression,
+  callee: ts.PropertyAccessExpression,
+  context: Context,
+): ir.Expression {
+  const method = callee.name.text
+  const unsupported = (message: string) =>
+    refuse(context, callee.name, 'unsupported-expression', message)
+  const optional = callee.questionDotToken ?? node.questionDotToken
+  if (optional) throw refuse(context, optional, 'unsupported-operator', '?. is not supported yet')
+  const of = lowerExpression(callee.expression, context)
+  if (of.type.kind !== 'array') throw unsupported(`${method} is not supported here yet`)
+  if (TRAVERSALS.has(method)) {
+    return lowerTraversal(method as ir.TraversalMethod, of, of.type, node, context)
+  }
+  if (method === 'includes' || method === 'indexOf') {
+    return lowerSearch(method, of, of.type, node, context)
+  }
+  throw unsupported(
+    IN_PLACE.has(method)
+      ? `${method} changes the array, so it is a statement of its own and gives nothing back, for now`
+      : `${method} is not supported on an array yet`,
+  )
+}
+
+function lowerTraversal(
+  method: ir.TraversalMethod,
+  of: ir.Expression,
+  { element }: ir.ArrayType,
+  node: ts.CallExpression,
+  context: Context,
+): ir.Traversal {
+  const [given, extra] = node.arguments
+  const written = inlineFunction(given)
+  const result = written && soleResult(written)
+  const names = (written?.parameters ?? []).map((parameter) =>
+    !parameter.initializer && !parameter.dotDotDotToken && ts.isIdentifier(parameter.name)
+      ? parameter.name
+      : undefined,
+  )
+  const [item, index] = names
+  const isNamed = names.length <= 2 && names.every((name) => name !== undefined)
+  if (!result || extra || !item || !isNamed) {
+    throw refuse(
+      context,
+      given ?? node,
+      'unsupported-expression',
+      `${method} takes a function written here that names the element, and its position when it needs it, and only returns an expression, for now`,
+    )
+  }
+  const bound = declareLocal(context, item, element)
+  const position = index && declareLocal(context, index, INTEGER)
+  const body = method === 'map' ? lowerExpression(result, context) : lowerCondition(result, context)
+  const type: ir.Type =
+    method === 'map'
+      ? { kind: 'array', element: body.type }
+      : method === 'filter'
+        ? of.type
+        : method === 'findIndex'
+          ? INTEGER
+          : BOOLEAN
+  return { kind: 'traverse', method, of, item: bound.name, index: position?.name, body, type }
+}
+
+function lowerSearch(
+  method: ir.Search['method'],
+  of: ir.Expression,
+  { element }: ir.ArrayType,
+  node: ts.CallExpression,
+  context: Context,
+): ir.Search {
+  const [value, from] = node.arguments
+  if (!value || from || ts.isSpreadElement(value)) {
+    throw refuse(
+      context,
+      from ?? node,
+      'unsupported-expression',
+      `${method} takes the value to look for and nothing else, for now`,
+    )
+  }
+  if (element.kind === 'array') {
+    throw refuse(
+      context,
+      node,
+      'unsupported-operands',
+      `${method} tells arrays apart by which array each one is, which is not supported yet`,
+    )
+  }
+  return {
+    kind: 'search',
+    method,
+    of,
+    value: conform(lowerExpression(value, context), element, value, context),
+    type: method === 'includes' ? BOOLEAN : INTEGER,
+  }
 }
 
 function lowerInvocation(node: ts.CallExpression, context: Context): ir.Expression {
