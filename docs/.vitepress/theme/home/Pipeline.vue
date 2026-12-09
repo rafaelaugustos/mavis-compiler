@@ -8,7 +8,7 @@ const root = ref<HTMLElement>()
 const sources = [
   { name: 'Vue', state: 'now' },
   { name: 'React', state: 'now' },
-  { name: 'Dart', state: 'planned' },
+  { name: 'Dart', state: 'now' },
 ]
 const targets = [
   { name: 'SwiftUI', state: 'now' },
@@ -43,15 +43,15 @@ useMotion((motion) => {
       <p class="band-kicker">How it works</p>
       <h2 id="pipeline-title">Sources and targets, kept apart.</h2>
       <p>
-        A frontend reads the component and checks it with TypeScript. A backend writes the target's
-        code. Between them is one representation, as plain data, so a new source or a new target is
-        one package and not a rewrite.
+        The TypeScript or Dart analyzer checks each component. A backend writes the target's code.
+        Between them is one representation, as plain data, so a new source or a new target is one
+        package and not a rewrite.
       </p>
     </header>
     <div class="pipe">
       <div class="pipe-stop">
         <p class="pipe-name">Frontend</p>
-        <p class="pipe-file">Counter.vue · Counter.tsx</p>
+        <p class="pipe-file">Counter.vue · Counter.tsx · counter.dart</p>
         <ul>
           <li v-for="source in sources" :key="source.name" class="pipe-chip" :class="source.state">
             {{ source.name }}<span>{{ source.state }}</span>

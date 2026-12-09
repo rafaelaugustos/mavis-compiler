@@ -9,9 +9,15 @@ import type {
 } from '@rafaelaugusto/typewing-ir'
 import { vueFrontend } from '@rafaelaugusto/typewing-vue'
 import { reactFrontend } from '@rafaelaugusto/typewing-react'
+import { dartFrontend } from '@rafaelaugusto/typewing-dart'
 import { compose } from '@rafaelaugusto/typewing-compose'
 import { swiftui } from '@rafaelaugusto/typewing-swiftui'
 
+const frontends = new Map([
+  ['.vue', vueFrontend],
+  ['.tsx', reactFrontend],
+  ['.dart', dartFrontend],
+])
 export const targets = { swiftui, compose }
 export type Target = keyof typeof targets
 
@@ -46,7 +52,7 @@ export function compile({
   if (!frontend && files.length) {
     const extension = extname(first)
     const invalid = files.find(
-      (file) => !['.vue', '.tsx'].includes(extname(file)) || extname(file) !== extension,
+      (file) => !frontends.has(extname(file)) || extname(file) !== extension,
     )
     if (invalid) {
       const position = { line: 1, column: 1 }
@@ -55,14 +61,14 @@ export function compile({
         diagnostics: [
           {
             code: 'unsupported-source',
-            message: 'Build components from one frontend at a time using .vue or .tsx files',
+            message: 'Build components from one frontend at a time using .vue, .tsx or .dart files',
             span: { file: relative(root, resolve(root, invalid)), start: position, end: position },
           },
         ],
       }
     }
   }
-  const source = frontend ?? (extname(first) === '.tsx' ? reactFrontend : vueFrontend)
+  const source = frontend ?? frontends.get(extname(first)) ?? vueFrontend
   const lowered = source.lower({ root, files })
   if (lowered.diagnostics.length > 0) return { files: [], diagnostics: lowered.diagnostics }
   if (!app) return backend.emit(lowered.module, { platform })

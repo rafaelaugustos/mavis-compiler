@@ -57,7 +57,7 @@ useMotion((motion) => {
       <a :href="npm">npm packages</a>
     </p>
     <h1>
-      <span>Write it in Vue or React.</span>
+      <span>Write it in Vue, React or Dart.</span>
       <span class="hero-accent">SwiftUI and Compose.</span>
     </h1>
     <p class="hero-lede">

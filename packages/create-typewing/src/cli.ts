@@ -24,7 +24,7 @@ process.exitCode = await create(process.argv.slice(2), {
   },
   ask,
   install(manager, directory) {
-    const installed = spawnSync(manager, ['install'], {
+    const installed = spawnSync(manager, manager === 'dart' ? ['pub', 'get'] : ['install'], {
       cwd: directory,
       stdio: 'inherit',
       shell: process.platform === 'win32',

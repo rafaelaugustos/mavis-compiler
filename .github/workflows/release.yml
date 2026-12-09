@@ -57,6 +57,10 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run format:check
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.10.8'
+      - run: dart pub get --enforce-lockfile
       - run: npm test
 
       - name: Publish what is not on npm yet

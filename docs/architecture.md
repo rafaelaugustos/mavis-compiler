@@ -23,6 +23,7 @@ With N sources and M targets there are N frontends and M backends to write, not 
 | `@rafaelaugusto/typewing-ir`         | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                           | nothing                              |
 | `@rafaelaugusto/typewing-typescript` | Typed TypeScript lowered to IR, for any frontend written in it                               | `ir`                                 |
 | `@rafaelaugusto/typewing-frontend`   | Shared component graph, models and layout resolution                                         | `ui`, `ir`, `typescript`             |
+| `@rafaelaugusto/typewing-dart`       | Dart analyzer, component declarations and typed native views                                 | `frontend`, `ui`, `ir`, `typescript` |
 | `@rafaelaugusto/typewing-react`      | TSX, React hooks and typed JSX primitives                                                    | `frontend`, `ui`, `ir`, `typescript` |
 | `@rafaelaugusto/typewing-vue`        | Vue SFC syntax and type checking                                                             | `frontend`, `ui`, `ir`, `typescript` |
 | `@rafaelaugusto/typewing-ui`         | Portable components, layout and style                                                        | `ir`                                 |
@@ -121,6 +122,8 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 ## A frontend
 
 `packages/vue/src/vue/` reads SFCs, script setup, imports, templates, text interpolation and directives. Component bindings and Vue state are type-checked against the project's Vue types. Its output is a tree of elements, instances, branches and loops. The adapter passes these and the scoped stylesheet to `@rafaelaugusto/typewing-ui`.
+
+`packages/dart/lib/src/` resolves imported Dart libraries and lowers component classes. The Node adapter reads scoped CSS, places the resulting views and applies the shared purity and alias checks.
 
 `packages/ui/src/element.ts` defines that input contract. `elements/` resolves each component's attributes, children and events. `Toolbar` and `Action` are interpreted within a `Screen`. `style/` resolves scoped CSS and layout properties. The React adapter in `packages/react/src` supplies the same nodes from JSX. Both adapters share graph discovery, model resolution and the UI package. React callbacks capture the values of a render. A functional state updater reads the pending value. The IR records these distinctions so both backends preserve them.
 

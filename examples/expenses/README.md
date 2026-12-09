@@ -1,6 +1,6 @@
 # Expenses
 
-The Vue and React versions of Expenses share one TypeScript model and the same interaction test. Each records expenses, marks them as paid, filters open items and shows both totals. See [Expenses.vue](src/Expenses.vue), [Expenses.tsx](react/Expenses.tsx) and the [expense model](src/models.ts).
+The Vue, React and Dart versions of Expenses share the same desktop interaction test. Each records expenses, marks them as paid, filters open items and shows both totals. See [Expenses.vue](src/Expenses.vue), [Expenses.tsx](react/Expenses.tsx) and [expenses.dart](dart/expenses.dart).
 
 | Build                       | Project                                    |
 | --------------------------- | ------------------------------------------ |
@@ -22,7 +22,7 @@ node packages/compiler/dist/cli.js build fixtures/counter/vue/Counter.vue --targ
 node packages/compiler/dist/cli.js build fixtures/counter/vue/Counter.vue --target compose --out out/kotlin
 ```
 
-For a runnable app, the compiler follows the root component's imports and generates its host project. Use `src/Expenses.vue` or `react/Expenses.tsx` in any of the four commands.
+For a runnable app, the compiler follows the root component's imports and generates its host project. For Dart, run `dart pub get` at the repository root first. Use `src/Expenses.vue`, `react/Expenses.tsx` or `dart/expenses.dart` in any of the four commands.
 
 ```sh
 cd examples/expenses

@@ -1,7 +1,7 @@
 ---
 layout: home
 title: Typewing
-titleTemplate: Vue and React to SwiftUI and Compose
+titleTemplate: Vue, React and Dart to SwiftUI and Compose
 markdownStyles: false
 ---
 

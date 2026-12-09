@@ -1,7 +1,6 @@
 import * as prompts from '@clack/prompts'
 import {
   FRAMEWORKS,
-  PLANNED,
   PLATFORMS,
   parseFramework,
   refuseName,
@@ -41,7 +40,7 @@ export async function ask(
   given: Given,
   refuse: (name: string) => string | undefined,
 ): Promise<Answers | undefined> {
-  prompts.intro('Typewing: a Vue or React project for native UI')
+  prompts.intro('Typewing: a Vue, React or Dart project for native UI')
   try {
     const name = await answer<string>(given.name, () =>
       prompts.text({
@@ -61,14 +60,7 @@ export async function ask(
     const framework = await answer<string>(given.framework, () =>
       prompts.select<string>({
         message: 'What is it written in?',
-        options: [
-          ...options(FRAMEWORKS),
-          ...options(PLANNED).map((planned) => ({
-            ...planned,
-            hint: `${planned.hint}, planned`,
-            disabled: true,
-          })),
-        ],
+        options: options(FRAMEWORKS),
       }),
     )
     const install = await answer<boolean>(given.install, () =>

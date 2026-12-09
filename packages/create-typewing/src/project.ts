@@ -68,7 +68,7 @@ function manifest(choices: Choices, version: string): string {
   const devDependencies = {
     '@rafaelaugusto/typewing': `^${version}`,
     ...FRAMEWORKS[framework].packages,
-    ...(framework === 'react' && { '@rafaelaugusto/typewing-react': `^${version}` }),
+    ...(framework !== 'vue' && { [`@rafaelaugusto/typewing-${framework}`]: `^${version}` }),
   }
   return `${JSON.stringify({ name, private: true, type: 'module', scripts, devDependencies }, null, 2)}\n`
 }
@@ -99,10 +99,10 @@ function readme(choices: Choices): string {
   return `# ${title(name)}
 
 An app written in ${FRAMEWORKS[framework].label} with Typewing components, which [Typewing](https://typewing.rafaelaugusto.dev) compiles to native UI.
-${composeRequirements}
+${composeRequirements}${framework === 'dart' ? '\nInstall the Dart SDK 3.10 or later in the 3.x series and put dart on PATH.\n' : ''}
 \`\`\`sh
 ${manager} install
-${runs.join('\n')}
+${framework === 'dart' ? 'dart pub get\n' : ''}${runs.join('\n')}
 \`\`\`
 
 It starts at \`${FRAMEWORKS[framework].entry}\`. ${written} ${platforms.length > 1 ? 'are' : 'is'} written again by every build, so what is changed there by hand is lost: change the source.
@@ -110,7 +110,7 @@ It starts at \`${FRAMEWORKS[framework].entry}\`. ${written} ${platforms.length >
 When Typewing does not translate something, the build stops and says where:
 
 \`\`\`
-${FRAMEWORKS[framework].entry}:12:5: error: Math.min is not supported yet [unsupported-expression]
+${FRAMEWORKS[framework].entry}:12:5: error: ${framework === 'dart' ? 'Unsupported Dart expression' : 'Math.min is not supported yet'} [unsupported-expression]
 \`\`\`
 
 What compiles today is in the [guide](https://typewing.rafaelaugusto.dev/guide/status).
@@ -145,16 +145,20 @@ export function project(choices: Choices, version: string): ProjectFile[] {
   return [
     { path: 'package.json', contents: manifest(choices, version) },
     { path: 'README.md', contents: readme(choices) },
+    ...(choices.framework === 'dart' && choices.manager === 'yarn'
+      ? [{ path: '.yarnrc.yml', contents: 'nodeLinker: node-modules\n' }]
+      : []),
     ...copied,
   ]
 }
 
 /** What to type after the project is made, one command to a line. */
-export function nextSteps(choices: Choices, isInstalled: boolean): string[] {
+export function nextSteps(choices: Choices, isInstalled: boolean, pubReady = false): string[] {
   const { name, platforms, manager } = choices
   return [
     `cd ${name}`,
     ...(isInstalled ? [] : [`${manager} install`]),
+    ...(choices.framework === 'dart' && !pubReady ? ['dart pub get'] : []),
     ...platforms.map((platform) => run(manager, BUILDS[platform].script)),
   ]
 }

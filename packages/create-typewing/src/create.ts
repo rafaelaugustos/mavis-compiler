@@ -25,21 +25,21 @@ export interface IO {
   report(title: string, lines: string[]): void
   ask(given: Given, refuse: (name: string) => string | undefined): Promise<Answers | undefined>
   /** Installs the packages of a project, and says whether that went well. */
-  install(manager: Manager, directory: string): boolean
+  install(manager: Manager | 'dart', directory: string): boolean
 }
 
 const { version } = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ) as { version: string }
 
-export const HELP = `Create Typewing: a Vue or React project for native UI
+export const HELP = `Create Typewing: a Vue, React or Dart project for native UI
 
   npm create @rafaelaugusto/typewing@latest
   npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop,android,compose-desktop
 
   --platforms <list>           mobile (iOS), desktop (macOS), android, compose-desktop.
                                Comma separated. Defaults to mobile
-  --framework vue|react        Vue (default) or React with Typewing components
+  --framework vue|react|dart   Vue (default), React or Dart with Typewing components
   --package-manager npm|pnpm|yarn|bun
                                the one that started the creator, when it is not said
   --install, --no-install      install its packages now, or leave that for later
@@ -144,13 +144,17 @@ async function made(argv: string[], io: IO): Promise<number> {
     writeFileSync(path, file.contents)
   }
   const isInstalled = answers.install && io.install(answers.manager, directory)
-  if (answers.install && !isInstalled) {
-    io.err(
-      `The project is written, and ${answers.manager} install did not finish: run it again there`,
-    )
+  const pubReady = answers.framework !== 'dart' || (isInstalled && io.install('dart', directory))
+  const failed = isInstalled
+    ? pubReady
+      ? undefined
+      : 'dart pub get'
+    : `${answers.manager} install`
+  if (answers.install && failed) {
+    io.err(`The project is written, and ${failed} did not finish: run it again there`)
   }
-  io.report(`${answers.name} is ready`, nextSteps(answers, isInstalled))
-  return answers.install && !isInstalled ? 1 : 0
+  io.report(`${answers.name} is ready`, nextSteps(answers, isInstalled, pubReady))
+  return answers.install && failed ? 1 : 0
 }
 
 /** What a project is when nothing is asked: what was said, and the rest as the help says. */
