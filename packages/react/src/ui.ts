@@ -1,0 +1,78 @@
+import { createElement, type ReactNode } from 'react'
+import type { StandardAction, SymbolName } from '@rafaelaugusto/typewing-ir'
+
+type Size = string | number
+type Edges = Partial<
+  Record<`${'margin' | 'padding'}${'' | 'Top' | 'Right' | 'Bottom' | 'Left'}`, Size>
+>
+interface Style extends Edges {
+  width?: Size
+  height?: Size
+  horizontalAlignment?: string
+  verticalAlignment?: string
+  backgroundColor?: string
+  borderRadius?: Size
+  opacity?: Size
+  color?: string
+  tintColor?: string
+  fontSize?: Size
+  fontWeight?: Size
+  textAlignment?: string
+  textWrap?: boolean | string
+}
+interface Layout extends Style {
+  className?: string
+  style?: Style
+  children?: ReactNode
+  row?: Size
+  col?: Size
+  rowSpan?: Size
+  colSpan?: Size
+}
+type Axis = { axis?: 'vertical' | 'horizontal' }
+type Tracks = { rows?: string; columns?: string }
+type Caption = { text?: string | number | boolean }
+type Click = { onClick?: () => void }
+
+function primitive<Props extends object = Layout>(tag: string) {
+  return (props: Props) => createElement(tag, props)
+}
+export const Navigation = primitive('Navigation')
+export const Screen = primitive<Layout & { toolbarHidden?: boolean }>('Screen')
+export const Toolbar = primitive<Layout & { title?: string; largeTitle?: boolean }>('Toolbar')
+export const Action = primitive<
+  Layout &
+    Caption &
+    Click & { action?: StandardAction; icon?: SymbolName; placement?: 'start' | 'end' }
+>('Action')
+export const Column = primitive('Column')
+export const Row = primitive('Row')
+export const Stack = primitive<Layout & Axis>('Stack')
+export const Box = primitive('Box')
+export const Grid = primitive<Layout & Tracks>('Grid')
+export const Scroll = primitive<Layout & Axis>('Scroll')
+export const Glass = primitive<
+  Layout &
+    Tracks & {
+      radius?: Size
+      variant?: 'regular' | 'clear'
+      interactive?: boolean
+      fallback?: 'blur'
+      tint?: string
+    }
+>('Glass')
+export const GlassGroup = primitive<Layout & Tracks & { spacing?: Size }>('GlassGroup')
+export const Text = primitive<Layout & Caption>('Text')
+export const Button = primitive<Layout & Caption & Click>('Button')
+export const Icon = primitive<Layout & { name: SymbolName }>('Icon')
+export const Input = primitive<
+  Layout & { value: string; onChange: (value: string) => void; placeholder?: string }
+>('Input')
+export const Toggle = primitive<
+  Layout & { checked: boolean; onChange: (checked: boolean) => void }
+>('Toggle')
+
+/** The one-based numeric range used by the native list layouts. */
+export function range(count: number): number[] {
+  return Array.from({ length: count }, (_, i) => i + 1)
+}

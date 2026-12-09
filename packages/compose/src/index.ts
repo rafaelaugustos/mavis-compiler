@@ -81,10 +81,27 @@ function component(c: ir.Component, components: Map<string, ir.Component>, ctx: 
       out.line(
         `var ${name(s.name)}: ${type(s.type, ctx)} by mutableStateOf(${expr(s.initial, { ...ctx, span: s.span })})`,
       )
-    for (const p of c.computed)
+    if (c.computed.some((p) => p.dependencies)) {
+      out.block('private class Memo<T : Any> {', () => {
+        out.line('private var keys: List<Any?>? = null')
+        out.line('private var cached: T? = null')
+        out.block('fun read(next: List<Any?>, calculate: () -> T): T {', () => {
+          out.line('if (keys == next) cached?.let { return it }')
+          out.line('val value = calculate()')
+          out.line('keys = next')
+          out.line('cached = value')
+          out.line('return value')
+        })
+      })
+    }
+    for (const [i, p] of c.computed.entries()) {
+      const value = expr(p.value, { ...ctx, span: p.span })
+      const keys = p.dependencies?.map((dep) => dependencyKey(dep, ctx))
+      if (keys) out.line(`private val __twMemo${i} = Memo<${type(p.type, ctx)}>()`)
       out.line(
-        `val ${name(p.name)}: ${type(p.type, ctx)} get() = ${expr(p.value, { ...ctx, span: p.span })}`,
+        `val ${name(p.name)}: ${type(p.type, ctx)} get() = ${keys ? `__twMemo${i}.read(listOf(${keys.join(', ')})) { ${value} }` : value}`,
       )
+    }
     for (const f of c.functions) {
       const args = f.parameters.map((p) => `${name(p.name)}: ${type(p.type, ctx)}`)
       out.line()
@@ -109,6 +126,10 @@ function component(c: ir.Component, components: Map<string, ir.Component>, ctx: 
     out.line(
       `val __twState = remember { ${stateName}(${params.map((_, i) => '__twArg' + i).join(', ')}) }`,
     )
+    for (const memo of c.computed.filter((p) => p.dependencies))
+      out.line(`__twState.${name(memo.name)}`)
+    for (const capture of c.captures ?? [])
+      out.line(`val ${name(capture.name)} = ${expr(capture.value, inside)}`)
     for (const [i, w] of c.watchers.entries()) watcher(i, w, out, inside)
     for (const e of c.effects) {
       const tr = ir.trace(e.body, c)
@@ -131,12 +152,17 @@ function component(c: ir.Component, components: Map<string, ir.Component>, ctx: 
   return out.toString()
 }
 
+function dependencyKey(key: ir.Expression, ctx: Context): string {
+  const value = expr(key, ctx)
+  return key.type.kind === 'double' ? `(${value}).toBits()` : value
+}
+
 function watcher(index: number, w: ir.Watcher, out: ir.Writer, ctx: Context): void {
   const loc = { ...ctx, span: w.span }
   const prefix = `__twWatch${index}_`
   const keys = w.sources.map((s, i) => {
     const k = prefix + i
-    out.line(`val ${k} = ${expr(s.source, loc)}`)
+    out.line(`val ${k} = ${w.sameValue ? dependencyKey(s.source, loc) : expr(s.source, loc)}`)
     if (s.previous) out.line(`val ${k}Old = remember { mutableStateOf(${k}) }`)
     return k
   })

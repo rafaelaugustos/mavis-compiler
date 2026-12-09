@@ -7,7 +7,7 @@ const root = ref<HTMLElement>()
 
 const sources = [
   { name: 'Vue', state: 'now' },
-  { name: 'React', state: 'planned' },
+  { name: 'React', state: 'now' },
   { name: 'Dart', state: 'planned' },
 ]
 const targets = [
@@ -51,7 +51,7 @@ useMotion((motion) => {
     <div class="pipe">
       <div class="pipe-stop">
         <p class="pipe-name">Frontend</p>
-        <p class="pipe-file">Counter.vue</p>
+        <p class="pipe-file">Counter.vue · Counter.tsx</p>
         <ul>
           <li v-for="source in sources" :key="source.name" class="pipe-chip" :class="source.state">
             {{ source.name }}<span>{{ source.state }}</span>

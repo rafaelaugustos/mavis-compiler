@@ -18,16 +18,18 @@ With N sources and M targets there are N frontends and M backends to write, not 
 
 ## Packages
 
-| Package                              | What it holds                                                                                | May import               |
-| ------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------ |
-| `@rafaelaugusto/typewing-ir`         | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                           | nothing                  |
-| `@rafaelaugusto/typewing-typescript` | Typed TypeScript lowered to IR, for any frontend written in it                               | `ir`                     |
-| `@rafaelaugusto/typewing-vue`        | Vue SFC syntax and type checking                                                             | `ui`, `ir`, `typescript` |
-| `@rafaelaugusto/typewing-ui`         | Portable components, layout and style                                                        | `ir`                     |
-| `@rafaelaugusto/typewing-compose`    | Kotlin and Gradle hosts                                                                      | `ir`                     |
-| `@rafaelaugusto/typewing-swiftui`    | Backend: SwiftUI                                                                             | `ir`                     |
-| `@rafaelaugusto/typewing`            | The pipeline and the command line                                                            | all of the above         |
-| `@rafaelaugusto/create-typewing`     | What `npm create @rafaelaugusto/typewing` runs: the questions, and what a project is made of | nothing                  |
+| Package                              | What it holds                                                                                | May import                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `@rafaelaugusto/typewing-ir`         | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                           | nothing                              |
+| `@rafaelaugusto/typewing-typescript` | Typed TypeScript lowered to IR, for any frontend written in it                               | `ir`                                 |
+| `@rafaelaugusto/typewing-frontend`   | Shared component graph, models and layout resolution                                         | `ui`, `ir`, `typescript`             |
+| `@rafaelaugusto/typewing-react`      | TSX, React hooks and typed JSX primitives                                                    | `frontend`, `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/typewing-vue`        | Vue SFC syntax and type checking                                                             | `frontend`, `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/typewing-ui`         | Portable components, layout and style                                                        | `ir`                                 |
+| `@rafaelaugusto/typewing-compose`    | Kotlin and Gradle hosts                                                                      | `ir`                                 |
+| `@rafaelaugusto/typewing-swiftui`    | Backend: SwiftUI                                                                             | `ir`                                 |
+| `@rafaelaugusto/typewing`            | The pipeline and the command line                                                            | all of the above                     |
+| `@rafaelaugusto/create-typewing`     | What `npm create @rafaelaugusto/typewing` runs: the questions, and what a project is made of | nothing                              |
 
 `test/layers.test.ts` fails when a package imports one it may not, and when a new package is not
 listed there.
@@ -120,7 +122,7 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 
 `packages/vue/src/vue/` reads SFCs, script setup, imports, templates, text interpolation and directives. Component bindings and Vue state are type-checked against the project's Vue types. Its output is a tree of elements, instances, branches and loops. The adapter passes these and the scoped stylesheet to `@rafaelaugusto/typewing-ui`.
 
-`packages/ui/src/element.ts` defines that input contract. `elements/` resolves each component's attributes, children and events. `Toolbar` and `Action` are interpreted within a `Screen`. `style/` resolves scoped CSS and layout properties. The shared package is independent of Vue and the native toolkits. React can reuse it once a JSX and hooks frontend is built.
+`packages/ui/src/element.ts` defines that input contract. `elements/` resolves each component's attributes, children and events. `Toolbar` and `Action` are interpreted within a `Screen`. `style/` resolves scoped CSS and layout properties. The React adapter in `packages/react/src` supplies the same nodes from JSX. Both adapters share graph discovery, model resolution and the UI package. React callbacks capture the values of a render. A functional state updater reads the pending value. The IR records these distinctions so both backends preserve them.
 
 ### Layout
 
@@ -142,10 +144,10 @@ needs along it, so it has to have an extent of its own there: the definition ref
 would require measuring unbounded content along its scroll axis.
 
 A `Screen` is the root of its component, or what the `Navigation` that is the root starts with. A
-definition knows which from `ElementReader.isRoot`, and `src/app.ts` refuses a component with a
+definition knows which from `ElementReader.isRoot`, and `packages/frontend/src/index.ts` refuses a component with a
 screen for a root that another component shows, until there is going from one screen to another.
 
-The root of a component has the room of whatever shows it. `src/app.ts` therefore gives the tags
+The root of a component has the room of whatever shows it. `packages/frontend/src/index.ts` therefore gives the tags
 their meaning in a second pass, each component after the ones that show it: a draft holds what the
 script declares and what the template says, and it is finished once the room is known. A component
 that nothing shows has the screen. One that is shown in rooms that differ would need a view for
@@ -153,7 +155,7 @@ each, and is refused.
 
 ### Several components
 
-`src/app.ts` starts from the files it is given and reads every component they import, from one to
+`packages/frontend/src/index.ts` starts from the files it is given and reads every component they import, from one to
 the next. Each file is read first without types (`src/vue/source.ts`): its blocks, the structure of
 its template, and an outline of its script (`src/vue/outline.ts`) with the names it declares, the
 `.vue` files it imports and where the types given to `defineProps` and `defineEmits` are written.

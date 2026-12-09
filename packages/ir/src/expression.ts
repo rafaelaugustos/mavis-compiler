@@ -2,6 +2,7 @@ import type { ArrayType, ObjectType, Type } from './type.js'
 
 export type Expression =
   | Literal
+  | FreshIdentity
   | StateReference
   | ComputedReference
   | PropReference
@@ -36,6 +37,12 @@ export interface Literal {
   kind: 'literal'
   value: number | string | boolean
   type: Type
+}
+
+/** A new opaque identity for a reference represented by a native value type. */
+export interface FreshIdentity {
+  kind: 'freshIdentity'
+  type: { kind: 'string' }
 }
 
 export interface StateReference {

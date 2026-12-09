@@ -13,6 +13,8 @@ node ../../packages/compiler/dist/cli.js build src/Expenses.vue --target compose
 | Android | JDK 17, Android SDK 36, minimum device API 23   | `./gradlew assembleDebug` or `./gradlew installDebug` |
 | Desktop | JDK 17 and a desktop session to open the window | `./gradlew build` or `./gradlew run`                  |
 
+Use `react/Expenses.tsx` as the entry to generate the same app from React.
+
 Use `gradlew.bat` on Windows. The wrapper downloads Gradle 8.14.3 and checks its distribution checksum. Gradle resolves plugins and dependencies on the first build. Android places the debug APK under `build/outputs/apk/debug/`.
 
 `ref` values become observable state retained with `remember`. A computed value reads its dependencies in composition. Model fields are observable, child components receive parameters and event callbacks, and keyed lists retain the identity of their rows. State lasts for the lifetime of the composition. Activity recreation or process death starts a fresh composition.

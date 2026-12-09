@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
 import { compile, describeApp, type CompileOptions } from './compile.js'
 import { formatDiagnostic } from './report.js'
 
-const USAGE = `Usage: typewing build <file.vue ...> --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
+const USAGE = `Usage: typewing build <file.vue | file.tsx> ... --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
                       [--app <Name>] [--id <identifier>]
 
   --out       where generated source files or an app are written

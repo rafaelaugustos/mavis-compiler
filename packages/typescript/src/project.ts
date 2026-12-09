@@ -22,14 +22,19 @@ const options: ts.CompilerOptions = {
   types: [],
 }
 
-export function createProject(files: VirtualFile[]): Project {
+export function createProject(files: VirtualFile[], extra: ts.CompilerOptions = {}): Project {
+  const compilerOptions = { ...options, ...extra }
   const virtual = new Map(files.map((file) => [file.path, file.text]))
-  const host = ts.createCompilerHost(options, true)
+  const host = ts.createCompilerHost(compilerOptions, true)
   const fileExists = host.fileExists.bind(host)
   const readFile = host.readFile.bind(host)
   host.fileExists = (path) => virtual.has(path) || fileExists(path)
   host.readFile = (path) => virtual.get(path) ?? readFile(path)
-  const program = ts.createProgram({ rootNames: [...virtual.keys()], options, host })
+  const program = ts.createProgram({
+    rootNames: [...virtual.keys()],
+    options: compilerOptions,
+    host,
+  })
   return { program, checker: program.getTypeChecker() }
 }
 

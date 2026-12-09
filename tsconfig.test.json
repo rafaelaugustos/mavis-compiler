@@ -32,6 +32,12 @@
     },
     {
       "path": "packages/compose"
+    },
+    {
+      "path": "packages/frontend"
+    },
+    {
+      "path": "packages/react"
     }
   ]
 }

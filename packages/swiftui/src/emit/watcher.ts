@@ -8,6 +8,14 @@ import { statements } from './statement.js'
 export function watcher(node: ir.Watcher, out: Writer, parent: Site): void {
   const site = at(parent, node.span)
   const initial = node.immediate ? ', initial: true' : ''
+  if (node.sameValue) {
+    const keys = dependencyKeys(
+      node.sources.map((s) => s.source),
+      site,
+    )
+    out.block(`.onChange(of: ${keys}${initial}) {`, () => statements(node.body, out, site))
+    return
+  }
   const [only] = node.sources
   if (only && node.sources.length === 1) {
     alone(only, node.body, initial, out, site)
@@ -34,6 +42,16 @@ export function watcher(node: ir.Watcher, out: Writer, parent: Site): void {
     }
     statements(node.body, out, inside)
   })
+}
+
+export function dependencyKeys(keys: ir.Expression[], site: Site): string {
+  const values = keys.map((key) => {
+    const value = expression(key, site)
+    if (key.type.kind === 'double')
+      return `{ (v: Double) in (v.isNaN ? Double.nan : v).bitPattern }(${value})`
+    return identified(key, site)
+  })
+  return `[${values.join(', ')}] as [AnyHashable]`
 }
 
 /** `onChange` hands its closure the previous value first. */

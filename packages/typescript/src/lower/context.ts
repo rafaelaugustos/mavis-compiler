@@ -18,6 +18,8 @@ export interface Bindings {
   read(node: ts.Node): Held | undefined
   function(node: ts.Node): Signature | undefined
   emission(node: ts.CallExpression): Emission | undefined
+  update?(node: ts.CallExpression, context: Context): ir.Statement | undefined
+  expression?(node: ts.Expression, context: Context): ir.Expression | undefined
 }
 
 export interface Context {

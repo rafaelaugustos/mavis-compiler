@@ -5,7 +5,9 @@ description: 'The script and the template are checked by TypeScript, with errors
 
 # Type checking
 
-Before anything is translated, the component is checked by TypeScript: the script, and every expression of the template with refs unwrapped as a template unwraps them. A component with a type error is not compiled, and the error points at the `.vue` file:
+The React frontend checks TSX directly, including typed JSX attributes, component props and callback arguments. Diagnostics point into the original TSX or imported stylesheet. See the [React guide](/guide/react).
+
+In Vue, before anything is translated, the component is checked by TypeScript: the script, and every expression of the template with refs unwrapped as a template unwraps them. A component with a type error is not compiled, and the error points at the `.vue` file:
 
 ```vue
 <Text :text="`Total: ${total}`" />

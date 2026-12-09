@@ -5,7 +5,7 @@ description: 'What compiles today, area by area, and what is refused.'
 
 # Status and limits
 
-Vue components compile to SwiftUI for iOS and macOS and to Compose for Android and desktop. React and Dart are planned authoring sources.
+Vue and React compile to SwiftUI for iOS and macOS and to Compose for Android and desktop. Dart is planned. The table below uses Vue syntax. The [React guide](/guide/react) covers JSX, hooks, controlled inputs and the limits specific to React.
 
 | Area            | Supported                                                                                                                                                |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -145,7 +145,7 @@ export class ElementReader {
   }
 
   /** Where `v-model` keeps the element's value, which the element needs and is of one kind. */
-  model(kind: keyof typeof NEEDED): ir.Place | undefined {
+  model(kind: keyof typeof NEEDED): ir.ControlValue | undefined {
     const { tag, model, span } = this.element
     if (!model) {
       this.reading.diagnostics.push({
@@ -157,10 +157,12 @@ export class ElementReader {
     }
     this.unread.delete(model)
     const { place } = model
-    if (!place || place.type.kind === kind) return place
+    if (!place) return undefined
+    const type = place.kind === 'binding' ? place.value.type : place.type
+    if (type.kind === kind) return place
     this.reading.diagnostics.push({
       code: 'unsupported-model',
-      message: `v-model on ${tag} needs ${NEEDED[kind]}, and this is ${describeType(place.type)}`,
+      message: `v-model on ${tag} needs ${NEEDED[kind]}, and this is ${describeType(type)}`,
       span: model.span,
     })
     return undefined

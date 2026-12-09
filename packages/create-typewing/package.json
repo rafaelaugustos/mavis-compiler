@@ -1,7 +1,7 @@
 {
   "name": "@rafaelaugusto/create-typewing",
   "version": "0.2.0",
-  "description": "Start a Vue project for SwiftUI, Android Jetpack Compose or Compose Desktop.",
+  "description": "Start a Vue or React project for SwiftUI, Android Jetpack Compose or Compose Desktop.",
   "type": "module",
   "bin": {
     "create-typewing": "dist/cli.js"

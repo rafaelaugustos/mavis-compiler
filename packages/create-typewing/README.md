@@ -9,18 +9,18 @@ The creator's platform picker accepts any combination of the four destinations. 
 | macOS (SwiftUI)               | `desktop`           | `npm run mac`     |
 | Desktop JVM (Compose Desktop) | `compose-desktop`   | `npm run desktop` |
 
-From the repository root, after `npm run build`, either example creates a Vue starter:
+From a built checkout, choose Vue or React independently of the destinations.
 
 ```sh
-# iOS and Android
+# Vue for iOS and Android
 node packages/create-typewing/dist/cli.js phone-app --platforms mobile,android --yes --no-install
 
-# All four destinations
-node packages/create-typewing/dist/cli.js my-app --platforms mobile,android,desktop,compose-desktop --yes --no-install
+# React for all four destinations
+node packages/create-typewing/dist/cli.js my-app --framework react --platforms mobile,android,desktop,compose-desktop --yes --no-install
 ```
 
 In the starter, `npm run build` generates a native project for each selected destination. Each run script launches its own platform. A direct `typewing build` invocation generates one target and platform combination.
 
-The starter includes `src/App.vue`, `src/TaskRow.vue`, `src/models.ts`, a TypeScript config and one run script per selected platform. It pins the compiler's release series in `package.json`. Install the matching packages for that version before running the starter. The checked-in Expenses example above uses the local compiler directly.
+The starter contains `App`, `TaskRow`, shared TypeScript models and a run script for each selected platform. Vue is the default and uses `.vue` files. React uses `.tsx` files and component stylesheets. The generated manifest references the creator’s release series. The checked-in Expenses example runs directly with the local compiler.
 
-The creator accepts `--framework vue` and npm, pnpm, yarn or bun. Pass `--yes` for defaults and `--dry-run` to inspect the file list. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) explains the run scripts.
+The creator accepts `--framework vue` or `--framework react`. It supports npm, pnpm, yarn or bun. Pass `--yes` for defaults and `--dry-run` to inspect the file list. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) explains the run scripts.

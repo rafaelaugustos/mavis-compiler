@@ -1,0 +1,41 @@
+.card {
+  background-color: white;
+  border-radius: 16;
+  padding: 14 16 8 16;
+  margin-bottom: 10;
+}
+.mark {
+  margin-right: 12;
+}
+.icon {
+  width: 22;
+  height: 22;
+  tint-color: #c7c7cc;
+}
+.paid {
+  tint-color: #34c759;
+}
+.title {
+  font-size: 17;
+  font-weight: 600;
+  color: #1c1c1e;
+}
+.amount {
+  font-size: 17;
+  color: #1c1c1e;
+}
+.actions {
+  margin-top: 6;
+}
+.status {
+  font-size: 13;
+  color: rgba(60, 60, 67, 0.6);
+}
+.action {
+  font-size: 15;
+  color: #007aff;
+  padding: 6 0 6 16;
+}
+.remove {
+  color: #ff3b30;
+}

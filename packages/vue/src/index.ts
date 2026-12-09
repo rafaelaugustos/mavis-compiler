@@ -1,36 +1,25 @@
-import { byPosition, IR_VERSION, type Frontend } from '@rafaelaugusto/typewing-ir'
-import {
-  changingReads,
-  narrowIntegers,
-  reached,
-  sharedArrays,
-} from '@rafaelaugusto/typewing-typescript'
-import { lowerApp, readApp } from './app.js'
+import { componentFrontend } from '@rafaelaugusto/typewing-frontend'
+import { lowerSource, virtualPath } from './vue/component.js'
+import { readSource } from './vue/source.js'
+import { UNREADABLE } from './vue/virtual.js'
 
-export const vueFrontend: Frontend = {
+export const vueFrontend = componentFrontend({
   name: 'vue',
-  lower({ root, files }) {
-    const units = readApp(root, files)
-    const { components: lowered, shared } = lowerApp(root, units)
-    const all = lowered.map(({ component }) => component)
-    const used = reached(shared, all)
-    const found = [...sharedArrays(all), ...all.flatMap(changingReads)]
-    const diagnostics = [
-      ...units.flatMap((unit) =>
-        [...unit.diagnostics, ...found.filter(({ span }) => span.file === unit.file.path)].sort(
-          byPosition,
-        ),
-      ),
-      ...used.flatMap((model) => model.diagnostics).sort(byPosition),
-    ]
-    const refused = new Set(diagnostics.map(({ span }) => span.file))
-    const components = lowered.flatMap(({ component, isWhole }) =>
-      isWhole && !refused.has(component.span.file) ? [component] : [],
-    )
-    const models = used.flatMap((model) => (model.diagnostics.length > 0 ? [] : [model.model]))
+  modulePath: virtualPath,
+  unreadable: UNREADABLE,
+  read(file, path, diagnostics) {
+    const source = readSource(file, path, diagnostics)
+    if (!source) return undefined
     return {
-      module: { version: IR_VERSION, ...narrowIntegers({ models, components }) },
-      diagnostics,
+      text: source.module.text,
+      imports: source.outline.components,
+      sheet: source.sheet,
+      draft(name, project, models, imported, diagnostics) {
+        const lowered = lowerSource(source, project, models, imported, diagnostics)
+        if (!lowered) return undefined
+        const { root, ...script } = lowered
+        return { declared: { name, ...script, span: file.span(0, file.text.length) }, root }
+      },
     }
   },
-}
+})

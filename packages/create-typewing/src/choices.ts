@@ -16,13 +16,18 @@ export const FRAMEWORKS = {
     entry: 'src/App.vue',
     packages: { vue: '^3.5.47' },
   },
+  react: {
+    label: 'React',
+    hint: 'TSX with Typewing components',
+    entry: 'src/App.tsx',
+    packages: { react: '^18.3.1', '@types/react': '^18.3.32' },
+  },
 } as const
 
 export type Framework = keyof typeof FRAMEWORKS
 
 /** What a project is to be written in too. They are shown, and cannot be chosen yet. */
 export const PLANNED = {
-  react: { label: 'React', hint: 'JSX with Typewing components' },
   dart: { label: 'Dart', hint: 'Typewing components' },
 } as const
 

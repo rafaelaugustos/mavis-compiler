@@ -1,30 +1,44 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 
-type Doing = 'changes state' | 'raises an event'
+type Doing = 'changes state' | 'raises an event' | 'reads a mutable ref'
 
 /**
  * A computed value, what a view shows and the function given to an array method are read as
  * often as a target sees fit, so nothing they call can change state or raise an event. Vue asks
  * the same of a computed value and of a template.
  */
-export function changingReads(component: ir.Component): ir.Diagnostic[] {
-  const changing = changingFunctions(component)
+export function changingReads(
+  component: ir.Component,
+  untracked?: ReadonlySet<string>,
+): ir.Diagnostic[] {
+  const changing = changingFunctions(component, untracked)
   const found = new Map<string, ir.Diagnostic>()
   const check = (read: ir.Expression, span: ir.Span) =>
     ir.visitExpression(read, span, {
       expression(node) {
+        if (node.kind === 'state' && untracked?.has(node.name)) {
+          found.set(`${span.start.line}:${span.start.column} ${node.name}`, {
+            code: 'unsupported-ref',
+            message:
+              'Read a mutable ref in an event handler or an effect. Use state to show a changing value.',
+            span,
+          })
+        }
         const doing = node.kind === 'invoke' ? changing.get(node.function) : undefined
         if (node.kind !== 'invoke' || !doing) return
         const { line, column } = span.start
         found.set(`${line}:${column} ${node.function}`, {
-          code: 'unsupported-call',
+          code: doing === 'reads a mutable ref' ? 'unsupported-ref' : 'unsupported-call',
           message: `${node.function} ${doing}, so it cannot be called where a value is only read`,
           span,
         })
       },
     })
 
-  for (const computed of component.computed) check(computed.value, computed.span)
+  for (const computed of component.computed) {
+    check(computed.value, computed.span)
+    for (const dependency of computed.dependencies ?? []) check(dependency, computed.span)
+  }
   for (const watcher of component.watchers) {
     for (const { source } of watcher.sources) check(source, watcher.span)
   }
@@ -46,7 +60,7 @@ function shown(node: ir.View): ir.Expression[] {
     case 'button':
       return [node.label]
     case 'input':
-      return [node.hint]
+      return node.text.kind === 'binding' ? [node.hint, node.text.value] : [node.hint]
     case 'instance':
       return node.props.map(({ value }) => value)
     case 'when':
@@ -64,8 +78,9 @@ function shown(node: ir.View): ir.Expression[] {
     case 'layers':
     case 'scroll':
     case 'image':
-    case 'toggle':
       return []
+    case 'toggle':
+      return node.on.kind === 'binding' ? [node.on.value] : []
   }
 }
 
@@ -73,7 +88,10 @@ function shown(node: ir.View): ir.Expression[] {
  * The functions that do more than work a value out, with what each does: change something other
  * than its own variables, raise an event, or call a function that does either.
  */
-function changingFunctions(component: ir.Component): Map<string, Doing> {
+function changingFunctions(
+  component: ir.Component,
+  untracked?: ReadonlySet<string>,
+): Map<string, Doing> {
   const changing = new Map<string, Doing>()
   const calls = new Map<string, Set<string>>()
   for (const { name, body } of component.functions) {
@@ -86,6 +104,8 @@ function changingFunctions(component: ir.Component): Map<string, Doing> {
         if (changes && node.target.kind !== 'local') changing.set(name, 'changes state')
       },
       expression(node) {
+        if (node.kind === 'state' && untracked?.has(node.name))
+          changing.set(name, 'reads a mutable ref')
         if (node.kind === 'invoke') called.add(node.function)
       },
     })

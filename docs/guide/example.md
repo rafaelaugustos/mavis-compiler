@@ -36,6 +36,8 @@ The [Compose guide](/guide/compose) includes the Android SDK requirements and Gr
 
 <<< ../../examples/expenses/src/Expenses.vue [Expenses.vue]
 
+<<< ../../examples/expenses/react/Expenses.tsx [Expenses.tsx]
+
 <<< ../../examples/expenses/ios/Expenses.swiftpm/Sources/Expenses.swift [Expenses.swift]
 
 <<< ../../examples/expenses/desktop/Expenses/src/main/kotlin/typewing/generated/Expenses.kt [Expenses.kt]
@@ -47,6 +49,8 @@ The [Compose guide](/guide/compose) includes the Android SDK requirements and Gr
 ::: code-group
 
 <<< ../../examples/expenses/src/ExpenseRow.vue [ExpenseRow.vue]
+
+<<< ../../examples/expenses/react/ExpenseRow.tsx [ExpenseRow.tsx]
 
 <<< ../../examples/expenses/ios/Expenses.swiftpm/Sources/ExpenseRow.swift [ExpenseRow.swift]
 
@@ -82,4 +86,4 @@ The [Compose guide](/guide/compose) includes the Android SDK requirements and Gr
 
 ## Building it again
 
-The [quick start](/guide/quick-start) regenerates all four checked-in native projects from the same source. The compiler tests compare their contents against those files.
+The [quick start](/guide/quick-start) regenerates all four checked-in native projects from the same source. The compiler tests compare the Vue output against those files. Both authoring versions run the same desktop interaction test, including adding, paying, filtering and removing an expense.

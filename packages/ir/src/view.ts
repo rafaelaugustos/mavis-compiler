@@ -88,10 +88,14 @@ export interface Button {
   span: Span
 }
 
+/** A controlled native field reads a value and calls its handler with each edit. */
+export type ControlValue =
+  Place | { kind: 'binding'; value: Expression; parameter: string; body: Statement[] }
+
 /** One line of text that the user edits, kept in `text` as they type. */
 export interface TextInput {
   kind: 'input'
-  text: Place
+  text: ControlValue
   /** What it shows while it is empty. */
   hint: Expression
   style: Style
@@ -101,7 +105,7 @@ export interface TextInput {
 /** A switch that shows `on` and changes it when flipped. */
 export interface Toggle {
   kind: 'toggle'
-  on: Place
+  on: ControlValue
   style: Style
   span: Span
 }

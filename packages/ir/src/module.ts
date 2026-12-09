@@ -4,7 +4,7 @@ import type { Statement } from './statement.js'
 import type { Type } from './type.js'
 import type { View } from './view.js'
 
-export const IR_VERSION = 12
+export const IR_VERSION = 13
 
 export interface Module {
   version: typeof IR_VERSION
@@ -28,12 +28,16 @@ export interface Component {
   functions: FunctionDeclaration[]
   watchers: Watcher[]
   effects: Effect[]
+  /** Values captured by callbacks when the component renders. */
+  captures?: { name: string; value: Expression }[]
   view: View
   span: Span
 }
 
 /** A value that whoever shows the component gives it, and that the component only reads. */
 export interface Prop {
+  /** A companion argument for an array whose reference identity is observed. */
+  identityOf?: string
   name: string
   type: Type
   span: Span
@@ -70,6 +74,8 @@ export interface State {
 
 /** A value derived from state, read like state and never assigned. */
 export interface Computed {
+  /** Reuse the calculated value while these comparison keys stay equal. */
+  dependencies?: Expression[]
   name: string
   type: Type
   value: Expression
@@ -95,6 +101,8 @@ export interface Parameter {
  * A source that is an array changes when what it holds does.
  */
 export interface Watcher {
+  /** Compare dependencies by object identity and the SameValue rule for numbers. */
+  sameValue?: true
   sources: Watched[]
   /** Whether `body` also runs once at the start, when no source has a previous value. */
   immediate: boolean

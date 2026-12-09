@@ -143,8 +143,14 @@ class Narrowing {
 
   component(): ir.Component {
     const node = this.whole
+    const render = this.within(
+      (node.captures ?? []).map((c) => bind(c.name, this.isIntegral(c.value))),
+    )
     return {
       ...node,
+      ...(node.captures && {
+        captures: node.captures.map((c) => ({ ...c, value: this.retype(c.value) })),
+      }),
       props: node.props.map((prop) => ({ ...prop, type: this.held(prop.name, prop.type) })),
       events: node.events.map((event) => ({
         ...event,
@@ -163,11 +169,14 @@ class Narrowing {
         ...computed,
         type: this.held(computed.name, computed.type),
         value: this.given(computed.name, computed.value),
+        ...(computed.dependencies && {
+          dependencies: computed.dependencies.map((key) => this.retype(key)),
+        }),
       })),
       functions: node.functions.map((declaration) => this.declaration(declaration)),
-      watchers: node.watchers.map((watcher) => this.watcher(watcher)),
+      watchers: node.watchers.map((watcher) => render.watcher(watcher)),
       effects: node.effects.map((effect) => ({ ...effect, body: this.statements(effect.body) })),
-      view: this.view(node.view),
+      view: render.view(node.view),
     }
   }
 
@@ -346,6 +355,15 @@ class Narrowing {
     return nodes.map((node) => this.view(node))
   }
 
+  private control(value: ir.ControlValue): ir.ControlValue {
+    if (value.kind !== 'binding') return this.place(value)
+    return {
+      ...value,
+      value: this.retype(value.value),
+      body: this.within([bind(value.parameter, false)]).statements(value.body),
+    }
+  }
+
   private view(node: ir.View): ir.View {
     switch (node.kind) {
       case 'stack':
@@ -368,9 +386,9 @@ class Narrowing {
           action: this.statements(node.action),
         }
       case 'input':
-        return { ...node, text: this.place(node.text), hint: this.retype(node.hint) }
+        return { ...node, text: this.control(node.text), hint: this.retype(node.hint) }
       case 'toggle':
-        return { ...node, on: this.place(node.on) }
+        return { ...node, on: this.control(node.on) }
       case 'instance':
         return this.instance(node)
       case 'when':
@@ -456,6 +474,8 @@ class Narrowing {
 
   private isIntegral(node: ir.Expression): boolean {
     switch (node.kind) {
+      case 'freshIdentity':
+        return false
       case 'literal':
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
       case 'state':
@@ -514,6 +534,8 @@ class Narrowing {
   private retype(node: ir.Expression): ir.Expression {
     if (this.isIntegral(node)) return this.asInteger(node)
     switch (node.kind) {
+      case 'freshIdentity':
+        return node
       case 'literal':
       case 'state':
       case 'computed':
@@ -589,6 +611,8 @@ class Narrowing {
   private asInteger(node: ir.Expression): ir.Expression {
     const type = withNumbers(node.type, 'integer')
     switch (node.kind) {
+      case 'freshIdentity':
+        return node
       case 'literal':
       case 'state':
       case 'computed':

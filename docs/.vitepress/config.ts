@@ -3,7 +3,7 @@ import { withStatus } from './navigation-status'
 
 const repository = 'https://github.com/rafaelaugustos/typewing'
 const description =
-  'Compile Vue components to SwiftUI for Apple and Compose for Android and desktop.'
+  'Compile Vue and React components to SwiftUI for Apple and Compose for Android and desktop.'
 
 export default defineConfig({
   title: 'Typewing',
@@ -42,6 +42,7 @@ export default defineConfig({
       {
         text: 'Writing components',
         items: [
+          { text: 'Writing components in React', link: '/guide/react' },
           { text: 'Views and state', link: '/guide/views' },
           { text: 'Conditions and lists', link: '/guide/conditions-and-lists' },
           { text: 'Objects and functions', link: '/guide/objects-and-functions' },

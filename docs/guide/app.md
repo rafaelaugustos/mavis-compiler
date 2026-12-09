@@ -9,4 +9,4 @@
 | `compose`           | `mobile`           | Android Gradle project, manifest and launcher activity |
 | `compose`           | `desktop`          | Desktop JVM Gradle project with an application window  |
 
-For mobile packages, `--id com.example.expenses` selects the bundle or Android application identifier. If omitted, the compiler derives a `com.example` identifier from the application name. The source of each project is the Vue component and its imports. Regeneration overwrites generated files of the same name.
+For mobile packages, `--id com.example.expenses` selects the bundle or Android application identifier. If omitted, the compiler derives a `com.example` identifier from the application name. The source of each project is the Vue or React entry and its imports. Regeneration overwrites generated files of the same name.

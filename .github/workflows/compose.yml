@@ -4,7 +4,15 @@ permissions:
   contents: read
 jobs:
   expenses:
+    name: Expenses (${{ matrix.framework }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - framework: Vue
+            entry: src/Expenses.vue
+          - framework: React
+            entry: react/Expenses.tsx
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,9 +30,18 @@ jobs:
       - run: npm ci && npm run typecheck && npm test
       - name: Generate the Android and desktop projects
         working-directory: examples/expenses
+        env:
+          ENTRY: ${{ matrix.entry }}
         run: |
-          node ../../packages/compiler/dist/cli.js build src/Expenses.vue --target compose --app Expenses --out "$RUNNER_TEMP/android"
-          node ../../packages/compiler/dist/cli.js build src/Expenses.vue --target compose --platform desktop --app Expenses --out "$RUNNER_TEMP/desktop"
+          node ../../packages/compiler/dist/cli.js build "$ENTRY" --target compose --app Expenses --out "$RUNNER_TEMP/android"
+          node ../../packages/compiler/dist/cli.js build "$ENTRY" --target compose --platform desktop --app Expenses --out "$RUNNER_TEMP/desktop"
+      - name: Generate the React state and effects test screen
+        if: matrix.framework == 'React'
+        run: |
+          node packages/compiler/dist/cli.js build packages/react/test/native/StateProbe.tsx --target compose --out "$RUNNER_TEMP/probe"
+          cp "$RUNNER_TEMP/probe/StateProbe.kt" "$RUNNER_TEMP/probe/ArrayObserver.kt" "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
+          mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin"
+          cp packages/react/test/native/StateProbeTest.kt "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin/"
       - name: Assemble the Android debug APK
         run: |
           cd "$RUNNER_TEMP/android/Expenses"

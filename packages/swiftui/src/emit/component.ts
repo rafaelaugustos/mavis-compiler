@@ -8,7 +8,7 @@ import { model } from './model.js'
 import { statements } from './statement.js'
 import { support } from './support.js'
 import { endsOpen, view } from './view.js'
-import { watcher } from './watcher.js'
+import { dependencyKeys, watcher } from './watcher.js'
 
 export function component(node: ir.Component, whole: Whole): string {
   const results = node.functions.filter(({ result }) => result).map(({ name }) => name)
@@ -36,11 +36,28 @@ export function component(node: ir.Component, whole: Whole): string {
       out.line(`@State private var ${name}: ${typeName(state.type)} = ${initial}`)
     }
     if (node.state.length > 0) out.line()
-    for (const computed of node.computed) {
+    if (node.computed.some((c) => c.dependencies)) {
+      out.block('private final class _TypewingMemo<Value> {', () => {
+        out.line('private var keys: [AnyHashable]?')
+        out.line('private var cached: Value?')
+        out.block('func read(_ next: [AnyHashable], _ calculate: () -> Value) -> Value {', () => {
+          out.line('if keys == next, let cached { return cached }')
+          out.line('let value = calculate()')
+          out.line('keys = next')
+          out.line('cached = value')
+          out.line('return value')
+        })
+      })
+    }
+    for (const [i, computed] of node.computed.entries()) {
       const declared = at(site, computed.span)
       const name = member(computed.name, declared)
+      const value = expression(computed.value, declared)
+      const keys = computed.dependencies && dependencyKeys(computed.dependencies, declared)
+      if (keys)
+        out.line(`@State private var __twMemo${i} = _TypewingMemo<${typeName(computed.type)}>()`)
       out.block(`private var ${name}: ${typeName(computed.type)} {`, () =>
-        out.line(expression(computed.value, declared)),
+        out.line(keys ? `__twMemo${i}.read(${keys}) { ${value} }` : value),
       )
       out.line()
     }
@@ -97,6 +114,10 @@ function declared(node: ir.FunctionDeclaration, out: Writer, site: Site): void {
  * repetition is not one view to modify, so a `Group` holds it.
  */
 function body(node: ir.Component, out: Writer, site: Site): void {
+  for (const memo of node.computed.filter((c) => c.dependencies))
+    out.line(`let _ = ${member(memo.name, site)}`)
+  for (const capture of node.captures ?? [])
+    out.line(`let ${local(capture.name, site)} = ${expression(capture.value, site)}`)
   const root = node.view
   const isWatched = node.watchers.length + node.effects.length > 0
   if (isWatched && (root.kind === 'when' || root.kind === 'each')) {

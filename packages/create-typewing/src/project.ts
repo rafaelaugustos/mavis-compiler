@@ -68,6 +68,7 @@ function manifest(choices: Choices, version: string): string {
   const devDependencies = {
     '@rafaelaugusto/typewing': `^${version}`,
     ...FRAMEWORKS[framework].packages,
+    ...(framework === 'react' && { '@rafaelaugusto/typewing-react': `^${version}` }),
   }
   return `${JSON.stringify({ name, private: true, type: 'module', scripts, devDependencies }, null, 2)}\n`
 }
@@ -97,7 +98,7 @@ function readme(choices: Choices): string {
       : ''
   return `# ${title(name)}
 
-An app written in Vue with Typewing components, which [Typewing](https://typewing.rafaelaugusto.dev) compiles to native UI.
+An app written in ${FRAMEWORKS[framework].label} with Typewing components, which [Typewing](https://typewing.rafaelaugusto.dev) compiles to native UI.
 ${composeRequirements}
 \`\`\`sh
 ${manager} install
@@ -109,7 +110,7 @@ It starts at \`${FRAMEWORKS[framework].entry}\`. ${written} ${platforms.length >
 When Typewing does not translate something, the build stops and says where:
 
 \`\`\`
-src/App.vue:12:5: error: Math.min is not supported yet [unsupported-expression]
+${FRAMEWORKS[framework].entry}:12:5: error: Math.min is not supported yet [unsupported-expression]
 \`\`\`
 
 What compiles today is in the [guide](https://typewing.rafaelaugusto.dev/guide/status).

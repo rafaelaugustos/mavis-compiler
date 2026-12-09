@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -74,9 +75,9 @@ describe('what the command line says', () => {
 
   it('says of a framework that is planned that it is not there yet', () => {
     expect(parseFramework('vue')).toBe('vue')
-    expect(() => parseFramework('react')).toThrow('React is planned and not there yet')
+    expect(parseFramework('react')).toBe('react')
     expect(() => parseFramework('dart')).toThrow('Dart is planned and not there yet')
-    expect(() => parseFramework('angular')).toThrow('--framework is vue, and not angular')
+    expect(() => parseFramework('angular')).toThrow('--framework is vue or react, and not angular')
   })
 
   it('takes the package manager from the one that started it', () => {
@@ -201,6 +202,39 @@ describe('the creator', () => {
     expect(said.out).toEqual(['notes is ready', 'cd notes', 'yarn install', 'yarn mac'])
   })
 
+  it(
+    'builds the React starter for all four destinations through its own npm script',
+    { timeout: 60_000 },
+    async () => {
+      const { cwd, io } = workplace()
+      expect(
+        await create(
+          [
+            'notes',
+            '--framework',
+            'react',
+            '--platforms',
+            'mobile,android,desktop,compose-desktop',
+            '--no-install',
+          ],
+          io,
+        ),
+      ).toBe(0)
+      const app = join(cwd, 'notes')
+      symlinkSync(join(repository, 'node_modules'), join(app, 'node_modules'))
+      const built = spawnSync('npm', ['run', 'build'], { cwd: app, encoding: 'utf8' })
+      expect(built.status, built.stderr).toBe(0)
+      for (const path of [
+        'ios/Notes.swiftpm/Sources/App.swift',
+        'macos/Notes/Sources/App.swift',
+        'android/Notes/src/main/kotlin/typewing/generated/App.kt',
+        'desktop/Notes/src/main/kotlin/typewing/generated/App.kt',
+      ])
+        expect(readFileSync(join(app, path), 'utf8')).toContain('src/App.tsx')
+      expect(read(join(app, 'package.json')).devDependencies).toHaveProperty('react')
+    },
+  )
+
   it('shows the files and writes none when it is asked to', async () => {
     const { cwd, io, said } = workplace()
     expect(await create(['notes', '--dry-run'], io)).toBe(0)
@@ -220,7 +254,7 @@ describe('the creator', () => {
     [['My App'], 'lowercase letters'],
     [[], 'Say what the project is called'],
     [['notes', 'other'], 'One project at a time'],
-    [['notes', '--framework', 'react'], 'React is planned'],
+    [['notes', '--framework', 'dart'], 'Dart is planned'],
     [['notes', '--platforms', 'watch'], '--platforms takes mobile, desktop'],
     [['notes', '--package-manager', 'deno'], '--package-manager is npm, pnpm, yarn, bun'],
     [['notes', '--template', 'x'], "Unknown option '--template'"],
