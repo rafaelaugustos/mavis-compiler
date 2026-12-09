@@ -1,4 +1,5 @@
-import type { Backend, Diagnostic, Frontend, OutputFile } from '@typewing/ir'
+import { resolve } from 'node:path'
+import type { App, Backend, Diagnostic, Frontend, OutputFile } from '@typewing/ir'
 import { nativescriptVue } from '@typewing/nativescript-vue'
 import { swiftui } from '@typewing/swiftui'
 
@@ -6,6 +7,8 @@ export interface CompileOptions {
   /** Diagnostics and generated files name sources relative to this directory. */
   root: string
   files: string[]
+  /** Makes an app that opens on the component of the first file, instead of its views alone. */
+  app?: Pick<App, 'name' | 'identifier'>
   frontend?: Frontend
   backend?: Backend
 }
@@ -18,10 +21,37 @@ export interface CompileResult {
 export function compile({
   root,
   files,
+  app,
   frontend = nativescriptVue,
   backend = swiftui,
 }: CompileOptions): CompileResult {
   const lowered = frontend.lower({ root, files })
   if (lowered.diagnostics.length > 0) return { files: [], diagnostics: lowered.diagnostics }
-  return backend.emit(lowered.module)
+  if (!app) return backend.emit(lowered.module)
+  const [first = ''] = files
+  const opened = lowered.module.components.find(
+    ({ span }) => resolve(root, span.file) === resolve(first),
+  )
+  if (!opened) throw new Error(`The app has no component to open on in ${first}`)
+  return backend.emit(lowered.module, { ...app, root: opened.name })
+}
+
+const NAME = /^[A-Za-z][A-Za-z0-9]*$/
+const IDENTIFIER = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/
+
+/**
+ * What an app is called and told apart by, as they were asked for. The identifier that an app is
+ * not given is one to try it with, and not one to release it under.
+ */
+export function describeApp(name: string, identifier?: string): Pick<App, 'name' | 'identifier'> {
+  if (!NAME.test(name)) {
+    throw new Error(`An app is called by letters and digits, starting with a letter: ${name}`)
+  }
+  const given = identifier ?? `com.example.${name.toLowerCase()}`
+  if (!IDENTIFIER.test(given)) {
+    throw new Error(
+      `An identifier is words with dots between them, as in com.example.app: ${given}`,
+    )
+  }
+  return { name, identifier: given }
 }

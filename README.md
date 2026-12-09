@@ -88,6 +88,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 - [Inputs](#inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
 - [Layout and style](#layout-and-style): layouts place their children as NativeScript does, and scoped CSS becomes modifiers.
 - [Screens and glass](#screens-and-glass): a `Page` and its `ActionBar` become a navigation bar with its title and buttons, and Liquid Glass comes with a fallback.
+- [An app that runs](#an-app-that-runs): `--app` writes a package that Xcode opens as an app, with no project file to keep.
 - [Computed values, watchers and effects](#computed-values-watchers-and-effects): `computed` becomes a computed property, `watch` and `watchEffect` become `onChange`.
 - [Checked by TypeScript](#type-checking): the script and the template, with errors reported at their line in the `.vue` file.
 - [Refusals instead of guesses](#refusals): what cannot be translated is named, with its file, line and column.
@@ -99,7 +100,7 @@ Sources and targets meet in an intermediate representation, so a new source fram
 
 ## Quick start
 
-Typewing is not on npm yet. It needs Node.js 22 or later.
+Typewing is not on npm yet. It needs Node.js 22 or later, and Xcode to run what it writes.
 
 ```sh
 git clone https://github.com/rafaelaugustos/typewing.git
@@ -110,6 +111,16 @@ node packages/compiler/dist/cli.js build fixtures/counter/nativescript-vue/Count
 ```
 
 That writes `out/Counter.swift`, which can be added to any SwiftUI target. `build` takes one or more `.vue` files, follows their imports of other components, and writes one Swift file per component into the `--out` directory.
+
+With `--app` it writes [an app](#an-app-that-runs) instead:
+
+```sh
+cd examples/expenses
+node ../../packages/compiler/dist/cli.js build src/Expenses.vue --out ios --app Expenses
+open ios/Expenses.swiftpm
+```
+
+[examples/expenses](./examples/expenses) is a list of expenses with a form, a filter and two totals, on one screen with a bar and glass.
 
 ## What you write and what you get
 
@@ -796,6 +807,39 @@ A `ScrollView` needs a size of its own along the way it scrolls, since what it h
 
 Refused, each at its line: a `Page` or a `Frame` that is not the root of its component, a component with a `Page` shown inside another (going from one screen to another is next), a `NavigationButton`, a title view or a style on an `ActionBar`, an `ActionItem` under `v-for`, an `ActionItem` with an icon from a file, a `ScrollView` in a `StackLayout` with no size, an `Image` from a file or a URL, and `backgroundColor` or `borderRadius` on a `GlassView`.
 
+## An app that runs
+
+`--app <Name>` writes `<Name>.swiftpm` into the `--out` directory: a Swift package that Xcode and Swift Playgrounds open as an app, so there is no project file to write or to keep.
+
+```
+Expenses.swiftpm/
+  Package.swift          what the app is called and told apart by, for iOS 17
+  Sources/
+    ExpensesApp.swift    where it starts
+    Expenses.swift       a file for each component and each shared interface, as without --app
+    ExpenseRow.swift
+    Expense.swift
+```
+
+```swift
+@main
+struct ExpensesApp: App {
+    var body: some Scene {
+        WindowGroup {
+            Expenses()
+        }
+    }
+}
+```
+
+The app opens on the component of the first file given to `build`, which takes no props. A `Page` that is the root of that component with no `Frame` around it gets its `NavigationStack` from the app, as a screen gets it from whoever shows it.
+
+`--id` is the bundle identifier. Without it the app is `com.example.<name>`, which is one to try it with and not one to release it under.
+
+Every build writes the whole package again, `Package.swift` included, so what is changed there by hand is lost at the next one. The app has no icon and no assets yet.
+
+Refused: a first file whose component has props, and a component or a shared interface called `<Name>App`, which is what the app is called in Swift.
+
 ## Computed values, watchers and effects
 
 A `computed` becomes a computed property of the view, and a `watch` becomes an `onChange` on its root:
@@ -1087,6 +1131,7 @@ Typewing is an experiment at its first slices: one component at a time, from sou
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`                                                               |
 | Elements        | `StackLayout` (`orientation`), `GridLayout` (`rows` or `columns`), `Label` (`text`), `Button` (`text`, `tap`), `TextField`, `Switch` (`v-model`)                                                             |
 | Screens         | `Frame`, `Page` (`actionBarHidden`), `ActionBar` (`title`, `iosLargeTitle`), `ActionItem` (`text`, `icon`, `ios.systemIcon`, `ios.position`, `tap`), `ScrollView` (`orientation`), `Image` (`src="sys://…"`) |
+| An app          | `--app <Name>` writes a Swift package that Xcode opens as an app for iOS 17, which opens on a component with no props                                                                                        |
 | Glass           | Jolt's `GlassView` (`glassStyle`, `glassRadius`, `glassTint`, `glassInteractive`) and `GlassContainer` (`glassSpacing`)                                                                                      |
 | Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font                                                             |
 
@@ -1107,7 +1152,7 @@ Everything else is refused, including loops, destructuring, the array, string an
 - **Searching numbers.** `includes` finds `NaN` and no comparison in Swift does, so it is refused on numbers that may have a fraction. `indexOf` never finds it in either.
 - **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14. A screen with a bar is written for iOS: the size of its title and the places of its buttons are not on a Mac.
 
-Next, one fixture at a time: an app that runs, going from one screen to another, then optional props and slots.
+Next, one fixture at a time: going from one screen to another, then optional props and slots.
 
 ## Development
 
@@ -1128,6 +1173,16 @@ fixtures/counter/
 ```
 
 The frontend is tested from the source to `ir.json`, the backend from `ir.json` to Swift, and the compiler from end to end. Refusals have their own cases under `packages/*/test/refusals/`: a source file next to the report it must produce. After an intended change, `npx vitest run -u` rewrites the expected files.
+
+An example is a whole app, kept with what `--app` writes from it:
+
+```
+examples/expenses/
+  src/                   the app in NativeScript-Vue
+  ios/Expenses.swiftpm   the app in SwiftUI, to read and to open in Xcode
+```
+
+The suite builds it again and compares. On a Mac with Xcode it also type-checks the sources of the app together for iOS, and its manifest against the one Xcode reads packages with.
 
 ## Prior art
 
