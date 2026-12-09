@@ -1296,15 +1296,15 @@ npm run docs:dev     # the site, served while it is written
 npm run docs:build   # the site as a host would serve it, in docs/.vitepress/dist
 ```
 
-The packages are released together, at one version, and a project is made with the compiler of the creator that made it:
+The packages are released together, at one version, and a project is made with the compiler of the creator that made it. A release starts by moving all of them to the next version, with the pins between them and the lockfile:
 
 ```sh
-npm run build
-npm test
-npm publish --workspaces
+node scripts/release.ts version 0.2.0
 ```
 
-`@typewing/*` are public packages of the `typewing` organization on npm, and `create-typewing` is what `npm create typewing` runs. The account that publishes has to be a member of that organization: npm answers `404 Not Found` to a package of a scope that does not exist or that the account cannot publish to. `npm publish --workspaces` stops at the first package it cannot publish, and the ones before it stay published.
+Once that is on `main`, publishing a GitHub release whose tag is the version, as `v0.2.0`, runs [`.github/workflows/release.yml`](https://github.com/rafaelaugustos/typewing/blob/main/.github/workflows/release.yml). It checks that the tag is on `main` and that every package is at its version, runs the build, the type checks, the formatting and the suite, and publishes each package after the ones it depends on, with provenance and the `NPM_TOKEN` secret. A version that is on npm already is skipped, so a release that stopped halfway is finished by running the workflow again from its tag. A version with a dash, as `0.2.0-rc.1`, goes out under `next`.
+
+`@typewing/*` are public packages of the `typewing` organization on npm, and `create-typewing` is what `npm create typewing` runs. The token's account has to be a member of that organization: npm answers `404 Not Found` to a package of a scope that does not exist, or that the account cannot publish to, and to a token it does not know.
 
 ## Prior art
 
