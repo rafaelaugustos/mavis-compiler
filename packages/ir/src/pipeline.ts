@@ -27,7 +27,18 @@ export interface BackendResult {
   diagnostics: Diagnostic[]
 }
 
+/** What makes an app of a module. */
+export interface App {
+  /** What it is called, in letters and digits. */
+  name: string
+  /** The component it opens on, which is given nothing. */
+  root: string
+  /** What tells it from every other app on a device, as in `com.example.expenses`. */
+  identifier: string
+}
+
 export interface Backend {
   name: string
-  emit(module: Module): BackendResult
+  /** With an app, the files are a project of the target, which opens on the app's component. */
+  emit(module: Module, app?: App): BackendResult
 }

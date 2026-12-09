@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../../../test/support/fixtures.js'
-import { compile, formatDiagnostic } from '../src/index.js'
+import { compile, describeApp, formatDiagnostic } from '../src/index.js'
 
 const refusals = fileURLToPath(new URL('./refusals/', import.meta.url))
 
@@ -35,6 +35,52 @@ describe('imports', () => {
       'ChecklistSummary.swift',
     ])
     expect(followed.files).toEqual(whole.files)
+  })
+})
+
+describe('an app', () => {
+  const fixture = fixtures.find(({ name }) => name === 'checklist')!
+  const sources = fixture.sources('nativescript-vue', '.vue')
+  const first = (name: string) => [
+    ...sources.filter((path) => path.endsWith(name)),
+    ...sources.filter((path) => !path.endsWith(name)),
+  ]
+
+  it('opens on the component of the first file', () => {
+    const { files, diagnostics } = compile({
+      root: fixture.root,
+      files: first('Checklist.vue'),
+      app: describeApp('Packing'),
+    })
+    expect(diagnostics).toEqual([])
+    const entry = files.find(({ path }) => path === 'Packing.swiftpm/Sources/PackingApp.swift')!
+    expect(entry.contents).toContain('            Checklist()\n')
+  })
+
+  it('reports a first file whose component cannot open it', () => {
+    const { files, diagnostics } = compile({
+      root: fixture.root,
+      files: first('ChecklistItem.vue'),
+      app: describeApp('Packing'),
+    })
+    expect(files).toEqual([])
+    expect(diagnostics.map(formatDiagnostic)).toEqual([
+      'nativescript-vue/ChecklistItem.vue:1:1: error: An app opens on a component that is given nothing, and ChecklistItem has props [unsupported-app]',
+    ])
+  })
+
+  it('is told apart by an identifier to try it with, unless it is given its own', () => {
+    expect(describeApp('Packing')).toEqual({ name: 'Packing', identifier: 'com.example.packing' })
+    expect(describeApp('Packing', 'app.lists.packing').identifier).toBe('app.lists.packing')
+  })
+
+  it('is called by what can be a name in Swift, and told apart by words with dots', () => {
+    for (const name of ['', '2go', 'My App', 'my-app', 'Café']) {
+      expect(() => describeApp(name)).toThrow('letters and digits')
+    }
+    for (const identifier of ['packing', 'com..packing', 'com.example.my app', 'com.example."']) {
+      expect(() => describeApp('Packing', identifier)).toThrow('words with dots')
+    }
   })
 })
 

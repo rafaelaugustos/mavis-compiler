@@ -1,0 +1,71 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import {
+  hasManifestAPI,
+  hasSwift,
+  typecheck,
+  typecheckManifest,
+} from '../../../test/support/swift.js'
+import { compile, describeApp } from '../src/index.js'
+
+const example = fileURLToPath(new URL('../../../examples/expenses/', import.meta.url))
+
+describe('expenses', () => {
+  const build = () =>
+    compile({
+      root: example,
+      files: [join(example, 'src/Expenses.vue')],
+      app: describeApp('Expenses'),
+    })
+
+  /** The app as it is written to a folder, with the paths of its Swift sources and its manifest. */
+  const written = () => {
+    const directory = mkdtempSync(join(tmpdir(), 'typewing-'))
+    const paths = build().files.map((file) => {
+      const path = join(directory, file.path)
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, file.contents)
+      return path
+    })
+    const isManifest = (path: string) => path.endsWith('Package.swift')
+    return {
+      directory,
+      sources: paths.filter((path) => !isManifest(path)),
+      manifest: paths.find(isManifest)!,
+    }
+  }
+
+  it('builds the app that is kept next to it', async () => {
+    const { files, diagnostics } = build()
+    expect(diagnostics).toEqual([])
+    expect(files.map(({ path }) => path)).toEqual([
+      'Expenses.swiftpm/Package.swift',
+      'Expenses.swiftpm/Sources/ExpensesApp.swift',
+      'Expenses.swiftpm/Sources/Expense.swift',
+      'Expenses.swiftpm/Sources/Expenses.swift',
+      'Expenses.swiftpm/Sources/ExpenseRow.swift',
+    ])
+    for (const file of files) {
+      await expect(file.contents).toMatchFileSnapshot(join(example, 'ios', file.path))
+    }
+  })
+
+  it.skipIf(!hasSwift)('builds sources that type-check as one app', { timeout: 120_000 }, () => {
+    const { directory, sources } = written()
+    const swiftc = typecheck(sources)
+    rmSync(directory, { recursive: true })
+    expect(swiftc.stderr).toBe('')
+    expect(swiftc.status).toBe(0)
+  })
+
+  it.skipIf(!hasManifestAPI)('builds a manifest that Xcode takes', { timeout: 120_000 }, () => {
+    const { directory, manifest } = written()
+    const swiftc = typecheckManifest(manifest)
+    rmSync(directory, { recursive: true })
+    expect(swiftc.stderr).toBe('')
+    expect(swiftc.status).toBe(0)
+  })
+})

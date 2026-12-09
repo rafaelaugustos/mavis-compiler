@@ -272,6 +272,14 @@ conversion, also inside a comparison.
 module per IR family (component, model, view, statement, expression, place, watcher, effect);
 `src/swift.ts` holds what is about Swift itself: names, keywords, literals, escaping.
 
+`emit` takes the module and, when it is asked for one, an `App`: what the app is called, the
+component it opens on and its identifier. The files are then a project of the target instead of
+its views alone. For SwiftUI that is `<Name>.swiftpm`, a Swift package with an app for a product,
+which Xcode opens with no project file: `src/emit/app.ts` writes its manifest and the `App` that
+shows the first component, and the views go under `Sources/` as they are written without an app.
+The compiler picks the component of the first file it is given, and `describeApp` checks the name
+and the identifier that the command line was given.
+
 A computed value is a computed property, a `when` is an `if` in the view builder, an `each` is a
 `ForEach` and a watcher is an `onChange` on the root view. Where the IR is more general than
 SwiftUI, the backend refuses: a `key` that is not the item, one of its fields or its position has
@@ -339,6 +347,9 @@ as read through the other.
 - `packages/*/test/refusals/` holds a source file per family of refusals, each with the report it
   must produce. The components those files import are in `parts/`.
 - On a Mac with Xcode, the expected Swift of every fixture is type-checked with `swiftc` for iOS.
+- `examples/<name>/` is a whole app: `src/` holds the source and `ios/` the app that `--app` writes
+  from it. The compiler builds it again and compares, type-checks its sources together, and
+  type-checks its manifest against the modules Xcode reads a package with.
 
 `npx vitest run -u` rewrites the expected files after an intended change. A new fixture takes two
 runs: the first writes `ir.json`, the second the output that is read from it.

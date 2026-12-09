@@ -1,17 +1,11 @@
-import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Module } from '@typewing/ir'
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../../../test/support/fixtures.js'
+import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { swiftui } from '../src/index.js'
-
-/** The views are for iOS, and a bar has places there that a Mac has not. */
-const IOS = ['--sdk', 'iphonesimulator']
-const TARGET = 'arm64-apple-ios17.0-simulator'
-
-const hasSwift = spawnSync('xcrun', [...IOS, '--find', 'swiftc']).status === 0
 
 describe.each(fixtures)('$name', (fixture) => {
   const emit = () => {
@@ -36,11 +30,7 @@ describe.each(fixtures)('$name', (fixture) => {
       writeFileSync(path, file.contents)
       return path
     })
-    const swiftc = spawnSync(
-      'xcrun',
-      [...IOS, 'swiftc', '-typecheck', '-parse-as-library', '-target', TARGET, ...paths],
-      { encoding: 'utf8' },
-    )
+    const swiftc = typecheck(paths)
     rmSync(directory, { recursive: true })
     expect(swiftc.stderr).toBe('')
     expect(swiftc.status).toBe(0)
