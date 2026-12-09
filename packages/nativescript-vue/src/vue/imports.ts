@@ -7,7 +7,6 @@ export function isVueModule(specifier: ts.Expression): specifier is ts.StringLit
   return ts.isStringLiteral(specifier) && VUE_MODULES.has(specifier.text)
 }
 
-/** What a name was imported from Vue as, if it was. */
 export function importedFromVue(node: ts.Expression, checker: ts.TypeChecker): string | undefined {
   const specifier = checker.getSymbolAtLocation(node)?.declarations?.[0]
   if (!specifier || !ts.isImportSpecifier(specifier)) return undefined

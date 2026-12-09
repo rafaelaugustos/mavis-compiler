@@ -1,0 +1,1016 @@
+{
+  "version": 3,
+  "components": [
+    {
+      "name": "Profile",
+      "models": [
+        {
+          "name": "Address",
+          "fields": [
+            {
+              "name": "city",
+              "type": {
+                "kind": "string"
+              }
+            },
+            {
+              "name": "notes",
+              "type": {
+                "kind": "array",
+                "element": {
+                  "kind": "string"
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 4,
+              "column": 1
+            },
+            "end": {
+              "line": 4,
+              "column": 49
+            }
+          }
+        },
+        {
+          "name": "Form",
+          "fields": [
+            {
+              "name": "name",
+              "type": {
+                "kind": "string"
+              }
+            },
+            {
+              "name": "newsletter",
+              "type": {
+                "kind": "boolean"
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 6,
+              "column": 18
+            },
+            "end": {
+              "line": 6,
+              "column": 49
+            }
+          }
+        }
+      ],
+      "state": [
+        {
+          "name": "form",
+          "type": {
+            "kind": "object",
+            "name": "Form"
+          },
+          "initial": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "name",
+                "value": {
+                  "kind": "literal",
+                  "value": "",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              },
+              {
+                "name": "newsletter",
+                "value": {
+                  "kind": "literal",
+                  "value": false,
+                  "type": {
+                    "kind": "boolean"
+                  }
+                }
+              }
+            ],
+            "type": {
+              "kind": "object",
+              "name": "Form"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 6,
+              "column": 7
+            },
+            "end": {
+              "line": 6,
+              "column": 50
+            }
+          }
+        },
+        {
+          "name": "address",
+          "type": {
+            "kind": "object",
+            "name": "Address"
+          },
+          "initial": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "city",
+                "value": {
+                  "kind": "literal",
+                  "value": "",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              },
+              {
+                "name": "notes",
+                "value": {
+                  "kind": "array",
+                  "elements": [],
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "string"
+                    }
+                  }
+                }
+              }
+            ],
+            "type": {
+              "kind": "object",
+              "name": "Address"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 7,
+              "column": 7
+            },
+            "end": {
+              "line": 7,
+              "column": 54
+            }
+          }
+        },
+        {
+          "name": "greeting",
+          "type": {
+            "kind": "string"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": "",
+            "type": {
+              "kind": "string"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 8,
+              "column": 7
+            },
+            "end": {
+              "line": 8,
+              "column": 25
+            }
+          }
+        },
+        {
+          "name": "edits",
+          "type": {
+            "kind": "integer"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": 0,
+            "type": {
+              "kind": "integer"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 9,
+              "column": 7
+            },
+            "end": {
+              "line": 9,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "saved",
+          "type": {
+            "kind": "boolean"
+          },
+          "initial": {
+            "kind": "literal",
+            "value": false,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 10,
+              "column": 7
+            },
+            "end": {
+              "line": 10,
+              "column": 25
+            }
+          }
+        }
+      ],
+      "computed": [],
+      "functions": [
+        {
+          "name": "save",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "saved",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": true,
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Profile.vue",
+                "start": {
+                  "line": 23,
+                  "column": 3
+                },
+                "end": {
+                  "line": 23,
+                  "column": 21
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 22,
+              "column": 1
+            },
+            "end": {
+              "line": 24,
+              "column": 2
+            }
+          }
+        },
+        {
+          "name": "clear",
+          "parameters": [],
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "form",
+                "type": {
+                  "kind": "object",
+                  "name": "Form"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "name",
+                    "value": {
+                      "kind": "literal",
+                      "value": "",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  {
+                    "name": "newsletter",
+                    "value": {
+                      "kind": "literal",
+                      "value": false,
+                      "type": {
+                        "kind": "boolean"
+                      }
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "object",
+                  "name": "Form"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Profile.vue",
+                "start": {
+                  "line": 27,
+                  "column": 3
+                },
+                "end": {
+                  "line": 27,
+                  "column": 47
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "member",
+                "of": {
+                  "kind": "state",
+                  "name": "address",
+                  "type": {
+                    "kind": "object",
+                    "name": "Address"
+                  }
+                },
+                "name": "city",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": "",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Profile.vue",
+                "start": {
+                  "line": 28,
+                  "column": 3
+                },
+                "end": {
+                  "line": 28,
+                  "column": 26
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 26,
+              "column": 1
+            },
+            "end": {
+              "line": 29,
+              "column": 2
+            }
+          }
+        }
+      ],
+      "watchers": [
+        {
+          "sources": [
+            {
+              "source": {
+                "kind": "member",
+                "of": {
+                  "kind": "state",
+                  "name": "form",
+                  "type": {
+                    "kind": "object",
+                    "name": "Form"
+                  }
+                },
+                "name": "name",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "value": "name"
+            },
+            {
+              "source": {
+                "kind": "member",
+                "of": {
+                  "kind": "state",
+                  "name": "address",
+                  "type": {
+                    "kind": "object",
+                    "name": "Address"
+                  }
+                },
+                "name": "city",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "value": "city"
+            }
+          ],
+          "immediate": false,
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "saved",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "literal",
+                "value": false,
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Profile.vue",
+                "start": {
+                  "line": 17,
+                  "column": 3
+                },
+                "end": {
+                  "line": 17,
+                  "column": 22
+                }
+              }
+            },
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "edits",
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "operator": "+=",
+              "value": {
+                "kind": "literal",
+                "value": 1,
+                "type": {
+                  "kind": "integer"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Profile.vue",
+                "start": {
+                  "line": 18,
+                  "column": 3
+                },
+                "end": {
+                  "line": 18,
+                  "column": 16
+                }
+              }
+            },
+            {
+              "kind": "append",
+              "target": {
+                "kind": "member",
+                "of": {
+                  "kind": "state",
+                  "name": "address",
+                  "type": {
+                    "kind": "object",
+                    "name": "Address"
+                  }
+                },
+                "name": "notes",
+                "type": {
+                  "kind": "array",
+                  "element": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "value": {
+                "kind": "interpolation",
+                "parts": [
+                  {
+                    "kind": "local",
+                    "name": "name",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  {
+                    "kind": "literal",
+                    "value": " in ",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  {
+                    "kind": "local",
+                    "name": "city",
+                    "type": {
+                      "kind": "string"
+                    }
+                  }
+                ],
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Profile.vue",
+                "start": {
+                  "line": 19,
+                  "column": 3
+                },
+                "end": {
+                  "line": 19,
+                  "column": 49
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 16,
+              "column": 1
+            },
+            "end": {
+              "line": 20,
+              "column": 3
+            }
+          }
+        }
+      ],
+      "effects": [
+        {
+          "body": [
+            {
+              "kind": "assign",
+              "target": {
+                "kind": "state",
+                "name": "greeting",
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "operator": "=",
+              "value": {
+                "kind": "conditional",
+                "condition": {
+                  "kind": "member",
+                  "of": {
+                    "kind": "state",
+                    "name": "form",
+                    "type": {
+                      "kind": "object",
+                      "name": "Form"
+                    }
+                  },
+                  "name": "newsletter",
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": {
+                  "kind": "interpolation",
+                  "parts": [
+                    {
+                      "kind": "member",
+                      "of": {
+                        "kind": "state",
+                        "name": "form",
+                        "type": {
+                          "kind": "object",
+                          "name": "Form"
+                        }
+                      },
+                      "name": "name",
+                      "type": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "kind": "literal",
+                      "value": ", subscribed",
+                      "type": {
+                        "kind": "string"
+                      }
+                    }
+                  ],
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "else": {
+                  "kind": "member",
+                  "of": {
+                    "kind": "state",
+                    "name": "form",
+                    "type": {
+                      "kind": "object",
+                      "name": "Form"
+                    }
+                  },
+                  "name": "name",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "type": {
+                  "kind": "string"
+                }
+              },
+              "span": {
+                "file": "nativescript-vue/Profile.vue",
+                "start": {
+                  "line": 13,
+                  "column": 3
+                },
+                "end": {
+                  "line": 13,
+                  "column": 94
+                }
+              }
+            }
+          ],
+          "span": {
+            "file": "nativescript-vue/Profile.vue",
+            "start": {
+              "line": 12,
+              "column": 1
+            },
+            "end": {
+              "line": 14,
+              "column": 3
+            }
+          }
+        }
+      ],
+      "view": {
+        "kind": "stack",
+        "axis": "vertical",
+        "spacing": 0,
+        "children": [
+          {
+            "kind": "input",
+            "text": {
+              "kind": "member",
+              "of": {
+                "kind": "state",
+                "name": "form",
+                "type": {
+                  "kind": "object",
+                  "name": "Form"
+                }
+              },
+              "name": "name",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "hint": {
+              "kind": "literal",
+              "value": "Name",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Profile.vue",
+              "start": {
+                "line": 34,
+                "column": 5
+              },
+              "end": {
+                "line": 34,
+                "column": 50
+              }
+            }
+          },
+          {
+            "kind": "input",
+            "text": {
+              "kind": "member",
+              "of": {
+                "kind": "state",
+                "name": "address",
+                "type": {
+                  "kind": "object",
+                  "name": "Address"
+                }
+              },
+              "name": "city",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "hint": {
+              "kind": "literal",
+              "value": "City",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Profile.vue",
+              "start": {
+                "line": 35,
+                "column": 5
+              },
+              "end": {
+                "line": 35,
+                "column": 53
+              }
+            }
+          },
+          {
+            "kind": "toggle",
+            "on": {
+              "kind": "member",
+              "of": {
+                "kind": "state",
+                "name": "form",
+                "type": {
+                  "kind": "object",
+                  "name": "Form"
+                }
+              },
+              "name": "newsletter",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Profile.vue",
+              "start": {
+                "line": 36,
+                "column": 5
+              },
+              "end": {
+                "line": 36,
+                "column": 41
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "state",
+              "name": "greeting",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Profile.vue",
+              "start": {
+                "line": 37,
+                "column": 5
+              },
+              "end": {
+                "line": 37,
+                "column": 31
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "content": {
+              "kind": "interpolation",
+              "parts": [
+                {
+                  "kind": "state",
+                  "name": "edits",
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " edits, ",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                {
+                  "kind": "length",
+                  "of": {
+                    "kind": "member",
+                    "of": {
+                      "kind": "state",
+                      "name": "address",
+                      "type": {
+                        "kind": "object",
+                        "name": "Address"
+                      }
+                    },
+                    "name": "notes",
+                    "type": {
+                      "kind": "array",
+                      "element": {
+                        "kind": "string"
+                      }
+                    }
+                  },
+                  "type": {
+                    "kind": "integer"
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": " notes",
+                  "type": {
+                    "kind": "string"
+                  }
+                }
+              ],
+              "type": {
+                "kind": "string"
+              }
+            },
+            "span": {
+              "file": "nativescript-vue/Profile.vue",
+              "start": {
+                "line": 38,
+                "column": 5
+              },
+              "end": {
+                "line": 38,
+                "column": 70
+              }
+            }
+          },
+          {
+            "kind": "when",
+            "condition": {
+              "kind": "state",
+              "name": "saved",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            "then": [
+              {
+                "kind": "text",
+                "content": {
+                  "kind": "literal",
+                  "value": "Saved",
+                  "type": {
+                    "kind": "string"
+                  }
+                },
+                "span": {
+                  "file": "nativescript-vue/Profile.vue",
+                  "start": {
+                    "line": 39,
+                    "column": 5
+                  },
+                  "end": {
+                    "line": 39,
+                    "column": 42
+                  }
+                }
+              }
+            ],
+            "else": [],
+            "span": {
+              "file": "nativescript-vue/Profile.vue",
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 39,
+                "column": 42
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Save",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "save",
+                "arguments": [],
+                "span": {
+                  "file": "nativescript-vue/Profile.vue",
+                  "start": {
+                    "line": 40,
+                    "column": 31
+                  },
+                  "end": {
+                    "line": 40,
+                    "column": 35
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Profile.vue",
+              "start": {
+                "line": 40,
+                "column": 5
+              },
+              "end": {
+                "line": 40,
+                "column": 39
+              }
+            }
+          },
+          {
+            "kind": "button",
+            "label": {
+              "kind": "literal",
+              "value": "Clear",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "action": [
+              {
+                "kind": "call",
+                "function": "clear",
+                "arguments": [],
+                "span": {
+                  "file": "nativescript-vue/Profile.vue",
+                  "start": {
+                    "line": 41,
+                    "column": 32
+                  },
+                  "end": {
+                    "line": 41,
+                    "column": 37
+                  }
+                }
+              }
+            ],
+            "span": {
+              "file": "nativescript-vue/Profile.vue",
+              "start": {
+                "line": 41,
+                "column": 5
+              },
+              "end": {
+                "line": 41,
+                "column": 41
+              }
+            }
+          }
+        ],
+        "span": {
+          "file": "nativescript-vue/Profile.vue",
+          "start": {
+            "line": 33,
+            "column": 3
+          },
+          "end": {
+            "line": 42,
+            "column": 17
+          }
+        }
+      },
+      "span": {
+        "file": "nativescript-vue/Profile.vue",
+        "start": {
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "line": 44,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

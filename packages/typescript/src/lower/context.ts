@@ -1,17 +1,23 @@
 import type * as ir from '@typewing/ir'
 import type ts from 'typescript'
 import { Refusal } from '../refusal.js'
+import type { Models } from './models.js'
+
+export type Signature = Pick<ir.FunctionDeclaration, 'name' | 'parameters' | 'result'>
 
 /** How the authoring framework spells what a component holds in TypeScript. */
 export interface Bindings {
   read(node: ts.Node): ir.StateReference | ir.ComputedReference | undefined
-  function(node: ts.Node): string | undefined
+  function(node: ts.Node): Signature | undefined
 }
 
 export interface Context {
   checker: ts.TypeChecker
   bindings: Bindings
+  models: Models
   locals: Map<ts.Symbol, ir.LocalReference>
+  /** The type of what the function being lowered gives back, when it gives anything. */
+  result?: ir.Type | undefined
   diagnostics: ir.Diagnostic[]
   span(node: ts.Node): ir.Span
 }

@@ -49,8 +49,8 @@ export function buildVirtualModule(
   const write = (node: TemplateNode): void => {
     if (node.kind === 'element') {
       for (const prop of node.props) {
-        if (prop.kind === 'bound') embed(';(', prop.written, ')\n')
-        else if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
+        if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
+        else if (prop.kind !== 'static') embed(';(', prop.written, ')\n')
       }
       node.children.forEach(write)
     } else if (node.kind === 'condition') {

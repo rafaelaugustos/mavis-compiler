@@ -1,7 +1,7 @@
 import * as ir from '@typewing/ir'
 import ts from 'typescript'
-import { refuse, type Context } from './context.js'
-import { commonType, describeType, supportedType } from './type.js'
+import { refuse, type Context, type Signature } from './context.js'
+import { commonType, conform, describeType, supportedType } from './type.js'
 
 type Combine = (left: ir.Expression, right: ir.Expression) => ir.Expression | undefined
 
@@ -79,11 +79,16 @@ export function lowerExpression(node: ts.Expression, context: Context): ir.Expre
   if (ts.isPrefixUnaryExpression(node)) return lowerUnary(node, context)
   if (ts.isConditionalExpression(node)) return lowerConditional(node, context)
   if (ts.isArrayLiteralExpression(node)) return lowerArray(node, context)
-  if (ts.isPropertyAccessExpression(node) && node.name.text === 'length') {
-    const of = lowerExpression(node.expression, context)
-    if (of.type.kind === 'array' || of.type.kind === 'string') {
-      return { kind: 'length', of, type: { kind: 'integer' } }
-    }
+  if (ts.isObjectLiteralExpression(node)) return lowerObject(node, context)
+  if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
+  if (ts.isCallExpression(node)) return lowerInvocation(node, context)
+  if (ts.isIdentifier(node)) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-expression',
+      `${node.text} is not a state, a computed value or a local, so it cannot be read here`,
+    )
   }
   throw refuse(
     context,
@@ -189,7 +194,7 @@ function lowerArray(node: ts.ArrayLiteralExpression, context: Context): ir.Expre
   const { checker } = context
   const written = checker.getTypeAtLocation(node)
   const type = [checker.getContextualType(node), written]
-    .map((candidate) => candidate && supportedType(candidate, checker))
+    .map((candidate) => candidate && supportedType(candidate, context))
     .find((candidate) => candidate?.kind === 'array')
   if (type?.kind !== 'array') {
     throw refuse(
@@ -199,6 +204,125 @@ function lowerArray(node: ts.ArrayLiteralExpression, context: Context): ir.Expre
       `The type ${checker.typeToString(written)} is not supported yet`,
     )
   }
-  const elements = node.elements.map((element) => lowerExpression(element, context))
+  const elements = node.elements.map((element) =>
+    conform(lowerExpression(element, context), type.element, element, context),
+  )
   return { kind: 'array', elements, type }
+}
+
+function lowerObject(node: ts.ObjectLiteralExpression, context: Context): ir.Expression {
+  const { checker, models } = context
+  const written = checker.getTypeAtLocation(node)
+  const type = [checker.getContextualType(node), written]
+    .map((candidate) => candidate && supportedType(candidate, context))
+    .find((candidate) => candidate?.kind === 'object')
+  const model = type?.kind === 'object' ? models.named(type.name) : undefined
+  if (type?.kind !== 'object' || !model) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-type',
+      'This object has no type the component declares: give it an interface',
+    )
+  }
+  const values = new Map<string, ir.Expression>()
+  for (const property of node.properties) {
+    const value = ts.isPropertyAssignment(property)
+      ? lowerExpression(property.initializer, context)
+      : ts.isShorthandPropertyAssignment(property)
+        ? shorthand(property, context)
+        : undefined
+    const name = property.name
+    if (!value || !name || !(ts.isIdentifier(name) || ts.isStringLiteral(name))) {
+      throw refuse(
+        context,
+        property,
+        'unsupported-expression',
+        'An object is written with a value for each of its fields, for now',
+      )
+    }
+    values.set(name.text, value)
+  }
+  const fields = model.fields.flatMap((field) => {
+    const value = values.get(field.name)
+    return value ? [{ name: field.name, value: conform(value, field.type, node, context) }] : []
+  })
+  return { kind: 'object', fields, type }
+}
+
+function shorthand(node: ts.ShorthandPropertyAssignment, context: Context): ir.Expression {
+  const symbol = context.checker.getShorthandAssignmentValueSymbol(node)
+  const read = symbol && context.locals.get(symbol)
+  if (read) return read
+  throw refuse(
+    context,
+    node,
+    'unsupported-expression',
+    `Write this field as ${node.name.text}: followed by its value`,
+  )
+}
+
+function lowerMember(node: ts.PropertyAccessExpression, context: Context): ir.Expression {
+  if (node.questionDotToken) {
+    throw refuse(context, node.questionDotToken, 'unsupported-operator', '?. is not supported yet')
+  }
+  const of = lowerExpression(node.expression, context)
+  const name = node.name.text
+  if (name === 'length' && (of.type.kind === 'array' || of.type.kind === 'string')) {
+    return { kind: 'length', of, type: { kind: 'integer' } }
+  }
+  const model = of.type.kind === 'object' ? context.models.named(of.type.name) : undefined
+  const field = model?.fields.find((candidate) => candidate.name === name)
+  if (field) return { kind: 'member', of, name, type: field.type }
+  throw refuse(
+    context,
+    node.name,
+    'unsupported-expression',
+    `${name} is not supported on ${describeType(of.type)} yet`,
+  )
+}
+
+function lowerInvocation(node: ts.CallExpression, context: Context): ir.Expression {
+  const called = context.bindings.function(node.expression)
+  if (!called) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-expression',
+      'Only the functions of the component can be called for now',
+    )
+  }
+  if (!called.result) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-expression',
+      `${called.name} gives nothing back to use here`,
+    )
+  }
+  return {
+    kind: 'invoke',
+    function: called.name,
+    arguments: lowerArguments(node, called, context),
+    type: called.result,
+  }
+}
+
+export function lowerArguments(
+  node: ts.CallExpression,
+  called: Signature,
+  context: Context,
+): ir.Expression[] {
+  return node.arguments.map((argument, position) => {
+    const parameter = called.parameters[position]
+    if (ts.isSpreadElement(argument) || !parameter) {
+      throw refuse(
+        context,
+        argument,
+        'unsupported-expression',
+        `${called.name} takes one value for each of its parameters`,
+      )
+    }
+    return conform(lowerExpression(argument, context), parameter.type, argument, context)
+  })
 }

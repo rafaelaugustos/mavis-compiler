@@ -1,10 +1,12 @@
 import type { Diagnostic, Span } from '@typewing/ir'
 
-/** Where emitted code comes from, for what the backend refuses there, and the locals in reach. */
+/** Where emitted code comes from, for what the backend refuses there, and the names in reach. */
 export interface Site {
   span: Span
   diagnostics: Diagnostic[]
   locals: ReadonlySet<string>
+  /** The functions that give a result, which Swift wants used or dropped in so many words. */
+  results: ReadonlySet<string>
 }
 
 export function at(site: Site, span: Span): Site {

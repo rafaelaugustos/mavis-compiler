@@ -1,7 +1,8 @@
-5:7 unsupported-type: The type [string, number][] is not supported yet
-10:3 unsupported-statement: push takes exactly one value for now
-11:18 unsupported-expression: This expression is not supported yet (SpreadElement)
-12:3 unsupported-statement: This statement is not supported yet (CallExpression)
-18:26 unsupported-loop: v-for over a number is not supported yet
-19:29 unsupported-loop: v-for needs an array for now
-20:41 unsupported-expression: This expression is not supported yet (ElementAccessExpression)
+9:7 unsupported-type: The type [string, number][] is not supported yet
+14:3 unsupported-statement: push takes exactly one value for now
+15:18 unsupported-expression: This expression is not supported yet (SpreadElement)
+16:3 unsupported-statement: This statement is not supported yet (CallExpression)
+20:3 unsupported-statement: push only works on an array that a state or a field holds, for now
+26:28 unsupported-loop: v-for needs an array or a number for now
+27:29 unsupported-loop: v-for needs an array or a number for now
+28:41 unsupported-expression: This expression is not supported yet (ElementAccessExpression)

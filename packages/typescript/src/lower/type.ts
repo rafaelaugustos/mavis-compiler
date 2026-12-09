@@ -3,7 +3,7 @@ import ts from 'typescript'
 import { refuse, type Context } from './context.js'
 
 export function lowerType(type: ts.Type, node: ts.Node, context: Context): ir.Type {
-  const lowered = supportedType(type, context.checker)
+  const lowered = supportedType(type, context)
   if (lowered) return lowered
   throw refuse(
     context,
@@ -13,14 +13,22 @@ export function lowerType(type: ts.Type, node: ts.Node, context: Context): ir.Ty
   )
 }
 
-export function supportedType(type: ts.Type, checker: ts.TypeChecker): ir.Type | undefined {
+export function supportedType(type: ts.Type, context: Context): ir.Type | undefined {
+  const { checker, models } = context
   if (type.flags & ts.TypeFlags.NumberLike) return { kind: 'double' }
   if (type.flags & ts.TypeFlags.StringLike) return { kind: 'string' }
   if (type.flags & ts.TypeFlags.BooleanLike) return { kind: 'boolean' }
-  if (!checker.isArrayType(type)) return undefined
-  const [argument] = checker.getTypeArguments(type as ts.TypeReference)
-  const element = argument && supportedType(argument, checker)
-  return element && { kind: 'array', element }
+  if (type.isUnion()) {
+    const [first, ...rest] = type.types.map((member) => supportedType(member, context))
+    return first && rest.every((other) => other && ir.sameType(first, other)) ? first : undefined
+  }
+  if (checker.isArrayType(type)) {
+    const [argument] = checker.getTypeArguments(type as ts.TypeReference)
+    const element = argument && supportedType(argument, context)
+    return element && { kind: 'array', element }
+  }
+  const model = models.of(type)
+  return model && { kind: 'object', name: model.name }
 }
 
 /** The type that holds a value of either, an integer being a number like a double. */
@@ -32,7 +40,26 @@ export function commonType(first: ir.Type, second: ir.Type): ir.Type | undefined
     const element = commonType(first.element, second.element)
     return element && { kind: 'array', element }
   }
-  return first.kind === second.kind ? first : undefined
+  return ir.sameType(first, second) ? first : undefined
+}
+
+/**
+ * TypeScript takes an object for any type that asks for no more than it has. A model is only
+ * taken as itself, so a value on its way into a place of another type is refused.
+ */
+export function conform(
+  value: ir.Expression,
+  type: ir.Type,
+  node: ts.Node,
+  context: Context,
+): ir.Expression {
+  if (ir.sameType(value.type, type)) return value
+  throw refuse(
+    context,
+    node,
+    'unsupported-type',
+    `This is ${describeType(value.type)} where ${describeType(type)} is expected, which is not supported yet`,
+  )
 }
 
 export function describeType(type: ir.Type): string {
@@ -46,5 +73,7 @@ export function describeType(type: ir.Type): string {
       return 'a boolean'
     case 'array':
       return 'an array'
+    case 'object':
+      return `a ${type.name}`
   }
 }

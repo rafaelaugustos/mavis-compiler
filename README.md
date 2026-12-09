@@ -25,7 +25,7 @@
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref } from 'nativescript-vue'
 
 const count = ref(0)
 
@@ -72,7 +72,7 @@ struct Counter: View {
 </tr>
 </table>
 
-A NativeScript app ships a JavaScript engine and builds its views at run time. Typewing takes the other route for the part of an app that is user interface: it reads a component at build time and writes the SwiftUI view a developer would have written by hand. A `ref` becomes `@State`, a `computed` becomes a computed property, a function becomes a method, the template becomes `body`. The result is plain Swift, with no JavaScript engine and nothing of NativeScript left at run time.
+A NativeScript app ships a JavaScript engine and builds its views at run time. Typewing takes the other route for the part of an app that is user interface: it reads a component at build time and writes the SwiftUI view a developer would have written by hand. A `ref` becomes `@State`, a `computed` becomes a computed property, a function becomes a method, an interface becomes a class, the template becomes `body`. The result is plain Swift, with no JavaScript engine and nothing of NativeScript left at run time.
 
 Typewing translates a subset of TypeScript and of NativeScript, and today that subset is small. Code outside it stops the build with the file and the line. Typewing never writes Swift that behaves differently from the source.
 
@@ -81,8 +81,10 @@ Sources and targets meet in an intermediate representation, so a new source fram
 ## Features
 
 - [Readable SwiftUI](#what-you-write-and-what-you-get): one `View` per component, with the names you gave your state and functions.
-- [Conditions and lists](#conditions-and-lists): `v-if`, `v-else` and `v-for` become `if`, `else` and `ForEach`.
-- [Computed values and watchers](#computed-values-and-watchers): `computed` becomes a computed property and `watch` becomes `onChange`.
+- [Conditions and lists](#conditions-and-lists): `v-if`, `v-else`, `v-show` and `v-for` become `if`, `else` and `ForEach`.
+- [Objects and functions](#objects-and-functions): an interface becomes an observable class, and a function keeps its parameters and its result.
+- [Inputs](#inputs): `v-model` on a `TextField` or a `Switch` becomes a binding.
+- [Computed values, watchers and effects](#computed-values-watchers-and-effects): `computed` becomes a computed property, `watch` and `watchEffect` become `onChange`.
 - [Checked by TypeScript](#type-checking): the script and the template, with errors reported at their line in the `.vue` file.
 - [Refusals instead of guesses](#refusals): what cannot be translated is named, with its file, line and column.
 - [`Int` where the code allows it](#numbers): a number that only ever holds integers is not held as a `Double`.
@@ -128,6 +130,17 @@ That writes `out/Counter.swift`, which can be added to any SwiftUI target. `buil
 | `ready && !busy ? 'Go' : 'Wait'`                   | `ready && !busy ? "Go" : "Wait"`                        |
 | `<Label v-if="isFull" … />`, `v-else-if`, `v-else` | `if isFull { … } else if … { … } else { … }`            |
 | `<Label v-for="name in names" :key="name" … />`    | `ForEach(names, id: \.self) { name in … }`              |
+| `<Label v-for="todo in todos" :key="todo.id" … />` | `ForEach(todos, id: \.id) { todo in … }`                |
+| `<Label v-for="row in rows" … />`, `rows` a number | `ForEach(1..<rows + 1, id: \.self) { row in … }`        |
+| `<Label v-show="saved" … />`                       | `if saved { … }`                                        |
+| `interface Todo { id: number; title: string }`     | `@Observable final class Todo { … }`                    |
+| `todos.value.push({ id: 1, title: 'Milk' })`       | `todos.append(Todo(id: 1, title: "Milk"))`              |
+| `function toggle(todo: Todo) { … }`                | `private func toggle(_ todo: Todo) { … }`               |
+| `function label(count: number): string { … }`      | `private func label(_ count: Int) -> String { … }`      |
+| `<TextField v-model="draft" hint="Name" />`        | `TextField(text: $draft) { Text(verbatim: "Name") }`    |
+| `<Switch v-model="form.newsletter" />`             | `Toggle(isOn: $form.newsletter) {}.labelsHidden()`      |
+| `watchEffect(() => { total.value = a.value })`     | `.onChange(of: a, initial: true) { total = a }`         |
+| `watch([a, b], () => { … })`                       | `.onChange(of: [a, b] as [AnyHashable]) { … }`          |
 
 [`fixtures/`](./fixtures) holds complete components with the Swift each one produces.
 
@@ -168,7 +181,25 @@ ForEach(waiting, id: \.self) { name in
 }
 ```
 
-Vue tells the elements of a list apart by their `:key`, and by their position when there is none. `ForEach` is given the same identity: `id: \.self` when the key is the item, and the position otherwise. Any other key is refused for now.
+Vue tells the elements of a list apart by their `:key`, and by their position when there is none. `ForEach` is given the same identity: `id: \.self` when the key is the item, `id: \.id` when it is a field of the item, and the position otherwise. Any other key is refused for now.
+
+`v-for` also takes a number, and goes over the whole numbers from 1 to it, as Vue does:
+
+```vue
+<Button v-for="star in stars" :key="star" :text="symbol(star)" @tap="rate(star)" />
+```
+
+```swift
+ForEach(1..<stars + 1, id: \.self) { star in
+    Button {
+        rate(star)
+    } label: {
+        Text(verbatim: symbol(star))
+    }
+}
+```
+
+NativeScript collapses an element whose `v-show` is false, so that it takes no room. On screen that is the element inside an `if`, and that is what `v-show` becomes.
 
 A condition has to be a boolean. JavaScript also takes a number, a string or an array there, and Typewing does not guess what was meant:
 
@@ -184,7 +215,101 @@ src/Cart.vue:11:18: error: A condition has to be a boolean for now, and this is 
 
 Written as `items.length > 0` and `note !== ''`, both compile.
 
-## Computed values and watchers
+## Objects and functions
+
+An `interface`, or a `type` written as an object, becomes a class nested in the view. A function keeps its parameters and its result:
+
+```ts
+interface Todo {
+  id: number
+  title: string
+  done: boolean
+}
+
+const todos = ref<Todo[]>([])
+const finished = ref(0)
+
+function toggle(todo: Todo) {
+  todo.done = !todo.done
+  finished.value += todo.done ? 1 : -1
+}
+
+function summary(count: number): string {
+  if (count === 0) return 'All done'
+  return count === 1 ? '1 task left' : `${count} tasks left`
+}
+```
+
+```swift
+@Observable
+final class Todo {
+    var id: Int
+    var title: String
+    var done: Bool
+
+    init(id: Int, title: String, done: Bool) {
+        self.id = id
+        self.title = title
+        self.done = done
+    }
+}
+
+@State private var todos: [Todo] = []
+@State private var finished: Int = 0
+
+private func toggle(_ todo: Todo) {
+    todo.done = !todo.done
+    finished += todo.done ? 1 : -1
+}
+
+private func summary(_ count: Int) -> String {
+    if count == 0 {
+        return "All done"
+    }
+    return count == 1 ? "1 task left" : "\(count) tasks left"
+}
+```
+
+It is a class and not a struct because a JavaScript object is shared by whatever holds it: `toggle` changes the todo that the list holds, not a copy. It is `@Observable` so that a view that read `todo.done` is drawn again when it changes, which is what a `ref` gives an object in Vue. `ref({ name: '' })` with no type written gets a class named after the ref.
+
+TypeScript takes an object for any type that asks for no more than it has. A class is only taken as itself, so an object of one interface where another is expected is refused. So are optional fields, methods, and an interface that extends another.
+
+An array is the other way around: shared in JavaScript, and a value of its own in Swift. The two only differ once an array is changed in place, so a component that calls `push` cannot also store an array that something else already holds:
+
+```ts
+names.value.push('Bia')
+backup.value = names.value
+```
+
+```
+src/Guests.vue:9:3: error: An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one [unsupported-sharing]
+```
+
+## Inputs
+
+`v-model` on a `TextField` or a `Switch` becomes a binding to the state, or to the field, that it names:
+
+```vue
+<TextField v-model="form.name" hint="Name" />
+<Switch v-model="form.newsletter" />
+<Switch v-for="todo in todos" :key="todo.id" v-model="todo.done" />
+```
+
+```swift
+TextField(text: $form.name) {
+    Text(verbatim: "Name")
+}
+Toggle(isOn: $form.newsletter) {}
+    .labelsHidden()
+ForEach(todos, id: \.id) { todo in
+    Toggle(isOn: Bindable(todo).done) {}
+        .labelsHidden()
+}
+```
+
+A `TextField` takes a string and a `Switch` a boolean. Both need their `v-model` for now.
+
+## Computed values, watchers and effects
 
 A `computed` becomes a computed property of the view, and a `watch` becomes an `onChange` on its root:
 
@@ -223,7 +348,44 @@ var body: some View {
 }
 ```
 
-`watch` takes a ref, a computed value or a getter, and `{ immediate: true }` becomes `initial: true`. `onChange` hands its closure the previous value first, so the two names change places. `watchEffect`, several sources in one `watch` and the `deep` option are refused for now.
+`watch` takes a ref, a computed value or a getter, and `{ immediate: true }` becomes `initial: true`. `onChange` hands its closure the previous value first, so the two names change places. An array is watched with `{ deep: true }`, which is the only way Vue sees a `push`.
+
+Several sources become one `onChange`, so that the callback runs once however many of them changed together. A `watchEffect` is an `onChange` of everything its function reads, run once at the start:
+
+```ts
+watchEffect(() => {
+  greeting.value = form.value.newsletter ? `${form.value.name}, subscribed` : form.value.name
+})
+
+watch([() => form.value.name, () => address.value.city], ([name, city]) => {
+  saved.value = false
+  address.value.notes.push(`${name} in ${city}`)
+})
+```
+
+```swift
+.onChange(of: [form.name, address.city] as [AnyHashable]) {
+    let name = form.name
+    let city = address.city
+    saved = false
+    address.notes.append("\(name) in \(city)")
+}
+.onChange(of: [form.newsletter, form.name] as [AnyHashable], initial: true) {
+    greeting = form.newsletter ? "\(form.name), subscribed" : form.name
+}
+```
+
+Vue finds out what an effect reads while it runs, and SwiftUI has to be told beforehand, so the effect is given everything it could read. That makes it run at least as often as in Vue, and running again changes nothing unless the effect changes what it reads. One that does is refused:
+
+```ts
+watchEffect(() => {
+  count.value++
+})
+```
+
+```
+src/Counter.vue:6:1: error: An effect that changes what it reads is not supported yet, and this one changes count [unsupported-effect]
+```
 
 ## Type checking
 
@@ -265,7 +427,7 @@ function visit() {
 ```
 
 ```
-src/Profile.vue:7:18: error: This expression is not supported yet (CallExpression) [unsupported-expression]
+src/Profile.vue:7:18: error: Only the functions of the component can be called for now [unsupported-expression]
 src/Profile.vue:13:40: error: fontSize is not supported on Label yet [unknown-attribute]
 ```
 
@@ -297,7 +459,7 @@ private func scale() {
 }
 ```
 
-The same goes for a computed value, for the elements of an array and for the item of a `v-for`. A length and a position are always integers:
+The same goes for a computed value, for the elements of an array, for the item of a `v-for`, and for a field, a parameter and the result of a function. A length and a position are always integers:
 
 ```ts
 const sizes = ref([36, 38])
@@ -337,7 +499,7 @@ A string literal given to SwiftUI's `Text` is a localization key and is read as 
 Counter.vue
   │  frontend: reads the component, checks it with TypeScript
   ▼
-intermediate representation: state, computed values, functions, watchers and a view tree, as plain data
+intermediate representation: models, state, computed values, functions, watchers and a view tree, as plain data
   │  backend: writes the target's code
   ▼
 Counter.swift
@@ -372,27 +534,30 @@ A frontend never imports a backend, and a test fails when one does. Inside the N
 
 Typewing is an experiment at its first slices: one component at a time, from source to Swift.
 
-| Area            | Supported                                                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Components      | One `.vue` file with `<script setup lang="ts">` and a template with one root                                                          |
-| State           | `ref` of a number, a string, a boolean or an array of those, with a constant initial value                                            |
-| Computed values | `computed` with a function that only returns an expression                                                                            |
-| Watchers        | `watch` on a ref, a computed value or a getter, with `immediate`                                                                      |
-| Functions       | Without parameters; `function` declarations and arrow functions                                                                       |
-| Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`), `++`, `--`, `if` and `else`, `push`, calls to the component's functions                     |
-| Values          | Literals, template literals, arrays, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`              |
-| Template        | Static attributes, `:attribute`, `@event`, `v-if`, `v-else-if`, `v-else`, `v-for` over an array, `<template>` around several elements |
-| Elements        | `StackLayout` (`orientation`), `Label` (`text`), `Button` (`text`, `tap`)                                                             |
+| Area            | Supported                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Components      | One `.vue` file with `<script setup lang="ts">` and a template with one root                                                                      |
+| State           | `ref` of a number, a string, a boolean, an object or an array of those, with a constant initial value                                             |
+| Objects         | `interface` and `type` with fields that are always there, and `ref({ … })`                                                                        |
+| Computed values | `computed` with a function that only returns an expression                                                                                        |
+| Watchers        | `watch` on one source or several, each a ref, a computed value or a getter, with `immediate` and `deep`; `watchEffect`                            |
+| Functions       | With parameters and a result; `function` declarations and arrow functions                                                                         |
+| Statements      | Assignment (`=`, `+=`, `-=`, `*=`, `/=`) to a state or a field, `++`, `--`, `if` and `else`, `return`, `push`, calls to the component's functions |
+| Values          | Literals, template literals, arrays, objects, fields, calls, `+ - * /`, string concatenation, `=== !== < <= > >=`, `&& \|\| !`, `? :`, `.length`  |
+| Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`    |
+| Elements        | `StackLayout` (`orientation`), `Label` (`text`), `Button` (`text`, `tap`), `TextField` (`v-model`, `hint`), `Switch` (`v-model`)                  |
 
-Everything else is refused, including `v-model`, `v-show`, `watchEffect`, functions with parameters, objects, props, imports other than `vue`, and CSS. What compiles still differs from the NativeScript app in these ways:
+Everything else is refused, including variables inside a function, array methods other than `push`, `v-for` over an object, `reactive`, props, imports other than `vue` and `nativescript-vue`, and CSS. What compiles still differs from the NativeScript app in these ways:
 
 - **Layout.** A `StackLayout` stretches its children and starts at the top. The `VStack` it becomes centers them. Alignment and sizing are not in the representation yet.
-- **Integers.** A Swift `Int` traps on overflow where a JavaScript number loses precision.
+- **Integers.** A Swift `Int` traps on overflow where a JavaScript number loses precision. A `v-for` over a negative number is an error in both, and in Swift that error stops the app.
 - **Fractions in text.** A `Double` shown as text is refused until Typewing formats it as JavaScript does.
 - **Strings.** `===` compares the UTF-16 code units of two strings, and Swift's `==` also takes two spellings of the same character, such as `é` written as one code point or as two, for equal.
-- **Watchers.** `onChange` in the form Typewing writes needs iOS 17 or macOS 14.
+- **Hidden views.** An element whose `v-show` is false leaves the view and comes back as a new one, so what the control itself was keeping, such as which field has the focus, starts again.
+- **Arrays that are watched.** A watcher on an array runs when what the array holds changes. Vue also runs it when the array is replaced by an equal one.
+- **Versions.** `@Observable` and `onChange` in the form Typewing writes need iOS 17 or macOS 14.
 
-Next, one fixture at a time: functions with parameters and objects, so that a list holds more than text and numbers, then props and events between components, `v-model`, layout and CSS.
+Next, one fixture at a time: variables inside functions and the array methods a list needs (`filter`, `map`, removing an item), then props and events between components, layout and CSS.
 
 ## Development
 

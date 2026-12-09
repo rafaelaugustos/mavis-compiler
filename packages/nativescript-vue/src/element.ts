@@ -8,7 +8,15 @@ export interface Element {
   tag: string
   attributes: Attribute[]
   events: Event[]
+  /** What `v-model` keeps the element's value in. */
+  model: Model | undefined
   children: Node[]
+  span: ir.Span
+}
+
+export interface Model {
+  /** Missing when it was refused, so the element is not told that it has no `v-model`. */
+  place: ir.Place | undefined
   span: ir.Span
 }
 

@@ -45,6 +45,18 @@ export function expression(node: ir.Expression, site: Site): string {
     }
     case 'array':
       return `[${node.elements.map((element) => expression(element, site)).join(', ')}]`
+    case 'sequence':
+      return `Array(${range(node, site)})`
+    case 'object': {
+      const fields = node.fields.map(
+        (field) => `${identifier(field.name)}: ${expression(field.value, site)}`,
+      )
+      return `${typeName(node.type)}(${fields.join(', ')})`
+    }
+    case 'member':
+      return `${primary(node.of, site)}.${identifier(node.name)}`
+    case 'invoke':
+      return invocation(node.function, node.arguments, site)
     case 'length':
       return `${primary(node.of, site)}.${node.of.type.kind === 'string' ? 'utf16.count' : 'count'}`
     case 'interpolation':
@@ -54,6 +66,36 @@ export function expression(node: ir.Expression, site: Site): string {
         ? converted(primary(node.value, site), node.type)
         : converted(expression(node.value, site), node.type)
   }
+}
+
+export function invocation(name: string, values: ir.Expression[], site: Site): string {
+  return `${owned(name, site)}(${values.map((value) => expression(value, site)).join(', ')})`
+}
+
+/**
+ * The whole numbers from 1 to a count, as the range it is in Swift. The range is half-open
+ * because `1...0` is not an empty range but a crash.
+ */
+export function range({ count }: ir.Sequence, site: Site): string {
+  if (count.type.kind !== 'integer') {
+    refuse(
+      site,
+      'unsupported-count',
+      'A number that may have a fraction cannot say how many times to repeat',
+    )
+  }
+  if (count.kind === 'literal' && typeof count.value === 'number' && count.value >= 1) {
+    return `1...${count.value}`
+  }
+  const one: ir.Literal = { kind: 'literal', value: 1, type: { kind: 'integer' } }
+  const past: ir.Arithmetic = {
+    kind: 'arithmetic',
+    operator: '+',
+    left: count,
+    right: one,
+    type: { kind: 'integer' },
+  }
+  return `1..<${expression(past, site)}`
 }
 
 /** An expression that a member or a prefix operator applies to as a whole. */
@@ -70,6 +112,10 @@ function isPrimary(node: ir.Expression): boolean {
     case 'computed':
     case 'local':
     case 'array':
+    case 'sequence':
+    case 'object':
+    case 'member':
+    case 'invoke':
     case 'length':
     case 'interpolation':
     case 'convert':
@@ -99,7 +145,13 @@ function infix(node: Infix, site: Site): string {
     const groups = theirs < own || (theirs === own && (isRight || node.kind === 'comparison'))
     return groups ? primary(child, site) : expression(child, site)
   }
-  return `${operand(node.left, false)} ${node.operator} ${operand(node.right, true)}`
+  return `${operand(node.left, false)} ${spelled(node)} ${operand(node.right, true)}`
+}
+
+/** Two objects are equal when they are one object, which Swift asks with `===`. */
+function spelled(node: Infix): string {
+  const isIdentity = node.kind === 'comparison' && node.left.type.kind === 'object'
+  return isIdentity ? `${node.operator}=` : node.operator
 }
 
 function converted(value: string, type: ir.Type): string {
@@ -117,6 +169,8 @@ function interpolated(part: ir.Expression, site: Site): string {
     )
   } else if (part.type.kind === 'array') {
     refuse(site, 'unsupported-array-text', 'An array cannot be turned into text yet')
+  } else if (part.type.kind === 'object') {
+    refuse(site, 'unsupported-object-text', 'An object cannot be turned into text yet')
   }
   return `\\(${expression(part, site)})`
 }

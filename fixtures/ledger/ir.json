@@ -1,8 +1,9 @@
 {
-  "version": 2,
+  "version": 3,
   "components": [
     {
       "name": "Ledger",
+      "models": [],
       "state": [
         {
           "name": "title",
@@ -359,6 +360,7 @@
       "functions": [
         {
           "name": "copy",
+          "parameters": [],
           "body": [
             {
               "kind": "assign",
@@ -420,14 +422,18 @@
       ],
       "watchers": [
         {
-          "source": {
-            "kind": "state",
-            "name": "isOpen",
-            "type": {
-              "kind": "boolean"
+          "sources": [
+            {
+              "source": {
+                "kind": "state",
+                "name": "isOpen",
+                "type": {
+                  "kind": "boolean"
+                }
+              },
+              "value": "value"
             }
-          },
-          "value": "value",
+          ],
           "immediate": false,
           "body": [
             {
@@ -497,6 +503,7 @@
           }
         }
       ],
+      "effects": [],
       "view": {
         "kind": "when",
         "condition": {
@@ -883,6 +890,7 @@
                   {
                     "kind": "call",
                     "function": "copy",
+                    "arguments": [],
                     "span": {
                       "file": "nativescript-vue/Ledger.vue",
                       "start": {

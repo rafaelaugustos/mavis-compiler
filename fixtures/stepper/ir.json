@@ -1,8 +1,9 @@
 {
-  "version": 2,
+  "version": 3,
   "components": [
     {
       "name": "Stepper",
+      "models": [],
       "state": [
         {
           "name": "quantity",
@@ -216,6 +217,7 @@
       "functions": [
         {
           "name": "add",
+          "parameters": [],
           "body": [
             {
               "kind": "if",
@@ -311,6 +313,7 @@
         },
         {
           "name": "remove",
+          "parameters": [],
           "body": [
             {
               "kind": "if",
@@ -380,6 +383,7 @@
         },
         {
           "name": "toggle",
+          "parameters": [],
           "body": [
             {
               "kind": "assign",
@@ -431,6 +435,7 @@
         }
       ],
       "watchers": [],
+      "effects": [],
       "view": {
         "kind": "stack",
         "axis": "vertical",
@@ -678,6 +683,7 @@
                   {
                     "kind": "call",
                     "function": "remove",
+                    "arguments": [],
                     "span": {
                       "file": "nativescript-vue/Stepper.vue",
                       "start": {
@@ -716,6 +722,7 @@
                   {
                     "kind": "call",
                     "function": "add",
+                    "arguments": [],
                     "span": {
                       "file": "nativescript-vue/Stepper.vue",
                       "start": {
@@ -787,6 +794,7 @@
               {
                 "kind": "call",
                 "function": "toggle",
+                "arguments": [],
                 "span": {
                   "file": "nativescript-vue/Stepper.vue",
                   "start": {

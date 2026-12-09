@@ -1,4 +1,4 @@
-import type { ArrayType, Type } from './type.js'
+import type { ArrayType, ObjectType, Type } from './type.js'
 
 export type Expression =
   | Literal
@@ -12,6 +12,10 @@ export type Expression =
   | Not
   | Conditional
   | ArrayLiteral
+  | Sequence
+  | ObjectLiteral
+  | Member
+  | Invocation
   | Length
   | Interpolation
   | Conversion
@@ -34,7 +38,7 @@ export interface ComputedReference {
   type: Type
 }
 
-/** A name bound by what surrounds the expression: the item of an `each`, a watcher's value. */
+/** A name bound by what surrounds the expression: a parameter, the item of an `each`. */
 export interface LocalReference {
   kind: 'local'
   name: string
@@ -97,6 +101,43 @@ export interface ArrayLiteral {
   elements: Expression[]
   type: ArrayType
 }
+
+/** The whole numbers from 1 to `count`, in order. */
+export interface Sequence {
+  kind: 'sequence'
+  count: Expression
+  type: ArrayType
+}
+
+/** A new object, with a value for every field of its model, in the model's order. */
+export interface ObjectLiteral {
+  kind: 'object'
+  fields: FieldValue[]
+  type: ObjectType
+}
+
+export interface FieldValue {
+  name: string
+  value: Expression
+}
+
+export interface Member {
+  kind: 'member'
+  of: Expression
+  name: string
+  type: Type
+}
+
+/** What a function that has a result gives for these arguments. */
+export interface Invocation {
+  kind: 'invoke'
+  function: string
+  arguments: Expression[]
+  type: Type
+}
+
+/** What holds a value that can be replaced: a state, or a field of an object. */
+export type Place = StateReference | Member
 
 /** How many elements an array has, or how many UTF-16 code units a string has. */
 export interface Length {

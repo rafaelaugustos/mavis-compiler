@@ -1,6 +1,7 @@
 import type * as ir from '@typewing/ir'
 import {
   createProject,
+  Models,
   typeErrors,
   type AuthoredFile,
   type Context,
@@ -48,6 +49,7 @@ export function lowerSfc(
   const context: Context = {
     checker: project.checker,
     bindings,
+    models: new Models(project.checker),
     locals: new Map(),
     diagnostics,
     span: (node) => locate({ start: node.getStart(), end: node.getEnd() }),

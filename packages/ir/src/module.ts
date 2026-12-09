@@ -4,7 +4,7 @@ import type { Statement } from './statement.js'
 import type { Type } from './type.js'
 import type { View } from './view.js'
 
-export const IR_VERSION = 2
+export const IR_VERSION = 3
 
 export interface Module {
   version: typeof IR_VERSION
@@ -13,12 +13,29 @@ export interface Module {
 
 export interface Component {
   name: string
+  models: Model[]
   state: State[]
   computed: Computed[]
   functions: FunctionDeclaration[]
   watchers: Watcher[]
+  effects: Effect[]
   view: View
   span: Span
+}
+
+/**
+ * A kind of object. An object is shared by whatever holds it: a change made through one holder
+ * is seen through all of them.
+ */
+export interface Model {
+  name: string
+  fields: Field[]
+  span: Span
+}
+
+export interface Field {
+  name: string
+  type: Type
 }
 
 export interface State {
@@ -38,19 +55,40 @@ export interface Computed {
 
 export interface FunctionDeclaration {
   name: string
+  parameters: Parameter[]
+  /** The type of what it gives back, when it gives anything. */
+  result: Type | undefined
   body: Statement[]
   span: Span
 }
 
-/** Runs `body` after `source` changes, however many times it changed in one update. */
+export interface Parameter {
+  name: string
+  type: Type
+}
+
+/**
+ * Runs `body` after any of its sources changes, once however many of them changed in one update.
+ * A source that is an array changes when what it holds does.
+ */
 export interface Watcher {
+  sources: Watched[]
+  /** Whether `body` also runs once at the start, when no source has a previous value. */
+  immediate: boolean
+  body: Statement[]
+  span: Span
+}
+
+export interface Watched {
   source: Expression
   /** The local that holds the source's value after the change. */
   value: string | undefined
   /** The local that holds the source's value before the change. */
   previous: string | undefined
-  /** Whether `body` also runs once at the start, when `previous` is not meaningful. */
-  immediate: boolean
+}
+
+/** Runs `body` once at the start and again after anything that it read changes. */
+export interface Effect {
   body: Statement[]
   span: Span
 }

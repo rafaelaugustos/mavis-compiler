@@ -1,6 +1,6 @@
 import type * as ir from '@typewing/ir'
 
-type Kind = Exclude<ir.Type['kind'], 'array'>
+type Kind = Exclude<ir.Type['kind'], 'array' | 'object'>
 
 export const span: ir.Span = {
   file: 'test',
@@ -16,11 +16,11 @@ export function literal(value: number | string | boolean, kind: Kind): ir.Litera
 }
 
 export function state(name: string, type: Kind | ir.Type = 'double'): ir.StateReference {
-  return { kind: 'state', name, type: typeof type === 'string' ? { kind: type } : type }
+  return { kind: 'state', name, type: typed(type) }
 }
 
-export function computed(name: string, kind: Kind = 'double'): ir.ComputedReference {
-  return { kind: 'computed', name, type: { kind } }
+export function computed(name: string, type: Kind | ir.Type = 'double'): ir.ComputedReference {
+  return { kind: 'computed', name, type: typed(type) }
 }
 
 export function arithmetic(
@@ -65,15 +65,15 @@ export function choose(
 }
 
 export function local(name: string, type: Kind | ir.Type = 'double'): ir.LocalReference {
-  return { kind: 'local', name, type: typeof type === 'string' ? { kind: type } : type }
+  return { kind: 'local', name, type: typed(type) }
 }
 
 export function list(elements: ir.Expression[], element: Kind = 'double'): ir.ArrayLiteral {
   return { kind: 'array', elements, type: arrayOf(element) }
 }
 
-export function arrayOf(kind: Kind): ir.ArrayType {
-  return { kind: 'array', element: { kind } }
+export function arrayOf(element: Kind | ir.Type): ir.ArrayType {
+  return { kind: 'array', element: typed(element) }
 }
 
 export function lengthOf(of: ir.Expression): ir.Length {
@@ -84,7 +84,7 @@ export function toDouble(value: ir.Expression, type: ir.Type = { kind: 'double' 
   return { kind: 'convert', value, type }
 }
 
-export function append(target: ir.StateReference, value: ir.Expression): ir.Append {
+export function append(target: ir.Place, value: ir.Expression): ir.Append {
   return { kind: 'append', target, value, span }
 }
 
@@ -105,12 +105,103 @@ export function button(label: string, ...action: ir.Statement[]): ir.Button {
   }
 }
 
-export function watch(parts: Partial<ir.Watcher> & Pick<ir.Watcher, 'source'>): ir.Watcher {
-  return { value: undefined, previous: undefined, immediate: false, body: [], span, ...parts }
+type Watching = Pick<ir.Watched, 'source'> &
+  Partial<ir.Watched> &
+  Partial<Pick<ir.Watcher, 'immediate' | 'body'>>
+
+/** A watcher of one source. */
+export function watch({ immediate = false, body = [], ...watched }: Watching): ir.Watcher {
+  return watchAll([{ value: undefined, previous: undefined, ...watched }], { immediate, body })
+}
+
+export function watchAll(
+  sources: ir.Watched[],
+  parts: Partial<Pick<ir.Watcher, 'immediate' | 'body'>> = {},
+): ir.Watcher {
+  return { sources, immediate: false, body: [], span, ...parts }
+}
+
+export function watched(source: ir.Expression, value?: string, previous?: string): ir.Watched {
+  return { source, value, previous }
+}
+
+export function effect(...body: ir.Statement[]): ir.Effect {
+  return { body, span }
+}
+
+export function call(name: string, ...values: ir.Expression[]): ir.Call {
+  return { kind: 'call', function: name, arguments: values, span }
+}
+
+export function giveBack(value?: ir.Expression): ir.Return {
+  return { kind: 'return', value, span }
+}
+
+export function invoke(
+  name: string,
+  values: ir.Expression[],
+  type: Kind | ir.Type = 'double',
+): ir.Invocation {
+  return { kind: 'invoke', function: name, arguments: values, type: typed(type) }
+}
+
+export function declareFunction(
+  name: string,
+  parts: Partial<Pick<ir.FunctionDeclaration, 'parameters' | 'result' | 'body'>> = {},
+): ir.FunctionDeclaration {
+  return { name, parameters: [], result: undefined, body: [], span, ...parts }
+}
+
+export function parameter(name: string, type: Kind | ir.Type = 'double'): ir.Parameter {
+  return { name, type: typed(type) }
+}
+
+export function model(name: string, fields: Record<string, Kind | ir.Type>): ir.Model {
+  return {
+    name,
+    fields: Object.entries(fields).map(([field, type]) => ({ name: field, type: typed(type) })),
+    span,
+  }
+}
+
+export function objectOf(name: string): ir.ObjectType {
+  return { kind: 'object', name }
+}
+
+export function object(name: string, fields: Record<string, ir.Expression>): ir.ObjectLiteral {
+  return {
+    kind: 'object',
+    fields: Object.entries(fields).map(([field, value]) => ({ name: field, value })),
+    type: objectOf(name),
+  }
+}
+
+export function member(
+  of: ir.Expression,
+  name: string,
+  type: Kind | ir.Type = 'double',
+): ir.Member {
+  return { kind: 'member', of, name, type: typed(type) }
+}
+
+export function sequence(count: ir.Expression, element: Kind = 'double'): ir.Sequence {
+  return { kind: 'sequence', count, type: arrayOf(element) }
+}
+
+export function input(place: ir.Place, hint = ''): ir.TextInput {
+  return { kind: 'input', text: place, hint: literal(hint, 'string'), span }
+}
+
+export function toggle(on: ir.Place): ir.Toggle {
+  return { kind: 'toggle', on, span }
+}
+
+function typed(type: Kind | ir.Type): ir.Type {
+  return typeof type === 'string' ? { kind: type } : type
 }
 
 export function assign(
-  target: ir.StateReference,
+  target: ir.Place,
   operator: ir.AssignmentOperator,
   value: ir.Expression,
 ): ir.Assignment {
@@ -140,10 +231,12 @@ export function each(parts: Partial<ir.Each> & Pick<ir.Each, 'items' | 'item'>):
 export function component(parts: Partial<ir.Component>): ir.Component {
   return {
     name: 'Example',
+    models: [],
     state: [],
     computed: [],
     functions: [],
     watchers: [],
+    effects: [],
     view: stack(),
     span,
     ...parts,

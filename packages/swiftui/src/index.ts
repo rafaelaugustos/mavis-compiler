@@ -1,4 +1,4 @@
-import type { Backend, Diagnostic } from '@typewing/ir'
+import { byPosition, type Backend, type Diagnostic } from '@typewing/ir'
 import { component } from './emit/component.js'
 
 export const swiftui: Backend = {
@@ -9,6 +9,6 @@ export const swiftui: Backend = {
       path: `${node.name}.swift`,
       contents: component(node, diagnostics),
     }))
-    return { files: diagnostics.length > 0 ? [] : files, diagnostics }
+    return { files: diagnostics.length > 0 ? [] : files, diagnostics: diagnostics.sort(byPosition) }
   },
 }

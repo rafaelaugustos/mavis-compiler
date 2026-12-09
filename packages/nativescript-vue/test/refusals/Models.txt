@@ -1,0 +1,9 @@
+12:16 unsupported-model: v-model on TextField needs a string, and this is a number
+13:13 unsupported-model: v-model on Switch needs a boolean, and this is a string
+14:5 missing-model: TextField needs a v-model for now
+15:5 missing-model: Switch needs a v-model for now
+16:12 unknown-attribute: v-model is not supported on Label yet
+17:25 unsupported-assignment: Only component state and the fields of an object can be assigned
+18:47 unsupported-assignment: Only component state and the fields of an object can be assigned
+19:31 unknown-attribute: text is not supported on TextField yet
+20:20 unsupported-condition: A condition has to be a boolean for now, and this is a number

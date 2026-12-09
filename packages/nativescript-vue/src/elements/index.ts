@@ -4,13 +4,17 @@ import { button } from './button.js'
 import { label } from './label.js'
 import { ElementReader } from './reader.js'
 import { stackLayout } from './stack-layout.js'
+import { switchElement } from './switch.js'
+import { textField } from './text-field.js'
 
-type Definition = (element: ElementReader) => ir.View
+type Definition = (element: ElementReader) => ir.View | undefined
 
 const definitions = new Map<string, Definition>([
   ['StackLayout', stackLayout],
   ['Label', label],
   ['Button', button],
+  ['TextField', textField],
+  ['Switch', switchElement],
 ])
 
 export function resolveView(node: Node, diagnostics: ir.Diagnostic[]): ir.View | undefined {
