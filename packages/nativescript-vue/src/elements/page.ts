@@ -77,15 +77,26 @@ export function page(element: ElementReader): ir.Screen | undefined {
 function actionBar(element: ElementReader): ir.Bar {
   const title = ir.interpolate([element.attribute('title') ?? ir.text('')])
   const isLarge = element.constant('iosLargeTitle', ['true', 'false']) === 'true'
-  const items = element.nodes().flatMap((child) => {
+  const items = barEntries(element, element.nodes())
+  element.finish()
+  return { title, isLarge, items }
+}
+
+/** The items of a bar as they are written, each of which may be under `v-if`. */
+function barEntries(bar: ElementReader, nodes: Node[]): ir.BarEntry[] {
+  return nodes.flatMap((child): ir.BarEntry[] => {
+    if (child.kind === 'when') {
+      const then = barEntries(bar, child.then)
+      return [{ ...child, then, else: barEntries(bar, child.else) }]
+    }
     if (child.kind === 'element' && child.tag === 'ActionItem') {
-      const reader = element.part(child)
+      const reader = bar.part(child)
       const item = actionItem(reader)
       reader.finish()
-      return item ?? []
+      return item ? [item] : []
     }
     const isBack = child.kind === 'element' && child.tag === 'NavigationButton'
-    element.report({
+    bar.report({
       code: CODE,
       message: isBack
         ? 'A NavigationButton names the button that goes back, and going from one screen to another is not supported yet: an ActionItem with ios.position="left" is a button at that side'
@@ -94,8 +105,6 @@ function actionBar(element: ElementReader): ir.Bar {
     })
     return []
   })
-  element.finish()
-  return { title, isLarge, items }
 }
 
 /** NativeScript puts an item at the left unless it is told to put it at the right. */
@@ -131,6 +140,7 @@ function actionItem(element: ElementReader): ir.BarItem | undefined {
     return undefined
   }
   return {
+    kind: 'item',
     label: text && ir.interpolate([text]),
     icon,
     placement: position === 'left' ? 'leading' : 'trailing',

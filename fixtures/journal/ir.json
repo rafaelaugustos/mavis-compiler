@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "models": [],
   "components": [
     {
@@ -282,7 +282,7 @@
           "column": 1
         },
         "end": {
-          "line": 85,
+          "line": 90,
           "column": 1
         }
       },
@@ -301,6 +301,7 @@
             "isLarge": true,
             "items": [
               {
+                "kind": "item",
                 "label": {
                   "kind": "literal",
                   "value": "Close",
@@ -357,18 +358,13 @@
                 }
               },
               {
-                "label": {
-                  "kind": "literal",
-                  "value": "Clear",
-                  "type": {
-                    "kind": "string"
-                  }
-                },
-                "placement": "trailing",
-                "action": [
-                  {
-                    "kind": "assign",
-                    "target": {
+                "kind": "when",
+                "condition": {
+                  "kind": "comparison",
+                  "operator": ">",
+                  "left": {
+                    "kind": "length",
+                    "of": {
                       "kind": "state",
                       "name": "entries",
                       "type": {
@@ -378,30 +374,83 @@
                         }
                       }
                     },
-                    "operator": "=",
-                    "value": {
-                      "kind": "array",
-                      "elements": [],
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": 0,
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                "then": [
+                  {
+                    "kind": "item",
+                    "label": {
+                      "kind": "literal",
+                      "value": "Clear",
                       "type": {
-                        "kind": "array",
-                        "element": {
-                          "kind": "string"
-                        }
+                        "kind": "string"
                       }
                     },
+                    "placement": "trailing",
+                    "action": [
+                      {
+                        "kind": "assign",
+                        "target": {
+                          "kind": "state",
+                          "name": "entries",
+                          "type": {
+                            "kind": "array",
+                            "element": {
+                              "kind": "string"
+                            }
+                          }
+                        },
+                        "operator": "=",
+                        "value": {
+                          "kind": "array",
+                          "elements": [],
+                          "type": {
+                            "kind": "array",
+                            "element": {
+                              "kind": "string"
+                            }
+                          }
+                        },
+                        "span": {
+                          "file": "nativescript-vue/Journal.vue",
+                          "start": {
+                            "line": 25,
+                            "column": 17
+                          },
+                          "end": {
+                            "line": 25,
+                            "column": 29
+                          }
+                        }
+                      }
+                    ],
                     "span": {
                       "file": "nativescript-vue/Journal.vue",
                       "start": {
                         "line": 21,
-                        "column": 61
+                        "column": 9
                       },
                       "end": {
-                        "line": 21,
-                        "column": 73
+                        "line": 26,
+                        "column": 11
                       }
                     }
                   }
                 ],
+                "else": [],
                 "span": {
                   "file": "nativescript-vue/Journal.vue",
                   "start": {
@@ -409,12 +458,13 @@
                     "column": 9
                   },
                   "end": {
-                    "line": 21,
-                    "column": 77
+                    "line": 26,
+                    "column": 11
                   }
                 }
               },
               {
+                "kind": "item",
                 "label": {
                   "kind": "literal",
                   "value": "Write",
@@ -435,11 +485,11 @@
                     "span": {
                       "file": "nativescript-vue/Journal.vue",
                       "start": {
-                        "line": 22,
+                        "line": 27,
                         "column": 92
                       },
                       "end": {
-                        "line": 22,
+                        "line": 27,
                         "column": 95
                       }
                     }
@@ -448,11 +498,11 @@
                 "span": {
                   "file": "nativescript-vue/Journal.vue",
                   "start": {
-                    "line": 22,
+                    "line": 27,
                     "column": 9
                   },
                   "end": {
-                    "line": 22,
+                    "line": 27,
                     "column": 99
                   }
                 }
@@ -534,11 +584,11 @@
                           "span": {
                             "file": "nativescript-vue/Journal.vue",
                             "start": {
-                              "line": 27,
+                              "line": 32,
                               "column": 13
                             },
                             "end": {
-                              "line": 27,
+                              "line": 32,
                               "column": 74
                             }
                           }
@@ -548,11 +598,11 @@
                       "span": {
                         "file": "nativescript-vue/Journal.vue",
                         "start": {
-                          "line": 27,
+                          "line": 32,
                           "column": 13
                         },
                         "end": {
-                          "line": 27,
+                          "line": 32,
                           "column": 74
                         }
                       }
@@ -624,11 +674,11 @@
                               "span": {
                                 "file": "nativescript-vue/Journal.vue",
                                 "start": {
-                                  "line": 29,
+                                  "line": 34,
                                   "column": 15
                                 },
                                 "end": {
-                                  "line": 29,
+                                  "line": 34,
                                   "column": 71
                                 }
                               }
@@ -651,11 +701,11 @@
                               "span": {
                                 "file": "nativescript-vue/Journal.vue",
                                 "start": {
-                                  "line": 30,
+                                  "line": 35,
                                   "column": 15
                                 },
                                 "end": {
-                                  "line": 30,
+                                  "line": 35,
                                   "column": 62
                                 }
                               }
@@ -664,11 +714,11 @@
                           "span": {
                             "file": "nativescript-vue/Journal.vue",
                             "start": {
-                              "line": 28,
+                              "line": 33,
                               "column": 13
                             },
                             "end": {
-                              "line": 31,
+                              "line": 36,
                               "column": 26
                             }
                           }
@@ -677,11 +727,11 @@
                       "span": {
                         "file": "nativescript-vue/Journal.vue",
                         "start": {
-                          "line": 28,
+                          "line": 33,
                           "column": 13
                         },
                         "end": {
-                          "line": 31,
+                          "line": 36,
                           "column": 26
                         }
                       }
@@ -690,11 +740,11 @@
                   "span": {
                     "file": "nativescript-vue/Journal.vue",
                     "start": {
-                      "line": 26,
+                      "line": 31,
                       "column": 11
                     },
                     "end": {
-                      "line": 32,
+                      "line": 37,
                       "column": 25
                     }
                   }
@@ -706,11 +756,11 @@
                 "span": {
                   "file": "nativescript-vue/Journal.vue",
                   "start": {
-                    "line": 25,
+                    "line": 30,
                     "column": 9
                   },
                   "end": {
-                    "line": 33,
+                    "line": 38,
                     "column": 22
                   }
                 }
@@ -771,11 +821,11 @@
                         "span": {
                           "file": "nativescript-vue/Journal.vue",
                           "start": {
-                            "line": 36,
+                            "line": 41,
                             "column": 13
                           },
                           "end": {
-                            "line": 36,
+                            "line": 41,
                             "column": 64
                           }
                         }
@@ -784,11 +834,11 @@
                     "span": {
                       "file": "nativescript-vue/Journal.vue",
                       "start": {
-                        "line": 35,
+                        "line": 40,
                         "column": 11
                       },
                       "end": {
-                        "line": 37,
+                        "line": 42,
                         "column": 23
                       }
                     }
@@ -838,11 +888,11 @@
                             "span": {
                               "file": "nativescript-vue/Journal.vue",
                               "start": {
-                                "line": 39,
+                                "line": 44,
                                 "column": 50
                               },
                               "end": {
-                                "line": 39,
+                                "line": 44,
                                 "column": 53
                               }
                             }
@@ -862,11 +912,11 @@
                         "span": {
                           "file": "nativescript-vue/Journal.vue",
                           "start": {
-                            "line": 39,
+                            "line": 44,
                             "column": 13
                           },
                           "end": {
-                            "line": 39,
+                            "line": 44,
                             "column": 57
                           }
                         }
@@ -875,11 +925,11 @@
                     "span": {
                       "file": "nativescript-vue/Journal.vue",
                       "start": {
-                        "line": 38,
+                        "line": 43,
                         "column": 11
                       },
                       "end": {
-                        "line": 40,
+                        "line": 45,
                         "column": 23
                       }
                     }
@@ -888,11 +938,11 @@
                 "span": {
                   "file": "nativescript-vue/Journal.vue",
                   "start": {
-                    "line": 34,
+                    "line": 39,
                     "column": 9
                   },
                   "end": {
-                    "line": 41,
+                    "line": 46,
                     "column": 26
                   }
                 }
@@ -901,11 +951,11 @@
             "span": {
               "file": "nativescript-vue/Journal.vue",
               "start": {
-                "line": 24,
+                "line": 29,
                 "column": 7
               },
               "end": {
-                "line": 42,
+                "line": 47,
                 "column": 20
               }
             }
@@ -917,7 +967,7 @@
               "column": 5
             },
             "end": {
-              "line": 43,
+              "line": 48,
               "column": 12
             }
           }
@@ -929,7 +979,7 @@
             "column": 3
           },
           "end": {
-            "line": 44,
+            "line": 49,
             "column": 11
           }
         }

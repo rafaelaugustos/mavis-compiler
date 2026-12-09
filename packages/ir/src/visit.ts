@@ -3,7 +3,7 @@ import type { Component } from './module.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Type } from './type.js'
-import type { View } from './view.js'
+import type { BarEntry, BarItem, BarWhen, Screen, View } from './view.js'
 
 /** The expressions written directly inside an expression. */
 export function operands(node: Expression): Expression[] {
@@ -109,11 +109,29 @@ export function bodies(component: Component): Statement[][] {
   visitViews([component.view], {
     view(node) {
       if (node.kind === 'button') found.push(node.action)
-      if (node.kind === 'screen') found.push(...(node.bar?.items ?? []).map(({ action }) => action))
+      if (node.kind === 'screen') found.push(...barItems(node).map(({ action }) => action))
       if (node.kind === 'instance') found.push(...node.handlers.map(({ body }) => body))
     },
   })
   return found
+}
+
+/** Every item the bar of a screen can have, under a condition or not. */
+export function barItems(screen: Screen): BarItem[] {
+  const all = (entries: BarEntry[]): BarItem[] =>
+    entries.flatMap((entry) =>
+      entry.kind === 'item' ? [entry] : [...all(entry.then), ...all(entry.else)],
+    )
+  return all(screen.bar?.items ?? [])
+}
+
+/** The conditions that the items of a bar are under. */
+export function barConditions(screen: Screen): BarWhen[] {
+  const all = (entries: BarEntry[]): BarWhen[] =>
+    entries.flatMap((entry) =>
+      entry.kind === 'item' ? [] : [entry, ...all(entry.then), ...all(entry.else)],
+    )
+  return all(screen.bar?.items ?? [])
 }
 
 export function visitExpression(node: Expression, span: Span, visitor: Visitor): void {
@@ -172,7 +190,10 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         break
       case 'screen':
         if (node.bar) read(node.bar.title)
-        for (const item of node.bar?.items ?? []) {
+        for (const { condition, span } of barConditions(node)) {
+          visitExpression(condition, span, visitor)
+        }
+        for (const item of barItems(node)) {
           if (item.label) visitExpression(item.label, item.span, visitor)
           visitStatements(item.action, visitor)
         }

@@ -782,6 +782,7 @@ NavigationStack {
 | `<ActionItem text="Edit" @tap="…">`                        | a `Button` in a `ToolbarItem`, at the left unless `ios.position="right"` |
 | `ios.systemIcon="24"`, one of UIKit's bar items            | the symbol or the word UIKit shows for it: `xmark`, `plus`, `Done`       |
 | `icon="sys://square.and.pencil"`                           | `Image(systemName:)`, in a `Label` with its `text` for what it is called |
+| `v-if`, `v-else-if` and `v-else` on an `ActionItem`        | `if … { ToolbarItem … } else { … }` in the toolbar                       |
 | `actionBarHidden="true"`, or a bar with nothing in it      | `.toolbar(.hidden, for: .navigationBar)`                                 |
 | `<ScrollView>`, with `orientation="horizontal"` or without | `ScrollView { … }`, `ScrollView(.horizontal) { … }`                      |
 | `<GridLayout>` with no rows and no columns                 | `ZStack { … }`, each child where its alignment puts it                   |
@@ -793,7 +794,7 @@ A `GlassView` is a `GridLayout` with glass for a background, and takes Jolt's at
 
 A `ScrollView` needs a size of its own along the way it scrolls, since what it holds has none to give it: it takes it from a `Page`, from a `*` row or from a `height`. An `Image` is a symbol of the system and has a width and a height.
 
-Refused, each at its line: a `Page` or a `Frame` that is not the root of its component, a component with a `Page` shown inside another (going from one screen to another is next), a `NavigationButton`, a title view or a style on an `ActionBar`, an `ActionItem` with an icon from a file, a `ScrollView` in a `StackLayout` with no size, an `Image` from a file or a URL, and `backgroundColor` or `borderRadius` on a `GlassView`.
+Refused, each at its line: a `Page` or a `Frame` that is not the root of its component, a component with a `Page` shown inside another (going from one screen to another is next), a `NavigationButton`, a title view or a style on an `ActionBar`, an `ActionItem` under `v-for`, an `ActionItem` with an icon from a file, a `ScrollView` in a `StackLayout` with no size, an `Image` from a file or a URL, and `backgroundColor` or `borderRadius` on a `GlassView`.
 
 ## Computed values, watchers and effects
 
@@ -1094,7 +1095,7 @@ Everything else is refused, including loops, destructuring, the array, string an
 - **Controls.** A `Button`, a `Switch` and a `TextField` are SwiftUI's, with their own size and look. A button's text that does not fit goes on to another line, where NativeScript cuts it in the middle.
 - **Left and right.** `left` and `right` are the leading and the trailing edge, which swap in a language written from right to left.
 - **Bar items.** UIKit names its own bar items in the language of the device. Typewing writes each name as a key, `Text("Done")`, which the app translates in its string catalog.
-- **An empty bar.** NativeScript hides the bar of a first page that has no title and no item. Typewing decides that from the template, so a title that is bound and happens to be empty still has its bar.
+- **An empty bar.** NativeScript hides the bar of a first page that has no title and no item. Typewing decides that from the template, so a title that is bound and happens to be empty still has its bar, and so does a bar whose only items are under a condition that does not hold.
 - **Scrolled content.** NativeScript makes what a `ScrollView` holds at least as tall as the view, so a background on it reaches the bottom. In SwiftUI it is as tall as it needs: put the background on the `ScrollView` or on the `Page`.
 - **Glass.** Liquid Glass is drawn by the system, and looks as it does on the system the app runs on. Before iOS 26 a `GlassView` has the blur of a regular material, which is Jolt's `glassFallback="blur"`.
 - **Scoped styles.** Vue also applies the scoped rules of a component to the root of a component it shows. Typewing keeps a component's rules to its own elements.

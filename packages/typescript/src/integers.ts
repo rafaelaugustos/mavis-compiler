@@ -321,12 +321,25 @@ class Narrowing {
     return {
       ...bar,
       title: this.retype(bar.title),
-      items: bar.items.map((item) => ({
-        ...item,
-        label: item.label && this.retype(item.label),
-        action: this.statements(item.action),
-      })),
+      items: this.entries(bar.items),
     }
+  }
+
+  private entries(entries: ir.BarEntry[]): ir.BarEntry[] {
+    return entries.map((entry) =>
+      entry.kind === 'item'
+        ? {
+            ...entry,
+            label: entry.label && this.retype(entry.label),
+            action: this.statements(entry.action),
+          }
+        : {
+            ...entry,
+            condition: this.retype(entry.condition),
+            then: this.entries(entry.then),
+            else: this.entries(entry.else),
+          },
+    )
   }
 
   private views(nodes: ir.View[]): ir.View[] {

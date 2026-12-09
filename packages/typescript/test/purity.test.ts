@@ -19,6 +19,7 @@ import {
   raise,
   screen,
   show,
+  span,
   stack,
   state,
   text,
@@ -71,6 +72,9 @@ describe('reads', () => {
     expect(refused({ view: screen(stack(), 'Home', barItem({ label: fresh })) })).toEqual([
       changes('next'),
     ])
+    const condition = compare(invoke('next', []), '>', double(1))
+    const under: ir.BarWhen = { kind: 'when', condition, then: [], else: [], span }
+    expect(refused({ view: screen(stack(), 'Home', under) })).toEqual([changes('next')])
     const pressed = barItem({ label: ir.text('Next'), action: [call('next')] })
     expect(refused({ view: screen(stack(), 'Home', pressed) })).toEqual([])
   })

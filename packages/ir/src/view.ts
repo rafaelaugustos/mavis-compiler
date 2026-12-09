@@ -125,11 +125,23 @@ export interface Bar {
   title: Expression
   /** Whether the title is large, and grows smaller as the content is moved under it. */
   isLarge: boolean
-  items: BarItem[]
+  items: BarEntry[]
+}
+
+/** An item of a bar, or the ones it has while a condition holds and while it does not. */
+export type BarEntry = BarItem | BarWhen
+
+export interface BarWhen {
+  kind: 'when'
+  condition: Expression
+  then: BarEntry[]
+  else: BarEntry[]
+  span: Span
 }
 
 /** Something to do from the bar, at the edge where reading starts or at the other. */
 export interface BarItem {
+  kind: 'item'
   /** What it is called: shown when it has no icon, and read out when it has one. */
   label: Expression | undefined
   icon: Icon | undefined

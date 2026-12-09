@@ -9,6 +9,7 @@ import {
   literal,
   navigation,
   screen,
+  span,
   stack,
   state,
   styled,
@@ -135,6 +136,43 @@ describe('the items of a bar', () => {
       '        }',
       '    }',
     ])
+  })
+
+  it('are there while their condition holds', () => {
+    const isEditing = state('isEditing', 'boolean')
+    const done = barItem({ label: literal('Done', 'string'), placement: 'trailing' })
+    const edit = barItem({ label: literal('Edit', 'string'), placement: 'trailing' })
+    const entry: ir.BarWhen = {
+      kind: 'when',
+      condition: isEditing,
+      then: [done],
+      else: [edit],
+      span,
+    }
+    const lines = body({ view: screen(whole, 'Home', entry) }).map((line) => line.trim())
+    expect(lines.slice(4)).toEqual([
+      '.toolbar {',
+      'if isEditing {',
+      'ToolbarItem(placement: .topBarTrailing) {',
+      'Button {',
+      '} label: {',
+      'Text(verbatim: "Done")',
+      '}',
+      '}',
+      '} else {',
+      'ToolbarItem(placement: .topBarTrailing) {',
+      'Button {',
+      '} label: {',
+      'Text(verbatim: "Edit")',
+      '}',
+      '}',
+      '}',
+      '}',
+    ])
+    const only: ir.BarWhen = { ...entry, else: [] }
+    expect(
+      body({ view: screen(whole, 'Home', only) }).filter((line) => line.includes('else')),
+    ).toEqual([])
   })
 
   it('show a symbol, and say what it is called when it is called something', () => {

@@ -82,7 +82,7 @@ listed there.
   out. Colors, fonts, padding and margin are in the same `style`, in points and sRGB.
 - **A screen is a view, and its bar is data.** A `screen` holds what it shows, with the whole
   screen for room, and a `bar`: a title, whether it is large, and items that each have a label, an
-  icon, a side and an action. A `navigation` is the screens one over another, and shows the one it
+  icon, a side and an action, any of them under a condition. A `navigation` is the screens one over another, and shows the one it
   starts with. A screen that is the root of its component is in no navigation of its own, so that
   another screen can come over it in the one that shows it. An icon is a symbol by name or a
   `standard` action, `close` or `add`, which each target draws its own way.
