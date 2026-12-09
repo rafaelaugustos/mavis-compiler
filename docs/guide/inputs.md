@@ -72,3 +72,5 @@ Action(text: 'Save note', disabled: unchanged, onClick: save),
 :::
 
 [Screen search](/guide/search) · [DatePicker](/guide/dates) · [Full Library example](/guide/library)
+
+[HTTP and typed JSON](/guide/http) · [Forms, keyboard actions and validation](/guide/forms)

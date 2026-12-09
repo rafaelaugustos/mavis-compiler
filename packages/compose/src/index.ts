@@ -260,17 +260,25 @@ const libraryTypes = new Set([
 export const compose: ir.Backend = {
   name: 'compose',
   emit(module, { app, platform = 'mobile', assets } = {}) {
-    const storage = ir.storagePlan(module)
+    const storage = ir.serializationPlan(module)
     const diagnostics: ir.Diagnostic[] = [...storage.diagnostics]
     let tabs = false
     let advancedFields = false
     let pictures = false
     let networkImages = false
+    let forms = false
     let hasDestinations = false
     let presentations = false
     for (const c of module.components)
       ir.visitViews([c.view], {
         view(n) {
+          if (
+            n.kind === 'form' ||
+            n.kind === 'section' ||
+            n.kind === 'progress' ||
+            (n.kind === 'input' && (n.secure || n.keyboard || n.submit || n.submitLabel || n.error))
+          )
+            forms = true
           if (n.kind === 'tabs') tabs = true
           if (n.kind === 'datePicker' || (n.kind === 'screen' && n.search)) advancedFields = true
           if (n.kind === 'picture') {
@@ -296,6 +304,13 @@ export const compose: ir.Backend = {
       for (const n of ['TwSearch', 'TwDatePicker', 'TwCivilDay', 'TypewingFields']) reserved.add(n)
     if (pictures)
       for (const n of ['TwPicture', 'TypewingPicture', 'TypewingImageDecoder']) reserved.add(n)
+    if (forms)
+      for (const n of ['TwForm', 'TwSection', 'TwProgress', 'TwFormInput', 'TypewingForms'])
+        reserved.add(n)
+    if (storage.http)
+      for (const n of ['TwRequest', 'TwRequestOwner', 'TwRefresh', 'TypewingHTTP']) reserved.add(n)
+    if (storage.http || storage.enabled)
+      for (const n of ['TwCodec', 'TwCodecs', 'TypewingJSON']) reserved.add(n)
     if (storage.enabled)
       for (const n of [
         'TwStore',
@@ -397,6 +412,10 @@ export const compose: ir.Backend = {
       const sheet = template(android ? 'TypewingSheetAndroid.kt' : 'TypewingSheetDesktop.kt')
       files.push({ path: 'TypewingPresentations.kt', contents: controls + '\n' + sheet })
     }
+    if (storage.http || storage.enabled)
+      files.push({ path: 'TypewingJSON.kt', contents: template('TypewingJSON.kt') })
+    if (storage.http) files.push({ path: 'TypewingHTTP.kt', contents: template('TypewingHTTP.kt') })
+    if (forms) files.push({ path: 'TypewingForms.kt', contents: template('TypewingForms.kt') })
     if (storage.enabled) {
       files.push(
         { path: 'TypewingStorage.kt', contents: template('TypewingStorage.kt') },
@@ -439,7 +458,7 @@ export const compose: ir.Backend = {
       files: diagnostics.length
         ? []
         : app
-          ? packaged(files, app, platform, [...resources.values()], networkImages)
+          ? packaged(files, app, platform, [...resources.values()], networkImages || storage.http)
           : [
               ...files,
               ...[...resources.values()].map((f) => ({ ...f, path: 'typewing/' + f.path })),

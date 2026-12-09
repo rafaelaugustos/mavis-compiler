@@ -5,6 +5,7 @@ import {
   type Range,
 } from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
+import { requestParameters } from '@rafaelaugusto/typewing-ui'
 import { installedVue } from './imports.js'
 import type { Outline } from './outline.js'
 import type { TemplateElement, TemplateNode } from './template-tree.js'
@@ -117,7 +118,15 @@ export function buildVirtualModule(
       const component = componentNamed(node.tag, outline)
       if (component === undefined) {
         for (const prop of node.props) {
-          if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
+          if (prop.kind === 'event' && node.tag === 'Request') {
+            const args = requestParameters(camelize(prop.name))
+              .map(() => 'string')
+              .join(', ')
+            const values = `<[${args}]>`
+            if (isFunction(file.text.slice(prop.written.start, prop.written.end)))
+              embed(`;${ON}${values}(`, prop.written, '\n)\n')
+            else embed(`;${DO}${values}(($event) => {`, prop.written, '\n})\n')
+          } else if (prop.kind === 'event') embed(';(() => {', prop.written, '\n})\n')
           else if (prop.kind !== 'static') embed(';(', prop.written, ')\n')
         }
       } else {

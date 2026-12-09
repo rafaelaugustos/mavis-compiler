@@ -84,8 +84,8 @@ export class ElementReader {
   }
 
   /** A reader for an element that this one gives a meaning to itself, such as the items of a bar. */
-  part(child: Element): ElementReader {
-    return new ElementReader(child, this.reading)
+  part(child: Element, room = this.reading.room): ElementReader {
+    return new ElementReader(child, { ...this.reading, room })
   }
 
   refuse(code: string, message: string): void {
@@ -163,6 +163,11 @@ export class ElementReader {
       span: attribute.span,
     })
     return undefined
+  }
+
+  handler(name: string): ir.Handler | undefined {
+    const event = this.take(this.element.events, name)
+    return event && { event: name, parameters: event.parameters ?? [], body: event.action }
   }
 
   event(name: string): ir.Statement[] | undefined {

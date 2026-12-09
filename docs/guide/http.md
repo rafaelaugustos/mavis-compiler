@@ -1,0 +1,113 @@
+# HTTP and typed JSON
+
+Declare a `Request` directly inside a `Screen`. Bind the state that will receive the result. A Vue `ref<Book[]>`, a React `useState<Book[]>` and a Dart `List<Book>` all describe an array of book records. Typewing generates the matching Swift and Kotlin decoders, including nested models and arrays. This feature is available in the repository build.
+
+::: code-group
+
+```vue [Vue]
+<Request
+  v-model="books"
+  :url="endpoint"
+  :query="query"
+  :trigger="revision"
+  refreshable
+  @start="startRead"
+  @success="loading = false"
+  @error="readFailed"
+/>
+```
+
+```tsx [React]
+<Request
+  value={books}
+  onChange={setBooks}
+  url={endpoint}
+  query={query}
+  trigger={revision}
+  refreshable
+  onStart={startRead}
+  onSuccess={() => setLoading(false)}
+  onError={readFailed}
+/>
+```
+
+```dart [Dart]
+Request<List<Book>>(value: books, onChange: (value) => books = value,
+  url: endpoint, query: query, trigger: revision, refreshable: true,
+  onStart: startRead, onSuccess: () => loading = false, onError: readFailed)
+```
+
+:::
+
+## Methods and responses
+
+| Method          | Starts when                                         | JSON body | Response binding |
+| --------------- | --------------------------------------------------- | --------- | ---------------- |
+| `GET` (default) | First appearance or change to URL, query or trigger | None      | Required         |
+| `POST`          | Its numeric trigger changes                         | Required  | Optional         |
+| `PATCH`         | Its numeric trigger changes                         | Required  | Optional         |
+| `DELETE`        | Its numeric trigger changes                         | None      | Optional         |
+
+Use an absolute HTTP(S) URL. For a search, `query` sets the URL parameter `q` with percent encoding. A request sends `Accept: application/json` and sets `Content-Type: application/json` when sending a body. An object body uses the declared field names. For a partial update declare a model with just the fields to send.
+
+A bound response accepts a 2xx status and JSON matching the full declared type. Required fields, nested array elements and primitive kinds are checked. Extra object fields are ignored. A missing field, a quoted number in a numeric field, malformed JSON, an empty bound response or a network failure calls the error handler and preserves the previous result. Omit the binding when a successful write returns no content, including `204`.
+
+## Loading, search and pull to refresh
+
+Set a loading flag in `start`. Clear it in `success` and `error`. Use `Progress` while waiting and offer an `Action` or retry `Button` that increments the GET trigger. Keep the request as a direct child of the screen while switching its visible content.
+
+```vue
+<Toolbar title="Books"><Action action="refresh" @click="revision++" /></Toolbar>
+```
+
+Set `refreshable` on one GET in the screen. Pull a scrollable surface such as a native List or Form to start a fresh load. The refresh indicator follows the request through completion. The toolbar action also works with a mouse or keyboard. Searches and refreshes share the same request instance. Only its latest response can update state or report an error. Pushing and popping a detail screen retains the original list and search. Opening a fresh screen instance starts a new GET.
+
+## Saving and field errors
+
+A write observes its trigger. Opening a screen, invoking Back or editing a bound field does not send a write. Increment the trigger from submit or a button. Bind `disabled` to the write's busy state to prevent repeat taps. Replacing an in-flight write only controls delivery of its callbacks. The server may already have processed that write.
+
+```vue
+<Request
+  method="PATCH"
+  :url="url"
+  :body="draft"
+  :trigger="saves"
+  @start="startWrite"
+  @success="saved"
+  @error="writeFailed"
+  @field-error="fieldError"
+/>
+```
+
+| Event        | Arguments           | When it runs                                                                                         |
+| ------------ | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `start`      | None                | Before encoding and sending the request                                                              |
+| `success`    | None                | After the response binding has received a decoded value, or a successful unbound write completes     |
+| `fieldError` | Field name, message | Once per field with a string or a first string in a message array in the server's `errors` object    |
+| `error`      | Message             | Once on failure, after any field errors. Uses the server's `message`, or the HTTP status when absent |
+
+A server can respond with status `422` and `{"message":"Check the title","errors":{"title":"Enter a book title"}}`. Clear old errors on `start`, bind `Input.error` to the matching message and show the general error near the form. React and Dart spell the callbacks `onStart`, `onSuccess`, `onFieldError` and `onError`. Vue accepts `@field-error`. [Forms and validation](/guide/forms)
+
+## Run the catalog
+
+The Catalog example includes a local API. From the repository root run `node examples/catalog/server.mjs`. In another terminal after `npm ci` and `npm run build`, generate and run the desktop app:
+
+```sh
+node packages/compiler/dist/cli.js build examples/catalog/vue/Catalog.vue --target compose --platform desktop --app Catalog --out /tmp/typewing-catalog
+cd /tmp/typewing-catalog/Catalog
+./gradlew run
+```
+
+The API listens on the host loopback interface and keeps changes in memory for the life of the process. For an Android emulator or USB-connected Android device, forward the local API port and include the example's debug overlay. From the repository root, with the server running:
+
+```sh
+node packages/compiler/dist/cli.js build examples/catalog/vue/Catalog.vue --target compose --app Catalog --out /tmp/typewing-catalog-android
+mkdir -p /tmp/typewing-catalog-android/Catalog/src/debug
+cp -R examples/catalog/android-debug/. /tmp/typewing-catalog-android/Catalog/src/debug/
+adb reverse tcp:8787 tcp:8787
+cd /tmp/typewing-catalog-android/Catalog
+./gradlew installDebug
+adb shell am start -n com.example.catalog/typewing.generated.TypewingActivity
+```
+
+The overlay permits HTTP to `localhost` in this example's debug variant. For a deployed app, use an HTTPS endpoint the device can reach. Generated Android projects declare the internet permission and use the platform's transport security defaults. [Vue example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/vue/Catalog.vue) · [React example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/react/Catalog.tsx) · [Dart example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/dart/catalog.dart)

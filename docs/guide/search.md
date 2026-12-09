@@ -32,3 +32,5 @@ Screen(children: [
 :::
 
 For a case-insensitive match, the Vue example derives `results` with `computed(() => books.value.filter(book => book.toLowerCase().includes(query.value.trim().toLowerCase())))`. SwiftUI attaches `searchable` to the screen, allowing the host to place its search field. Compose renders a Material search input above the content. [Complete implementation in each language](/guide/library)
+
+[HTTP and typed JSON](/guide/http) · [Forms, keyboard actions and validation](/guide/forms)

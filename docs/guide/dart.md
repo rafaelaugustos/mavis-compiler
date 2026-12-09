@@ -49,3 +49,5 @@ The value types are `bool`, `String`, `int`, `double`, lists and plain models. C
 The compiler reports Dart static errors and unsupported constructs at the source location. Flutter widgets, async methods, arbitrary package imports, nullable state and custom constructor logic are outside the supported subset.
 
 The [navigation example](/guide/screens#opening-a-detail-screen) shows how to bind a path, pass a typed ID to a detail screen and return with Back.
+
+[HTTP and typed JSON](/guide/http) · [Forms, keyboard actions and validation](/guide/forms)

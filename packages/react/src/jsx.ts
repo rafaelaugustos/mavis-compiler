@@ -13,6 +13,7 @@ import {
 } from '@rafaelaugusto/typewing-typescript'
 import {
   acceptsTextChildren,
+  requestParameters,
   type Attribute,
   type Element,
   type Node,
@@ -220,7 +221,8 @@ export function render(
       : name === 'Alert' || name === 'Sheet'
         ? 'open'
         : ['Input', 'Picker', 'TextArea', 'Search', 'DatePicker'].includes(name) ||
-            (name === 'Tabs' && props.some((p) => ['value', 'onChange'].includes(propName(p))))
+            (['Tabs', 'Request'].includes(name) &&
+              props.some((p) => ['value', 'onChange'].includes(propName(p))))
           ? 'value'
           : name === 'Toggle'
             ? 'checked'
@@ -252,12 +254,29 @@ export function render(
     for (const p of props) {
       const key = propName(p)
       if (control && (key === control || key === 'onChange')) continue
-      if (key === 'onClick' || key === 'onConfirm') {
+      if (
+        [
+          'onClick',
+          'onConfirm',
+          'onSubmit',
+          'onStart',
+          'onSuccess',
+          'onError',
+          'onFieldError',
+        ].includes(key)
+      ) {
         const v = attrValue(p)
-        if (!v) return fail(p, 'onClick needs a function')
+        if (!v) return fail(p, key + ' needs a function')
+        const event = key[2]!.toLowerCase() + key.slice(3)
+        const params = requestParameters(event).map((name) => ({
+          name,
+          type: { kind: 'string' } as const,
+        }))
+        const callback = action(v, params)
         events.push({
-          name: key === 'onConfirm' ? 'confirm' : 'click',
-          action: action(v, []).body,
+          name: event,
+          parameters: callback.parameters,
+          action: callback.body,
           span: c.span(p),
         })
         continue

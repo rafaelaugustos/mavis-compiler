@@ -28,6 +28,8 @@ Write a native screen as a Vue single-file component, a React function component
 
 The reading-list example uses a keyed `List`, a `Picker`, a `Sheet` for entry and an `Alert` for deletion. Books and the selected filter survive closing the app. [Storage API](https://typewing.rafaelaugusto.dev/guide/storage) · [Vue, React and Dart sources](./examples/reading-list) · [Guide](https://typewing.rafaelaugusto.dev/guide/reading-list)
 
+The [Catalog example](./examples/catalog) loads and edits typed JSON in Vue, React and Dart. It shows native progress, pull to refresh and field validation. [HTTP reference](https://typewing.rafaelaugusto.dev/guide/http) · [Forms reference](https://typewing.rafaelaugusto.dev/guide/forms)
+
 The Library example adds tabs with independent history, screen search, multiline notes, disabled actions, a date picker and local or URI images. [Example and source in all three languages](https://typewing.rafaelaugusto.dev/guide/library)
 
 ## Expenses
@@ -80,14 +82,13 @@ if (!expense.isPaid)
 
 ## Quick start
 
-With Node.js 22 or later and pnpm, compile an existing Typewing screen to an iOS app:
+With Node.js 22 or later and pnpm, start the interactive creator:
 
 ```sh
-pnpm dlx @rafaelaugusto/typewing build src/App.vue --app MyApp --out ios
-open ios/MyApp.swiftpm
+pnpm create @rafaelaugusto/create-typewing
 ```
 
-Starting from scratch? Create a Vue starter for iOS and Android, then edit `src/App.vue`:
+Choose a name, framework and destinations. To create a Vue project for iOS and Android with those choices already filled in:
 
 ```sh
 pnpm create @rafaelaugusto/typewing my-app --framework vue --platforms mobile,android --yes

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useMotion, pressable } from '../motion'
 import CodePane from './CodePane.vue'
 import {
@@ -18,19 +18,8 @@ import {
 const part = defineModel<Part>({ required: true })
 const language = ref<Language>('vue')
 const target = ref<Target>('swift')
-const body = ref<HTMLElement>()
 const motion = useMotion()
 const vPress = pressable(motion)
-
-watch([part, language, target], async () => {
-  await nextTick()
-  if (!body.value) return
-  motion().animate(
-    [...body.value.querySelectorAll<HTMLElement>('.code-line')],
-    { x: [-7, 0], opacity: [0.5, 1] },
-    { duration: 180, ease: 'easeOut', stagger: 8 },
-  )
-})
 </script>
 
 <template>
@@ -48,8 +37,13 @@ watch([part, language, target], async () => {
       </button>
     </div>
     <p class="code-note">{{ note(part, language) }}</p>
-    <div ref="body" class="code-body">
-      <CodePane :file="filenames[language]" :syntax="language" :excerpt="source[language][part]">
+    <div class="code-body">
+      <CodePane
+        v-memo="[part, language]"
+        :file="filenames[language]"
+        :syntax="language"
+        :excerpt="source[language][part]"
+      >
         <div class="code-switch" role="group" aria-label="Source language">
           <button
             v-for="(label, name) in languages"

@@ -1,4 +1,5 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
+import { codec } from './storage.js'
 import { reject, eventName, expr, name, quote, statements, type Context } from './kotlin.js'
 
 type Parent = 'box' | 'column' | 'row' | undefined
@@ -127,6 +128,16 @@ export function view(
     node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx.components) : ''
   const m = 'style' in node ? modifier(node.style, parent, base) + natural : base
   switch (node.kind) {
+    case 'progress':
+      out.line(`TwProgress(${read(node.label)}, ${m})`)
+      break
+    case 'form':
+    case 'section': {
+      const open =
+        node.kind === 'form' ? `TwForm(${m}) {` : `TwSection(${read(node.title)}, ${m}) {`
+      out.block(open, () => children(node.children, 'column'))
+      break
+    }
     case 'tabs': {
       const tabs = node.items.map(
         (t) => `TwTab(${quote(t.id)}, ${read(t.title)}, ${t.icon ? quote(t.icon) : 'null'})`,
@@ -168,6 +179,7 @@ export function view(
       break
     }
     case 'screen': {
+      for (const r of node.requests ?? []) http(r, out, ctx)
       const background = node.background ? color(node.background) : 'Color.White'
       out.block(`Column(${base}.fillMaxSize().background(${background})) {`, () => {
         const bar = node.bar
@@ -198,9 +210,13 @@ export function view(
         }
         if (node.search)
           out.line(`TwSearch(${control(node.search.text, ctx)}, ${read(node.search.hint)})`)
-        out.block('Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {', () =>
-          view(node.content, out, ctx, 'box'),
-        )
+        const content = () =>
+          out.block('Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {', () =>
+            view(node.content, out, ctx, 'box'),
+          )
+        if (node.requests?.some((r) => r.refreshable))
+          out.block('TwRefresh(__twRefresh) {', content)
+        else content()
       })
       for (const modal of node.presentations ?? []) {
         const open = control(modal.open, ctx)
@@ -286,6 +302,21 @@ export function view(
       )
       break
     case 'input':
+      if (node.secure || node.keyboard || node.submit || node.submitLabel || node.error) {
+        const keyboard = { text: 'Text', email: 'Email', number: 'Number', decimal: 'Decimal' }[
+          node.keyboard ?? 'text'
+        ]
+        const ime = node.submitLabel ?? 'done'
+        const submit = node.submit ? 'twSubmit@{' : 'null)'
+        out.line(
+          `TwFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${m}, ${textStyle(node.style)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
+        )
+        if (node.submit) {
+          out.indent(() => statements(node.submit!, out, ctx, 'twSubmit'))
+          out.line('})')
+        }
+        break
+      }
       out.line(
         `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${m}, ${textStyle(node.style)}${node.multiline ? ', multiline = true' : ''})`,
       )
@@ -335,6 +366,46 @@ export function view(
     }
   }
 }
+function http(r: ir.HttpRequest, out: ir.Writer, ctx: Scope): void {
+  out.line(`${r.refreshable ? 'val __twRefresh = ' : ''}TwRequest(`)
+  out.indent(() => {
+    out.line(
+      `${quote(r.method)}, ${expr(r.url, ctx)}, ${r.query ? expr(r.query, ctx) : 'null'}, ${r.trigger ? `(${expr(r.trigger, ctx)}).toDouble()` : '0.0'},`,
+    )
+    out.line(
+      `body = { ${r.body ? `${codec(r.body.type, ctx)}.encode(${expr(r.body, ctx)}, true).toString()` : 'null'} },`,
+    )
+    if (r.response) {
+      const control = r.response
+      const value = ir.controlRead(control)
+      out.line('receive = twReceive@{ __twJSON ->')
+      out.indent(() => {
+        const decoded = `${codec(value.type, ctx)}.decode(kotlinx.serialization.json.Json.parseToJsonElement(__twJSON), true)`
+        if (control.kind === 'binding') {
+          out.line(`val ${name(control.parameter)} = ${decoded}`)
+          statements(control.body, out, ctx, 'twReceive')
+        } else out.line(`${expr(control, ctx)} = ${decoded}`)
+      })
+      out.line('},')
+    } else out.line('receive = { _ -> },')
+    for (const [event, count] of [
+      ['start', 0],
+      ['success', 0],
+      ['fieldError', 2],
+      ['error', 1],
+    ] as const) {
+      const handler = r.handlers.find((h) => h.event === event)
+      const args = Array.from({ length: count }, (_, i) =>
+        handler?.parameters[i] ? name(handler.parameters[i]!) : '_',
+      )
+      out.line(`${event} = twEvent@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`)
+      if (handler) out.indent(() => statements(handler.body, out, ctx, 'twEvent'))
+      out.line('},')
+    }
+  })
+  out.line(')')
+}
+
 function barItems(
   entries: ir.BarEntry[],
   side: ir.BarItem['placement'],

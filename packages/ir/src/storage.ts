@@ -1,7 +1,24 @@
 import type { Diagnostic } from './diagnostic.js'
 import type { Model, Module } from './module.js'
 import type { Type } from './type.js'
+import { controlRead } from './view.js'
 import { visitViews } from './visit.js'
+
+/** Models needed to encode or decode a type, including nested lists and model fields. */
+export function modelsForType(type: Type, declarations: Model[]): Set<Model> {
+  const names = new Map(declarations.map((m) => [m.name, m]))
+  const found = new Set<Model>()
+  function include(t: Type): void {
+    if (t.kind === 'array') return include(t.element)
+    if (t.kind !== 'object') return
+    const model = names.get(t.name)
+    if (!model || found.has(model)) return
+    found.add(model)
+    model.fields.forEach((field) => include(field.type))
+  }
+  include(type)
+  return found
+}
 
 /** Persist value trees. A single app-level owner supplies shared values to its children. */
 export function storagePlan(module: Module) {
@@ -46,4 +63,26 @@ export function storagePlan(module: Module) {
     }
   }
   return { models, diagnostics, enabled: keys.size > 0 }
+}
+
+/** Native serialization supports both disk storage and HTTP without requiring disk access for HTTP. */
+export function serializationPlan(module: Module) {
+  const storage = storagePlan(module)
+  const models = new Set(storage.models)
+  let http = false
+  for (const c of module.components)
+    visitViews([c.view], {
+      view(n) {
+        if (n.kind !== 'screen') return
+        for (const r of n.requests ?? []) {
+          http = true
+          for (const value of [r.response && controlRead(r.response), r.body]) {
+            if (value)
+              for (const m of modelsForType(value.type, [...module.models, ...c.models]))
+                models.add(m)
+          }
+        }
+      },
+    })
+  return { ...storage, models, http }
 }

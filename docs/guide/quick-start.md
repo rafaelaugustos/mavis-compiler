@@ -4,7 +4,15 @@ Install Node.js 22 or later and pnpm. You write the screens in Vue, React or Dar
 
 ## Start a new Vue app
 
-The project creator writes a starter with `src/App.vue`, a child component and scripts for your chosen destinations. Run this in the parent directory to create a Vue app for iOS and Android:
+From the parent directory, start the project creator:
+
+```sh
+pnpm create @rafaelaugusto/create-typewing
+```
+
+Choose the project name, Vue, React or Dart, and the destinations in the prompts. The creator prints the commands for your project. With Vue, your first screen is `src/App.vue`.
+
+To create a Vue app named `my-app` for iOS and Android with those choices already filled in:
 
 ```sh
 pnpm create @rafaelaugusto/typewing my-app --framework vue --platforms mobile,android --yes
@@ -15,7 +23,7 @@ pnpm ios
 
 The iOS script generates `ios/MyApp.swiftpm` and opens Xcode. Edit **`src/App.vue`**. Use `pnpm ios` to regenerate and reopen it, or `pnpm android` to install and launch the Android version on a connected device or emulator. `pnpm build` generates projects for all the destinations you selected.
 
-For an interactive choice of framework and destinations, run `pnpm create @rafaelaugusto/typewing my-app` in a terminal. To use another package manager, pass `--package-manager npm`, `yarn` or `bun`. The creator also accepts `--framework react` (entry `src/App.tsx`) and `--framework dart` (entry `lib/app.dart`). Dart needs Dart SDK 3.10 or later in the 3.x series and `dart pub get` in the project.
+To use another package manager, pass `--package-manager npm`, `yarn` or `bun`. The creator also accepts `--framework react` (entry `src/App.tsx`) and `--framework dart` (entry `lib/app.dart`). Dart needs Dart SDK 3.10 or later in the 3.x series and `dart pub get` in the project.
 
 ## Add a native screen to an existing Vue project
 

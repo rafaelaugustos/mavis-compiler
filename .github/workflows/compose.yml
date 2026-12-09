@@ -13,14 +13,17 @@ jobs:
             entry: src/Expenses.vue
             reading: vue/ReadingList.vue
             library: vue/Library.vue
+            catalog: vue/Catalog.vue
           - framework: React
             entry: react/Expenses.tsx
             reading: react/ReadingList.tsx
             library: react/Library.tsx
+            catalog: react/Catalog.tsx
           - framework: Dart
             entry: dart/expenses.dart
             reading: dart/reading_list.dart
             library: dart/library.dart
+            catalog: dart/catalog.dart
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,13 +47,14 @@ jobs:
         if: matrix.framework == 'Dart'
         run: |
           dart pub get --enforce-lockfile
-          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart examples/reading-list/dart examples/library/dart packages/create-typewing/templates/dart/lib
+          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart examples/reading-list/dart examples/library/dart examples/catalog/dart packages/create-typewing/templates/dart/lib
           dart analyze packages/dart/bin
           dart analyze packages/dart/lib
           dart analyze fixtures
           dart analyze examples/expenses/dart
           dart analyze examples/reading-list/dart
           dart analyze examples/library/dart
+          dart analyze examples/catalog/dart
           npm run typecheck
           npm test
           npm run docs:build
@@ -91,10 +95,11 @@ jobs:
           }
           GRADLE
           xvfb-run -a ./gradlew build
-      - name: Build and exercise both native component examples
+      - name: Build and exercise native component examples
         env:
           READING: ${{ matrix.reading }}
           LIBRARY: ${{ matrix.library }}
+          CATALOG: ${{ matrix.catalog }}
         run: |
           build_example() (
             set -e
@@ -116,6 +121,7 @@ jobs:
           )
           build_example reading-list "$READING" ReadingList
           build_example library "$LIBRARY" Library
+          build_example catalog "$CATALOG" Catalog
   apple:
     name: Native component examples (SwiftUI)
     runs-on: macos-15
@@ -129,4 +135,4 @@ jobs:
         with:
           sdk: '3.10.8'
       - run: npm ci && npm run build && dart pub get --enforce-lockfile
-      - run: npx vitest run packages/compiler/test/reading-list.test.ts packages/compiler/test/library.test.ts
+      - run: npx vitest run packages/compiler/test/reading-list.test.ts packages/compiler/test/library.test.ts packages/compiler/test/catalog.test.ts

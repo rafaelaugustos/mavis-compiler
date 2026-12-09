@@ -31,7 +31,7 @@ const { version } = JSON.parse(
 
 export const HELP = `Create Typewing: a Vue, React or Dart project for native UI
 
-  pnpm create @rafaelaugusto/typewing
+  pnpm create @rafaelaugusto/create-typewing
   pnpm create @rafaelaugusto/typewing my-app --platforms mobile,desktop,android,compose-desktop
 
   --platforms <list>           mobile (iOS), desktop (macOS), android, compose-desktop.

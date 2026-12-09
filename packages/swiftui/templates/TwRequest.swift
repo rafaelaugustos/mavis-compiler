@@ -1,0 +1,126 @@
+import Foundation
+import SwiftUI
+
+@MainActor
+struct TwRequest: ViewModifier {
+    let method: String
+    let url: String
+    let query: String?
+    let trigger: Double
+    let refreshable: Bool
+    let bodyData: () throws -> Data?
+    let receive: (Data) throws -> Void
+    let start: () -> Void
+    let success: () -> Void
+    let fieldError: (String, String) -> Void
+    let error: (String) -> Void
+
+    @State private var owner = Owner()
+
+    init(method: String, url: String, query: String?, trigger: Double, refreshable: Bool,
+         bodyData: @escaping () throws -> Data?, receive: @escaping (Data) throws -> Void,
+         start: @escaping () -> Void, success: @escaping () -> Void,
+         fieldError: @escaping (String, String) -> Void, error: @escaping (String) -> Void) {
+        self.method = method
+        self.url = url
+        self.query = query
+        self.trigger = trigger
+        self.refreshable = refreshable
+        self.bodyData = bodyData
+        self.receive = receive
+        self.start = start
+        self.success = success
+        self.fieldError = fieldError
+        self.error = error
+    }
+
+    struct Key: Equatable {
+        var url: String?
+        var query: String?
+        var trigger: Double
+    }
+
+    @MainActor
+    final class Owner {
+        private var key: Key?
+        private var generation = 0
+        private var task: Task<Void, Never>?
+
+        deinit { task?.cancel() }
+
+        func observe(_ next: Key, _ request: TwRequest) {
+            guard next != key else { return }
+            let initial = key == nil
+            key = next
+            if !initial || request.method == "GET" { _ = run(request) }
+        }
+
+        func run(_ request: TwRequest) -> Task<Void, Never>? {
+            generation += 1
+            task?.cancel()
+            let issued = generation
+            request.start()
+            let message: URLRequest
+            do {
+                guard var parts = URLComponents(string: request.url),
+                      ["http", "https"].contains(parts.scheme?.lowercased() ?? ""),
+                      parts.host != nil else { throw URLError(.badURL) }
+                if let query = request.query {
+                    var items = (parts.queryItems ?? []).filter { $0.name != "q" }
+                    items.append(URLQueryItem(name: "q", value: query))
+                    parts.queryItems = items
+                    parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+                }
+                guard let url = parts.url else { throw URLError(.badURL) }
+                var outbound = URLRequest(url: url)
+                outbound.httpMethod = request.method
+                outbound.cachePolicy = .reloadIgnoringLocalCacheData
+                outbound.setValue("application/json", forHTTPHeaderField: "Accept")
+                outbound.httpBody = try request.bodyData()
+                if outbound.httpBody != nil { outbound.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+                message = outbound
+            } catch {
+                request.error(error.localizedDescription)
+                return nil
+            }
+            // Capture callbacks, not the modifier and its @State owner, for the lifetime of I/O.
+            let receive = request.receive, success = request.success
+            let fieldError = request.fieldError, failure = request.error
+            task = Task { [weak self] in
+                do {
+                    let (data, response) = try await URLSession.shared.data(for: message)
+                    guard self?.generation == issued, !Task.isCancelled else { return }
+                    guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+                    guard (200..<300).contains(http.statusCode) else {
+                        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                        if let fields = json?["errors"] as? [String: Any] {
+                            for key in fields.keys.sorted() {
+                                if let text = fields[key] as? String { fieldError(key, text) }
+                                else if let first = (fields[key] as? [Any])?.first as? String { fieldError(key, first) }
+                            }
+                        }
+                        failure(json?["message"] as? String ?? "HTTP \(http.statusCode)")
+                        return
+                    }
+                    do { try receive(data) }
+                    catch { failure("The response does not match the declared JSON type."); return }
+                    success()
+                } catch {
+                    guard self?.generation == issued, !Task.isCancelled else { return }
+                    failure(error.localizedDescription)
+                }
+            }
+            return task
+        }
+    }
+
+    func body(content: Content) -> some View {
+        let key = Key(url: method == "GET" ? url : nil, query: query, trigger: trigger)
+        let observed = content.onChange(of: key, initial: true) { _, next in owner.observe(next, self) }
+        if refreshable {
+            observed.refreshable { await owner.run(self)?.value }
+        } else {
+            observed
+        }
+    }
+}

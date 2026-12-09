@@ -118,11 +118,13 @@ describe('native storage', () => {
       const dir = mkdtempSync(join(tmpdir(), 'typewing-storage-'))
       try {
         const built = targets.swiftui.emit(module, { platform: 'desktop', app })
-        const paths = ['TypewingStorage.swift', 'Book.swift'].map((filename) => {
-          const path = join(dir, filename)
-          writeFileSync(path, built.files.find((f) => basename(f.path) === filename)!.contents)
-          return path
-        })
+        const paths = ['TwJSONField.swift', 'TypewingStorage.swift', 'Book.swift'].map(
+          (filename) => {
+            const path = join(dir, filename)
+            writeFileSync(path, built.files.find((f) => basename(f.path) === filename)!.contents)
+            return path
+          },
+        )
         const binary = join(dir, 'probe')
         const main = fileURLToPath(
           new URL('../../swiftui/test/native/StorageProbe.swift', import.meta.url),

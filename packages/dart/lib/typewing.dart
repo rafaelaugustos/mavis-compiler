@@ -378,11 +378,73 @@ class Image extends View {
   });
 }
 
+class Request<T> extends View {
+  const Request({
+    required String url,
+    String? query,
+    String? method,
+    num? trigger,
+    Object? body,
+    T? value,
+    void Function(T)? onChange,
+    bool? refreshable,
+    void Function()? onStart,
+    void Function()? onSuccess,
+    void Function(String message)? onError,
+    void Function(String field, String message)? onFieldError,
+  });
+}
+
+class Form extends View {
+  const Form({
+    required List<View> children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Section extends View {
+  const Section({
+    required String title,
+    required List<View> children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Progress extends View {
+  const Progress({
+    String? label,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
 class Input extends View {
   const Input({
     required String value,
     required void Function(String) onChange,
     String? placeholder,
+    bool? secure,
+    String? keyboard,
+    String? submitLabel,
+    void Function()? onSubmit,
+    String? error,
     super.className,
     super.row,
     super.col,

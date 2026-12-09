@@ -60,7 +60,7 @@ function shown(node: ir.View): ir.Expression[] {
     case 'button':
       return node.disabled ? [node.label, node.disabled] : [node.label]
     case 'input':
-      return node.text.kind === 'binding' ? [node.hint, node.text.value] : [node.hint]
+      return [node.hint, ...(node.error ? [node.error] : []), ir.controlRead(node.text)]
     case 'picture':
       return node.source.kind === 'uri' ? [node.alt, node.source.value] : [node.alt]
     case 'datePicker':
@@ -72,6 +72,11 @@ function shown(node: ir.View): ir.Expression[] {
       ]
     case 'picker':
       return [ir.controlRead(node.selection), node.label, node.options]
+    case 'progress':
+      return [node.label]
+    case 'section':
+      return [node.title]
+    case 'form':
     case 'list':
       return []
     case 'instance':
@@ -82,6 +87,13 @@ function shown(node: ir.View): ir.Expression[] {
       return node.key ? [node.items, node.key] : [node.items]
     case 'screen':
       return [
+        ...(node.requests ?? []).flatMap((r) => [
+          r.url,
+          ...(r.query ? [r.query] : []),
+          ...(r.trigger ? [r.trigger] : []),
+          ...(r.body ? [r.body] : []),
+          ...(r.response ? [ir.controlRead(r.response)] : []),
+        ]),
         ...(node.search ? [node.search.hint, ir.controlRead(node.search.text)] : []),
         ...(node.bar ? [node.bar.title] : []),
         ...(node.presentations ?? []).flatMap((p) => [

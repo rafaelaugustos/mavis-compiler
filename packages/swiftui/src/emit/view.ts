@@ -41,6 +41,22 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     return
   }
   switch (node.kind) {
+    case 'form':
+    case 'section': {
+      const { inner, outer } = modifiers(node, site)
+      const open = node.kind === 'form' ? 'SwiftUI.Form {' : 'SwiftUI.Section {'
+      out.block(open, () => views(node.children, { ...site, within: undefined }))
+      if (node.kind === 'section') out.block('header: {', () => out.line(text(node.title, site)))
+      else if (site.platform === 'desktop') out.line('.formStyle(.grouped)')
+      modified([...inner, ...outer], false)
+      break
+    }
+    case 'progress': {
+      const { inner, outer } = modifiers(node, site)
+      out.block('SwiftUI.ProgressView {', () => out.line(text(node.label, site)))
+      modified([...inner, ...outer], false)
+      break
+    }
     case 'tabs': {
       const selection = node.selection ? `(selection: ${control(node.selection, site)})` : ''
       out.block(`SwiftUI.TabView${selection} {`, () => {
@@ -203,6 +219,35 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
         modified([...inner, ...outer], true)
         break
       }
+      if (node.secure || node.keyboard || node.submit || node.submitLabel || node.error) {
+        out.block('VStack(alignment: .leading) {', () => {
+          const field = node.secure ? 'SecureField' : 'TextField'
+          out.line(
+            `SwiftUI.${field}(text: ${control(node.text, site)}) { ${text(node.hint, site)} }`,
+          )
+          if (node.keyboard && site.platform === 'mobile') {
+            const type = {
+              text: 'default',
+              email: 'emailAddress',
+              number: 'numberPad',
+              decimal: 'decimalPad',
+            }[node.keyboard]
+            out.line(`.keyboardType(.${type})`)
+            if (node.keyboard === 'email')
+              out.line('.textInputAutocapitalization(.never).autocorrectionDisabled()')
+          }
+          if (node.submitLabel) out.line(`.submitLabel(.${node.submitLabel})`)
+          if (node.submit) out.block('.onSubmit {', () => statements(node.submit!, out, site))
+          if (node.error) {
+            const error = expression(node.error, site)
+            out.block(`if !(${error}).isEmpty {`, () =>
+              out.line(`Text(verbatim: ${error}).font(.caption).foregroundStyle(.red)`),
+            )
+          }
+        })
+        modified([...inner, ...outer], false)
+        break
+      }
       out.block(`TextField(text: ${control(node.text, site)}) {`, () =>
         out.line(text(node.hint, site)),
       )
@@ -267,7 +312,10 @@ const BARS: Record<ir.Platform, { bar: string; leading: string; trailing: string
  * window on a Mac has one size of title.
  */
 function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidden'): void {
-  view(node.content, out, { ...site, within: undefined })
+  const content = () => view(node.content, out, { ...site, within: undefined })
+  if (node.requests?.length && (node.content.kind === 'when' || node.content.kind === 'each'))
+    out.block('Group {', content)
+  else content()
   const lines = () => {
     if (node.background) out.line(`.background(${color(node.background)})`)
     if (!node.bar) {
@@ -285,6 +333,7 @@ function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidd
   }
   const decorate = () => {
     lines()
+    for (const request of node.requests ?? []) http(request, out, site)
     if (node.search)
       out.line(
         `.searchable(text: ${control(node.search.text, site)}, prompt: ${text(node.search.hint, site)})`,
@@ -311,6 +360,52 @@ function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidd
   }
   if (endsOpen(node.content)) out.indent(decorate)
   else decorate()
+}
+
+function http(r: ir.HttpRequest, out: Writer, site: Site): void {
+  out.line('.modifier(TwRequest(')
+  out.indent(() => {
+    out.line(
+      `method: "${r.method}", url: ${expression(r.url, site)}, query: ${r.query ? expression(r.query, site) : 'nil'},`,
+    )
+    out.line(
+      `trigger: ${r.trigger ? `Double(${expression(r.trigger, site)})` : '0'}, refreshable: ${r.refreshable},`,
+    )
+    out.line(
+      `bodyData: { ${r.body ? `try Foundation.JSONEncoder().encode(${expression(r.body, site)})` : 'nil'} },`,
+    )
+    if (r.response) {
+      const response = r.response
+      const t = typeName(ir.controlRead(response).type)
+      const data =
+        response.kind === 'binding' && response.parameter === '__twData' ? '__twBody' : '__twData'
+      out.line(`receive: { ${data} in`)
+      out.indent(() => {
+        const decoded = `try Foundation.JSONDecoder().decode(${t}.self, from: ${data})`
+        if (response.kind === 'binding') {
+          out.line(`let ${local(response.parameter, site)} = ${decoded}`)
+          statements(response.body, out, binding(site, [response.parameter]))
+        } else out.line(`(${control(response, site)}).wrappedValue = ${decoded}`)
+      })
+      out.line('},')
+    } else out.line('receive: { _ in },')
+    for (const [event, count] of [
+      ['start', 0],
+      ['success', 0],
+      ['fieldError', 2],
+      ['error', 1],
+    ] as const) {
+      const handler = r.handlers.find((h) => h.event === event)
+      const args = Array.from({ length: count }, (_, i) =>
+        handler?.parameters[i] ? local(handler.parameters[i]!, site) : '_',
+      )
+      out.line(`${event}: {${args.length ? ' ' + args.join(', ') + ' in' : ''}`)
+      if (handler)
+        out.indent(() => statements(handler.body, out, binding(site, handler.parameters)))
+      out.line(event === 'error' ? '}' : '},')
+    }
+  })
+  out.line('))')
 }
 
 /** What UIKit shows for each of its own bar items: a symbol, or a word in the user's language. */
