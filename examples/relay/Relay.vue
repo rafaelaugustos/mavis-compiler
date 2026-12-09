@@ -602,24 +602,69 @@ function backInbox() {
           </Box>
         </Grid>
         <Column row="1">
-          <Row v-if="panel" padding="8" spacing="10" background-color="#1e2923">
-            <Pressable accessibility-label="Measure scrolling" @click="emit('measure')">
-              <Text
-                color="#e2f2df"
-                font-size="13"
-                padding="6"
+          <Column v-if="panel" padding="9 14" spacing="6" background-color="#1e2923">
+            <Grid columns="142,64,78,*" height="38">
+              <Pressable
+                col="0"
+                height="35"
+                border-radius="15"
                 background-color="#145636"
-                border-radius="12"
-                text="Measure scrolling"
-              />
-            </Pressable>
-            <Pressable accessibility-label="Jump to first message" @click="seek(true)">
-              <Text color="#e2f2df">First</Text>
-            </Pressable>
-            <Pressable accessibility-label="Jump to latest message" @click="seek(false)">
-              <Text color="#e2f2df">Latest</Text>
-            </Pressable>
-          </Row>
+                accessibility-label="Measure scrolling"
+                @click="emit('measure')"
+              >
+                <Box height="35" width="130">
+                  <Text
+                    text="Measure scrolling"
+                    horizontal-alignment="center"
+                    vertical-alignment="center"
+                    font-size="13"
+                    font-weight="600"
+                    color="#ffffff"
+                  />
+                </Box>
+              </Pressable>
+              <Pressable
+                col="1"
+                height="38"
+                accessibility-label="Jump to first message"
+                @click="seek(true)"
+              >
+                <Grid columns="18,*" height="38">
+                  <Box col="0"><Image src="./assets/up.png" width="14" height="14" /></Box>
+                  <Text
+                    col="1"
+                    text="First"
+                    vertical-alignment="center"
+                    color="#e2f2df"
+                    font-size="13"
+                  />
+                </Grid>
+              </Pressable>
+              <Pressable
+                col="2"
+                height="38"
+                accessibility-label="Jump to latest message"
+                @click="seek(false)"
+              >
+                <Grid columns="18,*" height="38">
+                  <Box col="0"><Image src="./assets/down.png" width="14" height="14" /></Box>
+                  <Text
+                    col="1"
+                    text="Latest"
+                    vertical-alignment="center"
+                    color="#e2f2df"
+                    font-size="13"
+                  />
+                </Grid>
+              </Pressable>
+              <Box col="3" />
+            </Grid>
+            <Text
+              text="Measure native frame time while you scroll."
+              color="#bfccbf"
+              font-size="12"
+            />
+          </Column>
         </Column>
         <List
           row="2"

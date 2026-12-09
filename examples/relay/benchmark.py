@@ -258,7 +258,11 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     phone = Phone(args.serial)
     bounds = {}
+    active_rate = re.search(
+        r"renderFrameRate ([0-9.]+)", phone.shell("dumpsys", "display")
+    )
     result = {
+        "display_refresh_hz": float(active_rate[1]) if active_rate else None,
         "device": phone.shell("getprop", "ro.product.model"),
         "android": phone.shell("getprop", "ro.build.version.release"),
         "screen": phone.size,

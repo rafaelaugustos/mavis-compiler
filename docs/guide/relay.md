@@ -26,6 +26,12 @@ apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
 adb -s "$ANDROID_SERIAL" install --no-incremental -r /tmp/relay-release.apk
 ```
 
+With the app installed, the device check exercises search, filters, the contact picker, both history jumps, the frame gauge, sending and per-chat drafts. Run it from the checkout. It finishes on a fresh Saturday Hike thread.
+
+```sh
+python3 examples/relay/check_android.py "$ANDROID_SERIAL"
+```
+
 The Vue source also generates a SwiftUI app with the standard CLI.
 
 ```sh
@@ -54,13 +60,13 @@ The installed React Native and NitroUI React APK hashes match the three-way vide
 
 ## POCO M3 Pro 5G results
 
-Measured on December 9, 2026, on physical Android 16 hardware. Each app completed 12 cold launches and four scrolling trials. Times are in milliseconds.
+Measured on December 9, 2026, on physical Android 16 hardware. The display ran at 90 Hz. Each app completed 12 cold launches and four scrolling trials. Running the original Relay image detector on the same recordings returned the same two visual endpoints in all 48 launches. Times are in milliseconds.
 
 | App           | First visible title | Title at 80% contrast | Android initial display | Scroll frame p95 | Janky / rendered |
 | ------------- | ------------------: | --------------------: | ----------------------: | ---------------: | ---------------: |
-| React Native  |                 457 |                   568 |                     245 |               11 |        3 / 1,730 |
-| NitroUI React |                 366 |                   608 |                     215 |                7 |        0 / 1,597 |
-| NitroUI Vue   |                 431 |                   431 |                     388 |              9.5 |        0 / 1,589 |
-| ?             |                 430 |                   586 |                     266 |                8 |        0 / 1,566 |
+| React Native  |                 459 |                   560 |                     241 |               10 |        4 / 1,739 |
+| NitroUI React |                 371 |                   610 |                     213 |                7 |        0 / 1,594 |
+| NitroUI Vue   |                 429 |                   429 |                     386 |                7 |        0 / 1,595 |
+| ?             |                 430 |                   585 |                     264 |                8 |        0 / 1,561 |
 
-The gap between the two middle startup medians is under one millisecond, within the process clock’s 10 ms resolution. On the optimized Vue build the first detected title also met the 80% contrast threshold. The other three builds fade in, so the ordering changes when the visual threshold changes. Native frame counts vary with each list’s scrolling physics. [Individual samples, APK hashes and device configuration](https://github.com/rafaelaugustos/typewing/blob/main/examples/relay/benchmarks/poco-android16.json)
+Individual launches vary and the kernel start clock on this device has 10 ms ticks. On the optimized Vue build the first detected title also met the 80% contrast threshold. The three other builds fade in, so the ordering changes when the threshold changes. Each list’s scroll physics affect how many frames it renders. [Individual samples, APK hashes and device configuration](https://github.com/rafaelaugustos/typewing/blob/main/examples/relay/benchmarks/poco-android16.json)
