@@ -75,6 +75,7 @@ describe('what the command line says', () => {
   it('says of a framework that is planned that it is not there yet', () => {
     expect(parseFramework('vue')).toBe('vue')
     expect(() => parseFramework('react')).toThrow('React is planned and not there yet')
+    expect(() => parseFramework('dart')).toThrow('Dart is planned and not there yet')
     expect(() => parseFramework('angular')).toThrow('--framework is vue, and not angular')
   })
 

@@ -8,7 +8,7 @@ const root = ref<HTMLElement>()
 const sources = [
   { name: 'Vue', state: 'now' },
   { name: 'React', state: 'planned' },
-  { name: 'Flutter', state: 'planned' },
+  { name: 'Dart', state: 'planned' },
 ]
 const targets = [
   { name: 'SwiftUI', state: 'now' },

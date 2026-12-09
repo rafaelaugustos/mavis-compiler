@@ -41,7 +41,7 @@ useMotion((motion) =>
       <pre
         class="refusal-source"
       ><code><span class="gutter">7</span>  visits.value = <mark>Math.min</mark>(visits.value + 1, 99)
-<span class="gutter">13</span> &lt;Label :text="`Visits: ${visits}`" <mark>letterSpacing="2"</mark> /&gt;</code></pre>
+<span class="gutter">13</span> &lt;Text :text="`Visits: ${visits}`" <mark>letterSpacing="2"</mark> /&gt;</code></pre>
       <div
         ref="terminal"
         class="refusal-terminal"
@@ -52,7 +52,7 @@ useMotion((motion) =>
           src/Profile.vue:7:18: error: Math.min is not supported yet [unsupported-expression]
         </p>
         <p class="refusal-line">
-          src/Profile.vue:13:40: error: letterSpacing is not supported on Label yet
+          src/Profile.vue:13:39: error: letterSpacing is not supported on Text yet
           [unknown-attribute]
         </p>
       </div>

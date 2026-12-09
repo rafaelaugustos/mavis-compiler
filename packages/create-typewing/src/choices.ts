@@ -23,7 +23,7 @@ export type Framework = keyof typeof FRAMEWORKS
 /** What a project is to be written in too. They are shown, and cannot be chosen yet. */
 export const PLANNED = {
   react: { label: 'React', hint: 'JSX with Typewing components' },
-  flutter: { label: 'Flutter', hint: 'Dart' },
+  dart: { label: 'Dart', hint: 'Typewing components' },
 } as const
 
 export const MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const

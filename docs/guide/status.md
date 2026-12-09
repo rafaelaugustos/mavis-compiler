@@ -5,7 +5,7 @@ description: 'What compiles today, area by area, and what is refused.'
 
 # Status and limits
 
-Vue components compile to SwiftUI for iOS and macOS and to Compose for Android and desktop JVM. React is a planned source frontend.
+Vue components compile to SwiftUI for iOS and macOS and to Compose for Android and desktop. React and Dart are planned authoring sources.
 
 | Area            | Supported                                                                                                                                                |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

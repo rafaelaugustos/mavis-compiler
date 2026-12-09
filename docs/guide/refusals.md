@@ -28,7 +28,7 @@ function visit() {
 
 ```
 src/Profile.vue:7:18: error: Math.min is not supported yet [unsupported-expression]
-src/Profile.vue:13:40: error: letterSpacing is not supported on Label yet [unknown-attribute]
+src/Profile.vue:13:39: error: letterSpacing is not supported on Text yet [unknown-attribute]
 ```
 
 One build reports every refusal of a component, and no file is written for it. An attribute Typewing does not know is refused like any other code. It is never dropped, because a view that silently loses its letter spacing is a different view.
