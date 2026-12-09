@@ -188,11 +188,12 @@
   font-weight: 650;
   line-height: 32px;
 }
-.code-tabs button.active {
+.code-tabs button[aria-pressed='true'] {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
 }
-.code-tabs button:focus-visible {
+.code-card button:focus-visible,
+.code-pane pre:focus-visible {
   outline: 2px solid var(--tw-amber);
   outline-offset: 1px;
 }
@@ -203,13 +204,43 @@
 }
 .code-body {
   min-height: 548px;
-  padding: 8px 0 20px;
+  padding: 0 0 20px;
+}
+.code-pane + .code-pane {
+  margin-top: 18px;
+  border-top: 1px solid var(--card-line);
+}
+.code-pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 20px 10px;
+}
+.code-switch {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--card-line);
+  border-radius: 9px;
+}
+.code-switch button {
+  padding: 0 9px;
+  border-radius: 6px;
+  color: var(--card-dim);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.code-switch button[aria-pressed='true'] {
+  background: var(--card-text);
+  color: var(--card);
 }
 .code-file {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 16px 24px 6px;
+  margin: 0;
   color: var(--card-dim);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
@@ -221,6 +252,15 @@
 }
 .file-dot.vue {
   background: var(--tw-green);
+}
+.file-dot.react {
+  background: #80deea;
+}
+.file-dot.dart {
+  background: #65b5ff;
+}
+.file-dot.kotlin {
+  background: #bc9cff;
 }
 .file-dot.swift {
   background: var(--tw-coral);
@@ -318,6 +358,12 @@
   overflow: hidden;
   border-radius: 42px;
   background: #f2f2f7;
+}
+.phone-root {
+  display: contents;
+}
+.phone-detail .phone-card {
+  margin: 8px 16px;
 }
 .phone-status {
   display: flex;
@@ -452,9 +498,16 @@
   gap: 11px;
   font-size: 16px;
 }
-.card-top strong {
+.card-top strong,
+.card-top .expense-title {
   flex: 1;
   font-weight: 650;
+}
+.card-top .expense-title {
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: #c7c7cc;
+  text-underline-offset: 3px;
 }
 .card-check {
   width: 22px;
@@ -785,6 +838,14 @@
   }
 }
 @media (max-width: 719px) {
+  .code-body pre {
+    max-height: 19rem;
+    overflow: auto;
+  }
+  .code-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .hero {
     padding-top: 48px;
   }

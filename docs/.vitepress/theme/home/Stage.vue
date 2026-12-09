@@ -51,7 +51,7 @@ useMotion((motion) => {
         height="132"
       />
       <Phone @touch="part = $event" />
-      <p class="stage-hint">It runs here. Press <kbd>+</kbd>, pay something, flip the switch.</p>
+      <p class="stage-hint">Open an expense, mark it paid, then go back.</p>
     </div>
   </section>
 </template>

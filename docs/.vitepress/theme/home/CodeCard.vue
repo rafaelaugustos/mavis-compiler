@@ -1,48 +1,84 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import { useMotion, pressable } from '../motion'
-import { excerpts, type Part } from './excerpts'
-import { tokens } from './highlight'
+import CodePane from './CodePane.vue'
+import {
+  filenames,
+  languages,
+  note,
+  parts,
+  source,
+  targets,
+  written,
+  type Language,
+  type Part,
+  type Target,
+} from './excerpts'
 
 const part = defineModel<Part>({ required: true })
+const language = ref<Language>('vue')
+const target = ref<Target>('swift')
 const body = ref<HTMLElement>()
-const parts = Object.keys(excerpts) as Part[]
-
 const motion = useMotion()
 const vPress = pressable(motion)
 
-watch(part, async () => {
+watch([part, language, target], async () => {
   await nextTick()
-  const written = [...body.value!.querySelectorAll<HTMLElement>('.code-line')]
+  if (!body.value) return
   motion().animate(
-    written,
-    { x: [-14, 0], opacity: [0, 1] },
-    { duration: 380, ease: 'easeOut', stagger: 22 },
+    [...body.value.querySelectorAll<HTMLElement>('.code-line')],
+    { x: [-7, 0], opacity: [0.5, 1] },
+    { duration: 180, ease: 'easeOut', stagger: 8 },
   )
 })
 </script>
 
 <template>
   <div class="code-card">
-    <div class="code-tabs" role="tablist" aria-label="Part of the screen">
+    <div class="code-tabs" role="group" aria-label="Part of the screen">
       <button
-        v-for="name in parts"
+        v-for="(label, name) in parts"
         :key="name"
         v-press="0.94"
-        role="tab"
-        :aria-selected="part === name"
-        :class="{ active: part === name }"
+        type="button"
+        :aria-pressed="part === name"
         @click="part = name"
       >
-        {{ excerpts[name].label }}
+        {{ label }}
       </button>
     </div>
-    <p class="code-note">{{ excerpts[part].note }}</p>
+    <p class="code-note">{{ note(part, language) }}</p>
     <div ref="body" class="code-body">
-      <p class="code-file"><span class="file-dot vue"></span>Expenses.vue</p>
-      <pre><code><span v-for="(line, at) in excerpts[part].source" :key="`s${at}`" class="code-line"><span v-for="(token, index) in tokens(line, 'vue')" :key="index" :class="token.kind">{{ token.text }}</span>{{ '\n' }}</span></code></pre>
-      <p class="code-file"><span class="file-dot swift"></span>Expenses.swift</p>
-      <pre><code><span v-for="(line, at) in excerpts[part].written" :key="`w${at}`" class="code-line"><span v-for="(token, index) in tokens(line, 'swift')" :key="index" :class="token.kind">{{ token.text }}</span>{{ '\n' }}</span></code></pre>
+      <CodePane :file="filenames[language]" :syntax="language" :excerpt="source[language][part]">
+        <div class="code-switch" role="group" aria-label="Source language">
+          <button
+            v-for="(label, name) in languages"
+            :key="name"
+            type="button"
+            :aria-pressed="language === name"
+            @click="language = name"
+          >
+            {{ label }}
+          </button>
+        </div>
+      </CodePane>
+      <CodePane
+        :file="filenames[target]"
+        :syntax="target"
+        :excerpt="written[language][target][part]"
+      >
+        <div class="code-switch" role="group" aria-label="Generated target">
+          <button
+            v-for="(label, name) in targets"
+            :key="name"
+            type="button"
+            :aria-pressed="target === name"
+            @click="target = name"
+          >
+            {{ label }}
+          </button>
+        </div>
+      </CodePane>
     </div>
   </div>
 </template>

@@ -1,11 +1,11 @@
 ---
 title: 'The example app'
-description: 'Expenses: one screen with a bar, a list, a form and two totals on glass, and the native projects generated from it.'
+description: 'Explore the Expenses list and detail screens in Vue, React and Dart and the native projects generated from them.'
 ---
 
 # The example app
 
-What is owed and what is paid, on one screen: a list with a filter, a form that opens from the bar, and two totals on glass. It lives in [`examples/expenses`](https://github.com/rafaelaugustos/typewing/tree/main/examples/expenses), with the app that `--app` writes from it kept next to the source.
+Expenses has a filterable list, an entry form and two totals on glass. Turn on the open-expenses filter, open **Groceries**, choose **Mark as paid** and go back. The filter stays on, Groceries leaves the list, and the outstanding total falls from 131.40 to 49.00. Compare the code for all three languages on the [homepage](/#stage-title) or browse the [native projects and sources](https://github.com/rafaelaugustos/typewing/tree/main/examples/expenses).
 
 ```sh
 open examples/expenses/ios/Expenses.swiftpm

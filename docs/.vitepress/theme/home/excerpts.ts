@@ -1,81 +1,88 @@
-import screen from '../../../../examples/expenses/src/Expenses.vue?raw'
-import screenSwift from '../../../../examples/expenses/ios/Expenses.swiftpm/Sources/Expenses.swift?raw'
+import vue from '../../../../examples/expenses/src/Expenses.vue?raw'
+import react from '../../../../examples/expenses/react/Expenses.tsx?raw'
+import dart from '../../../../examples/expenses/dart/expenses.dart?raw'
+import vueSwift from '../../../../examples/expenses/ios/Expenses.swiftpm/Sources/Expenses.swift?raw'
+import vueKotlin from '../../../../examples/expenses/android/Expenses/src/main/kotlin/typewing/generated/Expenses.kt?raw'
+import reactOutput from './generated/react.json'
+import dartOutput from './generated/dart.json'
+import { lines, nativeExcerpts, type Part } from './excerpt-lines'
 
-export type Part = 'bar' | 'list' | 'filter' | 'form' | 'totals'
-
-export interface Excerpt {
-  label: string
-  /** What the part does, in a few words. */
-  note: string
-  source: string[]
-  written: string[]
+export type { Part }
+export const languages = { vue: 'Vue', react: 'React', dart: 'Dart' } as const
+export const targets = { swift: 'SwiftUI', kotlin: 'Compose' } as const
+export type Language = keyof typeof languages
+export type Target = keyof typeof targets
+export const filenames = {
+  vue: 'Expenses.vue',
+  react: 'Expenses.tsx',
+  dart: 'expenses.dart',
+  swift: 'Expenses.swift',
+  kotlin: 'Expenses.kt',
+}
+export const parts: Record<Part, string> = {
+  bar: 'Bar',
+  list: 'List',
+  filter: 'Filter',
+  form: 'Form',
+  totals: 'Totals',
 }
 
-/**
- * Lines of a file of the example, from the first that holds `start`, without their common indent.
- * A start that is no longer there stops the build, so an excerpt never shows what the file lost.
- */
-function lines(file: string, start: string, count: number): string[] {
-  const all = file.split('\n')
-  const first = all.findIndex((line) => line.includes(start))
-  if (first === -1) throw new Error(`The example no longer has a line with ${start}`)
-  const taken = all.slice(first, first + count)
-  const indent = Math.min(
-    ...taken.filter((line) => line.trim() !== '').map((line) => line.search(/\S/)),
-  )
-  return taken.map((line) => line.slice(indent))
+export function note(part: Part, source: Language) {
+  switch (part) {
+    case 'bar':
+      return 'The toolbar switches from Add to Close and Save while the form is open.'
+    case 'list':
+      return 'Each row opens the detail screen for its expense.'
+    case 'filter':
+      return 'The switch filters the list to expenses still to pay.'
+    case 'form':
+      return 'The form binds two fields to the expense name and amount.'
+    case 'totals':
+      return source === 'dart'
+        ? 'fold() sums the amounts and fixed() formats both totals on glass.'
+        : 'reduce() sums the amounts and toFixed() formats both totals on glass.'
+  }
 }
 
-export const excerpts: Record<Part, Excerpt> = {
-  bar: {
-    label: 'Bar',
-    note: 'Bar items come and go with the form',
-    source: lines(screen, '<Toolbar title="Expenses"', 5),
-    written: lines(screenSwift, '.navigationTitle(', 16),
+export const source: Record<Language, Record<Part, string>> = {
+  vue: {
+    bar: lines(vue, '<Toolbar title="Expenses"', 5),
+    list: lines(vue, '<ExpenseRow', 8),
+    filter: [lines(vue, 'const shown = computed', 1), lines(vue, '<Toggle col="1"', 1)].join(
+      '\n\n',
+    ),
+    form: lines(vue, '<Glass v-if="isAdding"', 7),
+    totals: [
+      lines(vue, 'const total = computed', 1),
+      lines(vue, '<Text col="0" class="figure"', 2),
+    ].join('\n\n'),
   },
-  list: {
-    label: 'List',
-    note: 'A row is given the object and says when it is pressed',
-    source: lines(screen, '<ExpenseRow', 7),
-    written: lines(screenSwift, 'ForEach(shown', 11),
+  react: {
+    bar: lines(react, '<Toolbar title="Expenses"', 9),
+    list: lines(react, '{shown.map', 10),
+    filter: [lines(react, 'const shown = useMemo', 4), lines(react, '<Toggle col={1}', 1)].join(
+      '\n\n',
+    ),
+    form: lines(react, '<Input', 12),
+    totals: [
+      lines(react, 'const total = expenses.reduce', 1),
+      lines(react, '<Text col={0} className="figure"', 6),
+    ].join('\n\n'),
   },
-  filter: {
-    label: 'Filter',
-    note: 'A switch bound to the state that the list is filtered by',
-    source: [
-      ...lines(screen, 'const shown = computed', 1),
-      '',
-      ...lines(screen, '<Toggle col="1"', 1),
-    ],
-    written: [
-      ...lines(screenSwift, 'private var shown', 3),
-      '',
-      ...lines(screenSwift, 'Toggle(isOn: $onlyOpen)', 2),
-    ],
+  dart: {
+    bar: lines(dart, 'Toolbar(', 9),
+    list: lines(dart, 'for (final expense in shown)', 8),
+    filter: [lines(dart, 'List<Expense> get shown', 2), lines(dart, 'Toggle(', 5)].join('\n\n'),
+    form: lines(dart, 'Input(', 12),
+    totals: [
+      lines(dart, 'double get total', 2),
+      lines(dart, "'${fixed(total, 2)} in all'", 10, 1),
+    ].join('\n\n'),
   },
-  form: {
-    label: 'Form',
-    note: 'Two fields on glass, read with trim() and Number()',
-    source: lines(screen, '<Glass v-if="isAdding"', 7),
-    written: [
-      ...lines(screenSwift, 'TextField(text: $title)', 4),
-      '',
-      ...lines(screenSwift, '.glass(cornerRadius: 26)', 1),
-    ],
-  },
-  totals: {
-    label: 'Totals',
-    note: 'reduce() sums, toFixed() writes, glass holds them',
-    source: [
-      ...lines(screen, 'const total = computed', 1),
-      '',
-      ...lines(screen, '<Text col="0" class="figure"', 2),
-    ],
-    written: [
-      ...lines(screenSwift, 'private var total', 3),
-      '',
-      ...lines(screenSwift, 'Text(verbatim: "\\(total.fixed(2))', 1),
-      ...lines(screenSwift, '.glass()', 1),
-    ],
-  },
+}
+
+export const written = {
+  vue: nativeExcerpts(vueSwift, vueKotlin),
+  react: reactOutput,
+  dart: dartOutput,
 }

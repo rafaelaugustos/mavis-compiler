@@ -24,7 +24,7 @@ Vue, React and Dart compile to SwiftUI for iOS and macOS and to Compose for Andr
 | Numbers         | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                            |
 | Template        | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`           |
 | Elements        | `Column`, `Row`, `Stack`, `Box`, `Grid`, `Text` and `Button` with text children or `:text`, `Input` and `Toggle` with `v-model`                          |
-| Screens         | `Navigation`, `Screen`, `Toolbar`, `Action`, `Scroll` and `Icon` with semantic names                                                                     |
+| Screens         | Typed `Navigation` paths with Back, `Screen`, `Toolbar`, `Action`, `Scroll` and semantic icons                                                           |
 | An app          | `--app` creates an Apple Swift package or a Gradle project for Android or desktop                                                                        |
 | Glass           | `Glass` and `GlassGroup` with a native Apple material and a Compose translucent fallback                                                                 |
 | Styles          | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font         |
