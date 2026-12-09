@@ -1,5 +1,5 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
-import { eventName, expr, name, quote, statements, type Context } from './kotlin.js'
+import { reject, eventName, expr, name, quote, statements, type Context } from './kotlin.js'
 
 type Parent = 'box' | 'column' | 'row' | undefined
 function control(value: ir.ControlValue, ctx: Context): string {
@@ -127,6 +127,33 @@ export function view(
     node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx.components) : ''
   const m = 'style' in node ? modifier(node.style, parent, base) + natural : base
   switch (node.kind) {
+    case 'tabs': {
+      const tabs = node.items.map(
+        (t) => `TwTab(${quote(t.id)}, ${read(t.title)}, ${t.icon ? quote(t.icon) : 'null'})`,
+      )
+      const selection = node.selection ? control(node.selection, ctx) : 'null, null'
+      out.block(`TwTabs(listOf(${tabs.join(', ')}), ${selection}, ${base}) { __twTab ->`, () => {
+        out.block('when (__twTab) {', () => {
+          for (const tab of node.items)
+            out.block(`${quote(tab.id)} -> {`, () => view(tab.content, out, ctx))
+          out.line('else -> Unit')
+        })
+      })
+      break
+    }
+    case 'picture': {
+      const asset = ctx.assets?.get(node)
+      if (node.source.kind === 'asset' && !asset)
+        reject(ctx, 'invalid-image', 'The bundled image was not resolved')
+      const src = node.source.kind === 'asset' ? quote(asset?.path ?? '') : read(node.source.value)
+      out.line(
+        `TwPicture(${src}, ${node.source.kind === 'asset'}, ${read(node.alt)}, ${node.fit === 'cover'}, ${m})`,
+      )
+      break
+    }
+    case 'datePicker':
+      out.line(`TwDatePicker(${control(node.value, ctx)}, ${read(node.label)}, ${m})`)
+      break
     case 'navigation': {
       const route = node.destination
       if (!route) view(node.root, out, ctx, parent, base)
@@ -169,6 +196,8 @@ export function view(
               `BasicText(${read(bar.title)}, Modifier.padding(16.dp), style = TwTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))`,
             )
         }
+        if (node.search)
+          out.line(`TwSearch(${control(node.search.text, ctx)}, ${read(node.search.hint)})`)
         out.block('Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {', () =>
           view(node.content, out, ctx, 'box'),
         )
@@ -251,13 +280,14 @@ export function view(
       )
       break
     case 'button':
-      out.block(`TwButton(${read(node.label)}, ${m}, ${textStyle(node.style)}) twClick@{`, () =>
-        statements(node.action, out, ctx, 'twClick'),
+      out.block(
+        `TwButton(${read(node.label)}, ${m}, ${textStyle(node.style)}${node.disabled ? `, enabled = !(${read(node.disabled)})` : ''}) twClick@{`,
+        () => statements(node.action, out, ctx, 'twClick'),
       )
       break
     case 'input':
       out.line(
-        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${m}, ${textStyle(node.style)})`,
+        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${m}, ${textStyle(node.style)}${node.multiline ? ', multiline = true' : ''})`,
       )
       break
     case 'toggle':
@@ -323,8 +353,9 @@ function barItems(
     const label = item.label
       ? expr(item.label, ctx)
       : quote(icon ? icon[0]!.toUpperCase() + icon.slice(1) : '')
-    out.block(`TwAction(${label}, ${icon ? quote(icon) : 'null'}) twClick@{`, () =>
-      statements(item.action, out, ctx, 'twClick'),
+    out.block(
+      `TwAction(${label}, ${icon ? quote(icon) : 'null'}${item.disabled ? `, enabled = !(${expr(item.disabled, ctx)})` : ''}) twClick@{`,
+      () => statements(item.action, out, ctx, 'twClick'),
     )
   }
 }

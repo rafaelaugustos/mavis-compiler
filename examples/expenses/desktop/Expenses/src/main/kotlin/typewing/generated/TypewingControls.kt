@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -23,24 +24,25 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+internal val TwActive = compositionLocalOf { true }
 internal val TwAccent = Color(0xFF2563A8)
 internal val TwTextStyle = compositionLocalOf { TextStyle(color = Color(0xFF191B20), fontSize = 16.sp) }
 
 @Composable
-internal fun TwButton(text: String, modifier: Modifier, style: TextStyle, onClick: () -> Unit) {
-    Box(modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+internal fun TwButton(text: String, modifier: Modifier, style: TextStyle, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(modifier.alpha(if (enabled) 1f else 0.38f).clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         BasicText(text, style = style)
     }
 }
 
 @Composable
-internal fun TwInput(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier, style: TextStyle) {
+internal fun TwInput(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier, style: TextStyle, multiline: Boolean = false) {
     BasicTextField(
-        value = value, onValueChange = onValueChange, singleLine = true, textStyle = style,
+        value = value, onValueChange = onValueChange, singleLine = !multiline, minLines = if (multiline) 3 else 1, textStyle = style,
         cursorBrush = SolidColor(TwAccent),
         modifier = modifier.heightIn(min = 44.dp).semantics { if (hint.isNotEmpty()) contentDescription = hint },
         decorationBox = { field ->
-            Box(contentAlignment = Alignment.CenterStart) {
+            Box(contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {
                 if (value.isEmpty()) BasicText(hint, style = style.copy(color = Color.DarkGray))
                 field()
             }
@@ -82,11 +84,14 @@ internal fun TwIcon(name: String, modifier: Modifier, tint: Color, description: 
 }
 
 @Composable
-internal fun TwAction(label: String, icon: String?, onClick: () -> Unit) {
+internal fun TwAction(label: String, icon: String?, onClick: () -> Unit) = TwAction(label, icon, true, onClick)
+
+@Composable
+internal fun TwAction(label: String, icon: String?, enabled: Boolean, onClick: () -> Unit) {
     if (icon == null || !symbols.containsKey(icon)) {
-        TwButton(label, Modifier, TwTextStyle.current.copy(color = TwAccent), onClick)
+        TwButton(label, Modifier, TwTextStyle.current.copy(color = TwAccent), enabled, onClick)
     } else {
-        Box(Modifier.size(48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.38f).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
             TwIcon(icon, Modifier.size(24.dp), TwAccent, null)
         }
     }

@@ -1,6 +1,7 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
 
 export interface Context {
+  assets?: ir.ImageAssets
   component: ir.Component
   helpers: Set<Helper>
   diagnostics: ir.Diagnostic[]

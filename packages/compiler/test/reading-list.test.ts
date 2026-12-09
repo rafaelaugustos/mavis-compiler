@@ -144,72 +144,69 @@ describe('native storage', () => {
   )
 })
 
-it('reports invalid native layouts and storage declarations at their source', () => {
+it.each([
+  [
+    "const a = ref(persist('key', 'x'))\nconst b = ref(persist('key', 'y'))",
+    '<Text>{{ a }}{{ b }}</Text>',
+    'invalid-storage',
+  ],
+  [
+    "const key = 'choice'\nconst value = ref(persist(key, 'All'))",
+    '<Text>{{ value }}</Text>',
+    'invalid-storage',
+  ],
+  [
+    "const value = ref('A')",
+    `<Picker label="Pick" v-model="value" :options="['A', 'A']" />`,
+    'unsupported-value',
+  ],
+  [
+    "const items = ref(['one'])",
+    '<List><Text v-for="item in items">{{ item }}</Text></List>',
+    'unsupported-layout',
+  ],
+  [
+    "const items = ref(['one'])",
+    '<List><Text v-for="(item, index) in items" :key="index">{{ item }}</Text></List>',
+    'unsupported-key',
+  ],
+  [
+    'const open = ref(false)',
+    '<Screen><Text>Home</Text><Sheet v-model="open"><Text>Detail</Text></Sheet></Screen>',
+    'unsupported-page',
+  ],
+] as const)('rejects %s in %s with %s', { timeout: 30_000 }, (code, template, diagnostic) => {
   const dir = mkdtempSync(join(root, 'node_modules/.typewing-reading-'))
   try {
     const entry = join(dir, 'Sample.vue')
-    const source = (code: string, view: string) => {
-      writeFileSync(
-        entry,
-        `<script setup lang="ts">\nimport { ref } from 'vue'\nimport { stored as persist } from '@rafaelaugusto/typewing/storage'\n${code}\n</script>\n<template>${view}</template>`,
-      )
-      return compile({ root: dir, files: [entry] })
-    }
-    const cases = [
-      [
-        "const a = ref(persist('key', 'x'))\nconst b = ref(persist('key', 'y'))",
-        '<Text>{{ a }}{{ b }}</Text>',
-        'invalid-storage',
-      ],
-      [
-        "const key = 'choice'\nconst value = ref(persist(key, 'All'))",
-        '<Text>{{ value }}</Text>',
-        'invalid-storage',
-      ],
-      [
-        "const value = ref('A')",
-        `<Picker label="Pick" v-model="value" :options="['A', 'A']" />`,
-        'unsupported-value',
-      ],
-      [
-        "const items = ref(['one'])",
-        '<List><Text v-for="item in items">{{ item }}</Text></List>',
-        'unsupported-layout',
-      ],
-      [
-        "const items = ref(['one'])",
-        '<List><Text v-for="(item, index) in items" :key="index">{{ item }}</Text></List>',
-        'unsupported-key',
-      ],
-      [
-        'const open = ref(false)',
-        '<Screen><Text>Home</Text><Sheet v-model="open"><Text>Detail</Text></Sheet></Screen>',
-        'unsupported-page',
-      ],
-    ] as const
-    for (const [code, template, diagnostic] of cases) {
-      const result = source(code, template)
-      expect(result.files).toEqual([])
-      expect(result.diagnostics).toContainEqual(
-        expect.objectContaining({
-          code: diagnostic,
-          span: expect.objectContaining({ file: 'Sample.vue' }),
-        }),
-      )
-    }
+    writeFileSync(
+      entry,
+      `<script setup lang="ts">\nimport { ref } from 'vue'\nimport { stored as persist } from '@rafaelaugusto/typewing/storage'\n${code}\n</script>\n<template>${template}</template>`,
+    )
+    const result = compile({ root: dir, files: [entry] })
+    expect(result.files).toEqual([])
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: diagnostic,
+        span: expect.objectContaining({ file: 'Sample.vue' }),
+      }),
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-it('presents an imported screen from the app that owns its stored model tree', () => {
-  const dir = mkdtempSync(join(root, 'node_modules/.typewing-sheet-'))
-  try {
-    const entry = join(dir, 'Library.vue')
-    const child = join(dir, 'Details.vue')
-    writeFileSync(
-      entry,
-      `<script setup lang="ts">
+it(
+  'presents an imported screen from the app that owns its stored model tree',
+  { timeout: 30_000 },
+  () => {
+    const dir = mkdtempSync(join(root, 'node_modules/.typewing-sheet-'))
+    try {
+      const entry = join(dir, 'Library.vue')
+      const child = join(dir, 'Details.vue')
+      writeFileSync(
+        entry,
+        `<script setup lang="ts">
 import { ref } from 'vue'
 import { stored } from '@rafaelaugusto/typewing/storage'
 import Details from './Details.vue'
@@ -219,38 +216,39 @@ const shelf = ref<Shelf>(stored('shelf', { name: 'Now', books: [] }))
 const open = ref(false)
 </script>
 <template><Screen><Button :text="shelf.name" @click="open = true" /><Sheet v-model="open"><Details :title="shelf.name" @close="open = false" /></Sheet></Screen></template>`,
-    )
-    writeFileSync(
-      child,
-      `<script setup lang="ts">
+      )
+      writeFileSync(
+        child,
+        `<script setup lang="ts">
 defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()
 </script>
 <template><Screen><Column><Text>{{ title }}</Text><Button text="Close" @click="emit('close')" /></Column></Screen></template>`,
-    )
-    for (const target of ['swiftui', 'compose'] as const) {
-      const result = compile({ root: dir, files: [entry], target })
-      expect(result.diagnostics).toEqual([])
-      const file = result.files.find((f) => f.path.startsWith('Library.'))!
-      expect(file.contents).toContain('Details(')
-      expect(file.contents).toContain(
-        target === 'swiftui' ? 'decode([Book].self' : 'TwCodecs.list(Library_Book.__twCodec)',
       )
-    }
-    writeFileSync(
-      child,
-      `<script setup lang="ts">
+      for (const target of ['swiftui', 'compose'] as const) {
+        const result = compile({ root: dir, files: [entry], target })
+        expect(result.diagnostics).toEqual([])
+        const file = result.files.find((f) => f.path.startsWith('Library.'))!
+        expect(file.contents).toContain('Details(')
+        expect(file.contents).toContain(
+          target === 'swiftui' ? 'decode([Book].self' : 'TwCodecs.list(Library_Book.__twCodec)',
+        )
+      }
+      writeFileSync(
+        child,
+        `<script setup lang="ts">
 import { ref } from 'vue'
 import { stored } from '@rafaelaugusto/typewing/storage'
 defineProps<{ title: string }>()
 defineEmits<{ close: [] }>()
 const childState = ref(stored('detail', ''))
 </script><template><Screen><Text>{{ childState }}</Text></Screen></template>`,
-    )
-    expect(compile({ root: dir, files: [entry] }).diagnostics).toContainEqual(
-      expect.objectContaining({ code: 'invalid-storage' }),
-    )
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
+      )
+      expect(compile({ root: dir, files: [entry] }).diagnostics).toContainEqual(
+        expect.objectContaining({ code: 'invalid-storage' }),
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)

@@ -11,6 +11,9 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/typewing-
 
 | Element      | Use it to                                                                                                                 | SwiftUI                                                         | Compose                                                                          |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `Tabs`       | Switch top-level destinations using an optional string selection.                                                         | `TabView`                                                       | Material navigation bar on Android or tab row on desktop                         |
+| `Tab`        | Name a destination and give it an independent navigation stack.                                                           | Tagged tab item                                                 | Keyed content and tab selector                                                   |
+| `Search`     | Edit a screen's search query.                                                                                             | `searchable`                                                    | Material search input                                                            |
 | `Navigation` | Open screens from a path of IDs or route models. Back pops the last entry.                                                | `NavigationStack` with `navigationDestination` for a bound path | A stack that retains previous entries and handles Android Back or desktop Escape |
 | `Screen`     | Give a screen one content element and an optional toolbar. An imported screen component can be the root or a destination. | Content with title, background and toolbar modifiers            | Full-size `Column` with a content `Box`                                          |
 | `Toolbar`    | Set the screen title and place actions at the start or end.                                                               | Navigation title and toolbar items                              | A `Row` of actions and title text, with a separate line for a large title        |
@@ -18,7 +21,7 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/typewing-
 | `Alert`      | Ask for confirmation and handle the confirmed action.                                                                     | `alert(isPresented:)`                                           | Material `AlertDialog`                                                           |
 | `Sheet`      | Present an app-defined screen with its own controls.                                                                      | `sheet(isPresented:)`                                           | Android `ModalBottomSheet` or a desktop `Dialog`                                 |
 
-[Declare your own screens in Vue, React and Dart](/guide/screens#choosing-between-screen-components)
+[Tabbed navigation](/guide/tabs) · [Search](/guide/search) · [Declare your own screens in Vue, React and Dart](/guide/screens#choosing-between-screen-components)
 
 ## Layout
 
@@ -36,18 +39,21 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/typewing-
 
 ## Text and controls
 
-| Element  | Use it to                                          | SwiftUI                               | Compose                                           |
-| -------- | -------------------------------------------------- | ------------------------------------- | ------------------------------------------------- |
-| `Text`   | Display literal text or a value from state.        | `Text(verbatim:)`                     | `BasicText`                                       |
-| `Button` | Run a click handler from a text label.             | `Button`                              | Clickable `Box` with a label and button semantics |
-| `Input`  | Edit a string, with an optional placeholder.       | `TextField`                           | `BasicTextField`                                  |
-| `Toggle` | Bind a switch to a Boolean.                        | `Toggle`                              | A toggleable control with switch semantics        |
-| `Icon`   | Draw a symbol such as `add`, `edit` or `bookmark`. | `Image(systemName:)` using SF Symbols | Semantic vector drawn on a `Canvas`               |
-| `Picker` | Select one string from a labeled set of choices.   | `Picker`                              | A single-choice dialog with radio buttons         |
+| Element      | Use it to                                          | SwiftUI                               | Compose                                           |
+| ------------ | -------------------------------------------------- | ------------------------------------- | ------------------------------------------------- |
+| `Text`       | Display literal text or a value from state.        | `Text(verbatim:)`                     | `BasicText`                                       |
+| `Button`     | Run a click handler from a text label.             | `Button`                              | Clickable `Box` with a label and button semantics |
+| `Input`      | Edit a string, with an optional placeholder.       | `TextField`                           | `BasicTextField`                                  |
+| `TextArea`   | Edit multiline text.                               | `TextEditor`                          | Multiline `BasicTextField`                        |
+| `DatePicker` | Select a calendar day.                             | Graphical `DatePicker`                | Material date picker dialog                       |
+| `Image`      | Load a bundled bitmap or a URI.                    | ImageIO and SwiftUI `Image`           | Decoded bitmap and Compose `Image`                |
+| `Toggle`     | Bind a switch to a Boolean.                        | `Toggle`                              | A toggleable control with switch semantics        |
+| `Icon`       | Draw a symbol such as `add`, `edit` or `bookmark`. | `Image(systemName:)` using SF Symbols | Semantic vector drawn on a `Canvas`               |
+| `Picker`     | Select one string from a labeled set of choices.   | `Picker`                              | A single-choice dialog with radio buttons         |
 
-[Build a persistent reading list with these controls](/guide/reading-list)
+[Store component state across launches](/guide/storage) · [Build a persistent reading list with these controls](/guide/reading-list)
 
-[Binding inputs and switches](/guide/inputs) · [Available icon names](/guide/screens)
+[Text fields and disabled buttons or actions](/guide/inputs) · [DatePicker](/guide/dates) · [Images](/guide/images) · [Available icon names](/guide/screens)
 
 ## Glass surfaces
 

@@ -20,3 +20,24 @@ export function image(element: ElementReader): ir.Image | undefined {
   if (!sized) element.refuse('unsupported-image', 'An Icon needs a width and a height')
   return { kind: 'image', source: { kind: 'symbol', name }, tint, style, span: element.span }
 }
+
+export function picture(element: ElementReader): ir.Picture | undefined {
+  const src = element.string('src')
+  const alt = element.string('alt', '')
+  const fit = element.constant('fit', ['contain', 'cover']) ?? 'contain'
+  const style = element.box()
+  if (!src || !alt) return
+  const path = src.kind === 'literal' ? String(src.value) : undefined
+  if (path !== undefined && !path.trim()) {
+    element.refuse('unsupported-image', 'An Image needs a nonempty source')
+    return
+  }
+  const scheme = path?.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase()
+  if (scheme && !['https', 'http', 'file', 'content', 'data'].includes(scheme)) {
+    element.refuse('unsupported-image', `Unsupported image URI scheme: ${scheme}`)
+    return
+  }
+  const source: ir.Picture['source'] =
+    path !== undefined && !scheme ? { kind: 'asset', path } : { kind: 'uri', value: src }
+  return { kind: 'picture', source, alt, fit, style, span: element.span }
+}

@@ -108,6 +108,7 @@ class Action extends View {
     String? action,
     String? icon,
     String? placement,
+    bool? disabled,
     void Function()? onClick,
     super.className,
     super.row,
@@ -299,6 +300,7 @@ class Text extends View {
 class Button extends View {
   const Button(
     String text, {
+    bool? disabled,
     void Function()? onClick,
     super.className,
     super.row,
@@ -307,6 +309,72 @@ class Button extends View {
     super.colSpan,
     super.style,
     super.key,
+  });
+}
+
+class TextArea extends View {
+  const TextArea({
+    required String value,
+    required void Function(String) onChange,
+    String? placeholder,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Tabs extends View {
+  const Tabs({
+    String? value,
+    void Function(String)? onChange,
+    required List<View> children,
+  });
+}
+
+class Tab extends View {
+  const Tab({
+    required String id,
+    required String title,
+    String? icon,
+    required List<View> children,
+  });
+}
+
+class Search extends View {
+  const Search({
+    required String value,
+    required void Function(String) onChange,
+    String? placeholder,
+  });
+}
+
+class DatePicker extends View {
+  const DatePicker({
+    required String value,
+    required void Function(String) onChange,
+    required String label,
+    super.key,
+    super.style,
+    super.row,
+    super.col,
+    super.className,
+  });
+}
+
+class Image extends View {
+  const Image({
+    required String src,
+    String? alt,
+    String? fit,
+    super.key,
+    super.style,
+    super.row,
+    super.col,
+    super.className,
   });
 }
 

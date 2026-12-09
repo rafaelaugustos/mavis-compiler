@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import { describeType } from '@rafaelaugusto/typewing-ir'
 import type { Attribute, Element, Event, Model, Node } from '../element.js'
 import { cascade } from '../style/cascade.js'
@@ -43,7 +43,12 @@ export interface Reading {
   room: Room
   /** Whether the element is the root of its component. */
   isRoot: boolean
-  resolve(child: Node, room: Room, isRoot?: boolean, screenSlot?: boolean): ir.View | undefined
+  resolve(
+    child: Node,
+    room: Room,
+    isRoot?: boolean,
+    screenSlot?: boolean | 'tab',
+  ): ir.View | undefined
 }
 
 /** Reads one element for its definition and reports whatever the definition left unread. */
@@ -95,6 +100,26 @@ export class ElementReader {
     return this.take(this.element.attributes, name)?.value
   }
 
+  disabled(): { disabled?: ir.Expression } {
+    const value = this.attribute('disabled')
+    if (!value) return {}
+    if (value.type.kind === 'boolean') return { disabled: value }
+    if (value.kind === 'literal' && ['', 'true', 'false'].includes(String(value.value)))
+      return {
+        disabled: { kind: 'literal', value: value.value !== 'false', type: { kind: 'boolean' } },
+      }
+    this.refuse('unsupported-value', 'disabled needs a boolean value')
+    return {}
+  }
+
+  string(name: string, fallback?: string): ir.Expression | undefined {
+    const value = this.attribute(name)
+    if (value?.type.kind === 'string') return value
+    if (!value && fallback !== undefined) return ir.text(fallback)
+    this.refuse('unsupported-value', `${this.tag} needs a string for ${name}`)
+    return undefined
+  }
+
   constant<const T extends string>(name: string, allowed: readonly T[]): T | undefined {
     const attribute = this.take(this.element.attributes, name)
     if (!attribute) return undefined
@@ -144,8 +169,8 @@ export class ElementReader {
     return this.take(this.element.events, name)?.action
   }
 
-  /** A navigation path is optional for a single-screen app. */
-  navigationPath(): Model | undefined {
+  /** Navigation paths and tab selections can be owned by the native control. */
+  optionalModel(): Model | undefined {
     const { model } = this.element
     if (model) this.unread.delete(model)
     return model
@@ -252,7 +277,7 @@ export class ElementReader {
   }
 
   /** A child that is what its element would be without it: a root when the element is one. */
-  stead(child: Node, room: Room, screenSlot = false): ir.View | undefined {
+  stead(child: Node, room: Room, screenSlot: boolean | 'tab' = false): ir.View | undefined {
     return this.reading.resolve(child, room, this.isRoot, screenSlot)
   }
 

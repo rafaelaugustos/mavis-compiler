@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import {
+  visitViews,
   byPosition,
   destinationComponents,
   storagePlan,
@@ -14,7 +16,7 @@ import type { Whole } from './site.js'
 
 export const swiftui: Backend = {
   name: 'swiftui',
-  emit(module, { platform = 'mobile', app } = {}) {
+  emit(module, { platform = 'mobile', app, assets } = {}) {
     const storage = storagePlan(module)
     const diagnostics: Diagnostic[] = [...storage.diagnostics]
     if (storage.enabled) {
@@ -37,6 +39,7 @@ export const swiftui: Backend = {
       diagnostics,
       platform,
       storedModels: storage.models,
+      assets,
     }
     const pushed = destinationComponents(module)
     const sources: OutputFile[] = [
@@ -49,6 +52,44 @@ export const swiftui: Backend = {
         contents: component(node, whole, pushed.has(node.name)),
       })),
     ]
+    const native = new Set<string>()
+    for (const c of module.components)
+      visitViews([c.view], {
+        view(node) {
+          if (node.kind === 'picture') native.add('TwPicture')
+          if (node.kind === 'datePicker') native.add('TwCivilDatePicker')
+          if (node.kind === 'input' && node.multiline) native.add('TwTextArea')
+        },
+      })
+    for (const helper of native) {
+      for (const c of [
+        ...module.components,
+        ...module.models,
+        ...module.components.flatMap((c) => c.models),
+      ]) {
+        if (c.name === helper)
+          diagnostics.push({
+            code: 'reserved-name',
+            message: `${helper} is a generated native view`,
+            span: c.span,
+          })
+      }
+      const contents = readFileSync(
+        new URL(`../templates/${helper}.swift`, import.meta.url),
+        'utf8',
+      )
+      sources.push({
+        path: helper + '.swift',
+        contents: contents.replace(
+          '/* asset bundle */',
+          app && assets?.size ? 'Bundle.module' : 'Bundle.main',
+        ),
+      })
+    }
+    for (const asset of new Set(assets?.values())) {
+      const path = 'Resources/' + asset.path
+      if (!sources.some((f) => f.path === path)) sources.push({ ...asset, path })
+    }
     if (storage.enabled)
       sources.push({
         path: 'TypewingStorage.swift',

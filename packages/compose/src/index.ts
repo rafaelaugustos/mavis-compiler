@@ -259,13 +259,29 @@ const libraryTypes = new Set([
 ])
 export const compose: ir.Backend = {
   name: 'compose',
-  emit(module, { app, platform = 'mobile' } = {}) {
+  emit(module, { app, platform = 'mobile', assets } = {}) {
     const storage = ir.storagePlan(module)
     const diagnostics: ir.Diagnostic[] = [...storage.diagnostics]
+    let tabs = false
+    let advancedFields = false
+    let pictures = false
+    let networkImages = false
+    let hasDestinations = false
     let presentations = false
     for (const c of module.components)
       ir.visitViews([c.view], {
         view(n) {
+          if (n.kind === 'tabs') tabs = true
+          if (n.kind === 'datePicker' || (n.kind === 'screen' && n.search)) advancedFields = true
+          if (n.kind === 'picture') {
+            pictures = true
+            if (
+              n.source.kind === 'uri' &&
+              (n.source.value.kind !== 'literal' || /^https?:/i.test(String(n.source.value.value)))
+            )
+              networkImages = true
+          }
+          if (n.kind === 'navigation' && n.destination) hasDestinations = true
           if (n.kind === 'picker' || (n.kind === 'screen' && n.presentations?.length))
             presentations = true
         },
@@ -274,10 +290,12 @@ export const compose: ir.Backend = {
     const components = new Map(module.components.map((c) => [c.name, c]))
     const files: ir.OutputFile[] = []
     const pushed = ir.destinationComponents(module)
-    const hasDestinations = module.components.some(
-      (c) => c.view.kind === 'navigation' && c.view.destination,
-    )
     const reserved = new Set(libraryTypes)
+    if (tabs) for (const n of ['TwTab', 'TwTabs', 'TypewingTabs']) reserved.add(n)
+    if (advancedFields)
+      for (const n of ['TwSearch', 'TwDatePicker', 'TwCivilDay', 'TypewingFields']) reserved.add(n)
+    if (pictures)
+      for (const n of ['TwPicture', 'TypewingPicture', 'TypewingImageDecoder']) reserved.add(n)
     if (storage.enabled)
       for (const n of [
         'TwStore',
@@ -303,7 +321,14 @@ export const compose: ir.Backend = {
       reserved.add(d.name)
     }
     for (const c of module.components) {
-      const ctx: Context = { component: c, helpers, diagnostics, span: c.span, owner: 'this' }
+      const ctx: Context = {
+        assets,
+        component: c,
+        helpers,
+        diagnostics,
+        span: c.span,
+        owner: 'this',
+      }
       const names = [...c.props, ...c.functions, ...c.computed, ...c.state, ...c.models]
       if (names.some((n) => n.name.startsWith('__tw')))
         reject(
@@ -334,13 +359,35 @@ export const compose: ir.Backend = {
     if (hasDestinations) {
       const androidBack =
         platform === 'mobile'
-          ? '    androidx.activity.compose.BackHandler(path.isNotEmpty(), goBack)\n'
+          ? '    androidx.activity.compose.BackHandler(active && path.isNotEmpty(), goBack)\n'
           : ''
       files.push({
         path: 'TypewingNavigation.kt',
         contents: template('TypewingNavigation.kt').replace('    /* system back */\n', androidBack),
       })
     }
+    if (tabs)
+      files.push({
+        path: 'TypewingTabs.kt',
+        contents: template('TypewingTabs.kt').replace(
+          '/* tab bar */',
+          platform === 'mobile' ? 'BottomTabs' : 'TopTabs',
+        ),
+      })
+    if (advancedFields)
+      files.push({ path: 'TypewingFields.kt', contents: template('TypewingFields.kt') })
+    if (pictures) {
+      files.push(
+        { path: 'TypewingPicture.kt', contents: template('TypewingPicture.kt') },
+        {
+          path: 'TypewingImageDecoder.kt',
+          contents: template(
+            platform === 'mobile' ? 'TypewingImageAndroid.kt' : 'TypewingImageDesktop.kt',
+          ),
+        },
+      )
+    }
+    const resources = new Map([...(assets?.values() ?? [])].map((asset) => [asset.path, asset]))
     if (presentations) {
       const android = platform === 'mobile'
       const controls = template('TypewingPresentations.kt').replace(
@@ -389,7 +436,14 @@ export const compose: ir.Backend = {
         })
     }
     return {
-      files: diagnostics.length ? [] : app ? packaged(files, app, platform) : files,
+      files: diagnostics.length
+        ? []
+        : app
+          ? packaged(files, app, platform, [...resources.values()], networkImages)
+          : [
+              ...files,
+              ...[...resources.values()].map((f) => ({ ...f, path: 'typewing/' + f.path })),
+            ],
       diagnostics: diagnostics.sort(ir.byPosition),
     }
   },

@@ -4,7 +4,7 @@ import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Type } from './type.js'
 import { controlRead } from './view.js'
-import type { BarEntry, BarItem, BarWhen, Destination, Screen, View } from './view.js'
+import type { BarEntry, BarItem, BarWhen, ControlValue, Destination, Screen, View } from './view.js'
 
 /** Screen components which can be pushed, including through conditional destinations. */
 export function destinationComponents(module: Module): Set<string> {
@@ -16,8 +16,12 @@ export function destinationComponents(module: Module): Set<string> {
       collect(node.else[0])
     }
   }
-  for (const { view } of module.components)
-    if (view.kind === 'navigation' && view.destination) collect(view.destination.screen)
+  for (const c of module.components)
+    visitViews([c.view], {
+      view(node) {
+        if (node.kind === 'navigation' && node.destination) collect(node.destination.screen)
+      },
+    })
   return components
 }
 
@@ -126,24 +130,37 @@ export function bodies(component: Component): Statement[][] {
   const found = [...component.functions, ...component.watchers, ...component.effects].map(
     ({ body }) => body,
   )
+  function record(value: ControlValue | undefined) {
+    if (value?.kind === 'binding') found.push(value.body)
+  }
   visitViews([component.view], {
     view(node) {
       if (node.kind === 'button') found.push(node.action)
-      const control =
-        node.kind === 'picker'
-          ? node.selection
-          : node.kind === 'input'
-            ? node.text
-            : node.kind === 'toggle'
-              ? node.on
-              : node.kind === 'navigation'
-                ? node.destination?.path
-                : undefined
-      if (control?.kind === 'binding') found.push(control.body)
+      switch (node.kind) {
+        case 'tabs':
+        case 'picker':
+          record(node.selection)
+          break
+        case 'input':
+          record(node.text)
+          break
+        case 'toggle':
+          record(node.on)
+          break
+        case 'navigation':
+          record(node.destination?.path)
+          break
+        case 'datePicker':
+          record(node.value)
+          break
+        case 'screen':
+          record(node.search?.text)
+          break
+      }
       if (node.kind === 'screen') {
         found.push(...barItems(node).map(({ action }) => action))
         for (const modal of node.presentations ?? []) {
-          if (modal.open.kind === 'binding') found.push(modal.open.body)
+          record(modal.open)
           if (modal.kind === 'alert') found.push(modal.confirm)
         }
       }
@@ -214,7 +231,26 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
   for (const node of nodes) {
     visitor.view?.(node)
     const read = (value: Expression) => visitExpression(value, node.span, visitor)
+    const binding = (value: ControlValue) => {
+      read(controlRead(value))
+      if (value.kind === 'binding') visitStatements(value.body, visitor)
+    }
     switch (node.kind) {
+      case 'tabs':
+        if (node.selection) binding(node.selection)
+        for (const tab of node.items) {
+          read(tab.title)
+          visitViews([tab.content], visitor)
+        }
+        break
+      case 'datePicker':
+        binding(node.value)
+        read(node.label)
+        break
+      case 'picture':
+        read(node.alt)
+        if (node.source.kind === 'uri') read(node.source.value)
+        break
       case 'stack':
       case 'layers':
         visitViews(node.children, visitor)
@@ -243,6 +279,10 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         }
         break
       case 'screen':
+        if (node.search) {
+          binding(node.search.text)
+          read(node.search.hint)
+        }
         for (const modal of node.presentations ?? []) {
           visitExpression(controlRead(modal.open), modal.span, visitor)
           if (modal.open.kind === 'binding') visitStatements(modal.open.body, visitor)
@@ -258,6 +298,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
           visitExpression(condition, span, visitor)
         }
         for (const item of barItems(node)) {
+          if (item.disabled) visitExpression(item.disabled, item.span, visitor)
           if (item.label) visitExpression(item.label, item.span, visitor)
           visitStatements(item.action, visitor)
         }
@@ -269,6 +310,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         read(node.content)
         break
       case 'button':
+        if (node.disabled) read(node.disabled)
         read(node.label)
         visitStatements(node.action, visitor)
         break

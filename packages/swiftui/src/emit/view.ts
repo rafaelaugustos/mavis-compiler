@@ -41,6 +41,52 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     return
   }
   switch (node.kind) {
+    case 'tabs': {
+      const selection = node.selection ? `(selection: ${control(node.selection, site)})` : ''
+      out.block(`SwiftUI.TabView${selection} {`, () => {
+        for (const tab of node.items) {
+          const kind =
+            tab.content.kind === 'instance'
+              ? site.components.get(tab.content.component)?.view.kind
+              : tab.content.kind
+          if (kind === 'screen') out.block('NavigationStack {', () => view(tab.content, out, site))
+          else view(tab.content, out, site)
+          out.block('.tabItem {', () => {
+            if (tab.icon) {
+              out.block('SwiftUI.Label {', () => out.line(text(tab.title, site)))
+              out.block('icon: {', () =>
+                out.line(`SwiftUI.Image(systemName: ${quoted(SYMBOLS[tab.icon!])})`),
+              )
+            } else out.line(text(tab.title, site))
+          })
+          out.line(`.tag(${quoted(tab.id)})`)
+        }
+      })
+      break
+    }
+    case 'datePicker': {
+      const { inner, outer } = modifiers(node, site)
+      out.line(
+        `TwCivilDatePicker(value: ${control(node.value, site)}, label: ${expression(node.label, site)})`,
+      )
+      modified([...inner, ...outer], true)
+      break
+    }
+    case 'picture': {
+      const { inner, outer } = modifiers(node, site)
+      const asset = site.assets?.get(node)
+      if (node.source.kind === 'asset' && !asset)
+        refuse(site, 'invalid-image', 'The bundled image was not resolved')
+      const src =
+        node.source.kind === 'uri'
+          ? `.uri(${expression(node.source.value, site)})`
+          : `.asset(${quoted(asset?.path ?? '')})`
+      out.line(
+        `TwPicture(source: ${src}, alt: ${expression(node.alt, site)}, fill: ${node.fit === 'cover'})`,
+      )
+      modified([...inner, ...outer, '.clipped()'], true)
+      break
+    }
     case 'navigation': {
       const route = node.destination
       if (!route) {
@@ -138,11 +184,25 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
         out.line(text(node.label, site))
         modified(inner, true)
       })
-      modified([...onDesktop(site, '.buttonStyle(.link)'), ...outer], false)
+      modified(
+        [
+          ...onDesktop(site, '.buttonStyle(.link)'),
+          ...(node.disabled ? [`.disabled(${expression(node.disabled, site)})`] : []),
+          ...outer,
+        ],
+        false,
+      )
       break
     }
     case 'input': {
       const { inner, outer } = modifiers(node, site)
+      if (node.multiline) {
+        out.line(
+          `TwTextArea(value: ${control(node.text, site)}, hint: ${expression(node.hint, site)})`,
+        )
+        modified([...inner, ...outer], true)
+        break
+      }
       out.block(`TextField(text: ${control(node.text, site)}) {`, () =>
         out.line(text(node.hint, site)),
       )
@@ -211,6 +271,7 @@ function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidd
   const lines = () => {
     if (node.background) out.line(`.background(${color(node.background)})`)
     if (!node.bar) {
+      if (node.search) return
       out.line(`.toolbar(${barVisibility}, for: .${BARS[site.platform].bar})`)
       return
     }
@@ -224,6 +285,10 @@ function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidd
   }
   const decorate = () => {
     lines()
+    if (node.search)
+      out.line(
+        `.searchable(text: ${control(node.search.text, site)}, prompt: ${text(node.search.hint, site)})`,
+      )
     for (const modal of node.presentations ?? []) {
       const binding = control(modal.open, site)
       if (modal.kind === 'sheet')
@@ -290,6 +355,7 @@ function barItem(node: ir.BarItem, out: Writer, site: Site): void {
     out.line('Button {')
     out.indent(() => statements(node.action, out, site))
     out.block('} label: {', () => barLabel(node, out, site))
+    if (node.disabled) out.line(`.disabled(${expression(node.disabled, site)})`)
   })
 }
 

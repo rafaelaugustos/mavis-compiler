@@ -16,26 +16,19 @@ class Counter extends Component {
 }
 ```
 
-## Try the Expenses app
+## Start a Dart app
 
-Install Node.js 22+ and the Dart SDK 3.10 or later in the 3.x series. Run these commands from the repository root.
+Install Node.js 22 or later, pnpm and a Dart SDK from 3.10 through the 3.x series.
 
 ```sh
-npm ci
-npm run build
+pnpm create @rafaelaugusto/typewing notes --framework dart --platforms mobile,android --yes
+cd notes
+pnpm install
 dart pub get
-node packages/compiler/dist/cli.js build examples/expenses/dart/expenses.dart --app Expenses --target compose --out out/android
+pnpm ios
 ```
 
-Use `--target swiftui` for an Apple project, and add `--platform desktop` to either target for its desktop host. The compiler infers Dart from the entry filename and follows its imports. The complete screen and its row are in the [Expenses example](https://github.com/rafaelaugustos/typewing/tree/main/examples/expenses/dart).
-
-The local creator can scaffold the four destinations together.
-
-```sh
-node packages/create-typewing/dist/cli.js notes --framework dart --platforms mobile,android,desktop,compose-desktop --no-install --yes
-```
-
-The starter includes `lib/app.dart`, a task row, a model, stylesheets and a `pubspec.yaml`. Install the matching Typewing npm packages before running `dart pub get` in the project. Pub resolves `package:typewing` from `node_modules/@rafaelaugusto/typewing-dart`. With `--install`, the creator runs the package manager and then Pub. After setup, `npm run build` generates all selected projects, and `dart analyze lib` checks the authored app.
+Edit `lib/app.dart`. Pub resolves `package:typewing` from `node_modules/@rafaelaugusto/typewing-dart`, so install the JavaScript packages before running Pub. The creator also accepts `--install` to run both steps. `pnpm build` generates all selected projects and `dart analyze lib` checks the authored app. [Quick start](/guide/quick-start) · [Expenses in Vue, React and Dart](/guide/example)
 
 ## From Dart to native UI
 

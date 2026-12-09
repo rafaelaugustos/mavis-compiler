@@ -1,4 +1,5 @@
 import type { Diagnostic } from './diagnostic.js'
+import type { Picture } from './view.js'
 import type { Module } from './module.js'
 
 export interface FrontendInput {
@@ -43,7 +44,11 @@ export interface App {
 /** Where what is written runs: in the hand or on a desk. A backend says what each is for it. */
 export type Platform = 'mobile' | 'desktop'
 
+/** Packaged image bytes resolved relative to the component declaring each asset. */
+export type ImageAssets = ReadonlyMap<Picture, OutputFile>
+
 export interface EmitOptions {
+  assets?: ImageAssets
   /** Mobile, when it is not said. */
   platform?: Platform
   /** With an app, the files are a project of the target, which opens on the app's component. */

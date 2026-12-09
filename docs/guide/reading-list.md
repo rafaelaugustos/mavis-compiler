@@ -1,43 +1,15 @@
 ---
-title: 'Lists and local storage'
+title: 'Reading list'
 description: 'Build a persistent reading list with native rows, a picker, a sheet and a confirmation alert in Vue, React or Dart.'
 ---
 
-# Lists and local storage
+# Reading list
 
 The reading list opens with _Dune_. Choose **Add** to enter another title in a sheet. Mark a book as read, choose **Unread**, then close and reopen the app. Both the books and the filter are restored. **Remove** opens a confirmation alert for the selected title.
 
 ## Store a value
 
-Wrap the initial value of a root component’s state in `stored(key, initial)`. Each declaration owns one unique, nonempty string literal key. Pass its value and edit handlers to child components as needed.
-
-::: code-group
-
-```ts [Vue]
-import { ref } from 'vue'
-import { stored } from '@rafaelaugusto/typewing/storage'
-
-const filter = ref(stored('filter', 'All'))
-```
-
-```tsx [React]
-import { useState } from 'react'
-import { stored } from '@rafaelaugusto/typewing/storage'
-
-// Inside your component
-const [filter, setFilter] = useState(stored('filter', 'All'))
-```
-
-```dart [Dart]
-import 'package:typewing/typewing.dart';
-
-// A field of your component
-String filter = stored('filter', 'All');
-```
-
-:::
-
-A stored value can be a string, boolean, number, typed record or list of supported values. Typewing saves changes to nested record fields as well as replacements of the whole list. It reads the default on first use or when an entry cannot be decoded as the declared type. Keep the key and field names stable across app versions. Each key is written independently as an atomic file in the app’s local data directory. Use it for preferences and small collections.
+The root component owns two stored values. The `books` key holds a list of typed records and the `filter` key holds one string. Editing a book updates its record, and changing the picker updates the filter. [Storage API and platform behavior](/guide/storage)
 
 ## Lay out the list
 

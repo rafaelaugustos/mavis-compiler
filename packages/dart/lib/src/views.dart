@@ -65,6 +65,10 @@ extension Views on Lower {
       fail(n, 'Navigation needs both path and onChange.', 'missing-model');
     }
     Json? model;
+    if (native &&
+        name == 'Tabs' &&
+        args.containsKey('value') != args.containsKey('onChange'))
+      fail(n, 'Give Tabs both value and onChange, or neither.');
     for (final entry in args.entries) {
       final k = entry.key, v = entry.value;
       if (k == 'key') continue;

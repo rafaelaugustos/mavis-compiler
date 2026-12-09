@@ -52,7 +52,22 @@ export function page(element: ElementReader): ir.Screen | undefined {
     part.finish()
     return result ? [result] : []
   })
-  const [content, ...others] = nodes.filter((child) => !tagged(child) && !modal(child))
+  const isSearch = (child: Node): child is Element =>
+    child.kind === 'element' && child.tag === 'Search'
+  const [field, ...extraFields] = nodes.filter(isSearch)
+  for (const extra of extraFields)
+    element.report({ code: CODE, message: 'A Screen takes one Search field', span: extra.span })
+  let search: ir.Screen['search']
+  if (field) {
+    const reader = element.part(field)
+    const text = reader.model('string')
+    const hint = reader.string('placeholder', 'Search')
+    if (text && hint) search = { text, hint }
+    reader.finish()
+  }
+  const [content, ...others] = nodes.filter(
+    (child) => !tagged(child) && !modal(child) && !isSearch(child),
+  )
   for (const extra of [...bars.slice(1), ...others]) {
     element.report({
       code: 'unexpected-children',
@@ -69,6 +84,7 @@ export function page(element: ElementReader): ir.Screen | undefined {
   return (
     held && {
       kind: 'screen',
+      ...(search && { search }),
       ...(presentations.length ? { presentations } : {}),
       bar: isShown ? bar : undefined,
       background,
@@ -159,6 +175,7 @@ function actionItem(element: ElementReader): ir.BarItem | undefined {
   }
   return {
     kind: 'item',
+    ...element.disabled(),
     label: text && ir.interpolate([text]),
     icon,
     placement: position === 'start' ? 'leading' : 'trailing',

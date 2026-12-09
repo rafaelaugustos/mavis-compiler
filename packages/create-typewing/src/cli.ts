@@ -10,7 +10,6 @@ const isInteractive = Boolean(
 
 process.exitCode = await create(process.argv.slice(2), {
   cwd: process.cwd(),
-  userAgent: process.env.npm_config_user_agent ?? '',
   isInteractive,
   out: (line) => console.log(line),
   err: (line) => console.error(line),

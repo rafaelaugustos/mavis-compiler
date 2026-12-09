@@ -17,9 +17,13 @@ export function packaged(
   whole: Whole,
 ): ir.OutputFile[] {
   const isDesktop = whole.platform === 'desktop'
+  const resources = whole.assets?.size ? ', resources: [.process("Resources")]' : ''
   const folder = isDesktop ? app.name : `${app.name}.swiftpm`
   return [
-    { path: 'Package.swift', contents: isDesktop ? desktopManifest(app) : manifest(app) },
+    {
+      path: 'Package.swift',
+      contents: isDesktop ? desktopManifest(app, resources) : manifest(app, resources),
+    },
     { path: `${SOURCES}/${appName(app)}.swift`, contents: entry(app, root, whole) },
     ...sources.map((file) => ({ ...file, path: `${SOURCES}/${file.path}` })),
   ].map((file) => ({ ...file, path: `${folder}/${file.path}` }))
@@ -82,7 +86,7 @@ function entry(app: ir.App, root: ir.Component, whole: Whole): string {
 }
 
 /** Says what the app is called and told apart by, and the oldest iOS its views are written for. */
-function manifest(app: ir.App): string {
+function manifest(app: ir.App, resources: string): string {
   const out = new Writer()
   out.line('// swift-tools-version: 5.9')
   out.line()
@@ -118,7 +122,9 @@ function manifest(app: ir.App): string {
     })
     out.line('],')
     out.line('targets: [')
-    out.indent(() => out.line(`.executableTarget(name: "AppModule", path: "${SOURCES}"),`))
+    out.indent(() =>
+      out.line(`.executableTarget(name: "AppModule", path: "${SOURCES}"${resources}),`),
+    )
     out.line(']')
   })
   out.line(')')
@@ -126,7 +132,7 @@ function manifest(app: ir.App): string {
 }
 
 /** A Mac runs the package itself, which has a name and no identifier. */
-function desktopManifest(app: ir.App): string {
+function desktopManifest(app: ir.App, resources: string): string {
   const out = new Writer()
   out.line('// swift-tools-version: 5.9')
   out.line()
@@ -139,7 +145,9 @@ function desktopManifest(app: ir.App): string {
     out.line(`name: "${app.name}",`)
     out.line('platforms: [.macOS(.v14)],')
     out.line('targets: [')
-    out.indent(() => out.line(`.executableTarget(name: "${app.name}", path: "${SOURCES}"),`))
+    out.indent(() =>
+      out.line(`.executableTarget(name: "${app.name}", path: "${SOURCES}"${resources}),`),
+    )
     out.line(']')
   })
   out.line(')')

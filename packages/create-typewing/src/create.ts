@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
-  detectManager,
   parseFramework,
   parseManager,
   parsePlatforms,
@@ -15,8 +14,6 @@ import type { Answers, Given } from './wizard.js'
 /** What the creator is run with: where, by whom, and how it speaks and asks. */
 export interface IO {
   cwd: string
-  /** The user agent of the package manager that started it, when one did. */
-  userAgent: string
   /** Whether there is someone at a terminal to ask. */
   isInteractive: boolean
   out(line: string): void
@@ -34,14 +31,14 @@ const { version } = JSON.parse(
 
 export const HELP = `Create Typewing: a Vue, React or Dart project for native UI
 
-  npm create @rafaelaugusto/typewing@latest
-  npm create @rafaelaugusto/typewing@latest my-app -- --platforms mobile,desktop,android,compose-desktop
+  pnpm create @rafaelaugusto/typewing
+  pnpm create @rafaelaugusto/typewing my-app --platforms mobile,desktop,android,compose-desktop
 
   --platforms <list>           mobile (iOS), desktop (macOS), android, compose-desktop.
                                Comma separated. Defaults to mobile
   --framework vue|react|dart   Vue (default), React or Dart with Typewing components
-  --package-manager npm|pnpm|yarn|bun
-                               the one that started the creator, when it is not said
+  --package-manager pnpm|npm|yarn|bun
+                               pnpm by default
   --install, --no-install      install its packages now, or leave that for later
   --yes, -y                    ask nothing: what is not said is as above
   --dry-run                    show the files and write none
@@ -122,7 +119,7 @@ async function made(argv: string[], io: IO): Promise<number> {
     name,
     platforms: said(values.platforms, parsePlatforms),
     framework: said(values.framework, parseFramework),
-    manager: said(values['package-manager'], parseManager) ?? detectManager(io.userAgent),
+    manager: said(values['package-manager'], parseManager) ?? 'pnpm',
     install: values.install,
   }
 
@@ -161,7 +158,7 @@ async function made(argv: string[], io: IO): Promise<number> {
 function assumed(given: Given): Answers {
   if (given.name === undefined) {
     throw new Misuse(
-      'Say what the project is called, as in: npm create @rafaelaugusto/typewing my-app',
+      'Say what the project is called, as in: pnpm create @rafaelaugusto/typewing my-app',
     )
   }
   return {

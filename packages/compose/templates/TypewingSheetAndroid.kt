@@ -1,5 +1,5 @@
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TwSheet(open: Boolean, change: (Boolean) -> Unit, content: @Composable () -> Unit) {
-    if (open) ModalBottomSheet(onDismissRequest = { change(false) }) { content() }
+    if (open && TwActive.current) ModalBottomSheet(onDismissRequest = { change(false) }) { content() }
 }

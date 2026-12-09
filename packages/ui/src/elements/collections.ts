@@ -58,3 +58,10 @@ export function picker(element: ElementReader): ir.Picker | undefined {
   }
   return selection && { kind: 'picker', selection, options, label, style, span: element.span }
 }
+
+export function datePicker(element: ElementReader): ir.DatePicker | undefined {
+  const value = element.model('string')
+  const label = element.string('label')
+  const style = element.box()
+  return value && label && { kind: 'datePicker', value, label, style, span: element.span }
+}

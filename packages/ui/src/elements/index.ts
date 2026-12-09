@@ -1,12 +1,13 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
 import type { Node } from '../element.js'
 import type { Sheet } from '../style/sheet.js'
-import { nativeList, picker } from './collections.js'
+import { datePicker, nativeList, picker } from './collections.js'
 import { button } from './button.js'
+import { tabs } from './tabs.js'
 import { frame } from './frame.js'
 import { glassContainer, glassView } from './glass.js'
 import { gridLayout } from './grid-layout.js'
-import { image } from './image.js'
+import { image, picture } from './image.js'
 import { label } from './label.js'
 import { page } from './page.js'
 import { ElementReader } from './reader.js'
@@ -19,6 +20,7 @@ import { textField } from './text-field.js'
 type Definition = (element: ElementReader) => ir.View | undefined
 
 const definitions = new Map<string, Definition>([
+  ['Tabs', tabs],
   ['Navigation', frame],
   ['Screen', page],
   ['Scroll', scrollView],
@@ -36,6 +38,9 @@ const definitions = new Map<string, Definition>([
   ['Glass', glassView],
   ['Text', label],
   ['Icon', image],
+  ['Image', picture],
+  ['DatePicker', datePicker],
+  ['TextArea', textField],
   ['Button', button],
   ['Input', textField],
   ['Toggle', switchElement],
@@ -50,10 +55,14 @@ export interface Placing {
   /** Whether what is being resolved is the root of its component. */
   isRoot: boolean
   /** Told of every component that is shown, since its views are laid out for the room it has. */
-  shows(instance: ir.Instance, room: Room, screenSlot: boolean): void
+  shows(instance: ir.Instance, room: Room, screenSlot: boolean | 'tab'): void
 }
 
-export function resolveView(node: Node, placing: Placing, screenSlot = false): ir.View | undefined {
+export function resolveView(
+  node: Node,
+  placing: Placing,
+  screenSlot: boolean | 'tab' = false,
+): ir.View | undefined {
   const inside = { ...placing, isRoot: false }
   const all = (nodes: Node[]) => nodes.flatMap((child) => resolveView(child, inside) ?? [])
   if (node.kind === 'when') return { ...node, then: all(node.then), else: all(node.else) }

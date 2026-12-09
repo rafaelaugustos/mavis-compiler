@@ -5,5 +5,14 @@ export function textField(element: ElementReader): ir.TextInput | undefined {
   const text = element.model('string')
   const hint = ir.interpolate([element.attribute('placeholder') ?? ir.text('')])
   const style = element.box()
-  return text && { kind: 'input', text, hint, style, span: element.span }
+  return (
+    text && {
+      kind: 'input',
+      ...(element.tag === 'TextArea' && { multiline: true }),
+      text,
+      hint,
+      style,
+      span: element.span,
+    }
+  )
 }

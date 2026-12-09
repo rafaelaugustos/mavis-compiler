@@ -58,9 +58,18 @@ function shown(node: ir.View): ir.Expression[] {
     case 'text':
       return [node.content]
     case 'button':
-      return [node.label]
+      return node.disabled ? [node.label, node.disabled] : [node.label]
     case 'input':
       return node.text.kind === 'binding' ? [node.hint, node.text.value] : [node.hint]
+    case 'picture':
+      return node.source.kind === 'uri' ? [node.alt, node.source.value] : [node.alt]
+    case 'datePicker':
+      return [node.label, ir.controlRead(node.value)]
+    case 'tabs':
+      return [
+        ...(node.selection ? [ir.controlRead(node.selection)] : []),
+        ...node.items.map((tab) => tab.title),
+      ]
     case 'picker':
       return [ir.controlRead(node.selection), node.label, node.options]
     case 'list':
@@ -73,13 +82,19 @@ function shown(node: ir.View): ir.Expression[] {
       return node.key ? [node.items, node.key] : [node.items]
     case 'screen':
       return [
+        ...(node.search ? [node.search.hint, ir.controlRead(node.search.text)] : []),
         ...(node.bar ? [node.bar.title] : []),
         ...(node.presentations ?? []).flatMap((p) => [
           ir.controlRead(p.open),
           ...(p.kind === 'alert' ? [p.title, p.message, p.confirmText, p.cancelText] : []),
         ]),
         ...ir.barConditions(node).map(({ condition }) => condition),
-        ...ir.barItems(node).flatMap(({ label }) => label ?? []),
+        ...ir
+          .barItems(node)
+          .flatMap(({ label, disabled }) => [
+            ...(label ? [label] : []),
+            ...(disabled ? [disabled] : []),
+          ]),
       ]
     case 'navigation':
       return node.destination ? [ir.controlRead(node.destination.path)] : []

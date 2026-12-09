@@ -322,6 +322,18 @@ class Narrowing {
     return { ...node, type: whole ? withNumbers(node.type, 'integer') : node.type }
   }
 
+  private navigation(node: ir.Navigation): ir.Navigation {
+    const root = this.screenView(node.root)
+    if (!node.destination) return { ...node, root }
+    const { path, item, screen } = node.destination
+    const inside = this.within([bind(item, this.isIntegral(ir.controlRead(path)))])
+    return {
+      ...node,
+      root,
+      destination: { path: this.control(path), item, screen: inside.destination(screen) },
+    }
+  }
+
   private screenView(node: ir.ScreenView): ir.ScreenView {
     return node.kind === 'screen' ? this.screen(node) : this.instance(node)
   }
@@ -339,6 +351,9 @@ class Narrowing {
   private screen(node: ir.Screen): ir.Screen {
     return {
       ...node,
+      ...(node.search && {
+        search: { text: this.control(node.search.text), hint: this.retype(node.search.hint) },
+      }),
       bar: node.bar && this.bar(node.bar),
       content: this.view(node.content),
       ...(node.presentations && {
@@ -372,6 +387,7 @@ class Narrowing {
       entry.kind === 'item'
         ? {
             ...entry,
+            ...(entry.disabled && { disabled: this.retype(entry.disabled) }),
             label: entry.label && this.retype(entry.label),
             action: this.statements(entry.action),
           }
@@ -406,17 +422,32 @@ class Narrowing {
         return { ...node, children: this.views(node.children) }
       case 'scroll':
         return { ...node, content: this.view(node.content) }
-      case 'navigation': {
-        const root = this.screenView(node.root)
-        if (!node.destination) return { ...node, root }
-        const { path, item, screen } = node.destination
-        const inside = this.within([bind(item, this.isIntegral(ir.controlRead(path)))])
+      case 'tabs':
         return {
           ...node,
-          root,
-          destination: { path: this.control(path), item, screen: inside.destination(screen) },
+          ...(node.selection && { selection: this.control(node.selection) }),
+          items: node.items.map((t) => ({
+            ...t,
+            title: this.retype(t.title),
+            content:
+              t.content.kind === 'navigation'
+                ? this.navigation(t.content)
+                : this.screenView(t.content),
+          })),
         }
-      }
+      case 'navigation':
+        return this.navigation(node)
+      case 'datePicker':
+        return { ...node, value: this.control(node.value), label: this.retype(node.label) }
+      case 'picture':
+        return {
+          ...node,
+          alt: this.retype(node.alt),
+          source:
+            node.source.kind === 'uri'
+              ? { ...node.source, value: this.retype(node.source.value) }
+              : node.source,
+        }
       case 'screen':
         return this.screen(node)
       case 'image':
@@ -427,6 +458,7 @@ class Narrowing {
         return {
           ...node,
           label: this.retype(node.label),
+          ...(node.disabled && { disabled: this.retype(node.disabled) }),
           action: this.statements(node.action),
         }
       case 'input':

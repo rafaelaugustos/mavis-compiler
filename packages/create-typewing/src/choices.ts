@@ -32,7 +32,7 @@ export const FRAMEWORKS = {
 
 export type Framework = keyof typeof FRAMEWORKS
 
-export const MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const
+export const MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'] as const
 
 export type Manager = (typeof MANAGERS)[number]
 
@@ -80,9 +80,4 @@ export function parseManager(given: string): Manager {
   const manager = among(MANAGERS, given)
   if (!manager) throw new Error(`--package-manager is ${MANAGERS.join(', ')}, and not ${given}`)
   return manager
-}
-
-/** The package manager that started the creator, which says who it is to what it runs. */
-export function detectManager(userAgent = process.env.npm_config_user_agent ?? ''): Manager {
-  return among(MANAGERS, userAgent.split('/')[0] ?? '') ?? 'npm'
 }
