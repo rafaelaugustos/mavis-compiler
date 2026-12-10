@@ -1,4 +1,5 @@
 import { http } from './http.js'
+import { codec } from './storage.js'
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
 export interface Context {
@@ -9,11 +10,27 @@ export interface Context {
   span: ir.Span
   builders?: ReadonlySet<ir.Statement>
   owner: string
+  /** What the module shows or calls that is written in Kotlin by hand. */
+  natives?: ReadonlyMap<string, ir.Native>
   /** The values of a file that are made once, by what they are written as. */
   constants?: Map<string, string>
+  /**
+   * The async functions that are awaited, or give a result, which are written as suspending
+   * functions. The others launch a coroutine of their own when they are called.
+   */
+  awaitable?: ReadonlySet<string>
 }
 export type Helper =
-  'text' | 'parse' | 'fixed' | 'trim' | 'round' | 'splice' | 'index' | 'collections' | 'lists'
+  | 'text'
+  | 'parse'
+  | 'fixed'
+  | 'trim'
+  | 'round'
+  | 'splice'
+  | 'index'
+  | 'collections'
+  | 'lists'
+  | 'strings'
 
 export function reject(ctx: Context, code: string, message: string): void {
   ctx.diagnostics.push({ code, message, span: ctx.span })
@@ -52,6 +69,8 @@ export function type(t: ir.Type, ctx: Context): string {
           ? `${ctx.component.name}_${t.name}`
           : t.name,
       )
+    case 'optional':
+      return `${type(t.of, ctx)}?`
   }
 }
 
@@ -82,6 +101,8 @@ export function expr(e: ir.Expression, ctx: Context): string {
   const double = (v: ir.Expression) =>
     v.type.kind === 'integer' ? `${read(v)}.toDouble()` : read(v)
   switch (e.kind) {
+    case 'fetch':
+      return `mvDecode(mvFetch(${fetched(e, ctx)})) { ${codec(e.type, ctx)}.decode(it, true) }`
     case 'clockPart': {
       const field = {
         year: 'YEAR',
@@ -109,15 +130,25 @@ export function expr(e: ir.Expression, ctx: Context): string {
       return /^[+-]?\d+$/.test(String(e.value)) ? `${e.value}.0` : String(e.value)
     }
     case 'state':
-    case 'prop':
     case 'computed':
+      if (e.store) return `${e.store}.${name(e.name)}`
+      return `${ctx.owner}.${name(e.name)}`
+    case 'prop':
       return `${ctx.owner}.${name(e.name)}`
     case 'local':
       return name(e.name)
     case 'member':
-      return `${read(e.of)}.${name(e.name)}`
+      return `${read(e.of)}${e.optional ? '?.' : '.'}${name(e.name)}`
+    case 'nothing':
+      return 'null'
+    case 'coalesce':
+      return `(${read(e.value)} ?: ${read(e.fallback)})`
+    case 'unwrap':
+      return `${read(e.value)}!!`
+    case 'present':
+      return `(${read(e.value)} != null)`
     case 'invoke':
-      return `${ctx.owner}.${name(e.function)}(${e.arguments.map(read).join(', ')})`
+      return `${e.native ? '' : `${ctx.owner}.`}${name(e.function)}(${e.arguments.map(read).join(', ')})`
     case 'subscript':
       if (e.fallback)
         return needed(
@@ -159,6 +190,12 @@ export function expr(e: ir.Expression, ctx: Context): string {
       const parts = e.parts.map((p) => {
         if (p.type.kind === 'object' || p.type.kind === 'array')
           reject(ctx, 'unsupported-text', 'Only primitive values can be displayed as text')
+        if (p.type.kind === 'optional')
+          reject(
+            ctx,
+            'unsupported-optional-text',
+            "A value that may be missing is shown with ?? and the text for when it is, as in name ?? ''",
+          )
         if (p.type.kind === 'string') return read(p)
         if (p.type.kind === 'double') return needed(ctx, 'text', `mvText(${read(p)})`)
         return `${read(p)}.toString()`
@@ -210,7 +247,58 @@ export function expr(e: ir.Expression, ctx: Context): string {
     case 'match':
       return `${read(e.of)}.${e.method === 'includes' ? 'contains' : e.method}(${read(e.value)})`
     case 'parse':
+      if (e.as === 'float') return needed(ctx, 'parse', `mvParseFloat(${read(e.text)})`)
+      if (e.as) {
+        return needed(ctx, 'parse', `mvParseInt(${read(e.text)}, ${e.as === 'integer'})`)
+      }
       return needed(ctx, 'parse', `mvNumber(${read(e.text)})`)
+    case 'join': {
+      const element = e.of.type.kind === 'array' ? e.of.type.element : e.of.type
+      const written = (value: string, t: ir.Type): string | undefined => {
+        if (t.kind === 'string') return value
+        if (t.kind === 'double') return needed(ctx, 'text', `mvText(${value})`)
+        if (t.kind === 'integer' || t.kind === 'boolean') return `${value}.toString()`
+        if (t.kind !== 'optional') return undefined
+        const present = written('it', t.of)
+        return present && `(${value}?.let { ${present} } ?: "")`
+      }
+      const each = written('it', element)
+      if (each === undefined) {
+        reject(ctx, 'unsupported-join', 'join writes strings, numbers and booleans, for now')
+        return '""'
+      }
+      const transform = each === 'it' ? '' : ` { ${each} }`
+      return `${read(e.of)}.joinToString(${read(e.separator)})${transform}`
+    }
+    case 'textEdit': {
+      const [first, second] = e.arguments
+      if (e.method === 'replace' || e.method === 'replaceAll') {
+        const all = e.method === 'replaceAll'
+        return needed(
+          ctx,
+          'strings',
+          `mvReplace(${read(e.of)}, ${read(first)}, ${read(second)}, ${all})`,
+        )
+      }
+      const atStart = e.method === 'padStart'
+      return needed(
+        ctx,
+        'strings',
+        `mvPad(${read(e.of)}, ${double(first)}, ${read(second)}, ${atStart})`,
+      )
+    }
+    case 'formatted': {
+      const digits = e.fractionDigits
+        ? `intArrayOf(${e.fractionDigits.minimum}, ${e.fractionDigits.maximum})`
+        : 'null'
+      const locale = e.locale ? quote(e.locale) : 'null'
+      const currency = e.currency ? quote(e.currency) : 'null'
+      return needed(
+        ctx,
+        'strings',
+        `mvFormat(${double(e.value)}, ${locale}, ${quote(e.style)}, ${currency}, ${digits})`,
+      )
+    }
     case 'fixed':
       return needed(ctx, 'fixed', `mvFixed(${double(e.value)}, ${e.digits})`)
     case 'isNaN':
@@ -232,7 +320,7 @@ export function expr(e: ir.Expression, ctx: Context): string {
       const found = indexed
         ? `${read(e.of)}.withIndex()${last ? '.reversed()' : ''}.firstOrNull ${lambda}?.value`
         : `${read(e.of)}.${last ? 'lastOrNull' : 'firstOrNull'} ${lambda}`
-      return `(${found} ?: ${read(e.fallback)})`
+      return e.fallback ? `(${found} ?: ${read(e.fallback)})` : `(${found})`
     }
     case 'slice': {
       const positions = [e.start, ...(e.end ? [e.end] : [])].map(double)
@@ -366,13 +454,69 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
           `${ctx.owner}.${name(eventName(node.event))}(${node.arguments.map(read).join(', ')})`,
         )
         break
-      case 'call':
-        out.line(`${ctx.owner}.${name(node.function)}(${node.arguments.map(read).join(', ')})`)
+      case 'call': {
+        const call = `${node.native ? '' : `${ctx.owner}.`}${name(node.function)}(${node.arguments.map(read).join(', ')})`
+        const launched = !node.native && !node.awaited && ctx.awaitable?.has(node.function)
+        out.line(launched ? `${ctx.owner}.__mvLaunch { ${call} }` : call)
+        break
+      }
+      case 'try':
+        out.line('try {')
+        out.indent(() => statements(node.body, out, here, label))
+        if (node.recover) {
+          const { error, body } = node.recover
+          out.line('} catch (__mvError: kotlin.coroutines.cancellation.CancellationException) {')
+          out.indent(() => out.line('throw __mvError'))
+          out.line('} catch (__mvError: Exception) {')
+          out.indent(() => {
+            if (error !== undefined)
+              out.line(`val ${name(error)} = __mvError.message ?: __mvError.toString()`)
+            statements(body, out, here, label)
+          })
+        }
+        if (node.always) {
+          const always = node.always
+          out.line('} finally {')
+          out.indent(() => statements(always, out, here, label))
+        }
+        out.line('}')
+        break
+      case 'throw':
+        out.line(`throw Exception(${read(node.message)})`)
+        break
+      case 'send':
+        out.line(`mvFetch(${fetched(node, here)})`)
         break
       case 'return':
         out.line(`return${label ? '@' + label : ''}${node.value ? ' ' + read(node.value) : ''}`)
         break
+      case 'while':
+        if (node.after) {
+          out.block('do {', () => statements(node.body, out, here, label))
+          out.line(`while (${read(node.condition)})`)
+        } else {
+          out.block(`while (${read(node.condition)}) {`, () =>
+            statements(node.body, out, here, label),
+          )
+        }
+        break
+      case 'jump':
+        out.line(node.to)
+        break
       case 'loop':
+        if (ir.continues(node.body)) {
+          out.block('run {', () => {
+            statements([node.variable], out, here, label)
+            out.line('var __mvStepped = false')
+            out.block('while (true) {', () => {
+              out.block('if (__mvStepped) {', () => statements([node.step], out, here, label))
+              out.line('__mvStepped = true')
+              out.line(`if (!(${read(node.condition)})) break`)
+              statements(node.body, out, here, label)
+            })
+          })
+          break
+        }
         out.block('run {', () => {
           statements([node.variable], out, here, label)
           out.block(`while (${read(node.condition)}) {`, () => {
@@ -389,4 +533,13 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         break
     }
   }
+}
+
+/** The request of a `fetchJson`, as `mvFetch` takes it. */
+function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, ctx: Context): string {
+  const body = node.body
+    ? `${codec(node.body.type, ctx)}.encode(${expr(node.body, ctx)}, true).toString()`
+    : 'null'
+  const query = node.query ? expr(node.query, ctx) : 'null'
+  return `${quote(node.method)}, ${expr(node.url, ctx)}, ${query}, ${body}`
 }

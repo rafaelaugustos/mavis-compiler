@@ -65,8 +65,9 @@ export function buildVirtualModule(
 ): VirtualModule {
   const text = new MappedText(file)
   const scriptEnd = script ? text.copy(script).end : 0
-  const { names, props, events, models } = outline
-  const vue = outline.vue ?? (props || events || models.length ? installedVue(path) : undefined)
+  const { names, props, events, models, natives } = outline
+  const needsVue = props || events || models.length || natives.length
+  const vue = outline.vue ?? (needsVue ? installedVue(path) : undefined)
   const exposed = `{ ${names.map((name) => `${name}: typeof ${name}`).join('; ')} }`
   const unwrapped = vue ? `import('${vue}').ShallowUnwrapRef<${exposed}>` : exposed
   text.add(`\ndeclare const ${CONTEXT}: ${unwrapped}`)
@@ -153,10 +154,13 @@ export function buildVirtualModule(
     } else if (node.kind === 'slot') {
       node.fallback.forEach(write)
     } else if (node.kind === 'condition') {
-      for (const branch of node.branches) {
-        if (branch.condition) embed(';(', branch.condition, ')\n')
+      node.branches.forEach((branch, position) => {
+        const opening = position === 0 ? ';if (' : 'else if ('
+        if (branch.condition) embed(opening, branch.condition, ') {\n')
+        else text.add('else {\n')
         branch.body.forEach(write)
-      }
+        text.add('}\n')
+      })
     } else {
       embed('for (const [', node.item, '')
       if (node.index) embed(', ', node.index, '')
@@ -173,10 +177,14 @@ export function buildVirtualModule(
 }
 
 /** The name a script gave the component that a tag means: `TodoRow` for `<todo-row>` too. */
-export function componentNamed(tag: string, { components }: Outline): string | undefined {
+export function componentNamed(tag: string, { components, natives }: Outline): string | undefined {
   const camel = camelize(tag)
   const pascal = camel.charAt(0).toUpperCase() + camel.slice(1)
-  return components.find(({ name }) => name === tag || name === pascal)?.name
+  const names = [
+    ...components.map(({ name }) => name),
+    ...natives.filter((name) => /^[A-Z]/.test(name)),
+  ]
+  return names.find((name) => name === tag || name === pascal)
 }
 
 /** `item-removed` as a script spells it, `itemRemoved`. */

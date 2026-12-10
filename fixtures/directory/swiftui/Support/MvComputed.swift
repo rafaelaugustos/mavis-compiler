@@ -60,6 +60,24 @@ struct MvSame: Hashable {
         count = -1
     }
 
+    init<Element>(_ array: [Element]?) {
+        if let array { self.init(array) } else { self.init(missing: -2) }
+    }
+
+    init(_ number: Double?) {
+        if let number { self.init(number) } else { self.init(missing: -3) }
+    }
+
+    init(_ object: AnyObject?) {
+        if let object { self.init(object) } else { self.init(missing: -4) }
+    }
+
+    private init(missing kind: Int) {
+        held = kind
+        identity = UnsafeRawPointer(bitPattern: 1)
+        count = kind
+    }
+
     static func == (a: MvSame, b: MvSame) -> Bool { a.identity == b.identity && a.count == b.count }
 
     func hash(into hasher: inout Hasher) {

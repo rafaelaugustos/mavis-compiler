@@ -10,16 +10,19 @@ import {
   refuse,
   soleResult,
   type Context,
+  namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import {
   acceptsTextChildren,
   requestParameters,
   type Attribute,
   type Element,
+  type Given,
   type Node,
 } from '@rafaelaugusto/mavis-compiler-ui'
 import { decodeHTML } from 'entities'
 import ts from 'typescript'
+import { isProvider } from './context.js'
 import { UI, imported, type ReactBindings } from './bindings.js'
 
 type Tag = ts.JsxOpeningElement | ts.JsxSelfClosingElement
@@ -92,7 +95,7 @@ export function render(
       return { parameters, body: lowerBody(fn.body, c) }
     }
     const setter = bindings.lookup(bindings.setters, node)
-    const helper = bindings.function(node),
+    const helper = bindings.function(node) ?? namedFunction(node, c),
       emit = bindings.event(node)
     const signature = helper ?? emit
     if (!setter && !signature)
@@ -115,7 +118,13 @@ export function render(
     const result: ir.Statement = setter
       ? { kind: 'assign', target: { ...setter }, operator: '=', value: args[0]!, span }
       : helper
-        ? { kind: 'call', function: helper.name, arguments: args, span }
+        ? {
+            kind: 'call',
+            function: helper.name,
+            ...('shared' in helper && helper.shared === true ? { shared: true as const } : {}),
+            arguments: args,
+            span,
+          }
         : { kind: 'emit', event: emit!.name, arguments: args, span }
     return { parameters: expected.map((p) => p.name), body: [result] }
   }
@@ -151,11 +160,23 @@ export function render(
       args: ir.Argument[] = [],
       handlers: ir.Handler[] = [],
       attributes: Attribute[] = []
-    if (children(kids).length)
-      return fail(tag, 'Component children are not supported', 'unexpected-children')
+    const slots: Given[] = []
+    const declared = new Set((shown.slots ?? []).map((slot) => slot.name))
+    const between = children(kids)
+    if (between.length) {
+      if (!declared.has(ir.DEFAULT_SLOT))
+        return fail(tag, 'Component children are not supported', 'unexpected-children')
+      slots.push({ slot: ir.DEFAULT_SLOT, children: between, span })
+    }
     for (const p of props) {
       const name = propName(p),
         decl = shown.props.find((x) => x.name === name)
+      if (name !== ir.DEFAULT_SLOT && declared.has(name)) {
+        const v = attrValue(p)
+        if (!v) return fail(p, `${name} takes views, as ${name}={<Text>…</Text>}`)
+        slots.push({ slot: name, children: nodes(v), span: c.span(p) })
+        continue
+      }
       const event = shown.events.find(
         (x) => 'on' + x.name[0]!.toUpperCase() + x.name.slice(1) === name,
       )
@@ -175,6 +196,7 @@ export function render(
       kind: 'instance',
       shown: { kind: 'instance', component: shown.name, props: args, handlers, span },
       attributes,
+      ...(slots.length > 0 && { slots }),
       span,
     }
   }
@@ -197,6 +219,10 @@ export function render(
     const origin = imported(node.tagName, c.checker)
     if (origin?.from === 'react' && origin.name === 'Fragment') {
       if (props.length) return fail(props[0]!, 'Fragment only takes a list key')
+      return children(kids)
+    }
+    if (isProvider(node.tagName, c.checker)) {
+      if (props.length) return fail(props[0]!, 'A provider takes only what it shows')
       return children(kids)
     }
     const local = node.tagName.getText()

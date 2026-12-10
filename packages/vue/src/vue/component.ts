@@ -48,6 +48,9 @@ export function lowerSource(
   const context: Context = {
     program: project.program,
     checker: project.checker,
+    natives: project.natives,
+    shared: project.shared,
+    stores: project.stores,
     bindings,
     models: new Models(project.checker, shared),
     locals: new Map(),

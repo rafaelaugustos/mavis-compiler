@@ -13,6 +13,7 @@ import {
   type Context,
   type Range,
   type Signature,
+  namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import { requestParameters } from '@rafaelaugusto/mavis-compiler-ui'
@@ -80,7 +81,7 @@ export function lowerTemplate(
     const [only] = block.statements
     if (only && block.statements.length === 1 && ts.isExpressionStatement(only)) {
       const written = only.expression
-      const named = ts.isIdentifier(written) && context.bindings.function(written)
+      const named = ts.isIdentifier(written) && namedFunction(written, context)
       if (named) return [byName(named, only)]
       if (ts.isArrowFunction(written) || ts.isFunctionExpression(written)) return inline(written)
     }
@@ -103,7 +104,7 @@ export function lowerTemplate(
   }
 
   /** A handler given by name is called with the event, which no parameter can take yet. */
-  const byName = (called: Signature, node: ts.Node): ir.Statement => {
+  const byName = (called: Signature & { shared?: true }, node: ts.Node): ir.Statement => {
     if (called.parameters.length > 0) {
       throw refuse(
         context,
@@ -112,7 +113,13 @@ export function lowerTemplate(
         `${called.name} takes parameters: call it with them, as in ${called.name}(…)`,
       )
     }
-    return { kind: 'call', function: called.name, arguments: [], span: context.span(node) }
+    return {
+      kind: 'call',
+      function: called.name,
+      ...(called.shared && { shared: true as const }),
+      arguments: [],
+      span: context.span(node),
+    }
   }
 
   /** `$event` is the first value of the event, under the name its component gives that value. */
@@ -142,7 +149,7 @@ export function lowerTemplate(
       return answer([name], lowerBody(listener.body, context))
     }
     const { written } = listener
-    const named = context.bindings.function(written)
+    const named = namedFunction(written, context)
     if (named) {
       const given = named.parameters.map(({ name, type }, position): ir.Expression => {
         const handed = event.parameters[position]
@@ -152,7 +159,15 @@ export function lowerTemplate(
       const span = context.span(written)
       return answer(
         named.parameters.map(({ name }) => name),
-        [{ kind: 'call', function: named.name, arguments: given, span }],
+        [
+          {
+            kind: 'call',
+            function: named.name,
+            ...(named.shared && { shared: true as const }),
+            arguments: given,
+            span,
+          },
+        ],
       )
     }
     if (!ts.isArrowFunction(written) && !ts.isFunctionExpression(written)) {
@@ -272,7 +287,7 @@ export function lowerTemplate(
     }
     const written = new Set(node.props.map((prop) => camelize(prop.name)))
     const missing = shown.props
-      .filter((prop) => !written.has(prop.name) && !prop.default)
+      .filter((prop) => !written.has(prop.name) && !prop.default && !prop.optional)
       .map(({ name, bound }) => (bound ? modelDirective(name) : name))
     if (missing.length > 0) {
       context.diagnostics.push({
@@ -360,7 +375,7 @@ export function lowerTemplate(
   /** A tag that the script imported a component under is that component, and no element. */
   const tagged = (node: TemplateElement): Node[] => {
     const name = componentNamed(node.tag, outline)
-    if (name === undefined) return [element(node)]
+    if (name === undefined || !imported.has(name)) return [element(node)]
     const shown = imported.get(name)
     return shown ? [instance(node, shown)] : []
   }

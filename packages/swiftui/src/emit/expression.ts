@@ -35,6 +35,8 @@ export function expression(node: ir.Expression, site: Site): string {
       return node.type.kind === 'double' ? doubleLiteral(node.value) : String(node.value)
     case 'state':
     case 'computed':
+      if (node.store) return `${node.store}.shared.${identifier(node.name)}`
+      return owned(node.name, site)
     case 'prop':
       return owned(node.name, site)
     case 'local':
@@ -89,9 +91,23 @@ export function expression(node: ir.Expression, site: Site): string {
       return `${typeName(node.type)}(${fields.join(', ')})`
     }
     case 'member':
-      return `${primary(node.of, site)}.${identifier(node.name)}`
+      return `${primary(node.of, site)}${node.optional ? '?.' : '.'}${identifier(node.name)}`
+    case 'nothing':
+      return 'nil'
+    case 'coalesce':
+      return `(${primary(node.value, site)} ?? ${primary(node.fallback, site)})`
+    case 'unwrap':
+      return `${primary(node.value, site)}!`
+    case 'present':
+      return `(${primary(node.value, site)} != nil)`
     case 'invoke':
-      return invocation(node.function, node.arguments, site)
+      if (!node.native) {
+        const call = invocation(node.function, node.arguments, site)
+        return node.awaited ? `try await ${call}` : call
+      }
+      return `${node.awaited ? 'await ' : ''}${nativeCall(node.function, node.arguments, site)}`
+    case 'fetch':
+      return `try await MvFetch.json(${typeName(node.type)}.self, ${fetched(node, site)})`
     case 'length':
       return `${primary(node.of, site)}.${node.of.type.kind === 'string' ? 'utf16.count' : 'count'}`
     case 'interpolation':
@@ -105,9 +121,25 @@ export function expression(node: ir.Expression, site: Site): string {
       return `${primary(node.of, site)}.${REWRITINGS[node.method]}`
     case 'match':
       return match(node, site)
-    case 'parse':
+    case 'parse': {
+      const text = expression(node.text, before(site, false))
+      if (node.as === 'float') {
+        site.needs.add('parsingPrefix')
+        return `Double(parsingPrefix: ${text})`
+      }
+      if (node.as) {
+        site.needs.add('parsingInteger')
+        return `Double(parsingInteger: ${text}, hex: ${node.as === 'integer'})`
+      }
       site.needs.add('parsing')
-      return `Double(parsing: ${expression(node.text, before(site, false))})`
+      return `Double(parsing: ${text})`
+    }
+    case 'join':
+      return join(node, site)
+    case 'textEdit':
+      return textEdit(node, site)
+    case 'formatted':
+      return formatted(node, site)
     case 'fixed':
       site.needs.add('fixed')
       return `${primary(node.value, site)}.fixed(${node.digits})`
@@ -152,7 +184,73 @@ function find(node: ir.Find, site: Site): string {
     node.index === undefined
       ? `${of}.${isLast ? 'last' : 'first'} ${closure}`
       : `${of}.enumerated()${isLast ? '.reversed()' : ''}.first ${closure}?.element`
-  return `(${found} ?? ${primary(node.fallback, inner)})`
+  return node.fallback ? `(${found} ?? ${primary(node.fallback, inner)})` : `(${found})`
+}
+
+/** Each element as JavaScript's `String` writes it, and an element that is missing as nothing. */
+function join(node: ir.Join, site: Site): string {
+  const inner = before(site, false)
+  const of = primary(node.of, inner)
+  const separator = expression(node.separator, inner)
+  const element = node.of.type.kind === 'array' ? node.of.type.element : node.of.type
+  const written = (value: string, type: ir.Type): string | undefined => {
+    if (type.kind === 'string') return value
+    if (type.kind === 'double') {
+      site.needs.add('text')
+      return `${value}.text`
+    }
+    if (type.kind === 'integer' || type.kind === 'boolean') return `String(${value})`
+    if (type.kind !== 'optional') return undefined
+    const present = written('$0', type.of)
+    return present && `(${value}.map { ${present} } ?? "")`
+  }
+  const each = written('$0', element)
+  if (each === undefined) {
+    refuse(site, 'unsupported-join', 'join writes strings, numbers and booleans, for now')
+    return '""'
+  }
+  const strings = each === '$0' ? of : `${of}.map { ${each} }`
+  return `${strings}.joined(separator: ${separator})`
+}
+
+function textEdit(node: ir.TextEdit, site: Site): string {
+  const inner = before(site, false)
+  const [first, second] = node.arguments
+  const of = primary(node.of, inner)
+  if (node.method === 'replace' || node.method === 'replaceAll') {
+    site.needs.add('replace')
+    const pattern = expression(first, inner)
+    const all = node.method === 'replaceAll'
+    return `${of}.mvReplace(${pattern}, ${expression(second, inner)}, all: ${all})`
+  }
+  site.needs.add('pad')
+  const length =
+    first.type.kind === 'integer' ? `Double(${expression(first, inner)})` : expression(first, inner)
+  const atStart = node.method === 'padStart'
+  return `${of}.mvPad(${length}, ${expression(second, inner)}, atStart: ${atStart})`
+}
+
+/** Foundation's format style, which rounds half to even unless it is told otherwise, as JavaScript does not. */
+function formatted(node: ir.Formatted, site: Site): string {
+  const inner = before(site, false)
+  const value =
+    node.value.type.kind === 'integer'
+      ? `Double(${expression(node.value, inner)})`
+      : primary(node.value, inner)
+  const style =
+    node.style === 'currency'
+      ? `.currency(code: "${escaped(node.currency ?? '')}")`
+      : node.style === 'percent'
+        ? '.percent'
+        : '.number'
+  const digits = node.fractionDigits
+  const parts = [
+    style,
+    ...(node.locale ? [`.locale(Locale(identifier: "${escaped(node.locale)}"))`] : []),
+    ...(digits ? [`.precision(.fractionLength(${digits.minimum}...${digits.maximum}))`] : []),
+    '.rounded(rule: .toNearestOrAwayFromZero)',
+  ]
+  return `${value}.formatted(${parts.join('')})`
 }
 
 /** Positions are numbers that may have a fraction, as JavaScript's are. */
@@ -229,6 +327,17 @@ const ROUNDINGS: Record<Exclude<ir.RoundingMethod, 'round'>, string> = {
   floor: '.down',
   ceil: '.up',
   trunc: '.towardZero',
+}
+
+/** A native function is a function of the module, whose arguments are labeled as it names them. */
+export function nativeCall(name: string, values: ir.Expression[], site: Site): string {
+  const native = site.natives?.get(name)
+  const labels = native?.kind === 'function' ? native.parameters.map((p) => p.name) : []
+  const given = values.map((value, position) => {
+    const label = labels[position]
+    return `${label === undefined ? '' : `${identifier(label)}: `}${expression(value, site)}`
+  })
+  return `${identifier(name)}(${given.join(', ')})`
 }
 
 export function invocation(name: string, values: ir.Expression[], site: Site): string {
@@ -345,6 +454,20 @@ function isPrimary(node: ir.Expression): boolean {
       return true
     case 'literal':
       return typeof node.value !== 'number' || node.value >= 0
+    case 'join':
+    case 'textEdit':
+    case 'formatted':
+    case 'nothing':
+    case 'coalesce':
+    case 'unwrap':
+    case 'present':
+      return true
+    case 'invoke':
+      return !node.awaited
+    case 'fetch':
+      return false
+    case 'member':
+      return !node.optional
     case 'state':
     case 'computed':
     case 'prop':
@@ -353,8 +476,6 @@ function isPrimary(node: ir.Expression): boolean {
     case 'subscript':
     case 'sequence':
     case 'object':
-    case 'member':
-    case 'invoke':
     case 'length':
     case 'interpolation':
     case 'convert':
@@ -427,6 +548,21 @@ function interpolated(part: ir.Expression, site: Site): string {
     refuse(site, 'unsupported-array-text', 'An array cannot be turned into text yet')
   } else if (part.type.kind === 'object') {
     refuse(site, 'unsupported-object-text', 'An object cannot be turned into text yet')
+  } else if (part.type.kind === 'optional') {
+    refuse(
+      site,
+      'unsupported-optional-text',
+      "A value that may be missing is shown with ?? and the text for when it is, as in name ?? ''",
+    )
   }
   return `\\(${expression(part, site)})`
+}
+
+/** The request of a `fetchJson`, as `MvFetch` takes it. */
+export function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, site: Site): string {
+  const body = node.body
+    ? `try Foundation.JSONEncoder().encode(${expression(node.body, site)})`
+    : 'nil'
+  const query = node.query ? expression(node.query, site) : 'nil'
+  return `method: "${node.method}", url: ${expression(node.url, site)}, query: ${query}, body: ${body}`
 }

@@ -1,4 +1,3 @@
 4:10 unsupported-default: A default is a literal or an array of literals, for now
 5:11 unsupported-default: A default is a literal or an array of literals, for now
 7:10 unsupported-default: A default is a literal or an array of literals, for now
-15:3 unsupported-props: A prop that may be missing needs a default, as in const { size = 12 } = defineProps<{ size?: number }>(), for now

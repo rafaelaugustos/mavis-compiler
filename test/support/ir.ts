@@ -1,6 +1,6 @@
 import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
-type Kind = Exclude<ir.Type['kind'], 'array' | 'object'>
+type Kind = Exclude<ir.Type['kind'], 'array' | 'object' | 'optional'>
 
 export const span: ir.Span = {
   file: 'test',
@@ -368,7 +368,9 @@ export function abs(operand: ir.Expression, kind: Kind = 'double'): ir.Magnitude
   return { kind: 'abs', operand, type: { kind } }
 }
 
-type Finding = Pick<ir.Find, 'of' | 'item' | 'body' | 'fallback'> & Partial<Pick<ir.Find, 'index'>>
+type Finding = Pick<ir.Find, 'of' | 'item' | 'body'> &
+  Required<Pick<ir.Find, 'fallback'>> &
+  Partial<Pick<ir.Find, 'index'>>
 
 export function find(method: ir.Find['method'], { index, ...parts }: Finding): ir.Find {
   const type = parts.of.type.kind === 'array' ? parts.of.type.element : parts.fallback.type

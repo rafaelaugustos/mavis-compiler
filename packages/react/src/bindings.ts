@@ -11,6 +11,7 @@ import {
   type Signature,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
+import type { Member, Provided } from './context.js'
 
 export const UI = '@rafaelaugusto/mavis-compiler-react/ui'
 
@@ -44,6 +45,8 @@ export class ReactBindings implements Bindings {
   readonly props = new Map<string, Held>()
   readonly callbacks = new Map<string, ir.Event>()
   readonly pure: { value: ir.Expression; span: ir.Span }[] = []
+  /** What `const cart = useCart()` reads, by what the component calls it. */
+  readonly provided = new Map<ts.Symbol, Provided>()
   propsObject?: ts.Symbol
   private readonly pending = new Map<ts.Symbol, ir.StateReference>()
 
@@ -58,10 +61,21 @@ export class ReactBindings implements Bindings {
     const symbol = this.symbol(node)
     return symbol && table.get(symbol)
   }
+  /** A member of a context that the component read whole, as in `cart.items`. */
+  private member(node: ts.Node): Member | undefined {
+    if (!ts.isPropertyAccessExpression(node)) return undefined
+    return this.lookup(this.provided, node.expression)?.get(node.name.text)
+  }
   read(node: ts.Node): Held | undefined {
     if (ts.isPropertyAccessExpression(node) && node.name.text === 'current') {
       const ref = this.lookup(this.refs, node.expression)
       if (ref) return { ...ref }
+    }
+    const member = this.member(node)
+    if (member?.kind === 'held') {
+      const reference = { ...member.held }
+      this.captured.add(reference)
+      return reference
     }
     const pending = this.lookup(this.pending, node)
     if (pending) return { ...pending }
@@ -79,6 +93,8 @@ export class ReactBindings implements Bindings {
     )
   }
   function(node: ts.Node) {
+    const member = this.member(node)
+    if (member?.kind === 'function') return member.signature
     return this.lookup(this.functions, node)
   }
   event(node: ts.Node) {
@@ -90,11 +106,13 @@ export class ReactBindings implements Bindings {
   }
 
   setter(node: ts.Expression) {
+    const member = this.member(node)
+    if (member?.kind === 'setter') return member.held
     return this.lookup(this.setters, node)
   }
 
   update(node: ts.CallExpression, context: Context): ir.Assignment | undefined {
-    const target = this.lookup(this.setters, node.expression)
+    const target = this.setter(node.expression)
     if (!target) return undefined
     const [arg] = node.arguments
     if (!arg || node.arguments.length !== 1)

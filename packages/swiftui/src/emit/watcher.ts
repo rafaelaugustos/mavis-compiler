@@ -49,6 +49,8 @@ export function dependencyKeys(keys: ir.Expression[], site: Site): string {
     const value = expression(key, site)
     if (key.type.kind === 'double')
       return `{ (v: Double) in (v.isNaN ? Double.nan : v).bitPattern }(${value})`
+    if (key.type.kind === 'optional' && key.type.of.kind === 'double')
+      return `${primary(key, site)}.map { (v: Double) in (v.isNaN ? Double.nan : v).bitPattern }`
     return identified(key, site)
   })
   return `[${values.join(', ')}] as [AnyHashable]`
@@ -84,6 +86,16 @@ export function together(sources: ir.Expression[], site: Site): string {
 function identified(source: ir.Expression, site: Site): string {
   const { type } = source
   if (type.kind === 'object') return `ObjectIdentifier(${expression(source, site)})`
+  if (type.kind === 'optional' && type.of.kind === 'object') {
+    return `${primary(source, site)}.map { ObjectIdentifier($0) }`
+  }
+  if (type.kind === 'optional' && ir.holdsObjects(type)) {
+    refuse(
+      site,
+      'unsupported-watch',
+      'An array of objects that may be missing cannot be watched yet',
+    )
+  }
   if (type.kind !== 'array' || !ir.holdsObjects(type)) return expression(source, site)
   if (type.element.kind !== 'object') {
     refuse(site, 'unsupported-watch', 'Arrays of arrays of objects cannot be watched yet')

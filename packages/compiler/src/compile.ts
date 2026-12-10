@@ -1,4 +1,5 @@
 import { imageAssets } from './assets.js'
+import { nativeSources } from './implementations.js'
 import { extname, relative, resolve } from 'node:path'
 import type {
   App,
@@ -28,7 +29,7 @@ export interface CompileOptions {
   root: string
   files: string[]
   /** Makes an app that opens on the component of the first file, instead of its views alone. */
-  app?: Pick<App, 'name' | 'identifier'>
+  app?: Omit<App, 'root'>
   /** Where the views are to run. Mobile, when it is not said. */
   platform?: Platform
   frontend?: Frontend
@@ -74,7 +75,12 @@ export function compile({
   if (lowered.diagnostics.length > 0) return { files: [], diagnostics: lowered.diagnostics }
   const images = imageAssets(lowered.module, root)
   if (images.diagnostics.length) return { files: [], diagnostics: images.diagnostics }
-  const options = { platform, ...(images.assets.size && { assets: images.assets }) }
+  const natives = nativeSources(lowered.module, root)
+  const options = {
+    platform,
+    ...(images.assets.size && { assets: images.assets }),
+    ...(natives.size && { natives }),
+  }
   if (!app) return backend.emit(lowered.module, options)
   const opened = lowered.module.components.find(
     ({ span }) => resolve(root, span.file) === resolve(root, first),

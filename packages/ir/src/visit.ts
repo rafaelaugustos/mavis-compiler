@@ -1,5 +1,5 @@
 import type { Expression, Place } from './expression.js'
-import type { Component, Field, Module } from './module.js'
+import type { Component, Field, Module, Store } from './module.js'
 import type { Span } from './span.js'
 import type { CountedLoop, Statement } from './statement.js'
 import type { Type } from './type.js'
@@ -7,6 +7,92 @@ import { controlRead } from './view.js'
 import type { BarEntry, BarItem, BarWhen, ControlValue, Destination, Screen, View } from './view.js'
 
 /** The update is outside the body in the source, even when the body shadows an outer name. */
+/** Whether a `continue` in the body goes on to the next run of this loop, and not of one inside it. */
+export function continues(body: Statement[]): boolean {
+  return body.some(
+    (node) =>
+      (node.kind === 'jump' && node.to === 'continue') ||
+      (node.kind === 'if' && (continues(node.then) || continues(node.else))) ||
+      (node.kind === 'try' &&
+        (continues(node.body) ||
+          continues(node.recover?.body ?? []) ||
+          continues(node.always ?? []))),
+  )
+}
+
+/**
+ * Whether statements can fail and leave the failure to whoever awaited them: a `throw`, a
+ * request or an awaited async function, which no `catch` around it takes.
+ */
+export function mayFail(body: Statement[]): boolean {
+  return body.some((node) => {
+    const reads = (...values: (Expression | undefined)[]) =>
+      values.some((value) => {
+        let found = false
+        if (value)
+          visitExpression(value, node.span, {
+            expression(e) {
+              if (e.kind === 'fetch' || (e.kind === 'invoke' && e.awaited && !e.native))
+                found = true
+            },
+          })
+        return found
+      })
+    switch (node.kind) {
+      case 'throw':
+      case 'send':
+        return true
+      case 'call':
+        return Boolean(node.awaited && !node.native) || reads(...node.arguments)
+      case 'emit':
+        return reads(...node.arguments)
+      case 'try':
+        return (
+          (!node.recover && mayFail(node.body)) ||
+          mayFail(node.recover?.body ?? []) ||
+          mayFail(node.always ?? [])
+        )
+      case 'if':
+        return reads(node.condition) || mayFail(node.then) || mayFail(node.else)
+      case 'while':
+        return reads(node.condition) || mayFail(node.body)
+      case 'iterate':
+        return reads(node.of) || mayFail(node.body)
+      case 'loop':
+        return reads(node.condition) || mayFail([node.variable, node.step, ...node.body])
+      case 'let':
+        return reads(node.value)
+      case 'assign':
+      case 'append':
+        return reads(node.target, node.value)
+      case 'remove':
+        return reads(node.target, node.start, node.count)
+      case 'sort':
+        return reads(node.target)
+      case 'return':
+        return reads(node.value)
+      case 'http':
+        return reads(node.url, node.query, node.body)
+      case 'jump':
+        return false
+    }
+  })
+}
+
+/** The functions of a component that are awaited somewhere, by name. */
+export function awaitedFunctions(component: Component): Set<string> {
+  const awaited = new Set<string>()
+  visit(component, {
+    expression(node) {
+      if (node.kind === 'invoke' && node.awaited && !node.native) awaited.add(node.function)
+    },
+    statement(node) {
+      if (node.kind === 'call' && node.awaited && !node.native) awaited.add(node.function)
+    },
+  })
+  return awaited
+}
+
 export function loopBodyShadowsStep(loop: CountedLoop): boolean {
   const declared = new Set(loop.body.flatMap((s) => (s.kind === 'let' ? [s.name] : [])))
   let shadowed = false
@@ -79,10 +165,25 @@ export function operands(node: Expression): Expression[] {
     case 'member':
     case 'length':
       return [node.of]
+    case 'nothing':
+      return []
+    case 'join':
+      return [node.of, node.separator]
+    case 'textEdit':
+      return [node.of, ...node.arguments]
+    case 'formatted':
+      return [node.value]
+    case 'coalesce':
+      return [node.value, node.fallback]
+    case 'unwrap':
+    case 'present':
+      return [node.value]
     case 'subscript':
       return [node.of, node.index, ...(node.fallback ? [node.fallback] : [])]
     case 'invoke':
       return node.arguments
+    case 'fetch':
+      return [node.url, ...(node.query ? [node.query] : []), ...(node.body ? [node.body] : [])]
     case 'interpolation':
       return node.parts
     case 'convert':
@@ -99,7 +200,7 @@ export function operands(node: Expression): Expression[] {
     case 'abs':
       return [node.operand]
     case 'find':
-      return [node.of, node.body, node.fallback]
+      return [node.of, node.body, ...(node.fallback ? [node.fallback] : [])]
     case 'slice':
       return [node.of, node.start, ...(node.end ? [node.end] : [])]
     case 'split':
@@ -272,6 +373,23 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.of)
         visitStatements(node.body, visitor)
         break
+      case 'while':
+        read(node.condition)
+        visitStatements(node.body, visitor)
+        break
+      case 'try':
+        visitStatements(node.body, visitor)
+        visitStatements(node.recover?.body ?? [], visitor)
+        visitStatements(node.always ?? [], visitor)
+        break
+      case 'throw':
+        read(node.message)
+        break
+      case 'send':
+        read(node.url)
+        if (node.query) read(node.query)
+        if (node.body) read(node.body)
+        break
       case 'sort':
         read(node.target)
         if (node.compare) read(node.compare.body)
@@ -442,5 +560,29 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         visitViews(node.children, visitor)
         break
     }
+  }
+}
+
+/** A store as a component that shows nothing, for what reads the parts of a component. */
+export function storeComponent(store: Store): Component {
+  return {
+    name: store.name,
+    props: [],
+    events: [],
+    state: store.state,
+    computed: store.computed,
+    functions: [],
+    effects: [],
+    watchers: [],
+    models: [],
+    view: {
+      kind: 'stack',
+      axis: 'vertical',
+      spacing: 0,
+      children: [],
+      style: {},
+      span: store.span,
+    },
+    span: store.span,
   }
 }

@@ -8,6 +8,9 @@ import { expression } from './expression.js'
  * bound prop that holds it, or else of the object it is a field of.
  */
 export function projected(place: ir.Place, site: Site): string {
+  if (place.kind === 'state' && place.store) {
+    return `Bindable(${place.store}.shared).${identifier(place.name)}`
+  }
   if (place.kind === 'state' || place.kind === 'prop') {
     return `${site.locals.has(place.name) ? 'self.' : ''}$${place.name}`
   }
@@ -23,5 +26,5 @@ export function projected(place: ir.Place, site: Site): string {
 
 /** Whether a place is reached from a state through fields alone. */
 function isRooted(node: ir.Expression): node is ir.StateReference | ir.Member {
-  return node.kind === 'state' || (node.kind === 'member' && isRooted(node.of))
+  return (node.kind === 'state' && !node.store) || (node.kind === 'member' && isRooted(node.of))
 }

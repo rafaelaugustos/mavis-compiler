@@ -477,7 +477,6 @@ function run() {
   sizes.splice(0, 1, 5)
 }`
     expect(refusals(source)).toEqual([
-      '5:21 unsupported-expression',
       '6:30 unsupported-expression',
       '7:26 unsupported-expression',
       '8:28 unsupported-expression',
@@ -717,14 +716,12 @@ let made = isNaN(size)`
   const maybe = name?.trim()
 }`
     expect(refusals(source)).toEqual([
-      '4:23 unsupported-expression',
       '5:28 unsupported-expression',
       '6:16 unsupported-expression',
       '7:31 unsupported-expression',
       '8:29 unsupported-expression',
       '9:17 unsupported-expression',
       '10:24 unsupported-expression',
-      '11:17 unsupported-expression',
       '12:16 unsupported-expression',
       '13:16 unsupported-expression',
       '14:21 unsupported-operator',
@@ -807,7 +804,7 @@ function run() {
     )
   })
 
-  it('refuses what it cannot go over, and a loop it would have to stop or skip', () => {
+  it('refuses what it cannot go over', () => {
     const source = `let sizes = [1, 2]
 let rows = [[1, 2]]
 let name = 'Ana'
@@ -824,8 +821,6 @@ function run() {
       '5:24 unsupported-loop',
       '6:8 unsupported-loop',
       '7:3 unsupported-statement',
-      '8:45 unsupported-statement',
-      '9:45 unsupported-statement',
       '11:8 unsupported-loop',
     ])
   })
@@ -936,9 +931,8 @@ describe('finding, slicing, splitting, the largest and sorting', () => {
     ])
   })
 
-  it('refuses a find with nothing to fall back on, and what it cannot match', () => {
+  it('refuses what it cannot match', () => {
     const source = `${declared}function run() {
-  const big = sizes.find((size) => size > 1)
   const ordered = sizes.toSorted()
   const same = sizes.sort((a, b) => a - b)
   const named = sizes.toSorted(compare)
@@ -950,15 +944,14 @@ describe('finding, slicing, splitting, the largest and sorting', () => {
 }
 function compare(a: number, b: number) { return a - b }`
     expect(refusals(source)).toEqual([
-      '4:21 unsupported-expression',
-      '5:19 unsupported-expression',
-      '6:22 unsupported-expression',
-      '7:32 unsupported-expression',
-      '8:30 unsupported-expression',
-      '9:31 unsupported-expression',
-      '10:28 unsupported-expression',
-      '11:15 unsupported-expression',
-      '12:16 unsupported-expression',
+      '4:19 unsupported-expression',
+      '5:22 unsupported-expression',
+      '6:32 unsupported-expression',
+      '7:30 unsupported-expression',
+      '8:31 unsupported-expression',
+      '9:28 unsupported-expression',
+      '10:15 unsupported-expression',
+      '11:16 unsupported-expression',
     ])
   })
 })

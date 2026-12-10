@@ -29,7 +29,12 @@ describe.skipIf(!hasDart)('what the Dart frontend reports', () => {
 
   it.each([
     ['Dart type errors', 'dart-type', 'int n = "wrong";', "Text('hello')"],
-    ['async methods', 'unsupported-dart', 'Future<void> load() async {}', "Text('hello')"],
+    [
+      'async methods that give a value',
+      'unsupported-function',
+      'Future<int> load() async => 1;',
+      "Text('hello')",
+    ],
     [
       'lazy state',
       'unsupported-type',

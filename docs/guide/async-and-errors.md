@@ -1,0 +1,119 @@
+# Async functions and errors
+
+An `async` function of a component, or of a `.ts` file that components import, can await a request, another async function and a native that finishes later. It can give back a result and fail, and `try`, `catch` and `finally` take what fails.
+
+## Awaiting a request
+
+`fetchJson` sends a request and reads its JSON answer as the type it is given. It is imported from `@rafaelaugusto/mavis-compiler/http`, as `request` is:
+
+```ts [api.ts]
+import { fetchJson } from '@rafaelaugusto/mavis-compiler/http'
+import type { Book } from './book'
+
+export async function loadBooks(): Promise<Book[]> {
+  return fetchJson<Book[]>('https://example.com/books')
+}
+
+export async function saveBook(book: Book): Promise<void> {
+  await fetchJson('https://example.com/books', { method: 'POST', body: book })
+}
+```
+
+It takes `method` (`GET` by default, `POST`, `PATCH` or `DELETE`), `query` for a GET and `body` for a POST or a PATCH. They work as they do for [`request`](/guide/http#calling-a-request-from-a-function). The request fails when the answer is not a 2xx: its message is the `message` field of the answer, or `HTTP 404` and the like. It also fails when the JSON does not match the type, or when the network fails.
+
+## Catching what fails
+
+::: code-group
+
+```vue [Vue]
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { Book } from './book'
+import { loadBooks } from './api'
+
+const books = ref<Book[]>([])
+const error = ref('')
+const busy = ref(false)
+
+async function refresh() {
+  busy.value = true
+  try {
+    books.value = await loadBooks()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+```
+
+```tsx [React]
+async function refresh() {
+  setBusy(true)
+  try {
+    setBooks(await loadBooks())
+  } catch (e) {
+    setError(e instanceof Error ? e.message : String(e))
+  } finally {
+    setBusy(false)
+  }
+}
+```
+
+:::
+
+The error that `catch` is given is read through its message: `e.message`, `(e as Error).message`, `e instanceof Error ? e.message : …` and `String(e)`. `throw new Error(message)` fails with a message of your own, and `throw e` fails again with the error that `catch` was given.
+
+`finally` runs last, however the block is left. It cannot return, throw, await or leave a loop around it, as Swift runs it as a `defer`.
+
+## What the targets write
+
+An async function that is awaited somewhere, or that gives a result, is a Swift `async throws` function and a Kotlin `suspend` one. Called without `await`, as a button does, it runs in a task of its own, and whoever called it goes on at once. A failure that nothing catches is printed, as a browser prints a promise that nothing caught.
+
+::: code-group
+
+```swift [Swift]
+private func refresh() async throws {
+    busy = true
+    do {
+        defer {
+            busy = false
+        }
+        do {
+            books = try await loadBooks()
+        } catch let __mvError {
+            let e = __mvError.localizedDescription
+            error = e
+        }
+    }
+}
+
+Button {
+    mvLaunch { try await refresh() }
+} label: { … }
+```
+
+```kotlin [Kotlin]
+suspend fun refresh() {
+    busy = true
+    try {
+        books = loadBooks()
+    } catch (__mvError: kotlin.coroutines.cancellation.CancellationException) {
+        throw __mvError
+    } catch (__mvError: Exception) {
+        val e = __mvError.message ?: __mvError.toString()
+        error = e
+    } finally {
+        busy = false
+    }
+}
+```
+
+:::
+
+An async function that is never awaited and gives nothing back keeps the shape it had: it starts a `Task` in Swift and launches a coroutine in Kotlin, in the scope of the composable.
+
+## What is refused
+
+`throw` outside an async function is written inside a `try` that catches, as the function would otherwise fail where nothing awaits it. An async function, and `fetchJson`, are awaited where a value is read: `const books = loadBooks()` is refused. `Promise.all`, `then` and `catch` on a promise, and async arrow functions given to other functions are not supported yet.

@@ -1,9 +1,12 @@
 import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type ts from 'typescript'
 import { Refusal } from '../refusal.js'
+import type { SharedFunctions } from '../functions.js'
+import type { Stores } from '../stores.js'
+import type { Natives } from '../native.js'
 import type { Models } from './models.js'
 
-export type Signature = Pick<ir.FunctionDeclaration, 'name' | 'parameters' | 'result'>
+export type Signature = Pick<ir.FunctionDeclaration, 'name' | 'parameters' | 'result' | 'async'>
 
 export type Held = ir.StateReference | ir.ComputedReference | ir.PropReference
 
@@ -37,6 +40,16 @@ export interface Context {
   /** The type of what the function being lowered gives back, when it gives anything. */
   result?: ir.Type | undefined
   diagnostics: ir.Diagnostic[]
+  /** What the names of the app stand for when they are natives. */
+  natives?: Natives | undefined
+  /** The functions of the `.ts` files that components import. */
+  shared?: SharedFunctions | undefined
+  /** The refs and computed values of `.ts` files, which every component shares. */
+  stores?: Stores | undefined
+  /** Whether the function being lowered is async, which is where things are awaited. */
+  async?: boolean | undefined
+  /** Whether what is lowered is in the body of a `try` with a `catch`, which takes what fails. */
+  catching?: boolean | undefined
   span(node: ts.Node): ir.Span
 }
 

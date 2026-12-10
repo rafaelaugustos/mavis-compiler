@@ -95,6 +95,18 @@ A handler is statements, a function written in place, or the name of a function 
 
 `build` follows imports, so `Checklist.vue` alone brings `ChecklistItem.vue` with it. Compile the components of an app together: `position` is an `Int` because every `:position` that is given is one, and what `toggle` hands over is typed by every `emit`.
 
+Components and the files of their types may sit in any folder. An import is relative, as in `./ChecklistItem.vue`, or goes through an alias of the `tsconfig.json` nearest to the entry, as in `@/components/ChecklistItem.vue` with `"paths": { "@/*": ["./src/*"] }`. That file's `extends` is followed, and the `baseUrl` it sets is used. When it only lists `references`, as the templates of Vite and `create-vue` write it, the aliases come from the first project it references that declares some, such as `tsconfig.app.json`. An alias that Vite declares only in `vite.config.ts` must be declared in `tsconfig.json` as well, as Vite's templates already do for editors.
+
+The generated files are grouped by what they are, not by the folders of the source, and a view is a type named after its component. Two components may still share a file name. Each is then named after the nearest folder that tells them apart, and every other component keeps its name:
+
+| Source                                      | Swift and Kotlin type |
+| ------------------------------------------- | --------------------- |
+| `src/features/tasks/components/TaskRow.vue` | `TasksTaskRow`        |
+| `src/features/notes/components/TaskRow.vue` | `NotesTaskRow`        |
+| `src/components/Header.vue`                 | `Header`              |
+
+When no single folder tells them apart, as with `a/x/Row.vue`, `a/y/Row.vue` and `b/x/Row.vue`, the whole path of folders is used: `AXRow`, `AYRow` and `BXRow`. The names depend only on the files that a build reaches, so they stay the same from one build to the next while those files stay where they are. A name that would still collide with another component is refused. In Dart, two classes with the same name are told apart the same way, by the folders of their files, and one of them is imported with a prefix, as in `import 'notes/task_row.dart' as notes;`.
+
 ## Defaults
 
 A prop with a default may be left out. Vue writes the default in two ways, and both compile:
@@ -130,7 +142,7 @@ marks: List<String> = listOf<String>("*", "*"),
 
 A destructured prop is read by its name, in the script and in the template. A default is a literal or an array of literals. Vue asks for an array default in `withDefaults` as a function that returns it. The default counts when a number is typed: `rate` is a `Double` because one component gives it `1.5`, and `step` stays an `Int` because `1` and every `:step` given are whole.
 
-A default that reads anything, an object default, a renamed destructured prop and an optional prop without a default are refused.
+A default that reads anything, an object default and a renamed destructured prop are refused. An optional prop without a default [may be missing](/guide/optionals).
 
 ## v-model on a component
 

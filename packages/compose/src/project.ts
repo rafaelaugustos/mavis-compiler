@@ -1,5 +1,13 @@
 import { readFileSync } from 'node:fs'
-import type { App, OutputFile, Platform } from '@rafaelaugusto/mavis-compiler-ir'
+import {
+  mergeRequirements,
+  usageEntries,
+  type App,
+  type NativeRequirements,
+  type OutputFile,
+  type Permission,
+  type Platform,
+} from '@rafaelaugusto/mavis-compiler-ir'
 import { name, quote } from './kotlin.js'
 import { folder } from './layout.js'
 
@@ -28,6 +36,12 @@ const androidBuild = (app: App, base: string, extra: string) => `plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
 }
 
+/** The upload key of Google Play, from MAVIS_UPLOAD_* or from mavis.upload.* in gradle.properties. */
+fun upload(name: String): String? =
+    providers.environmentVariable("MAVIS_UPLOAD_" + name.uppercase())
+        .orElse(providers.gradleProperty("mavis.upload." + name.lowercase()))
+        .orNull
+
 android {
     namespace = ${quote(base)}
     compileSdk = 36
@@ -35,14 +49,25 @@ android {
         applicationId = ${quote(app.identifier)}
         minSdk = 23
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = ${app.build ?? 1}
+        versionName = ${quote(app.version ?? '1.0')}
+    }
+    signingConfigs {
+        upload("keystore")?.let { keystore ->
+            create("upload") {
+                storeFile = file(keystore)
+                storePassword = upload("store_password")
+                keyAlias = upload("key_alias")
+                keyPassword = upload("key_password") ?: upload("store_password")
+            }
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
         }
     }
     buildFeatures { compose = true }
@@ -60,7 +85,7 @@ dependencies {
 }
 `
 
-const desktopBuild = (base: string, extra: string) => `plugins {
+const desktopBuild = (base: string, extra: string, usage: string) => `plugins {
     kotlin("jvm") version "2.2.20"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
     id("org.jetbrains.compose") version "1.9.1"
@@ -73,7 +98,18 @@ dependencies {
 }
 
 compose.desktop {
-    application { mainClass = "${base}.MainKt" }
+    application ${
+      usage
+        ? `{
+        mainClass = "${base}.MainKt"
+        nativeDistributions {
+            macOS {
+                infoPlist { extraKeysRawXml = ${quote(usage)} }
+            }
+        }
+    }`
+        : `{ mainClass = "${base}.MainKt" }`
+    }
 }
 `
 
@@ -96,6 +132,39 @@ const CONFIGURATION_CHANGES = [
   'uiMode',
 ].join('|')
 
+/** What Android calls each permission that a native may ask the person for. */
+const ANDROID_PERMISSIONS: Readonly<Record<Permission, (string | [string, number])[]>> = {
+  camera: ['android.permission.CAMERA'],
+  microphone: ['android.permission.RECORD_AUDIO'],
+  location: [
+    'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.ACCESS_FINE_LOCATION',
+  ],
+  photos: [
+    'android.permission.READ_MEDIA_IMAGES',
+    ['android.permission.READ_EXTERNAL_STORAGE', 32],
+  ],
+  contacts: ['android.permission.READ_CONTACTS'],
+  calendar: ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR'],
+  bluetooth: [
+    'android.permission.BLUETOOTH_CONNECT',
+    'android.permission.BLUETOOTH_SCAN',
+    ['android.permission.BLUETOOTH', 30],
+    ['android.permission.BLUETOOTH_ADMIN', 30],
+  ],
+  motion: ['android.permission.ACTIVITY_RECOGNITION'],
+  biometrics: ['android.permission.USE_BIOMETRIC'],
+  speech: ['android.permission.RECORD_AUDIO'],
+}
+
+function xml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
 export function packaged(
   files: OutputFile[],
   app: App,
@@ -103,6 +172,7 @@ export function packaged(
   platform: Platform,
   assets: OutputFile[] = [],
   needsInternet = false,
+  needed: Omit<NativeRequirements, 'span'> = mergeRequirements([], [], 'android'),
 ): OutputFile[] {
   const android = platform === 'mobile'
   const extra: string[] = []
@@ -126,9 +196,32 @@ export function packaged(
   if (has('util/Lists.kt'))
     extra.push('"org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0"')
   if (has('data/Json.kt')) extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
+  for (const coordinate of needed.dependencies[android ? 'android' : 'desktop'])
+    extra.push(JSON.stringify(coordinate))
   const dependencies = extra.map((dependency) => `\n    implementation(${dependency})`).join('')
+  const oldest = new Map<string, number | undefined>()
+  const permit = (entry: string | [string, number]) => {
+    const [permission, max] = typeof entry === 'string' ? [entry, undefined] : entry
+    if (!oldest.has(permission) || max === undefined) oldest.set(permission, max)
+  }
+  if (needsInternet) permit('android.permission.INTERNET')
+  for (const { name } of needed.permissions) ANDROID_PERMISSIONS[name].forEach(permit)
+  needed.androidPermissions.forEach(permit)
+  const declared = [...oldest]
+    .map(
+      ([permission, max]) =>
+        `\n    <uses-permission android:name="${permission}"${max === undefined ? '' : ` android:maxSdkVersion="${max}"`} />`,
+    )
+    .join('')
+  const metadata = needed.androidMetadata
+    .map(
+      ({ name, value }) =>
+        `\n        <meta-data android:name="${xml(name)}" android:value="${xml(value)}" />`,
+    )
+    .join('')
   const src = `src/main/kotlin/${folder(base)}/`
-  const root = `import ${base}.ui.${name(app.root)}`
+  const asks = android && has('platform/MavisPermissions.kt')
+  const root = `import ${base}.ui.${name(app.root)}${asks ? `\nimport ${base}.platform.MvPermissions` : ''}`
   const hosts: OutputFile[] = android
     ? [
         {
@@ -137,8 +230,8 @@ export function packaged(
         },
         {
           path: 'src/main/AndroidManifest.xml',
-          contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${needsInternet ? '\n    <uses-permission android:name="android.permission.INTERNET" />' : ''}
-    <application android:label="${app.name}" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+          contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${declared}
+    <application android:label="${app.name}"${app.icon ? ' android:icon="@mipmap/ic_launcher"' : ''} android:theme="${app.splash ? '@style/MavisTheme' : '@android:style/Theme.Material.Light.NoActionBar'}">${metadata}
         <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -153,6 +246,7 @@ export function packaged(
           path: 'src/main/baseline-prof.txt',
           contents: baselineProfile(base),
         },
+        ...storeResources(app),
         {
           path: src + 'MainActivity.kt',
           contents: `package ${base}
@@ -167,8 +261,17 @@ ${root}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}
         setContent { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
+    }${
+      asks
+        ? `
+
+    override fun onDestroy() {
+        if (MvPermissions.activity === this) MvPermissions.activity = null
+        super.onDestroy()
+    }`
+        : ''
     }
 }
 `,
@@ -196,14 +299,16 @@ fun main() = application {
     repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
-    repositories { google(); mavenCentral() }
+    repositories { google(); mavenCentral()${needed.repositories.map((url) => `; maven(${quote(url)})`).join('')} }
 }
 rootProject.name = ${quote(app.name)}
 `,
     },
     {
       path: 'build.gradle.kts',
-      contents: android ? androidBuild(app, base, dependencies) : desktopBuild(base, dependencies),
+      contents: android
+        ? androidBuild(app, base, dependencies)
+        : desktopBuild(base, dependencies, usageEntries(needed.permissions)),
     },
     ...gradleWrapper(),
     ...hosts,
@@ -222,4 +327,87 @@ rootProject.name = ${quote(app.name)}
 function baselineProfile(base: string): string {
   const classes = folder(base)
   return `HSPL${classes}/**->**(**)**\nL${classes}/**;\n`
+}
+
+const RESOURCES = 'src/main/res/'
+const NAMESPACE = 'xmlns:android="http://schemas.android.com/apk/res/android"'
+
+/**
+ * The icon and what shows while the app starts. The icon is adaptive from Android 8: the image
+ * fills the part that every launcher shows, on white. From Android 12 the app starts on the
+ * color of the splash, with its image in the middle.
+ */
+function storeResources(app: App): OutputFile[] {
+  const files: OutputFile[] = []
+  const colors: string[] = []
+  if (app.icon) {
+    files.push(
+      {
+        path: RESOURCES + 'drawable-nodpi/mavis_icon.png',
+        contents: app.icon.contents,
+        encoding: 'base64',
+      },
+      {
+        path: RESOURCES + 'mipmap/ic_launcher.xml',
+        contents: `<bitmap ${NAMESPACE} android:src="@drawable/mavis_icon" />\n`,
+      },
+      {
+        path: RESOURCES + 'mipmap-anydpi-v26/ic_launcher.xml',
+        contents: `<adaptive-icon ${NAMESPACE}>
+    <background android:drawable="@color/mavis_icon_background" />
+    <foreground>
+        <inset android:drawable="@drawable/mavis_icon" android:inset="16.7%" />
+    </foreground>
+</adaptive-icon>
+`,
+      },
+    )
+    colors.push('<color name="mavis_icon_background">#FFFFFF</color>')
+  }
+  const { splash } = app
+  if (splash) {
+    if (splash.image) {
+      files.push(
+        {
+          path: RESOURCES + 'drawable-nodpi/mavis_splash_image.png',
+          contents: splash.image.contents,
+          encoding: 'base64',
+        },
+        {
+          path: RESOURCES + 'drawable/mavis_splash.xml',
+          contents: `<inset ${NAMESPACE} android:drawable="@drawable/mavis_splash_image" android:inset="16.7%" />\n`,
+        },
+      )
+    }
+    if (splash.background)
+      colors.push(`<color name="mavis_splash_background">${splash.background}</color>`)
+    const parent = 'parent="@android:style/Theme.Material.Light.NoActionBar"'
+    const items = [
+      ...(splash.background
+        ? [
+            '<item name="android:windowSplashScreenBackground">@color/mavis_splash_background</item>',
+          ]
+        : []),
+      ...(splash.image
+        ? ['<item name="android:windowSplashScreenAnimatedIcon">@drawable/mavis_splash</item>']
+        : []),
+    ]
+    files.push(
+      {
+        path: RESOURCES + 'values/themes.xml',
+        contents: `<resources>\n    <style name="MavisTheme" ${parent} />\n</resources>\n`,
+      },
+      {
+        path: RESOURCES + 'values-v31/themes.xml',
+        contents: `<resources>\n    <style name="MavisTheme" ${parent}>\n${items.map((item) => `        ${item}\n`).join('')}    </style>\n</resources>\n`,
+      },
+    )
+  }
+  if (colors.length) {
+    files.push({
+      path: RESOURCES + 'values/colors.xml',
+      contents: `<resources>\n${colors.map((color) => `    ${color}\n`).join('')}</resources>\n`,
+    })
+  }
+  return files
 }

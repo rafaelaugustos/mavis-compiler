@@ -19,10 +19,14 @@ import {
   type Context,
   type PendingModel,
   type Signature,
+  isAsyncFunction,
+  awaitedResult,
+  namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import { ReactBindings, imported, UI } from './bindings.js'
 import { render } from './jsx.js'
+import { importsContext, provided, type Provided } from './context.js'
 
 type FunctionNode = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression
 const isFunction = (node: ts.Node | undefined): node is FunctionNode =>
@@ -36,6 +40,7 @@ const unwrap = (node: ts.Expression): ts.Expression =>
 function componentFunction(
   source: ts.SourceFile,
   imports: Imported,
+  sheets: ReadonlySet<string>,
   context: Context,
 ): FunctionNode {
   let fn: FunctionNode | undefined
@@ -81,7 +86,7 @@ function componentFunction(
         from === STORAGE_MODULE ||
         from === HTTP_MODULE ||
         c?.isTypeOnly ||
-        (!c && from.startsWith('.') && from.endsWith('.css')) ||
+        (!c && sheets.has(from)) ||
         (c?.name && imports.has(c.name.text))
       )
         continue
@@ -93,7 +98,10 @@ function componentFunction(
           const sym = context.checker.getSymbolAtLocation(e.name)
           return (
             e.isTypeOnly ||
-            (sym && !(context.checker.getAliasedSymbol(sym).flags & ts.SymbolFlags.Value))
+            (sym && !(context.checker.getAliasedSymbol(sym).flags & ts.SymbolFlags.Value)) ||
+            context.natives?.of(e.name) !== undefined ||
+            context.shared?.of(e.name) !== undefined ||
+            importsContext(e.name, context.checker)
           )
         })
       )
@@ -141,10 +149,13 @@ function declareProps(
   for (const p of c.checker.getPropertiesOfType(type)) {
     const decl = p.valueDeclaration ?? p.declarations?.[0] ?? param
     const span = c.span(decl.getSourceFile() === param.getSourceFile() ? decl : param)
-    if (p.flags & ts.SymbolFlags.Optional)
-      throw refuse(c, param, 'unsupported-props', 'Component props and callbacks must be required')
     const pt = c.checker.getTypeOfSymbolAtLocation(p, param)
     const [signature] = pt.getCallSignatures()
+    if (
+      p.flags & ts.SymbolFlags.Optional &&
+      (signature || c.checker.getNonNullableType(pt).getCallSignatures().length)
+    )
+      throw refuse(c, param, 'unsupported-props', 'A callback prop must be required')
     if (signature) {
       if (
         !/^on[A-Z]/.test(p.name) ||
@@ -184,7 +195,12 @@ function declareProps(
     } else {
       const kind = lowerType(pt, param, c)
       bindings.props.set(p.name, { kind: 'prop', name: p.name, type: kind })
-      out.props.push({ name: p.name, type: kind, span })
+      out.props.push({
+        name: p.name,
+        type: kind,
+        ...(kind.kind === 'optional' && { default: { kind: 'nothing' as const, type: kind } }),
+        span,
+      })
     }
   }
   for (const value of [...out.props, ...out.events.flatMap((e) => e.parameters)]) {
@@ -228,10 +244,11 @@ export function lowerComponent(
   name: string,
   source: ts.SourceFile,
   imports: Imported,
+  sheets: ReadonlySet<string>,
   bindings: ReactBindings,
   c: Context,
 ): Draft {
-  const fn = componentFunction(source, imports, c),
+  const fn = componentFunction(source, imports, sheets, c),
     body = fn.body!
   const out: Omit<ir.Component, 'view'> = {
     name,
@@ -288,8 +305,9 @@ export function lowerComponent(
   const effects: ts.CallExpression[] = []
 
   function signature(id: ts.Identifier, f: FunctionNode, written: ts.Node) {
-    if (!f.body || f.typeParameters || f.asteriskToken || has(f, ts.SyntaxKind.AsyncKeyword))
-      throw refuse(c, f, 'unsupported-function', 'Use a synchronous function with a body')
+    if (!f.body || f.typeParameters || f.asteriskToken)
+      throw refuse(c, f, 'unsupported-function', 'Use a function with a body')
+    const isAsync = isAsyncFunction(f)
     const parameters = f.parameters.map((p) => {
       if (!ts.isIdentifier(p.name) || p.dotDotDotToken || p.questionToken || p.initializer)
         throw refuse(c, p, 'unsupported-function', 'A function takes named required parameters')
@@ -299,7 +317,12 @@ export function lowerComponent(
     const sig = {
       name: memberName(id),
       parameters,
-      result: ret.flags & ts.TypeFlags.Void ? undefined : lowerType(ret, id, c),
+      result: isAsync
+        ? awaitedResult(f, id, c)
+        : ret.flags & ts.TypeFlags.Void
+          ? undefined
+          : lowerType(ret, id, c),
+      ...(isAsync && { async: true as const }),
     }
     functions.push({ sig, fn: f, written })
     bindings.functions.set(bindings.symbol(id)!, sig)
@@ -328,6 +351,19 @@ export function lowerComponent(
       const init = d.initializer
       if (!init)
         throw refuse(c, d, 'unsupported-declaration', 'A declaration needs an initial value')
+      const reading = ts.isCallExpression(init) ? provided(init, c) : undefined
+      if (reading === null) {
+        throw refuse(
+          c,
+          init,
+          'refused-context',
+          `${init.getText()} cannot be read: its provider is refused`,
+        )
+      }
+      if (reading) {
+        readContext(d.name, reading, bindings, c)
+        continue
+      }
       const call = ts.isCallExpression(init) ? init : undefined
       const from = call && imported(call.expression, c.checker)
       const hook = from?.from === 'react' ? from.name : undefined
@@ -453,7 +489,7 @@ export function lowerComponent(
     )
     out.functions.push({
       ...sig,
-      body: lowerBody(f.body!, { ...c, result: sig.result }),
+      body: lowerBody(f.body!, { ...c, result: sig.result, async: sig.async }),
       span: c.span(written),
     })
   }
@@ -476,10 +512,18 @@ export function lowerComponent(
       )
     }
     const reads = dependencies(deps, c, bindings)
-    const handler = bindings.function(run)
+    const handler = bindings.function(run) ?? namedFunction(run, c)
     let action: ir.Statement[]
     if (handler && !handler.parameters.length && !handler.result)
-      action = [{ kind: 'call', function: handler.name, arguments: [], span: c.span(run) }]
+      action = [
+        {
+          kind: 'call',
+          function: handler.name,
+          ...('shared' in handler && handler.shared === true ? { shared: true as const } : {}),
+          arguments: [],
+          span: c.span(run),
+        },
+      ]
     else if (
       isFunction(run) &&
       run.body &&
@@ -514,4 +558,46 @@ function dependencies(node: ts.Expression, c: Context, bindings: ReactBindings):
   return node.elements.flatMap((element) =>
     bindings.lookup(bindings.setters, element) ? [] : [lowerExpression(element, c)],
   )
+}
+
+/** `const { items, add } = useCart()`, or `const cart = useCart()` read as `cart.items`. */
+function readContext(
+  name: ts.BindingName,
+  members: Provided,
+  bindings: ReactBindings,
+  c: Context,
+): void {
+  if (ts.isIdentifier(name)) {
+    const symbol = bindings.symbol(name)
+    if (symbol) bindings.provided.set(symbol, members)
+    return
+  }
+  if (!ts.isObjectBindingPattern(name)) {
+    throw refuse(
+      c,
+      name,
+      'unsupported-context',
+      'Name what a context gives, or take it apart by name',
+    )
+  }
+  for (const element of name.elements) {
+    const written = element.propertyName ?? element.name
+    if (
+      element.dotDotDotToken ||
+      element.initializer ||
+      !ts.isIdentifier(element.name) ||
+      !ts.isIdentifier(written)
+    ) {
+      throw refuse(c, element, 'unsupported-context', 'Take what a context gives apart by name')
+    }
+    const member = members.get(written.text)
+    if (!member) {
+      throw refuse(c, element, 'unsupported-context', `The context gives no ${written.text}`)
+    }
+    const symbol = bindings.symbol(element.name)
+    if (!symbol) continue
+    if (member.kind === 'held') bindings.held.set(symbol, member.held)
+    else if (member.kind === 'setter') bindings.setters.set(symbol, member.held)
+    else bindings.functions.set(symbol, member.signature)
+  }
 }

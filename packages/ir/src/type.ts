@@ -5,6 +5,24 @@ export type Type =
   | { kind: 'boolean' }
   | ArrayType
   | ObjectType
+  | OptionalType
+
+/** A value that may be missing, as null or undefined is: Swift's Optional, Kotlin's nullable. */
+export interface OptionalType {
+  kind: 'optional'
+  /** What it holds when it is there, which is never itself optional. */
+  of: Type
+}
+
+/** The type that may be missing a value of the type, which an optional already is. */
+export function optional(type: Type): Type {
+  return type.kind === 'optional' ? type : { kind: 'optional', of: type }
+}
+
+/** What a value of the type is when it is there. */
+export function present(type: Type): Type {
+  return type.kind === 'optional' ? type.of : type
+}
 
 export interface ArrayType {
   kind: 'array'
@@ -24,6 +42,7 @@ export function isNumeric(type: Type): boolean {
 /** The model of the objects that a value of the type is or has in it, when it has any. */
 export function modelOf(type: Type): string | undefined {
   if (type.kind === 'array') return modelOf(type.element)
+  if (type.kind === 'optional') return modelOf(type.of)
   return type.kind === 'object' ? type.name : undefined
 }
 
@@ -34,6 +53,9 @@ export function holdsObjects(type: Type): boolean {
 
 /** Whether two types hold the same values, an integer being a number like a double. */
 export function sameType(first: Type, second: Type): boolean {
+  if (first.kind === 'optional' || second.kind === 'optional') {
+    return first.kind === 'optional' && second.kind === 'optional' && sameType(first.of, second.of)
+  }
   if (isNumeric(first) && isNumeric(second)) return true
   if (first.kind === 'array' && second.kind === 'array') {
     return sameType(first.element, second.element)
@@ -55,5 +77,7 @@ export function describeType(type: Type): string {
       return 'an array'
     case 'object':
       return `a ${type.name}`
+    case 'optional':
+      return `${describeType(type.of)} or null`
   }
 }

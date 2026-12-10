@@ -1,4 +1,5 @@
 import type { Expression } from './expression.js'
+import type { NativeRequirements } from './requirements.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Type } from './type.js'
@@ -12,10 +13,27 @@ export interface Module {
   models: Model[]
   /** Each under a name of its own, which is how one names another that it shows. */
   components: Component[]
+  /** What the components show or call that each target implements by hand. */
+  natives?: Native[]
+  /** The states that every component shares, each store made once for the whole app. */
+  stores?: Store[]
+  /** What the files that declare natives need from the project of an app. */
+  requirements?: NativeRequirements[]
 }
 
 /** What a module is made of, whatever version of the representation says it. */
 export type Parts = Omit<Module, 'version'>
+
+/**
+ * The refs and computed values of a `.ts` file, or the state of a React context, which every
+ * component that reads them shares.
+ */
+export interface Store {
+  name: string
+  state: State[]
+  computed: Computed[]
+  span: Span
+}
 
 export interface Component {
   name: string
@@ -47,6 +65,8 @@ export interface Prop {
   type: Type
   /** A constant that the prop holds when whoever shows the component gives none. */
   default?: Expression
+  /** Whether it may be left out: a native view has its own default for it. */
+  optional?: true
   /**
    * Whether the component assigns it. It is never read after it is assigned in one run of
    * statements, so a target may show the new value at once or once the place has it.
@@ -106,6 +126,11 @@ export interface Computed {
 
 export interface FunctionDeclaration {
   name: string
+  /**
+   * Whether it finishes later. Called without `await`, it runs on its own and whoever called it
+   * goes on at once; awaited, it gives back its result, or fails.
+   */
+  async?: true
   parameters: Parameter[]
   /** The type of what it gives back, when it gives anything. */
   result: Type | undefined
@@ -116,6 +141,47 @@ export interface FunctionDeclaration {
 export interface Parameter {
   name: string
   type: Type
+}
+
+/**
+ * A view or a function that each target implements by hand, in the files beside the one that
+ * declares it. What crosses to it is typed by that declaration.
+ */
+export type Native = NativeView | NativeFunction
+
+export interface NativeView {
+  kind: 'view'
+  name: string
+  props: Prop[]
+  /** Each a callback of the view, in the order the declaration writes it among the props. */
+  events: Event[]
+  /** The views it is given to show where it chooses, `children` being the default slot. */
+  slots?: SlotDeclaration[]
+  span: Span
+}
+
+export interface NativeFunction {
+  kind: 'function'
+  name: string
+  /** Whether the compiler writes it for every target, as requestPermission, and not the app. */
+  builtIn?: true
+  /** Whether it finishes later, so that it is awaited in an async function. */
+  async?: true
+  parameters: Parameter[]
+  result: Type | undefined
+  span: Span
+}
+
+/** The natives of each file that declares some, which one file of a target implements. */
+export function nativesByFile(natives: readonly Native[]): Map<string, Native[]> {
+  const files = new Map<string, Native[]>()
+  for (const native of natives) {
+    if (native.kind === 'function' && native.builtIn) continue
+    const declared = files.get(native.span.file)
+    if (declared) declared.push(native)
+    else files.set(native.span.file, [native])
+  }
+  return files
 }
 
 /**

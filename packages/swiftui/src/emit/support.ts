@@ -13,6 +13,10 @@ export type Helper =
   | 'text'
   | 'fixed'
   | 'parsing'
+  | 'parsingPrefix'
+  | 'parsingInteger'
+  | 'replace'
+  | 'pad'
   | 'roundedHalfUp'
   | 'slice'
   | 'sort'
@@ -23,9 +27,16 @@ export type Helper =
   | 'routePath'
   | 'indexed'
   | 'row'
+  | 'error'
+  | 'launch'
 
 /** A helper that is written with another: `toFixed` writes a number too large for it as any number is written. */
-const REQUIRED: Partial<Record<Helper, Helper>> = { fixed: 'text', parsing: 'trimmed' }
+const REQUIRED: Partial<Record<Helper, Helper>> = {
+  fixed: 'text',
+  parsing: 'trimmed',
+  parsingPrefix: 'trimmed',
+  parsingInteger: 'trimmed',
+}
 
 /**
  * The helpers a file asked for while it was written, each in an extension that is private to
@@ -59,6 +70,23 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
       out.line('let r = a % b')
       out.line('return r >= 0 ? r : (b > 0 ? r + b : r - b)')
     })
+  }
+  if (needed.has('error')) {
+    out.line()
+    out.block('private struct MvError: LocalizedError {', () => {
+      out.line('let message: String')
+      out.line('var errorDescription: String? { message }')
+    })
+  }
+  if (needed.has('launch')) {
+    out.line()
+    out.line('@MainActor')
+    out.block('private func mvLaunch(_ work: @escaping @MainActor () async throws -> Void) {', () =>
+      out.block('Task {', () => {
+        out.line('do { try await work() }')
+        out.line('catch { print("Unhandled error: \\(error.localizedDescription)") }')
+      }),
+    )
   }
   if (needed.has('row')) {
     out.line()
@@ -241,6 +269,53 @@ const STRING: Helpers = [
       '}',
     ],
   ],
+  [
+    'replace',
+    [
+      "/// JavaScript's `replace` and `replaceAll` with a string to look for, among the UTF-16 code units.",
+      "/// In the replacement, `$$`, `$&`, `$`` and `$'` are what JavaScript makes of them.",
+      'func mvReplace(_ pattern: String, _ replacement: String, all: Bool) -> String {',
+      '    let units = Array(utf16), part = Array(pattern.utf16), with = Array(replacement.utf16)',
+      '    var out: [UInt16] = [], start = 0, at = 0',
+      '    while at + part.count <= units.count {',
+      '        guard units[at..<at + part.count].elementsEqual(part) else { at += 1; continue }',
+      '        out += units[start..<at]',
+      '        var i = 0',
+      '        while i < with.count {',
+      '            let next = i + 1 < with.count && with[i] == 36 ? with[i + 1] : 0',
+      '            switch next {',
+      '            case 36: out.append(36)',
+      '            case 38: out += part',
+      '            case 96: out += units[0..<at]',
+      '            case 39: out += units[(at + part.count)...]',
+      '            default: out.append(with[i]); i += 1; continue',
+      '            }',
+      '            i += 2',
+      '        }',
+      '        start = at + part.count',
+      '        if !all { break }',
+      '        at = part.isEmpty ? at + 1 : start',
+      '    }',
+      '    out += units[start...]',
+      '    return String(decoding: out, as: UTF16.self)',
+      '}',
+    ],
+  ],
+  [
+    'pad',
+    [
+      "/// JavaScript's `padStart` and `padEnd`: the filler is repeated, and cut to the UTF-16 length asked for.",
+      'func mvPad(_ length: Double, _ filler: String, atStart: Bool) -> String {',
+      '    let units = Array(utf16), fill = Array(filler.utf16)',
+      '    let target = length.isNaN ? 0 : Int(min(max(length, 0), 1e9).rounded(.towardZero))',
+      '    if target <= units.count || fill.isEmpty { return self }',
+      '    var padding: [UInt16] = []',
+      '    while padding.count < target - units.count { padding += fill }',
+      '    padding.removeLast(padding.count - (target - units.count))',
+      '    return String(decoding: atStart ? padding + units : units + padding, as: UTF16.self)',
+      '}',
+    ],
+  ],
 ]
 
 const DOUBLE: Helpers = [
@@ -310,6 +385,66 @@ const DOUBLE: Helpers = [
       'var roundedHalfUp: Double {',
       '    let below = rounded(.down)',
       '    return self - below < 0.5 ? below : below + 1',
+      '}',
+    ],
+  ],
+  [
+    'parsingPrefix',
+    [
+      "/// JavaScript's `parseFloat`: the longest number written at the start, after white space.",
+      'init(parsingPrefix text: String) {',
+      '    let chars = Array(text.trimmed.utf8)',
+      '    let isDigit = { (at: Int) in at < chars.count && chars[at] >= 48 && chars[at] <= 57 }',
+      '    var end = chars.first == 43 || chars.first == 45 ? 1 : 0',
+      '    if chars[end...].starts(with: Array("Infinity".utf8)) {',
+      '        self = chars.first == 45 ? -.infinity : .infinity',
+      '        return',
+      '    }',
+      '    var digits = 0',
+      '    while isDigit(end) { end += 1; digits += 1 }',
+      '    if end < chars.count && chars[end] == 46 {',
+      '        end += 1',
+      '        while isDigit(end) { end += 1; digits += 1 }',
+      '    }',
+      '    if digits == 0 {',
+      '        self = .nan',
+      '        return',
+      '    }',
+      '    if end < chars.count && chars[end] | 32 == 101 {',
+      '        var at = end + 1',
+      '        if at < chars.count && (chars[at] == 43 || chars[at] == 45) { at += 1 }',
+      '        let first = at',
+      '        while isDigit(at) { at += 1 }',
+      '        if at > first { end = at }',
+      '    }',
+      '    self = Double(String(decoding: chars[0..<end], as: UTF8.self)) ?? .nan',
+      '}',
+    ],
+  ],
+  [
+    'parsingInteger',
+    [
+      "/// JavaScript's `parseInt`: the whole number written at the start, after white space, in base 10,",
+      '/// or in base 16 after `0x` where no base is given.',
+      'init(parsingInteger text: String, hex: Bool) {',
+      '    var chars = Array(text.trimmed.utf8)[...]',
+      '    let negative = chars.first == 45',
+      '    if chars.first == 43 || chars.first == 45 { chars = chars.dropFirst() }',
+      '    var radix = 10',
+      '    if hex && chars.count >= 2 && chars.first == 48 && chars.dropFirst().first.map({ $0 | 32 }) == 120 {',
+      '        radix = 16',
+      '        chars = chars.dropFirst(2)',
+      '    }',
+      '    let digits = chars.prefix { Int(String(UnicodeScalar($0)), radix: radix) != nil }',
+      '    if digits.isEmpty {',
+      '        self = .nan',
+      '        return',
+      '    }',
+      '    let written = String(decoding: digits, as: UTF8.self)',
+      '    let value = radix == 10',
+      '        ? Double(written)!',
+      '        : written.reduce(0.0) { $0 * 16 + Double(Int(String($1), radix: 16)!) }',
+      '    self = negative ? -value : value',
       '}',
     ],
   ],

@@ -7,6 +7,7 @@ import {
   lowerType,
   refuse,
   type Context,
+  namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
@@ -155,7 +156,7 @@ function calling(
   bindings: ComponentBindings,
   context: Context,
 ): ir.Statement[] | undefined {
-  const called = bindings.function(node)
+  const called = bindings.function(node) ?? namedFunction(node, context)
   if (!called) return undefined
   if (called.parameters.length > 0) {
     throw refuse(
@@ -165,7 +166,16 @@ function calling(
       `${called.name} takes parameters: call it from a function written here`,
     )
   }
-  return [{ kind: 'call', function: called.name, arguments: [], span: context.span(node) }]
+  const shared = 'shared' in called && called.shared === true
+  return [
+    {
+      kind: 'call',
+      function: called.name,
+      ...(shared ? { shared: true as const } : {}),
+      arguments: [],
+      span: context.span(node),
+    },
+  ]
 }
 
 function isInline(node: ts.Expression): node is Inline {

@@ -46,7 +46,7 @@ A component file declares one concrete `Component` with a `build` method returni
 
 The value types are `bool`, `String`, `int`, `double`, lists and plain models. Collections support literals, spreads, `where`, `map`, `fold`, `any`, `every`, searches and append. Methods also support counted `for` loops, `list[index]` and Dart’s Euclidean `%`. Materialize derived lists with `toList()`. Use `range` for a one-based range and `mapIndexed` for an indexed mapping. Mavis Compiler's `parseNumber`, `fixed`, `numberText` and rounding helpers use the same numeric conventions as its other frontends.
 
-The compiler reports Dart static errors and unsupported constructs at the source location. Flutter widgets, async methods, arbitrary package imports, nullable state and custom constructor logic are outside the supported subset.
+The compiler reports Dart static errors and unsupported constructs at the source location. Flutter widgets, arbitrary package imports, nullable state and custom constructor logic are outside the supported subset. An async method awaits [native functions](/guide/native-code#natives-that-finish-later), and views, functions and SDKs written in Swift and Kotlin are reached through [native code](/guide/native-code).
 
 The [navigation example](/guide/screens#opening-a-detail-screen) shows how to bind a path, pass a typed ID to a detail screen and return with Back.
 

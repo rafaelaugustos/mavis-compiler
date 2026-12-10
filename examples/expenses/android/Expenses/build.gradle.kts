@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
 }
 
+/** The upload key of Google Play, from MAVIS_UPLOAD_* or from mavis.upload.* in gradle.properties. */
+fun upload(name: String): String? =
+    providers.environmentVariable("MAVIS_UPLOAD_" + name.uppercase())
+        .orElse(providers.gradleProperty("mavis.upload." + name.lowercase()))
+        .orNull
+
 android {
     namespace = "com.example.expenses"
     compileSdk = 36
@@ -14,11 +20,22 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+    signingConfigs {
+        upload("keystore")?.let { keystore ->
+            create("upload") {
+                storeFile = file(keystore)
+                storePassword = upload("store_password")
+                keyAlias = upload("key_alias")
+                keyPassword = upload("key_password") ?: upload("store_password")
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
         }
     }
     buildFeatures { compose = true }

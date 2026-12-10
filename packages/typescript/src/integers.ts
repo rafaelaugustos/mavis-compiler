@@ -9,7 +9,25 @@ const INTEGER = { kind: 'integer' } as const
  * its own, an event by the one that raises it, and a field of a model of the module by all of
  * them, so a module is narrowed as a whole.
  */
-export function narrowIntegers({ models, components }: ir.Parts): ir.Parts {
+export function narrowIntegers({ stores = [], ...parts }: ir.Parts): ir.Parts {
+  const kept = stores.map(ir.storeComponent)
+  const narrowed = narrowParts({ ...parts, components: [...parts.components, ...kept] })
+  const count = parts.components.length
+  return {
+    ...narrowed,
+    components: narrowed.components.slice(0, count),
+    ...(stores.length > 0 && {
+      stores: narrowed.components.slice(count).map(({ name, state, computed, span }) => ({
+        name,
+        state,
+        computed,
+        span,
+      })),
+    }),
+  }
+}
+
+function narrowParts({ models, components }: ir.Parts): ir.Parts {
   const integers = new Set<Holder>([
     ...components.flatMap(holders),
     ...models.flatMap(fields).map((field) => within(MODULE, field)),
@@ -25,6 +43,9 @@ export function narrowIntegers({ models, components }: ir.Parts): ir.Parts {
     ir.visit(component, {
       statement(n) {
         if (n.kind === 'http' && n.result) external(n.result)
+      },
+      expression(n) {
+        if (n.kind === 'fetch') external(n.type)
       },
       view(node) {
         if (node.kind !== 'screen') return
@@ -289,9 +310,12 @@ class Narrowing {
     return this.within([bind(node.name, whole, node.mutable ? node : undefined)])
   }
 
-  /** A holder as the module knows it. Without a component, the name is one of this one's own. */
+  /**
+   * A holder as the module knows it. Without a component, the name is one of this one's own; a
+   * state of a store is named with its store already.
+   */
   private named(key: Holder, component = this.whole.name): Holder {
-    if (typeof key !== 'string') return key
+    if (typeof key !== 'string' || key.includes(' ')) return key
     return within(this.module.fields.has(key) ? MODULE : component, key)
   }
 
@@ -301,6 +325,7 @@ class Narrowing {
 
   /** What a place gives its values to. */
   private holder(place: ir.Place): Holder | undefined {
+    if (place.kind === 'state' && place.store) return within(place.store, place.name)
     if (place.kind === 'state' || place.kind === 'prop') return place.name
     return place.kind === 'local' ? this.scope.variables.get(place.name) : owner(place)
   }
@@ -318,7 +343,9 @@ class Narrowing {
     return value
   }
 
-  private arguments(name: string, values: ir.Expression[]): ir.Expression[] {
+  /** A native takes a number as a double, as its declaration says. */
+  private arguments(name: string, values: ir.Expression[], native?: true): ir.Expression[] {
+    if (native) return values.map((value) => this.widen(value))
     const declared = this.whole.functions.find((declaration) => declaration.name === name)
     return values.map((value, position) => {
       const parameter = declared?.parameters[position]
@@ -357,7 +384,7 @@ class Narrowing {
       ...node,
       props: node.props.map((prop) => ({
         ...prop,
-        value: shown ? this.given(prop.name, prop.value, shown.name) : this.retype(prop.value),
+        value: shown ? this.given(prop.name, prop.value, shown.name) : this.widen(prop.value),
       })),
       ...(node.bound && {
         bound: node.bound.map((argument) => ({
@@ -382,7 +409,7 @@ class Narrowing {
 
   private place(node: ir.Place): ir.Place {
     if (node.kind === 'state' || node.kind === 'prop') {
-      return { ...node, type: this.held(node.name, node.type) }
+      return { ...node, type: this.held(this.holder(node)!, node.type) }
     }
     if (node.kind === 'member') {
       return { ...node, of: this.retype(node.of), type: this.held(owner(node), node.type) }
@@ -683,9 +710,32 @@ class Narrowing {
           })),
         }
       case 'call':
-        return { ...node, arguments: this.arguments(node.function, node.arguments) }
+        return { ...node, arguments: this.arguments(node.function, node.arguments, node.native) }
       case 'emit':
         return { ...node, arguments: this.raised(node.event, node.arguments) }
+      case 'while':
+        return { ...node, condition: this.retype(node.condition), body: this.statements(node.body) }
+      case 'jump':
+        return node
+      case 'try': {
+        const recover = node.recover
+        const caught = recover?.error ? this.within([bind(recover.error, false)]) : this
+        return {
+          ...node,
+          body: this.statements(node.body),
+          ...(recover && { recover: { ...recover, body: caught.statements(recover.body) } }),
+          ...(node.always && { always: this.statements(node.always) }),
+        }
+      }
+      case 'throw':
+        return { ...node, message: this.retype(node.message) }
+      case 'send':
+        return {
+          ...node,
+          url: this.retype(node.url),
+          ...(node.query && { query: this.retype(node.query) }),
+          ...(node.body && { body: this.retype(node.body) }),
+        }
       case 'loop': {
         const counted = this.isNonNegative(node.variable.value) && counts(node)
         const declared = this.declaring(node.variable)
@@ -714,13 +764,23 @@ class Narrowing {
   }
 
   private isIntegral(node: ir.Expression): boolean {
+    if (node.type.kind === 'optional') return false
     switch (node.kind) {
       case 'freshIdentity':
+      case 'join':
+      case 'textEdit':
+      case 'formatted':
+      case 'nothing':
+      case 'coalesce':
+      case 'unwrap':
+      case 'present':
+      case 'fetch':
         return false
       case 'literal':
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
       case 'state':
       case 'computed':
+        return this.holds(node.store ? within(node.store, node.name) : node.name)
       case 'prop':
         return this.holds(node.name)
       case 'local':
@@ -761,7 +821,9 @@ class Narrowing {
       case 'abs':
         return this.isIntegral(node.operand)
       case 'find':
-        return this.isIntegral(node.of) && this.isIntegral(node.fallback)
+        return (
+          node.fallback !== undefined && this.isIntegral(node.of) && this.isIntegral(node.fallback)
+        )
       case 'slice':
       case 'sorted':
         return this.isIntegral(node.of)
@@ -847,8 +909,32 @@ class Narrowing {
       }
       case 'member':
         return { ...node, of: this.retype(node.of) }
+      case 'nothing':
+        return node
+      case 'join':
+        return { ...node, of: this.retype(node.of), separator: this.retype(node.separator) }
+      case 'textEdit':
+        return {
+          ...node,
+          of: this.retype(node.of),
+          arguments: [this.retype(node.arguments[0]), this.retype(node.arguments[1])],
+        }
+      case 'formatted':
+        return { ...node, value: this.retype(node.value) }
+      case 'fetch':
+        return {
+          ...node,
+          url: this.retype(node.url),
+          ...(node.query && { query: this.retype(node.query) }),
+          ...(node.body && { body: this.retype(node.body) }),
+        }
+      case 'coalesce':
+        return { ...node, value: this.retype(node.value), fallback: this.widen(node.fallback) }
+      case 'unwrap':
+      case 'present':
+        return { ...node, value: this.retype(node.value) }
       case 'invoke':
-        return { ...node, arguments: this.arguments(node.function, node.arguments) }
+        return { ...node, arguments: this.arguments(node.function, node.arguments, node.native) }
       case 'object':
         return {
           ...node,
@@ -927,8 +1013,16 @@ class Narrowing {
   private asInteger(node: ir.Expression): ir.Expression {
     const type = withNumbers(node.type, 'integer')
     switch (node.kind) {
+      case 'join':
+      case 'textEdit':
+      case 'formatted':
+      case 'nothing':
+      case 'coalesce':
+      case 'unwrap':
+      case 'present':
       case 'clockPart':
       case 'freshIdentity':
+      case 'fetch':
         return node
       case 'literal':
       case 'state':
@@ -947,7 +1041,11 @@ class Narrowing {
       case 'member':
         return { ...node, of: this.retype(node.of), type }
       case 'invoke':
-        return { ...node, arguments: this.arguments(node.function, node.arguments), type }
+        return {
+          ...node,
+          arguments: this.arguments(node.function, node.arguments, node.native),
+          type,
+        }
       case 'arithmetic':
         return {
           ...node,
@@ -1053,7 +1151,9 @@ class Narrowing {
       ...node,
       of: whole || !this.isIntegral(node.of) ? this.retype(node.of) : this.widen(node.of),
       body: inside.retype(node.body),
-      fallback: whole ? this.asInteger(node.fallback) : this.widen(node.fallback),
+      ...(node.fallback && {
+        fallback: whole ? this.asInteger(node.fallback) : this.widen(node.fallback),
+      }),
       type: whole ? withNumbers(node.type, 'integer') : node.type,
     }
   }

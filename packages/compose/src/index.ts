@@ -18,6 +18,8 @@ import { slotSignature } from './slots.js'
 import { codec, modelCodec } from './storage.js'
 import { packaged } from './project.js'
 import { kotlinPackage, VIEWS_PACKAGE, type Layer } from './layout.js'
+import { nativeFiles } from './native.js'
+import { permissionsSource } from './permissions.js'
 
 const COMPOSE_IMPORTS = `import androidx.compose.runtime.*
 import androidx.compose.foundation.*
@@ -117,6 +119,11 @@ function component(
   }
   const stored = c.state.filter((s) => s.storageKey)
   const slots = ir.httpSlots(c)
+  const launches = c.functions.some((f) => f.async)
+  const awaitable = ctx.awaitable ?? new Set<string>()
+  const launching =
+    awaitable.size > 0 ||
+    c.functions.some((f) => f.async && !awaitable.has(f.name) && ir.mayFail(f.body))
   const watchers = c.watchers.map((w, i) => ({
     ...w,
     method: `__mvWatch${i}`,
@@ -148,7 +155,9 @@ function component(
   )
     for (const run of early) run.early = false
   const given = [
-    ...(slots.size ? ['__mvScope: kotlinx.coroutines.CoroutineScope'] : []),
+    ...(slots.size || launches
+      ? [`${launches ? 'private val ' : ''}__mvScope: kotlinx.coroutines.CoroutineScope`]
+      : []),
     ...(stored.length ? ['__mvStore: MvStore'] : []),
     ...params.map((p, i) => `private val __mvArg${i}: State<${p.type}>`),
   ]
@@ -208,10 +217,32 @@ function component(
     }
     for (const f of c.functions) {
       const args = f.parameters.map((p) => `${name(p.name)}: ${type(p.type, ctx)}`)
+      const inside = { ...ctx, builders: listBuilders(f.body) }
+      const later = awaitable.has(f.name)
       out.line()
       out.block(
-        `fun ${name(f.name)}(${args.join(', ')})${f.result ? ': ' + type(f.result, ctx) : ''} {`,
-        () => statements(f.body, out, { ...ctx, builders: listBuilders(f.body) }),
+        `${later ? 'suspend ' : ''}fun ${name(f.name)}(${args.join(', ')})${f.result ? ': ' + type(f.result, ctx) : ''} {`,
+        () => {
+          if (!f.async || later) return statements(f.body, out, inside)
+          const launcher = ir.mayFail(f.body) ? '__mvLaunch' : '__mvScope.launch'
+          out.block(`${launcher} mvAsync@{`, () =>
+            statements(f.body, out, { ...inside, owner: `this@${stateName}` }, 'mvAsync'),
+          )
+        },
+      )
+    }
+    if (launching) {
+      out.line()
+      out.block('fun __mvLaunch(block: suspend () -> Unit) {', () =>
+        out.block('__mvScope.launch {', () => {
+          out.line('try {')
+          out.indent(() => out.line('block()'))
+          out.line('} catch (__mvError: kotlin.coroutines.cancellation.CancellationException) {')
+          out.indent(() => out.line('throw __mvError'))
+          out.line('} catch (__mvError: Exception) {')
+          out.indent(() => out.line('__mvError.printStackTrace()'))
+          out.line('}')
+        }),
       )
     }
     for (const w of watchers) {
@@ -258,7 +289,7 @@ function component(
       out.line('val __mvStore = mvStore()')
       args.unshift('__mvStore')
     }
-    if (slots.size) {
+    if (slots.size || launches) {
       out.line('val __mvScope = rememberCoroutineScope()')
       args.unshift('__mvScope')
     }
@@ -459,9 +490,11 @@ function holderName(component: string, taken: Set<string>): string {
   return chosen
 }
 
+export { kotlinPackage }
+
 export const compose: ir.Backend = {
   name: 'compose',
-  emit(module, { app, platform = 'mobile', assets } = {}) {
+  emit(module, { app, platform = 'mobile', assets, natives } = {}) {
     const storage = ir.serializationPlan(module)
     const writtenFields = app ? ir.writtenModelFields(module) : undefined
     const diagnostics: ir.Diagnostic[] = [...storage.diagnostics]
@@ -539,16 +572,19 @@ export const compose: ir.Backend = {
       ...reserved,
       ...module.components.flatMap((c) => c.models.map((m) => m.name)),
     ])
+    const handWritten = new Map((module.natives ?? []).map((native) => [native.name, native]))
     const written: { c: ir.Component; body: string }[] = []
     for (const c of module.components) {
       const ctx: Context = {
         assets,
+        natives: handWritten,
         component: c,
         helpers,
         diagnostics,
         span: c.span,
         owner: 'this',
         constants: new Map(),
+        awaitable: awaitableFunctions(c),
       }
       const names = [...c.props, ...c.functions, ...c.computed, ...c.state, ...c.models]
       if (names.some((n) => n.name.startsWith('__mv')))
@@ -569,18 +605,51 @@ export const compose: ir.Backend = {
       const made = [...ctx.constants!].map(([code, named]) => `private val ${named} = ${code}`)
       written.push({ c, body: made.length ? `${body}\n${made.join('\n')}\n` : body })
     }
+    const stores = (module.stores ?? []).map((s) => {
+      const out = new ir.Writer()
+      const component = ir.storeComponent(s)
+      store(s, out, { component, span: s.span, owner: s.name, diagnostics, helpers })
+      return { s, body: out.toString() }
+    })
     const data = storage.http || storage.enabled
     const uses: Layer[] = [
-      ...(module.models.length ? (['model'] as const) : []),
+      ...(module.models.length || stores.length ? (['model'] as const) : []),
       'designsystem',
       ...(data ? (['data'] as const) : []),
       ...(helpers.size ? (['util'] as const) : []),
+      ...(handWritten.size ? (['platform'] as const) : []),
     ]
+    const needed = ir.mergeRequirements(
+      module.requirements ?? [],
+      diagnostics,
+      platform === 'mobile' ? 'android' : 'desktop',
+    )
+    files.push(
+      ...nativeFiles(
+        module.natives ?? [],
+        natives,
+        { platform, base, models: module.models.length > 0 },
+        diagnostics,
+      ),
+    )
+    if (module.natives?.some((native) => native.kind === 'function' && native.builtIn))
+      files.push({
+        path: 'platform/MavisPermissions.kt',
+        contents: permissionsSource(base, needed.permissions, platform === 'mobile'),
+      })
     for (const { c, body } of written)
       files.push({
         path: `ui/${c.name}.kt`,
-        contents: `// Generated by Mavis Compiler from ${c.span.file.replace(/[\r\n]/g, ' ')}\n${header(base, 'ui', uses, COMPOSE_IMPORTS)}\n${body}`,
+        contents: `// Generated by Mavis Compiler from ${c.span.file.replace(/[\r\n]/g, ' ')}\n${header(base, 'ui', uses, c.functions.some((f) => f.async) ? `${COMPOSE_IMPORTS}\nimport kotlinx.coroutines.launch` : COMPOSE_IMPORTS)}\n${body}`,
       })
+    for (const { s, body } of stores) {
+      const imports = 'import androidx.compose.runtime.*'
+      const layers: Layer[] = helpers.size ? ['util'] : []
+      files.push({
+        path: `model/${s.name}.kt`,
+        contents: `// Generated by Mavis Compiler from ${s.span.file.replace(/[\r\n]/g, ' ')}\n${header(base, 'model', layers, imports)}\n${body}`,
+      })
+    }
     for (const m of module.models) {
       const c = module.components[0]
       if (!c) continue
@@ -696,9 +765,32 @@ export const compose: ir.Backend = {
               platform,
               [...resources.values()],
               networkImages || storage.http,
+              needed,
             )
           : [...files, ...[...resources.values()].map((f) => ({ ...f, path: 'mavis/' + f.path }))],
       diagnostics: diagnostics.sort(ir.byPosition),
     }
   },
+}
+
+/** The async functions of a component that are awaited, or give a result. */
+function awaitableFunctions(c: ir.Component): Set<string> {
+  const awaited = ir.awaitedFunctions(c)
+  return new Set(
+    c.functions.filter((f) => f.async && (f.result || awaited.has(f.name))).map((f) => f.name),
+  )
+}
+
+/** A store is one object for the whole app, whose states Compose observes wherever they are read. */
+function store(s: ir.Store, out: ir.Writer, ctx: Context): void {
+  out.block(`object ${s.name} {`, () => {
+    for (const state of s.state) {
+      const initial = expr(state.initial, { ...ctx, span: state.span })
+      out.line(`var ${name(state.name)}: ${type(state.type, ctx)} by mutableStateOf(${initial})`)
+    }
+    for (const computed of s.computed) {
+      const value = expr(computed.value, { ...ctx, span: computed.span })
+      out.line(`val ${name(computed.name)}: ${type(computed.type, ctx)} get() = ${value}`)
+    }
+  })
 }

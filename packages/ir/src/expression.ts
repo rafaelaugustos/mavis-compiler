@@ -1,4 +1,4 @@
-import type { ArrayType, ObjectType, Type } from './type.js'
+import type { ArrayType, ObjectType, OptionalType, Type } from './type.js'
 
 export type Expression =
   | Literal
@@ -39,6 +39,85 @@ export type Expression =
   | Split
   | Extremum
   | Sorted
+  | Nothing
+  | Coalesce
+  | Unwrap
+  | Present
+  | Join
+  | TextEdit
+  | Formatted
+  | Fetch
+
+/** The elements of an array written one after another, as JavaScript's `join` writes them. */
+export interface Join {
+  kind: 'join'
+  of: Expression
+  separator: Expression
+  type: { kind: 'string' }
+}
+
+/**
+ * A string with another put in: `replace` and `replaceAll` with a string to look for and what to
+ * put in its place, `padStart` and `padEnd` with the length to reach and what to fill it with.
+ */
+export interface TextEdit {
+  kind: 'textEdit'
+  method: 'replace' | 'replaceAll' | 'padStart' | 'padEnd'
+  of: Expression
+  arguments: [Expression, Expression]
+  type: { kind: 'string' }
+}
+
+/**
+ * A number written for people by the platform's own formatter, as `toLocaleString` and
+ * `Intl.NumberFormat` ask for it: grouped, rounded half away from zero, in a currency or a percent.
+ */
+export interface Formatted {
+  kind: 'formatted'
+  value: Expression
+  /** A BCP 47 tag, or the device's own language and region when there is none. */
+  locale: string | undefined
+  style: 'decimal' | 'currency' | 'percent'
+  /** An ISO 4217 code, for a currency. */
+  currency: string | undefined
+  /**
+   * How many digits to write after the point, at least and at most: always given for a decimal or a
+   * percent, and for a currency only where the source says, which otherwise takes its own.
+   */
+  fractionDigits: { minimum: number; maximum: number } | undefined
+  type: { kind: 'string' }
+}
+
+/** null or undefined, where a value may be missing. */
+export interface Nothing {
+  kind: 'nothing'
+  type: OptionalType
+}
+
+/** `value ?? fallback`: the value when it is there, the fallback when it is not. */
+export interface Coalesce {
+  kind: 'coalesce'
+  value: Expression
+  fallback: Expression
+  type: Type
+}
+
+/**
+ * A value that may be missing, where the source has already made sure it is there, as after
+ * `if (item)`: Swift's `!` and Kotlin's `!!`, which never fail there.
+ */
+export interface Unwrap {
+  kind: 'unwrap'
+  value: Expression
+  type: Type
+}
+
+/** Whether a value that may be missing is there: `value != null`. */
+export interface Present {
+  kind: 'present'
+  value: Expression
+  type: { kind: 'boolean' }
+}
 
 export interface Literal {
   kind: 'literal'
@@ -55,12 +134,16 @@ export interface FreshIdentity {
 export interface StateReference {
   kind: 'state'
   name: string
+  /** The store that holds it, when it is a state that every component shares. */
+  store?: string
   type: Type
 }
 
 export interface ComputedReference {
   kind: 'computed'
   name: string
+  /** The store that holds it, when it is a value that every component shares. */
+  store?: string
   type: Type
 }
 
@@ -228,6 +311,8 @@ export interface Member {
   kind: 'member'
   of: Expression
   name: string
+  /** `of?.name`: missing when what it is read from is, so its type is optional. */
+  optional?: true
   type: Type
 }
 
@@ -235,6 +320,15 @@ export interface Member {
 export interface Invocation {
   kind: 'invoke'
   function: string
+  /** Whether the function is one of a `.ts` file, which the component has a copy of. */
+  shared?: true
+  /** Whether the function is a native one, which each target implements by hand. */
+  native?: true
+  /**
+   * Whether it is awaited, in an async function: a native that finishes later, or an async
+   * function, which may fail.
+   */
+  awaited?: true
   arguments: Expression[]
   type: Type
 }
@@ -289,6 +383,11 @@ export interface Match {
 export interface Parse {
   kind: 'parse'
   text: Expression
+  /**
+   * Number reads the whole text. `parseFloat` reads the number at its start, and `parseInt` the
+   * whole one there: in base 10, or in base 16 after `0x` when no base is given.
+   */
+  as?: 'float' | 'integer' | 'decimal'
   type: { kind: 'double' }
 }
 
@@ -343,7 +442,8 @@ export interface Find {
   index: string | undefined
   /** Whether the function accepts the element. */
   body: Expression
-  fallback: Expression
+  /** What it gives when no element is accepted. Without one, it gives nothing and is optional. */
+  fallback?: Expression
   type: Type
 }
 
@@ -404,4 +504,17 @@ export interface Sorted {
   of: Expression
   compare: Comparator | undefined
   type: ArrayType
+}
+
+/**
+ * `await fetchJson<T>(url, options)`: an HTTP request whose JSON answer is read as `type`. It
+ * fails with the message of the answer, or with what went wrong on the way.
+ */
+export interface Fetch {
+  kind: 'fetch'
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  url: Expression
+  query?: Expression
+  body?: Expression
+  type: Type
 }

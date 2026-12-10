@@ -1,8 +1,12 @@
 part of 'frontend.dart';
 
 extension Statements on Lower {
-  List<Json> body(FunctionBody b, {bool returns = false}) {
-    if (b.isAsynchronous || b.isGenerator)
+  List<Json> body(
+    FunctionBody b, {
+    bool returns = false,
+    bool asynchronous = false,
+  }) {
+    if ((b.isAsynchronous && !asynchronous) || b.isGenerator)
       fail(b, 'Callbacks must be synchronous.');
     if (b is BlockFunctionBody) return statements(b.block);
     if (b is ExpressionFunctionBody) {
@@ -147,6 +151,11 @@ extension Statements on Lower {
         };
       }
     }
+    if (n is AwaitExpression) return nativeCall(awaitedCall(n), awaited: true);
+    if (n is MethodInvocation &&
+        (natives.function(n.methodName.element) != null ||
+            isPermissionRequest(n)))
+      return nativeCall(n, awaited: false);
     if (n is MethodInvocation && !n.isCascaded && n.operator?.lexeme != '?.') {
       final name = n.methodName.name,
           args = n.argumentList.arguments,

@@ -14,6 +14,8 @@ interface DartOutput {
     styles: { path: string; span: ir.Span }[]
   }[]
   models: ir.Model[]
+  natives: ir.Native[]
+  requirements: ir.NativeRequirements[]
   diagnostics: ir.Diagnostic[]
 }
 
@@ -52,7 +54,9 @@ export const dartFrontend: ir.Frontend = {
           ? 'Install the Dart SDK and put dart on PATH.'
           : result.stderr.trim() || result.error?.message || 'The Dart analyzer could not start.',
       )
-    const { models, diagnostics, drafts } = JSON.parse(result.stdout) as DartOutput
+    const { models, natives, requirements, diagnostics, drafts } = JSON.parse(
+      result.stdout,
+    ) as DartOutput
     if (diagnostics.length) return { module: empty, diagnostics: diagnostics.sort(ir.byPosition) }
     const layout: LayoutDraft[] = drafts.map(({ declared, root: node, styles }) => {
       const rules = styles.flatMap(({ path, span }) => {
@@ -71,10 +75,17 @@ export const dartFrontend: ir.Frontend = {
       })
       return { declared, root: node, sheet: { rules }, diagnostics }
     })
-    const components = [...placeComponents(layout).values()]
+    const components = [...placeComponents(layout, natives).values()]
     diagnostics.push(...sharedArrays(components), ...components.flatMap((c) => changingReads(c)))
+    const module: ir.Module = {
+      version: ir.IR_VERSION,
+      models,
+      components,
+      ...(natives.length > 0 && { natives }),
+      ...(requirements.length > 0 && { requirements }),
+    }
     return {
-      module: diagnostics.length ? empty : { version: ir.IR_VERSION, models, components },
+      module: diagnostics.length ? empty : module,
       diagnostics: diagnostics.sort(ir.byPosition),
     }
   },

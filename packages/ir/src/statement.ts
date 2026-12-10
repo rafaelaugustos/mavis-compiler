@@ -1,4 +1,4 @@
-import type { Comparator, Expression, Place } from './expression.js'
+import type { Comparator, Expression, Fetch, Place } from './expression.js'
 import type { Span } from './span.js'
 import type { Handler, HttpRequest } from './view.js'
 import type { Type } from './type.js'
@@ -16,6 +16,58 @@ export type Statement =
   | HttpCall
   | CountedLoop
   | Iteration
+  | WhileLoop
+  | Jump
+  | Attempt
+  | Throw
+  | Send
+
+/** `while`, or `do…while`: runs `body` for as long as `condition` holds. */
+export interface WhileLoop {
+  kind: 'while'
+  condition: Expression
+  body: Statement[]
+  /** Whether the body runs once before the condition is first checked, as in `do…while`. */
+  after?: true
+  span: Span
+}
+
+/**
+ * `try`, with `catch`, `finally` or both. `recover` runs when `body` fails, with `error` naming
+ * the message of what failed; without it, the failure goes on to whoever awaited. `always` runs
+ * last, whatever happened.
+ */
+export interface Attempt {
+  kind: 'try'
+  body: Statement[]
+  recover?: { error?: string; body: Statement[] }
+  always?: Statement[]
+  span: Span
+}
+
+/** `throw new Error(message)`. */
+export interface Throw {
+  kind: 'throw'
+  message: Expression
+  span: Span
+}
+
+/** `await fetchJson(url, options)` whose answer is not read: it only fails or succeeds. */
+export interface Send {
+  kind: 'send'
+  method: Fetch['method']
+  url: Expression
+  query?: Expression
+  body?: Expression
+  span: Span
+}
+
+/** `break` leaves the loop around it, and `continue` goes on to its next run. */
+export interface Jump {
+  kind: 'jump'
+  to: 'break' | 'continue'
+  span: Span
+}
 
 /**
  * Runs `body` once for each element of an array, in order, as JavaScript's `for…of` does. The
@@ -93,6 +145,15 @@ export interface Sort {
 export interface Call {
   kind: 'call'
   function: string
+  /** Whether the function is one of a `.ts` file, which the component has a copy of. */
+  shared?: true
+  /** Whether the function is a native one, which each target implements by hand. */
+  native?: true
+  /**
+   * Whether it is awaited, in an async function: a native that finishes later, or an async
+   * function, which may fail.
+   */
+  awaited?: true
   arguments: Expression[]
   span: Span
 }

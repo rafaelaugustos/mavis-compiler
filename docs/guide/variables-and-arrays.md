@@ -134,6 +134,24 @@ A direct `names[i]` works in this loop because the local literal has a fixed len
 
 The initial value, condition and update are all required. The step can count down or change by a numeric amount. The [Relay example](/guide/relay) combines a counted loop with `i % 12` to choose locally bundled avatars for 2,000 conversations.
 
+## While, break and continue
+
+`while` and `do…while` are supported, as are `break` and `continue` in any loop. A `continue` in a counted loop still runs the step. In Swift, the step goes in a `defer` at the start of the body. In Kotlin, the step runs at the start of each run after the first. Labels are refused.
+
+```ts
+function firstOver(limit: number): number {
+  let found = -1
+  for (let i = 0; i < prices.value.length; i++) {
+    if ((prices.value[i] ?? 0) <= limit) continue
+    found = i
+    break
+  }
+  return found
+}
+```
+
+`join(separator)` writes strings, numbers and booleans as `String` does, with `,` when no separator is given. An element that may be missing is written as nothing.
+
 ## Sums with reduce
 
 `reduce` takes such a function, which names what the elements before came to and the element, and the value to start from. It comes to a number, a string or a boolean:
@@ -166,7 +184,7 @@ private var next: Book {
 }
 ```
 
-The fallback is only worked out when nothing is found. A `find` without `??` is refused, with a message that says so.
+The fallback is only worked out when nothing is found. A `find` without `??` gives a [value that may be missing](/guide/optionals).
 
 ## A part of an array
 

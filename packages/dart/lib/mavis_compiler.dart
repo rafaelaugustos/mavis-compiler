@@ -565,3 +565,92 @@ external void watchPair<A, B>(
   void Function(A first, B second) changed, {
   bool immediate = false,
 });
+
+/// A view written in Swift and Kotlin beside the file that declares it, by its final fields.
+abstract class NativeView extends View {
+  const NativeView({
+    super.key,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+  });
+}
+
+/// What a native may ask the person for, each with the reason that is shown when it asks.
+class Permissions {
+  final String? camera;
+  final String? microphone;
+  final String? location;
+  final String? photos;
+  final String? contacts;
+  final String? calendar;
+  final String? bluetooth;
+  final String? motion;
+  final String? biometrics;
+  final String? speech;
+  const Permissions({
+    this.camera,
+    this.microphone,
+    this.location,
+    this.photos,
+    this.contacts,
+    this.calendar,
+    this.bluetooth,
+    this.motion,
+    this.biometrics,
+    this.speech,
+  });
+}
+
+/// A Swift package, taken from a version up to the next major one.
+class SwiftPackage {
+  final String url;
+  final String from;
+  final List<String> products;
+  const SwiftPackage({
+    required this.url,
+    required this.from,
+    required this.products,
+  });
+}
+
+/// What the natives of a file need from the project an app is generated into.
+class Requirements {
+  final Permissions? permissions;
+  final List<SwiftPackage> swiftPackages;
+  final List<String> kotlinDependencies;
+  final List<String> kotlinRepositories;
+  final List<String> androidDependencies;
+  final List<String> androidPermissions;
+  final Map<String, String> androidMetadata;
+  final List<String> desktopDependencies;
+  const Requirements({
+    this.permissions,
+    this.swiftPackages = const [],
+    this.kotlinDependencies = const [],
+    this.kotlinRepositories = const [],
+    this.androidDependencies = const [],
+    this.androidPermissions = const [],
+    this.androidMetadata = const {},
+    this.desktopDependencies = const [],
+  });
+}
+
+/// What a native may ask the person for, as requestPermission names it.
+enum Permission {
+  camera,
+  microphone,
+  location,
+  photos,
+  contacts,
+  calendar,
+  bluetooth,
+  motion,
+  biometrics,
+  speech,
+}
+
+/// Asks the person for a permission, once, and gives whether it is granted. The reason is the one
+/// iOS and macOS show, written into the app as `Requirements` would write it.
+external Future<bool> requestPermission(Permission permission, String reason);

@@ -39,7 +39,27 @@ export interface App {
   root: string
   /** What tells it from every other app on a device, as in `com.example.expenses`. */
   identifier: string
+  /** What the stores show as its version, as in `1.2.0`. */
+  version?: string
+  /** What tells one upload of a version from the next, a number that grows with each. */
+  build?: number
+  /** A square PNG with no transparency, 1024 pixels wide, as the App Store asks. */
+  icon?: AppImage
+  /** What shows while the app starts: an image on a color, as in `#0B1F33`. */
+  splash?: { image?: AppImage; background?: string }
+  /** What Apple signs the app with: the team, and the entitlements of an Xcode project. */
+  apple?: { team?: string; entitlements?: Readonly<Record<string, PlistValue>> }
 }
+
+/** A PNG of the app, as base64. */
+export interface AppImage {
+  contents: string
+  width: number
+  height: number
+}
+
+/** A value of a property list, as entitlements are written. */
+export type PlistValue = string | number | boolean | PlistValue[] | { [key: string]: PlistValue }
 
 /** Where what is written runs: in the hand or on a desk. A backend says what each is for it. */
 export type Platform = 'mobile' | 'desktop'
@@ -47,8 +67,25 @@ export type Platform = 'mobile' | 'desktop'
 /** Packaged image bytes resolved relative to the component declaring each asset. */
 export type ImageAssets = ReadonlyMap<Picture | { path: string }, OutputFile>
 
+/** The file that implements the natives of one declaration for a target, as it was written. */
+export interface NativeSource {
+  /** Relative to the root, as diagnostics name it. */
+  path: string
+  contents: string
+}
+
+/** What implements the natives that a file declares, by the extension of each implementation. */
+export interface NativeSources {
+  swift?: NativeSource
+  kotlin?: NativeSource
+  android?: NativeSource
+  desktop?: NativeSource
+}
+
 export interface EmitOptions {
   assets?: ImageAssets
+  /** By the file that declares the natives, relative to the root. */
+  natives?: ReadonlyMap<string, NativeSources>
   /** Mobile, when it is not said. */
   platform?: Platform
   /** With an app, the files are a project of the target, which opens on the app's component. */

@@ -9,17 +9,22 @@ import {
   type Backend,
   type Diagnostic,
   type OutputFile,
+  mergeRequirements,
 } from '@rafaelaugusto/mavis-compiler-ir'
+import { nativeFiles } from './emit/native.js'
 import { storageSource } from './emit/storage.js'
 import { packaged } from './emit/app.js'
+import { isXcodeProject } from './emit/xcode.js'
+import { permissionsSource } from './emit/permissions.js'
 import { component } from './emit/component.js'
 import { sharedModel } from './emit/model.js'
+import { store } from './emit/store.js'
 import { isCached } from './emit/computed.js'
 import type { Whole } from './site.js'
 
 export const swiftui: Backend = {
   name: 'swiftui',
-  emit(module, { platform = 'mobile', app, assets } = {}) {
+  emit(module, { platform = 'mobile', app, assets, natives } = {}) {
     const storage = serializationPlan(module)
     const diagnostics: Diagnostic[] = [...storage.diagnostics]
     if (storage.enabled) {
@@ -39,6 +44,8 @@ export const swiftui: Backend = {
     const whole: Whole = {
       components: new Map(module.components.map((node) => [node.name, node])),
       models: new Map(module.models.map((node) => [node.name, node])),
+      natives: new Map((module.natives ?? []).map((node) => [node.name, node])),
+      requirements: mergeRequirements(module.requirements ?? [], diagnostics, 'swift'),
       diagnostics,
       platform,
       storedModels: storage.models,
@@ -51,10 +58,15 @@ export const swiftui: Backend = {
         path: `Models/${node.name}.swift`,
         contents: sharedModel(node, whole),
       })),
+      ...(module.stores ?? []).map((node) => ({
+        path: `Stores/${node.name}.swift`,
+        contents: store(node, whole),
+      })),
       ...module.components.map((node) => ({
         path: `Views/${node.name}.swift`,
         contents: component(node, whole, pushed.has(node.name)),
       })),
+      ...nativeFiles(module.natives ?? [], natives, diagnostics),
     ]
     const native = new Set<string>()
     if (
@@ -88,11 +100,13 @@ export const swiftui: Backend = {
       const names =
         helper === 'MvInteraction'
           ? [helper, 'MvPressStyle', 'MvFieldFocus', 'MvMaxWidth']
-          : helper === 'MvComputed'
-            ? [helper, 'MvSame']
-            : helper === 'MvPicture'
-              ? [helper, 'MvPictureCache', 'MvDecodedPicture']
-              : [helper]
+          : helper === 'MvRequest'
+            ? [helper, 'MvFetch']
+            : helper === 'MvComputed'
+              ? [helper, 'MvSame']
+              : helper === 'MvPicture'
+                ? [helper, 'MvPictureCache', 'MvDecodedPicture']
+                : [helper]
       for (const c of [
         ...module.components,
         ...module.models,
@@ -113,7 +127,7 @@ export const swiftui: Backend = {
         path: `Support/${helper}.swift`,
         contents: contents.replace(
           '/* asset bundle */',
-          app && assets?.size ? 'Bundle.module' : 'Bundle.main',
+          app && assets?.size && !isXcodeProject(app, platform) ? 'Bundle.module' : 'Bundle.main',
         ),
       })
     }
@@ -121,6 +135,11 @@ export const swiftui: Backend = {
       const path = 'Resources/' + asset.path
       if (!sources.some((f) => f.path === path)) sources.push({ ...asset, path })
     }
+    if (module.natives?.some((native) => native.kind === 'function' && native.builtIn))
+      sources.push({
+        path: 'Support/MavisPermissions.swift',
+        contents: permissionsSource(whole.requirements?.permissions ?? []),
+      })
     if (storage.enabled)
       sources.push({
         path: 'Support/MavisStorage.swift',

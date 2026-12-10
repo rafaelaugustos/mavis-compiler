@@ -14,6 +14,8 @@ export interface Outline {
   /** The module the script takes Vue from. A script without one has no ref to unwrap. */
   vue: string | undefined
   components: ImportedComponent[]
+  /** What is imported by name from a file of the project: natives, once they are checked. */
+  natives: string[]
   props: Declared | undefined
   events: Declared | undefined
   /** The props that have a default, which are never missing. */
@@ -71,6 +73,7 @@ export function readOutline(
     names: [],
     vue: undefined,
     components: [],
+    natives: [],
     props: undefined,
     events: undefined,
     defaults: [],
@@ -135,6 +138,14 @@ export function readOutline(
       outline.components.push({ name: clause.name.text, from: from.text, span: span(statement) })
     }
     const bindings = clause.namedBindings
+    const isPackage = ts.isStringLiteral(from) && from.text.startsWith('@rafaelaugusto/')
+    if (!isVueModule(from) && !isPackage && bindings && ts.isNamedImports(bindings)) {
+      for (const element of bindings.elements) {
+        if (element.isTypeOnly) continue
+        outline.natives.push(element.name.text)
+        add(element.name)
+      }
+    }
     if (!isVueModule(from)) return
     if (bindings && ts.isNamespaceImport(bindings)) add(bindings.name)
     if (bindings && ts.isNamedImports(bindings)) {

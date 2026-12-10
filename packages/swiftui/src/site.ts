@@ -5,6 +5,8 @@ import type {
   Component,
   Diagnostic,
   Model,
+  Native,
+  NativeRequirements,
   Platform,
   Span,
 } from '@rafaelaugusto/mavis-compiler-ir'
@@ -21,6 +23,10 @@ export interface Site {
   components: ReadonlyMap<string, Component>
   /** The models of the module, each of which is a class of its own next to the views. */
   models: ReadonlyMap<string, Model>
+  /** What the module shows or calls that is written in Swift by hand. */
+  natives?: ReadonlyMap<string, Native>
+  /** What the natives need from the package: its dependencies, and what iOS asks for. */
+  requirements?: Omit<NativeRequirements, 'span'>
   assets?: ImageAssets
   writtenFields?: ReadonlySet<Field>
   storedModels?: ReadonlySet<Model>
@@ -29,6 +35,11 @@ export interface Site {
   locals: ReadonlySet<string>
   /** The functions that give a result, which Swift wants used or dropped in so many words. */
   results: ReadonlySet<string>
+  /**
+   * The async functions that are awaited, or give a result, which are written as Swift async
+   * functions. The others start a task of their own when they are called.
+   */
+  awaitable?: ReadonlySet<string>
   /** Whether a `{` is to follow, which a closure written after its call would be taken for. */
   beforeBrace: boolean
   /** What the file being written turned out to use that Swift does not have. */
@@ -42,7 +53,15 @@ export interface Site {
 /** What every file of a module is written against. */
 export type Whole = Pick<
   Site,
-  'components' | 'models' | 'diagnostics' | 'platform' | 'storedModels' | 'writtenFields' | 'assets'
+  | 'components'
+  | 'models'
+  | 'natives'
+  | 'requirements'
+  | 'diagnostics'
+  | 'platform'
+  | 'storedModels'
+  | 'writtenFields'
+  | 'assets'
 >
 
 /** Where a file starts, with nothing bound yet. */

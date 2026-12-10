@@ -1,0 +1,85 @@
+type Callbacks<Props> = {
+  [
+    Name in keyof Props as Name extends `on${infer Event}` ? Uncapitalize<Event> : never
+  ]-?: NonNullable<Props[Name]> extends (...values: infer Values) => void ? Values : never
+}
+
+/**
+ * A view that each target implements by hand: a SwiftUI view in a .swift file and a composable in
+ * a .kt file, beside the file that declares it. A prop named on and an event, as in onChange, is
+ * a callback that the view calls.
+ */
+export interface NativeView<Props extends object> {
+  (props: Props): null
+  readonly props: Props
+  readonly events: Callbacks<Props>
+}
+
+/**
+ * Views that a native view is given to show where it chooses: `children` is what is written
+ * between its tags, and any other name is a named slot.
+ */
+export type Slot = unknown
+
+const elsewhere = (): never => {
+  throw new Error('A native runs in the generated native application')
+}
+
+/** Declares a native view, by the type of its props: `export const MapView = nativeView<{ ... }>()`. */
+export function nativeView<Props extends object>(): NativeView<Props> {
+  return elsewhere as unknown as NativeView<Props>
+}
+
+/** Declares a native function, by its type: `export const vibrate = nativeFunction<() => void>()`. */
+export function nativeFunction<Signature extends (...values: never[]) => unknown>(): Signature {
+  return elsewhere as unknown as Signature
+}
+
+/** What a native may ask the person for, each with the reason that is shown when it asks. */
+export type Permission =
+  | 'camera'
+  | 'microphone'
+  | 'location'
+  | 'photos'
+  | 'contacts'
+  | 'calendar'
+  | 'bluetooth'
+  | 'motion'
+  | 'biometrics'
+  | 'speech'
+
+/** What the natives of a file need from the project an app is generated into. */
+export interface Requirements {
+  permissions?: Partial<Record<Permission, string>>
+  /** Swift packages, each taken from a version up to the next major one. */
+  swift?: { packages?: { url: string; from: string; products: string[] }[] }
+  /** Gradle coordinates, as group:artifact:version, for Android and for the desktop. */
+  kotlin?: {
+    dependencies?: string[]
+    /** Maven repositories to take them from, besides Google's and Maven Central. */
+    repositories?: string[]
+  }
+  android?: {
+    dependencies?: string[]
+    /** Android permissions beyond the shared ones, as android.permission.VIBRATE. */
+    permissions?: string[]
+    /** Values the Android manifest gives the app, as an API key that an SDK reads. */
+    metadata?: Record<string, string>
+  }
+  desktop?: { dependencies?: string[] }
+}
+
+/**
+ * Asks the person for a permission, once, and gives whether it is granted. The reason is the one
+ * iOS and macOS show, written into the app as `requirements` would write it.
+ */
+export function requestPermission(permission: Permission, reason: string): Promise<boolean> {
+  void permission
+  void reason
+  return Promise.resolve(false)
+}
+
+/** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */
+export function requirements(needed: Requirements): void {
+  void needed
+}

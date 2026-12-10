@@ -1,9 +1,10 @@
 import { readFileSync, statSync } from 'node:fs'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { relative, resolve, sep } from 'node:path'
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   AuthoredFile,
   createProject,
+  modulePaths,
   changingReads,
   narrowIntegers,
   reached,
@@ -12,12 +13,16 @@ import {
   Refusal,
   declareShared,
   Models,
+  Natives,
+  SharedFunctions,
+  Stores,
   recover,
+  type ModulePaths,
   type Project,
   type SharedModel,
   type Typing,
 } from '@rafaelaugusto/mavis-compiler-typescript'
-import type ts from 'typescript'
+import ts from 'typescript'
 import {
   resolveView,
   sameRoom,
@@ -28,6 +33,7 @@ import {
   type Node,
   type Sheet,
 } from '@rafaelaugusto/mavis-compiler-ui'
+import { qualifiedNames } from './homonyms.js'
 import { componentsIn, misplacedSlots } from './slots.js'
 
 export type Shown = Pick<ir.Component, 'name' | 'props' | 'events' | 'slots'>
@@ -57,7 +63,12 @@ export interface Adapter {
   modulePath(path: string): string
   unreadable: string
   options?: ts.CompilerOptions
-  read(file: AuthoredFile, path: string, diagnostics: ir.Diagnostic[]): Source | undefined
+  read(
+    file: AuthoredFile,
+    path: string,
+    diagnostics: ir.Diagnostic[],
+    paths: ModulePaths,
+  ): Source | undefined
 }
 
 /** One file of an app, with what was refused in it. */
@@ -72,18 +83,18 @@ interface Unit {
 }
 
 /** The files given and, from one to the next, every component that they import. */
-function readApp(root: string, files: string[], adapter: Adapter): Unit[] {
+function readApp(root: string, files: string[], adapter: Adapter, paths: ModulePaths): Unit[] {
   const units = new Map<string, Unit>()
   const pending = files.map((file) => resolve(root, file))
   for (const path of pending) {
     if (units.has(path)) continue
-    const unit = readUnit(root, path, adapter)
+    const unit = readUnit(root, path, adapter, paths)
     units.set(path, unit)
     pending.push(...unit.imports.values())
   }
   const all = [...units.values()]
   refuseHomonyms(all)
-  refuseCircles(all, units)
+  refuseCircles(all, units, paths)
   return all
 }
 
@@ -91,15 +102,15 @@ function shownPath(root: string, path: string): string {
   return relative(root, path).split(sep).join('/')
 }
 
-function readUnit(root: string, path: string, adapter: Adapter): Unit {
+function readUnit(root: string, path: string, adapter: Adapter, paths: ModulePaths): Unit {
   const file = new AuthoredFile(shownPath(root, path), readFileSync(path, 'utf8'))
   const diagnostics: ir.Diagnostic[] = []
   const name = recover(diagnostics, () => componentName(file))
-  const source = recover(diagnostics, () => adapter.read(file, path, diagnostics))
+  const source = recover(diagnostics, () => adapter.read(file, path, diagnostics, paths))
   const imports = new Map<string, string>()
   for (const imported of source?.imports ?? []) {
-    const from = resolve(dirname(path), imported.from)
-    if (statSync(from, { throwIfNoEntry: false })?.isFile()) {
+    const from = paths.resolve(imported.from, path)
+    if (from && statSync(from, { throwIfNoEntry: false })?.isFile()) {
       imports.set(imported.name, from)
     } else {
       diagnostics.push({
@@ -112,22 +123,31 @@ function readUnit(root: string, path: string, adapter: Adapter): Unit {
   return { path, file, name, source, imports, diagnostics }
 }
 
-/** A component is known by its name, in the module and in what a target makes of it. */
+/**
+ * A component is known by its name, in the module and in what a target makes of it. Files that
+ * share a name are told apart by their folders, and what still collides is refused.
+ */
 function refuseHomonyms(units: Unit[]): void {
-  const first = new Map<string, Unit>()
-  for (const unit of units) {
-    const other = unit.name === undefined ? undefined : first.get(unit.name)
-    if (unit.name !== undefined && !other) first.set(unit.name, unit)
-    if (!other) continue
+  const named = units.flatMap((unit) =>
+    unit.name === undefined ? [] : [{ unit, path: unit.file.path, name: unit.name }],
+  )
+  const qualified = qualifiedNames(named)
+  for (const { unit, name } of named) {
+    const given = qualified.get(unit.file.path)
+    if (given !== undefined) {
+      unit.name = given
+      continue
+    }
+    const other = named.find((each) => each.unit !== unit && each.name === name)?.unit
     unit.diagnostics.push({
       code: 'duplicate-component',
-      message: `${other.file.path} is already the component named ${unit.name}`,
+      message: `${other?.file.path ?? 'Another file'} is already the component named ${name}`,
       span: unit.file.span(0, 0),
     })
   }
 }
 
-function refuseCircles(units: Unit[], byPath: ReadonlyMap<string, Unit>): void {
+function refuseCircles(units: Unit[], byPath: ReadonlyMap<string, Unit>, paths: ModulePaths): void {
   const settled = new Set<Unit>()
   const visit = (unit: Unit, above: Unit[]): void => {
     if (settled.has(unit)) return
@@ -139,7 +159,7 @@ function refuseCircles(units: Unit[], byPath: ReadonlyMap<string, Unit>): void {
         continue
       }
       const written = unit.source?.imports.find(
-        ({ from }) => resolve(dirname(unit.path), from) === path,
+        ({ from }) => paths.resolve(from, unit.path) === path,
       )
       unit.diagnostics.push({
         code: 'unsupported-import',
@@ -161,22 +181,35 @@ export interface Lowered {
 
 export interface LoweredApp {
   components: Lowered[]
+  /** The functions of the `.ts` files that components import. */
+  functions: SharedFunctions
+  /** The refs and computed values of `.ts` files, which every component shares. */
+  stores: Stores
   /** The models of the files that the components import their types from. */
   shared: SharedModel[]
+  natives: Natives
 }
 
 /**
  * Lowers every component after the ones it shows, since it is lowered against what they declare.
  * What shows a refused component is left out there without a word: the refusal is said already.
  */
-function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
+function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePaths): LoweredApp {
   const readable = (unit: Unit) => unit.source !== undefined && unit.diagnostics.length === 0
   const modules = units.map((unit) => ({
     path: adapter.modulePath(unit.path),
     text: unit.source && readable(unit) ? unit.source.text : adapter.unreadable,
   }))
-  const project = createProject(modules, adapter.options)
+  const project = createProject(modules, { ...adapter.options, ...paths.options })
   const models = new Models(project.checker)
+  const natives = new Natives(root, project.checker, models)
+  project.natives = natives
+  const functions = new SharedFunctions(root, project.program, project.checker, models, natives)
+  const stores = new Stores(root, project.program, project.checker, models, natives)
+  functions.stores = stores
+  stores.shared = functions
+  project.shared = functions
+  project.stores = stores
   const written = new Set(modules.map(({ path }) => path))
   const shared = declareShared(typeFiles(root, project, models, written))
   const byPath = new Map(units.map((unit) => [unit.path, unit]))
@@ -193,13 +226,20 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
       const shown = byPath.get(path)
       return [local, shown && draft(shown)] as const
     })
-    const imported = new Map(
-      shows.map(([local, shown]) => [local, shown?.isWhole ? shown.declared : undefined]),
-    )
+    const views = nativeViews(project, adapter.modulePath(unit.path), natives)
+    const imported = new Map([
+      ...shows.map(
+        ([local, shown]) => [local, shown?.isWhole ? shown.declared : undefined] as const,
+      ),
+      ...views,
+    ])
     const found = recover(diagnostics, () =>
       source.draft(name, project, models, imported, diagnostics),
     )
-    const isWhole = diagnostics.length === 0 && shows.every(([, shown]) => shown?.isWhole)
+    const isWhole =
+      diagnostics.length === 0 &&
+      shows.every(([, shown]) => shown?.isWhole) &&
+      views.every(([, view]) => view)
     const kept = found && {
       ...found,
       unit,
@@ -214,7 +254,20 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
   }
 
   for (const unit of units) draft(unit)
-  const views = placeComponents(drafts)
+  const views = placeComponents(drafts, natives.all)
+  for (const each of drafts) {
+    const component = views.get(each)
+    if (!component) continue
+    const { functions: copies, clashes } = functions.reachedFrom(component)
+    component.functions.push(...copies)
+    for (const name of clashes) {
+      each.unit.diagnostics.push({
+        code: 'duplicate-function',
+        message: `${name} is a function of this component and of a .ts file it imports: rename one`,
+        span: component.span,
+      })
+    }
+  }
   const whole = new Set<Drafted>()
   for (const each of drafts) {
     const component = views.get(each)
@@ -229,7 +282,35 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
       return component ? [[each.unit, { component, isWhole: whole.has(each) }] as const] : []
     }),
   )
-  return { components: units.flatMap((unit) => lowered.get(unit) ?? []), shared }
+  return {
+    components: units.flatMap((unit) => lowered.get(unit) ?? []),
+    shared,
+    natives,
+    functions,
+    stores,
+  }
+}
+
+/** The native views that a component imports, by the name it gives each. None for a refused one. */
+function nativeViews(
+  project: Project,
+  path: string,
+  natives: Natives,
+): [string, Shown | undefined][] {
+  const source = project.program.getSourceFile(path)
+  if (!source) return []
+  return source.statements.flatMap((statement) => {
+    const bindings = ts.isImportDeclaration(statement) && statement.importClause?.namedBindings
+    if (!bindings || !ts.isNamedImports(bindings)) return []
+    return bindings.elements.flatMap((element): [string, Shown | undefined][] => {
+      if (element.isTypeOnly) return []
+      const native = natives.of(element.name)
+      if (native === null) return [[element.name.text, undefined]]
+      if (native?.kind !== 'view') return []
+      const { name, props, events, slots } = native
+      return [[element.name.text, { name, props, events, ...(slots && { slots }) }]]
+    })
+  })
 }
 
 interface Drafted extends LayoutDraft {
@@ -266,13 +347,27 @@ interface Waiting<T> {
  * screen. What a component is given for a slot is laid out in the room that the slot has, once
  * that is known, so a component shown in it is placed after that.
  */
-export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.Component> {
+/**
+ * What a slot of a native view is given is laid out as the children of a column are: across its
+ * width and as tall as it needs. The native code places it.
+ */
+const NATIVE_SLOT: Room = { width: 'room', height: 'content' }
+
+export function placeComponents<T extends LayoutDraft>(
+  drafts: T[],
+  natives: readonly ir.Native[] = [],
+): Map<T, ir.Component> {
   const byName = new Map(drafts.map((draft) => [draft.declared.name, draft]))
   const shown = new Map<string, Placement[]>()
   const views = new Map<T, ir.Component>()
   const placed = new Set<T>()
   const waiting: Waiting<T>[] = []
   const slotRooms = new Map<string, Map<string, { room: Room; span: ir.Span }>>()
+  for (const native of natives) {
+    if (native.kind !== 'view' || !native.slots) continue
+    const rooms = native.slots.map(({ name, span }) => [name, { room: NATIVE_SLOT, span }] as const)
+    slotRooms.set(native.name, new Map(rooms))
+  }
 
   const fill = ({ owner, given, into }: Waiting<T>, room: Room) => {
     for (const child of given.children) {
@@ -445,6 +540,22 @@ function typeFiles(
     })
 }
 
+/** A native is named in the generated code as a component is, so no component may share its name. */
+function homonyms(natives: ir.Native[], components: ir.Component[]): ir.Diagnostic[] {
+  const named = new Map(components.map((component) => [component.name, component]))
+  return natives.flatMap((native) => {
+    const component = named.get(native.name)
+    if (!component) return []
+    return [
+      {
+        code: 'duplicate-component',
+        message: `${component.span.file} is already the component named ${native.name}`,
+        span: native.span,
+      },
+    ]
+  })
+}
+
 function componentName(file: AuthoredFile): string {
   const base = file.path.slice(file.path.lastIndexOf('/') + 1).replace(/\.(vue|tsx)$/, '')
   const name = base
@@ -463,10 +574,18 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
   return {
     name: adapter.name,
     lower({ root, files }) {
-      const units = readApp(root, files, adapter)
-      const { components: lowered, shared } = lowerApp(root, units, adapter)
+      const paths = modulePaths(resolve(root, files[0] ?? '.'))
+      const units = readApp(root, files, adapter, paths)
+      const {
+        components: lowered,
+        shared,
+        natives,
+        functions,
+        stores,
+      } = lowerApp(root, units, adapter, paths)
       const all = lowered.map(({ component }) => component)
-      const used = reached(shared, all)
+      const kept = stores.all
+      const used = reached(shared, [...all, ...kept.map(ir.storeComponent)])
       const found = [
         ...sharedArrays(all),
         ...all.flatMap((component) => [...changingReads(component), ...staleReads(component)]),
@@ -478,16 +597,50 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
           ),
         ),
         ...used.flatMap((model) => model.diagnostics).sort(ir.byPosition),
+        ...[...natives.diagnostics, ...homonyms(natives.all, all)].sort(ir.byPosition),
+        ...functions.diagnostics.sort(ir.byPosition),
+        ...stores.diagnostics.sort(ir.byPosition),
+        ...clashes(kept, all, used),
       ]
       const refused = new Set(diagnostics.map(({ span }) => span.file))
       const components = lowered.flatMap(({ component, isWhole }) =>
         isWhole && !refused.has(component.span.file) ? [component] : [],
       )
       const models = used.flatMap((model) => (model.diagnostics.length > 0 ? [] : [model.model]))
+      const reachedNatives = natives.all
+      const requirements = natives.requirements
       return {
-        module: { version: ir.IR_VERSION, ...narrowIntegers({ models, components }) },
+        module: {
+          version: ir.IR_VERSION,
+          ...narrowIntegers({
+            models,
+            components,
+            ...(kept.length > 0 && { stores: kept }),
+          }),
+          ...(reachedNatives.length > 0 && { natives: reachedNatives }),
+          ...(requirements.length > 0 && { requirements }),
+        },
         diagnostics,
       }
     },
   }
+}
+
+/** A store is a type of each target, so it is named like no component and no model. */
+function clashes(
+  stores: ir.Store[],
+  components: ir.Component[],
+  models: SharedModel[],
+): ir.Diagnostic[] {
+  const taken = new Set([
+    ...components.map(({ name }) => name),
+    ...models.map(({ model }) => model.name),
+  ])
+  return stores
+    .filter(({ name }) => taken.has(name))
+    .map(({ name, span }) => ({
+      code: 'duplicate-store',
+      message: `${name} is the name of this file's store and of a component or a model: rename one`,
+      span,
+    }))
 }

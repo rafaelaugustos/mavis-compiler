@@ -40,6 +40,12 @@ export class ComponentBindings implements Bindings {
     this.declare(name)
   }
 
+  /** A ref or a computed value of a store, which the script imports and reads as its own. */
+  declareStore(name: ts.Identifier, kept: ir.StateReference | ir.ComputedReference): void {
+    this.held.set(name.text, kept)
+    this.declare(name)
+  }
+
   declareFunction(name: ts.Identifier, signature: Signature): void {
     this.functions.set(name.text, signature)
     this.declare(name)

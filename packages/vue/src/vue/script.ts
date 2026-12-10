@@ -20,6 +20,8 @@ import {
   type Context,
   type PendingModel,
   type Signature,
+  isAsyncFunction,
+  awaitedResult,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
@@ -58,7 +60,8 @@ interface PendingFunction {
 const TOP_LEVEL =
   'Only imports, types, props, events, models, refs, reactive objects, computed values, watchers and functions are supported at the top of a script'
 const DEFAULT = 'A default is a literal or an array of literals, for now'
-const IMPORTS = 'Only vue, components in .vue files and types can be imported for now'
+const IMPORTS =
+  'Only vue, components in .vue files, types, and functions, refs and computed values of .ts files can be imported for now'
 const SLOTS =
   'useSlots and defineSlots are not supported yet: a component has the slots that its template shows'
 
@@ -121,15 +124,15 @@ export function lowerScript(
   }
 
   const declareFunction = (name: ts.Identifier, node: FunctionNode, declaration: ts.Node) => {
-    const isAsync = node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
-    if (!node.body || node.asteriskToken || isAsync || node.typeParameters) {
+    if (!node.body || node.asteriskToken || node.typeParameters) {
       throw refuse(
         context,
         declaration,
         'unsupported-function',
-        'Async functions, generators and generic functions are not supported yet',
+        'Generators and generic functions are not supported yet',
       )
     }
+    const isAsync = isAsyncFunction(node)
     const parameters = node.parameters.map((parameter): ir.Parameter => {
       const written = parameter.name
       const isPlain =
@@ -147,7 +150,12 @@ export function lowerScript(
         type: lowerType(checker.getTypeAtLocation(written), written, context),
       }
     })
-    const signature = { name: name.text, parameters, result: resultOf(node, name) }
+    const signature = {
+      name: name.text,
+      parameters,
+      result: isAsync ? awaitedResult(node, name, context) : resultOf(node, name),
+      ...(isAsync && { async: true as const }),
+    }
     bindings.declareFunction(name, signature)
     functions.push({ signature, node, body: node.body, declaration })
   }
@@ -187,13 +195,10 @@ export function lowerScript(
       recover(context.diagnostics, () => {
         const fallback = defaults.get(property.name)
         const isOptional = (property.flags & ts.SymbolFlags.Optional) !== 0
-        if (isOptional && !fallback) {
-          throw unsupported(
-            'A prop that may be missing needs a default, as in const { size = 12 } = defineProps<{ size?: number }>(), for now',
-          )
-        }
         const typeNode =
-          isOptional && ts.isPropertySignature(declaration) ? declaration.type : undefined
+          isOptional && fallback && ts.isPropertySignature(declaration)
+            ? declaration.type
+            : undefined
         const typed = typeNode
           ? checker.getTypeFromTypeNode(typeNode)
           : checker.getTypeOfSymbol(property)
@@ -203,7 +208,9 @@ export function lowerScript(
         declared.push({
           name: property.name,
           type,
-          ...(fallback && { default: constant(fallback, type, isMade) }),
+          ...(fallback
+            ? { default: constant(fallback, type, isMade) }
+            : type.kind === 'optional' && { default: { kind: 'nothing' as const, type } }),
           span: context.span(declaration),
         })
       })
@@ -367,9 +374,23 @@ export function lowerScript(
   const declare = (statement: ts.Statement) => {
     if (isTypeDeclaration(statement)) return
     if (ts.isImportDeclaration(statement)) {
+      const named = statement.importClause?.namedBindings
+      for (const element of named && ts.isNamedImports(named) ? named.elements : []) {
+        const kept = element.isTypeOnly ? undefined : context.stores?.of(element.name)
+        if (kept === null) {
+          context.diagnostics.push({
+            code: 'refused-store',
+            message: `${element.name.text} cannot be read: the file that declares it is refused`,
+            span: context.span(element),
+          })
+        }
+        const declared = kept === null ? context.stores?.of(element.name, true) : kept
+        if (declared) bindings.declareStore(element.name, declared)
+      }
       const isKnown =
         isVueModule(statement.moduleSpecifier) ||
         isComponent(statement) ||
+        importsNatives(statement, context) ||
         (ts.isStringLiteral(statement.moduleSpecifier) &&
           [STORAGE_MODULE, HTTP_MODULE].includes(statement.moduleSpecifier.text))
       if (isKnown || importsTypes(statement, checker)) return
@@ -462,7 +483,7 @@ export function lowerScript(
     })
     return {
       ...signature,
-      body: lowerBody(body, { ...context, result: signature.result }),
+      body: lowerBody(body, { ...context, result: signature.result, async: signature.async }),
       span: context.span(declaration),
     }
   }
@@ -552,6 +573,30 @@ function isComponent({ importClause, moduleSpecifier }: ts.ImportDeclaration): b
   const names = importClause?.name && !importClause.namedBindings && !importClause.isTypeOnly
   return (
     Boolean(names) && ts.isStringLiteral(moduleSpecifier) && moduleSpecifier.text.endsWith('.vue')
+  )
+}
+
+/**
+ * `import { MapView } from './native/maps'` or `import { total } from './money'`, which bring
+ * natives, functions of a `.ts` file and maybe types.
+ */
+function importsNatives({ importClause }: ts.ImportDeclaration, context: Context): boolean {
+  const bindings = importClause?.namedBindings
+  if (!importClause || importClause.name || !bindings || !ts.isNamedImports(bindings)) return false
+  const values = bindings.elements.filter((element) => {
+    if (element.isTypeOnly) return false
+    const symbol = context.checker.getSymbolAtLocation(element.name)
+    const imported = symbol && context.checker.getAliasedSymbol(symbol)
+    return !imported || (imported.flags & ts.SymbolFlags.Value) !== 0
+  })
+  return (
+    values.length > 0 &&
+    values.every(
+      (element) =>
+        context.natives?.of(element.name) !== undefined ||
+        context.shared?.of(element.name) !== undefined ||
+        context.stores?.of(element.name) !== undefined,
+    )
   )
 }
 

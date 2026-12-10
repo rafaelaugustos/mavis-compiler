@@ -1,0 +1,178 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { App, AppImage, Diagnostic, PlistValue } from '@rafaelaugusto/mavis-compiler-ir'
+
+export const CONFIG = 'mavis.json'
+
+/** What `mavis.json` adds to an app: what the stores show of it, and how it is signed. */
+export type AppConfig = Pick<App, 'version' | 'build' | 'icon' | 'splash' | 'apple'> & {
+  identifier?: string
+}
+
+const KEYS = new Set(['identifier', 'version', 'build', 'icon', 'splash', 'ios'])
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function isPlist(value: unknown): value is PlistValue {
+  if (typeof value === 'string' || typeof value === 'boolean') return true
+  if (typeof value === 'number') return Number.isInteger(value)
+  if (Array.isArray(value)) return value.every(isPlist)
+  return isObject(value) && Object.values(value).every(isPlist)
+}
+
+/** Width, height and whether it has an alpha channel, from the header of a PNG. */
+export function pngHeader(
+  bytes: Buffer,
+): { width: number; height: number; alpha: boolean } | undefined {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+  if (bytes.length < 33 || !bytes.subarray(0, 8).equals(signature)) return undefined
+  if (bytes.subarray(12, 16).toString('latin1') !== 'IHDR') return undefined
+  const type = bytes[25]!
+  let transparent = false
+  for (let at = 8; at + 8 <= bytes.length;) {
+    const chunk = bytes.subarray(at + 4, at + 8).toString('latin1')
+    if (chunk === 'tRNS') transparent = true
+    if (chunk === 'IDAT' || chunk === 'IEND') break
+    at += 12 + bytes.readUInt32BE(at)
+  }
+  return {
+    width: bytes.readUInt32BE(16),
+    height: bytes.readUInt32BE(20),
+    alpha: type === 4 || type === 6 || transparent,
+  }
+}
+
+/**
+ * Reads `mavis.json` from the root, when there is one. Each mistake is said where its setting is
+ * written, and a config with mistakes gives nothing.
+ */
+export function readConfig(root: string): { config?: AppConfig; diagnostics: Diagnostic[] } {
+  const path = join(root, CONFIG)
+  if (!existsSync(path)) return { diagnostics: [] }
+  const text = readFileSync(path, 'utf8')
+  const diagnostics: Diagnostic[] = []
+  const at = (key: string) => {
+    const offset = Math.max(0, text.indexOf(`"${key}"`))
+    const before = text.slice(0, offset).split('\n')
+    const position = { line: before.length, column: before.at(-1)!.length + 1 }
+    return { file: CONFIG, start: position, end: position }
+  }
+  const fail = (key: string, message: string) =>
+    diagnostics.push({ code: 'invalid-config', message, span: at(key) })
+  let read: unknown
+  try {
+    read = JSON.parse(text)
+  } catch (error) {
+    fail('', `${CONFIG} is not JSON: ${error instanceof Error ? error.message : String(error)}`)
+    return { diagnostics }
+  }
+  if (!isObject(read)) {
+    fail('', `${CONFIG} holds an object of settings`)
+    return { diagnostics }
+  }
+  for (const key of Object.keys(read)) {
+    if (!KEYS.has(key))
+      fail(key, `${key} is not a setting of ${CONFIG}: it takes ${[...KEYS].join(', ')}`)
+  }
+  const config: AppConfig = {}
+  const { identifier, version, build, icon, splash, ios } = read
+  if (identifier !== undefined) {
+    if (typeof identifier === 'string') config.identifier = identifier
+    else fail('identifier', 'identifier is a string, as in com.example.shop')
+  }
+  if (version !== undefined) {
+    if (typeof version === 'string' && /^\d+(\.\d+){0,2}$/.test(version)) config.version = version
+    else fail('version', 'version is one to three numbers with dots between them, as in "1.2.0"')
+  }
+  if (build !== undefined) {
+    if (typeof build === 'number' && Number.isInteger(build) && build >= 1 && build <= 2100000000) {
+      config.build = build
+    } else fail('build', 'build is a whole number from 1, which grows with each upload')
+  }
+  const image = (key: string, value: unknown, isIcon: boolean): AppImage | undefined => {
+    if (typeof value !== 'string') {
+      fail(key, `${key} is the path of a PNG, from the root of the project`)
+      return undefined
+    }
+    let bytes: Buffer
+    try {
+      bytes = readFileSync(resolve(root, value))
+    } catch {
+      fail(key, `${value} cannot be read`)
+      return undefined
+    }
+    const header = pngHeader(bytes)
+    if (!header) {
+      fail(key, `${value} is not a PNG`)
+      return undefined
+    }
+    if (isIcon && (header.width !== 1024 || header.height !== 1024)) {
+      fail(
+        key,
+        `The icon is a PNG of 1024 by 1024 pixels, and ${value} is ${header.width} by ${header.height}`,
+      )
+      return undefined
+    }
+    if (isIcon && header.alpha) {
+      fail(
+        key,
+        `The App Store refuses an icon with transparency: save ${value} without an alpha channel`,
+      )
+      return undefined
+    }
+    return { contents: bytes.toString('base64'), width: header.width, height: header.height }
+  }
+  if (icon !== undefined) config.icon = image('icon', icon, true)
+  if (splash !== undefined) {
+    if (!isObject(splash))
+      fail(
+        'splash',
+        'splash is an object, as in { "image": "assets/logo.png", "background": "#FFFFFF" }',
+      )
+    else {
+      const shown: NonNullable<AppConfig['splash']> = {}
+      for (const key of Object.keys(splash)) {
+        if (key !== 'image' && key !== 'background')
+          fail(key, `splash takes an image and a background, and not ${key}`)
+      }
+      if (splash.image !== undefined) shown.image = image('image', splash.image, false)
+      if (splash.background !== undefined) {
+        if (typeof splash.background === 'string' && /^#[0-9A-Fa-f]{6}$/.test(splash.background)) {
+          shown.background = splash.background.toUpperCase()
+        } else fail('background', 'background is a color as #RRGGBB, as in "#0B1F33"')
+      }
+      config.splash = shown
+    }
+  }
+  if (ios !== undefined) {
+    if (!isObject(ios)) fail('ios', 'ios is an object, as in { "team": "ABCDE12345" }')
+    else {
+      const apple: NonNullable<AppConfig['apple']> = {}
+      for (const key of Object.keys(ios)) {
+        if (key !== 'team' && key !== 'entitlements')
+          fail(key, `ios takes a team and entitlements, and not ${key}`)
+      }
+      if (ios.team !== undefined) {
+        if (typeof ios.team === 'string' && /^[A-Z0-9]{10}$/.test(ios.team)) apple.team = ios.team
+        else
+          fail(
+            'team',
+            'team is the ten letters and digits of an Apple developer team, as in "ABCDE12345"',
+          )
+      }
+      if (ios.entitlements !== undefined) {
+        if (isObject(ios.entitlements) && Object.values(ios.entitlements).every(isPlist)) {
+          apple.entitlements = ios.entitlements as Record<string, PlistValue>
+        } else {
+          fail(
+            'entitlements',
+            'entitlements is an object of strings, whole numbers, booleans, arrays and objects',
+          )
+        }
+      }
+      config.apple = apple
+    }
+  }
+  return diagnostics.length ? { diagnostics } : { config, diagnostics }
+}
