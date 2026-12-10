@@ -1,5 +1,6 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
+import { sharedCalled } from '../functions.js'
 import { nativeAwaited, nativeCalled } from '../native.js'
 import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
@@ -947,13 +948,14 @@ function lowerInvocation(node: ts.CallExpression, context: Context): ir.Expressi
       type: native.result,
     }
   }
-  const called = context.bindings.function(node.expression)
+  const own = context.bindings.function(node.expression)
+  const called = own ?? sharedCalled(node, context)
   if (!called) {
     throw refuse(
       context,
       node,
       'unsupported-expression',
-      'Only the functions of the component can be called for now',
+      'Only the functions of the component and of the .ts files it imports can be called for now',
     )
   }
   if (!called.result) {
@@ -967,6 +969,7 @@ function lowerInvocation(node: ts.CallExpression, context: Context): ir.Expressi
   return {
     kind: 'invoke',
     function: called.name,
+    ...(!own && { shared: true as const }),
     arguments: lowerArguments(node, called, context),
     type: called.result,
   }

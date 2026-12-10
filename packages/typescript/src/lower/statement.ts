@@ -1,5 +1,6 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
+import { sharedCalled } from '../functions.js'
 import { nativeAwaited, nativeCalled } from '../native.js'
 import { recover } from '../refusal.js'
 import { declareLocal, refuse, type Context, type Emission } from './context.js'
@@ -523,11 +524,13 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
         span: context.span(node),
       }
     }
-    const called = context.bindings.function(node.expression)
+    const own = context.bindings.function(node.expression)
+    const called = own ?? sharedCalled(node, context)
     if (called) {
       return {
         kind: 'call',
         function: called.name,
+        ...(!own && { shared: true as const }),
         arguments: lowerArguments(node, called, context),
         span: context.span(node),
       }

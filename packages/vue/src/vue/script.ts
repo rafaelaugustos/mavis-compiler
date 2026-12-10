@@ -59,7 +59,8 @@ interface PendingFunction {
 const TOP_LEVEL =
   'Only imports, types, props, events, models, refs, reactive objects, computed values, watchers and functions are supported at the top of a script'
 const DEFAULT = 'A default is a literal or an array of literals, for now'
-const IMPORTS = 'Only vue, components in .vue files and types can be imported for now'
+const IMPORTS =
+  'Only vue, components in .vue files, types and functions of .ts files can be imported for now'
 const SLOTS =
   'useSlots and defineSlots are not supported yet: a component has the slots that its template shows'
 
@@ -561,14 +562,26 @@ function isComponent({ importClause, moduleSpecifier }: ts.ImportDeclaration): b
   )
 }
 
-/** `import { MapView } from './native/maps'`, which brings natives and maybe types. */
+/**
+ * `import { MapView } from './native/maps'` or `import { total } from './money'`, which bring
+ * natives, functions of a `.ts` file and maybe types.
+ */
 function importsNatives({ importClause }: ts.ImportDeclaration, context: Context): boolean {
   const bindings = importClause?.namedBindings
   if (!importClause || importClause.name || !bindings || !ts.isNamedImports(bindings)) return false
-  const natives = bindings.elements.filter((element) => !element.isTypeOnly)
+  const values = bindings.elements.filter((element) => {
+    if (element.isTypeOnly) return false
+    const symbol = context.checker.getSymbolAtLocation(element.name)
+    const imported = symbol && context.checker.getAliasedSymbol(symbol)
+    return !imported || (imported.flags & ts.SymbolFlags.Value) !== 0
+  })
   return (
-    natives.length > 0 &&
-    natives.every((element) => context.natives?.of(element.name) !== undefined)
+    values.length > 0 &&
+    values.every(
+      (element) =>
+        context.natives?.of(element.name) !== undefined ||
+        context.shared?.of(element.name) !== undefined,
+    )
   )
 }
 

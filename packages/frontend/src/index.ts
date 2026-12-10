@@ -14,6 +14,7 @@ import {
   declareShared,
   Models,
   Natives,
+  SharedFunctions,
   recover,
   type ModulePaths,
   type Project,
@@ -179,6 +180,8 @@ export interface Lowered {
 
 export interface LoweredApp {
   components: Lowered[]
+  /** The functions of the `.ts` files that components import. */
+  functions: SharedFunctions
   /** The models of the files that the components import their types from. */
   shared: SharedModel[]
   natives: Natives
@@ -198,6 +201,8 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
   const models = new Models(project.checker)
   const natives = new Natives(root, project.checker, models)
   project.natives = natives
+  const functions = new SharedFunctions(root, project.program, project.checker, models, natives)
+  project.shared = functions
   const written = new Set(modules.map(({ path }) => path))
   const shared = declareShared(typeFiles(root, project, models, written))
   const byPath = new Map(units.map((unit) => [unit.path, unit]))
@@ -243,6 +248,19 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
 
   for (const unit of units) draft(unit)
   const views = placeComponents(drafts, natives.all)
+  for (const each of drafts) {
+    const component = views.get(each)
+    if (!component) continue
+    const { functions: copies, clashes } = functions.reachedFrom(component)
+    component.functions.push(...copies)
+    for (const name of clashes) {
+      each.unit.diagnostics.push({
+        code: 'duplicate-function',
+        message: `${name} is a function of this component and of a .ts file it imports: rename one`,
+        span: component.span,
+      })
+    }
+  }
   const whole = new Set<Drafted>()
   for (const each of drafts) {
     const component = views.get(each)
@@ -257,7 +275,12 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
       return component ? [[each.unit, { component, isWhole: whole.has(each) }] as const] : []
     }),
   )
-  return { components: units.flatMap((unit) => lowered.get(unit) ?? []), shared, natives }
+  return {
+    components: units.flatMap((unit) => lowered.get(unit) ?? []),
+    shared,
+    natives,
+    functions,
+  }
 }
 
 /** The native views that a component imports, by the name it gives each. None for a refused one. */
@@ -545,7 +568,12 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
     lower({ root, files }) {
       const paths = modulePaths(resolve(root, files[0] ?? '.'))
       const units = readApp(root, files, adapter, paths)
-      const { components: lowered, shared, natives } = lowerApp(root, units, adapter, paths)
+      const {
+        components: lowered,
+        shared,
+        natives,
+        functions,
+      } = lowerApp(root, units, adapter, paths)
       const all = lowered.map(({ component }) => component)
       const used = reached(shared, all)
       const found = [
@@ -560,6 +588,7 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
         ),
         ...used.flatMap((model) => model.diagnostics).sort(ir.byPosition),
         ...[...natives.diagnostics, ...homonyms(natives.all, all)].sort(ir.byPosition),
+        ...functions.diagnostics.sort(ir.byPosition),
       ]
       const refused = new Set(diagnostics.map(({ span }) => span.file))
       const components = lowered.flatMap(({ component, isWhole }) =>

@@ -122,3 +122,42 @@ struct InboxRow: View {
 ```
 
 The row holds the same message as the list that gave it, so the switch changes the message that the list counts. Only the interfaces that a component uses are read from the file: whatever else it holds is left alone, and importing a value from it is refused for now. An interface declared in a component stays that component's own, and an object of it cannot be a prop.
+
+## Functions that components share
+
+A function declared in a `.ts` file can be imported and called from any component, in the script or in the template:
+
+```ts
+// money.ts
+import type { Line } from './line'
+
+export function price(cents: number): string {
+  return 'R$ ' + (cents / 100).toFixed(2)
+}
+
+export function subtotal(lines: Line[]): number {
+  let sum = 0
+  for (const line of lines) sum += lineTotal(line)
+  return sum
+}
+
+function lineTotal(line: Line): number {
+  return line.cents * line.quantity
+}
+```
+
+```vue
+<script setup lang="ts">
+import { price, subtotal } from './money'
+</script>
+
+<template>
+  <Text :text="price(subtotal(lines))" />
+</template>
+```
+
+Each component that calls such a function gets it as one of its own: a private method in Swift and a function of the composable's scope in Kotlin. The functions it calls in turn come with it, `lineTotal` here. The function reads nothing of a component, so every copy is the same. Its numbers become integers where every caller gives it integers, as a component's own functions do.
+
+A function of a `.ts` file takes the same statements and values as a component's function. It cannot be async or generic yet. A component cannot declare a function with the same name as one it imports, and two `.ts` files cannot export functions with the same name that one app calls. When a function is refused, the error points to its own file, and every call to it is refused as well.
+
+A function that holds state, such as a Vue composable that calls `ref` or a React hook that calls `useState`, is not supported yet. See [values shared between screens](/guide/stores) for state that several components read.

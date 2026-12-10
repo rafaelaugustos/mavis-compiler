@@ -1,6 +1,7 @@
 import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type ts from 'typescript'
 import { Refusal } from '../refusal.js'
+import type { SharedFunctions } from '../functions.js'
 import type { Natives } from '../native.js'
 import type { Models } from './models.js'
 
@@ -40,6 +41,8 @@ export interface Context {
   diagnostics: ir.Diagnostic[]
   /** What the names of the app stand for when they are natives. */
   natives?: Natives | undefined
+  /** The functions of the `.ts` files that components import. */
+  shared?: SharedFunctions | undefined
   /** Whether the function being lowered is async, which is where natives are awaited. */
   async?: boolean | undefined
   span(node: ts.Node): ir.Span

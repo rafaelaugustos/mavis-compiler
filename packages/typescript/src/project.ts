@@ -2,6 +2,7 @@ import { statSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import type { Diagnostic, Span } from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
+import type { SharedFunctions } from './functions.js'
 import type { Natives } from './native.js'
 import type { Range } from './origin.js'
 
@@ -15,6 +16,8 @@ export interface Project {
   checker: ts.TypeChecker
   /** What the names of the app stand for when they are natives. */
   natives?: Natives
+  /** The functions of the `.ts` files that components import. */
+  shared?: SharedFunctions
 }
 
 const options: ts.CompilerOptions = {

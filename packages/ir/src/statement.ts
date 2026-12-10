@@ -112,6 +112,8 @@ export interface Sort {
 export interface Call {
   kind: 'call'
   function: string
+  /** Whether the function is one of a `.ts` file, which the component has a copy of. */
+  shared?: true
   /** Whether the function is a native one, which each target implements by hand. */
   native?: true
   /** Whether it is awaited: a native that finishes later, in an async function. */

@@ -1,4 +1,4 @@
-5:1 unsupported-import: Only vue, components in .vue files and types can be imported for now
+5:1 unsupported-import: Only vue, components in .vue files, types and functions of .ts files can be imported for now
 14:7 unsupported-type: The type { name: string; } is not supported yet
 16:19 unsupported-expression: LIMIT is not a state, a computed value or a local, so it cannot be read here
 22:19 unsupported-type: This is a Stray where a Pet is expected, which is not supported yet

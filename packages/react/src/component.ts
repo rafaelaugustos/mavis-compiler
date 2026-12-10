@@ -96,7 +96,8 @@ function componentFunction(
           return (
             e.isTypeOnly ||
             (sym && !(context.checker.getAliasedSymbol(sym).flags & ts.SymbolFlags.Value)) ||
-            context.natives?.of(e.name) !== undefined
+            context.natives?.of(e.name) !== undefined ||
+            context.shared?.of(e.name) !== undefined
           )
         })
       )

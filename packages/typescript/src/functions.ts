@@ -1,0 +1,201 @@
+import { relative, sep } from 'node:path'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import ts from 'typescript'
+import { AuthoredFile } from './origin.js'
+import { recover } from './refusal.js'
+import { declareLocal, refuse, type Context, type Signature } from './lower/context.js'
+import type { Models } from './lower/models.js'
+import { lowerBody } from './lower/statement.js'
+import { lowerType } from './lower/type.js'
+import type { Natives } from './native.js'
+
+/** A function of a `.ts` file, as it is read once for every component that calls it. */
+interface Read {
+  signature: Signature
+  /** Undefined until its body is read, and for good when anything in it is refused. */
+  declaration: ir.FunctionDeclaration | undefined
+  isRefused: boolean
+}
+
+/**
+ * The functions that components import from `.ts` files. Each is read once, the first time a
+ * component calls it, and every component that calls it gets it as one of its own, with the
+ * functions that it calls in turn: they read nothing of a component, so the copy is the same.
+ */
+export class SharedFunctions {
+  readonly diagnostics: ir.Diagnostic[] = []
+  private readonly read = new Map<ts.FunctionDeclaration, Read | null>()
+  private readonly named = new Map<string, ts.FunctionDeclaration>()
+
+  constructor(
+    private readonly root: string,
+    private readonly program: ts.Program,
+    private readonly checker: ts.TypeChecker,
+    private readonly models: Models,
+    private readonly natives: Natives | undefined,
+  ) {}
+
+  /**
+   * What a callee stands for when it names a function of a `.ts` file: its signature, null when
+   * the function is refused, or undefined when it names something else.
+   */
+  of(node: ts.Node): Signature | null | undefined {
+    const declaration = this.declarationOf(node)
+    if (!declaration) return undefined
+    if (!this.read.has(declaration)) this.lower(declaration)
+    const found = this.read.get(declaration)
+    return found && !found.isRefused ? found.signature : null
+  }
+
+  /**
+   * The functions that a component calls, and those that they call, each a copy of its own. A
+   * name that is also one of the component's own functions is said, as the calls could not tell
+   * the two apart.
+   */
+  reachedFrom(component: ir.Component): { functions: ir.FunctionDeclaration[]; clashes: string[] } {
+    const own = new Set(component.functions.map(({ name }) => name))
+    const found = new Map<string, ir.FunctionDeclaration>()
+    const clashes = new Set<string>()
+    const reach = (name: string) => {
+      if (own.has(name)) clashes.add(name)
+      if (own.has(name) || found.has(name)) return
+      const declaration = this.named.get(name)
+      const read = declaration && this.read.get(declaration)?.declaration
+      if (!read) return
+      found.set(name, read)
+      ir.visitStatements(read.body, visitor)
+    }
+    const visitor: ir.Visitor = {
+      expression(node) {
+        if (node.kind === 'invoke' && node.shared) reach(node.function)
+      },
+      statement(node) {
+        if (node.kind === 'call' && node.shared) reach(node.function)
+      },
+    }
+    ir.visit(component, visitor)
+    const functions = [...found.values()].map((declaration) => structuredClone(declaration))
+    return { functions, clashes: [...clashes] }
+  }
+
+  /** A function declared in a `.ts` file of the app, which is not a component or a native. */
+  private declarationOf(node: ts.Node): ts.FunctionDeclaration | undefined {
+    let symbol = this.checker.getSymbolAtLocation(node)
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias)
+      symbol = this.checker.getAliasedSymbol(symbol)
+    const declaration = symbol?.valueDeclaration
+    if (!declaration || !ts.isFunctionDeclaration(declaration) || !declaration.name)
+      return undefined
+    const source = declaration.getSourceFile()
+    if (this.program.isSourceFileDefaultLibrary(source) || source.isDeclarationFile)
+      return undefined
+    if (!/\.m?ts$/.test(source.fileName) || source.fileName.includes('/node_modules/')) {
+      return undefined
+    }
+    return declaration
+  }
+
+  private context(source: ts.SourceFile): Context {
+    const path = relative(this.root, source.fileName).split(sep).join('/')
+    const file = new AuthoredFile(path, source.text)
+    return {
+      program: this.program,
+      checker: this.checker,
+      models: this.models,
+      natives: this.natives,
+      shared: this,
+      bindings: {
+        read: () => undefined,
+        function: () => undefined,
+        emission: () => undefined,
+      },
+      locals: new Map(),
+      variables: new Map(),
+      diagnostics: [],
+      span: (node) => file.span(node.getStart(source), node.getEnd()),
+    }
+  }
+
+  private lower(node: ts.FunctionDeclaration): void {
+    this.read.set(node, null)
+    const context = this.context(node.getSourceFile())
+    const signature = recover(this.diagnostics, () => this.signature(node, context))
+    if (!signature) return
+    const read: Read = { signature, declaration: undefined, isRefused: false }
+    this.read.set(node, read)
+    const known = this.named.get(signature.name)
+    if (known && known !== node) {
+      read.isRefused = true
+      this.diagnostics.push({
+        code: 'duplicate-function',
+        message: `${known.getSourceFile().fileName.split('/').pop()} already has a function named ${signature.name} that a component calls: rename one`,
+        span: context.span(node.name!),
+      })
+      return
+    }
+    this.named.set(signature.name, node)
+    node.parameters.forEach((parameter, position) => {
+      const type = signature.parameters[position]?.type
+      if (type && ts.isIdentifier(parameter.name)) declareLocal(context, parameter.name, type)
+    })
+    const body = lowerBody(node.body!, { ...context, result: signature.result })
+    if (context.diagnostics.length > 0) {
+      read.isRefused = true
+      this.diagnostics.push(...context.diagnostics)
+      return
+    }
+    read.declaration = { ...signature, body, span: context.span(node) }
+  }
+
+  private signature(node: ts.FunctionDeclaration, context: Context): Signature {
+    const name = node.name!
+    const unsupported = (at: ts.Node, message: string) =>
+      refuse(context, at, 'unsupported-function', message)
+    if (!node.body || node.asteriskToken || node.typeParameters) {
+      throw unsupported(name, 'Generators and generic functions are not supported yet')
+    }
+    if (node.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.AsyncKeyword)) {
+      throw unsupported(name, 'A function of a .ts file cannot be async yet')
+    }
+    const parameters = node.parameters.map((parameter): ir.Parameter => {
+      const written = parameter.name
+      const isPlain =
+        !parameter.initializer && !parameter.questionToken && !parameter.dotDotDotToken
+      if (!ts.isIdentifier(written) || !isPlain) {
+        throw unsupported(parameter, 'A parameter is a name with a type, always given, for now')
+      }
+      return {
+        name: written.text,
+        type: lowerType(this.checker.getTypeAtLocation(written), written, context),
+      }
+    })
+    const declared = this.checker.getSignatureFromDeclaration(node)
+    const returned = declared && this.checker.getReturnTypeOfSignature(declared)
+    const result =
+      !returned || returned.flags & ts.TypeFlags.Void
+        ? undefined
+        : lowerType(returned, name, context)
+    return { name: name.text, parameters, result }
+  }
+}
+
+/** Whether a name that a component imports is a function of a `.ts` file. */
+export function importsFunction(name: ts.Identifier, context: Pick<Context, 'shared'>): boolean {
+  return context.shared?.of(name) !== undefined
+}
+
+/** The function of a `.ts` file that a call calls, if it calls one. */
+export function sharedCalled(
+  node: ts.CallExpression,
+  context: Pick<Context, 'shared' | 'span'>,
+): Signature | undefined {
+  const found = context.shared?.of(node.expression)
+  if (found === undefined) return undefined
+  if (found !== null) return found
+  throw refuse(
+    context,
+    node.expression,
+    'refused-function',
+    `${node.expression.getText()} cannot be called: its declaration is refused`,
+  )
+}
