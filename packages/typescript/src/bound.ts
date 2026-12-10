@@ -139,6 +139,7 @@ export function staleReads(component: ir.Component): ir.Diagnostic[] {
           reads(node.url)
           if (node.query) reads(node.query)
           if (node.body) reads(node.body)
+          if (node.headers) reads(node.headers)
           for (const handler of node.handlers) run(handler.body, new Set(), writes, reading)
           break
         case 'if': {
@@ -163,6 +164,7 @@ export function staleReads(component: ir.Component): ir.Diagnostic[] {
           reads(node.url)
           if (node.query) reads(node.query)
           if (node.body) reads(node.body)
+          if (node.headers) reads(node.headers)
           break
         case 'while':
           for (let pass = 0; pass < 2; pass++) {

@@ -19,6 +19,11 @@ internal fun mvStore(): MvStore = remember {
     MvStore.at(File(File(base, appId), "Mavis"))
 }
 
+/** The desktop has no keystore that Compose reaches, so a secure value is a file only its user can read. */
+internal fun mvSeal(text: String) = text
+
+internal fun mvOpen(sealed: String) = sealed
+
 internal fun mvReadEntry(file: File) = file.readText(Charsets.UTF_8)
 
 internal fun mvWriteEntry(file: File, json: String) {

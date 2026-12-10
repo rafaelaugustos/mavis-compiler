@@ -50,6 +50,7 @@ export interface HttpRequest {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   url: Expression
   query?: Expression
+  headers?: Expression
   trigger?: Expression
   body?: Expression
   response?: ControlValue

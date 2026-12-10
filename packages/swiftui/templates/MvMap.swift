@@ -25,6 +25,8 @@ struct MvMap<Value> {
 
     var values: [Value] { keys.map { storage[$0]! } }
 
+    var entries: [(String, Value)] { keys.map { ($0, storage[$0]!) } }
+
     func has(_ key: String) -> Bool { storage[key] != nil }
 
     func with(_ key: String, _ value: Value) -> MvMap {

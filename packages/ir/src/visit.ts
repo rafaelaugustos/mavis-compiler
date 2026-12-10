@@ -189,7 +189,12 @@ export function operands(node: Expression): Expression[] {
     case 'invoke':
       return node.arguments
     case 'fetch':
-      return [node.url, ...(node.query ? [node.query] : []), ...(node.body ? [node.body] : [])]
+      return [
+        node.url,
+        ...(node.query ? [node.query] : []),
+        ...(node.body ? [node.body] : []),
+        ...(node.headers ? [node.headers] : []),
+      ]
     case 'interpolation':
       return node.parts
     case 'convert':
@@ -391,6 +396,7 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.url)
         if (node.query) read(node.query)
         if (node.body) read(node.body)
+        if (node.headers) read(node.headers)
         for (const h of node.handlers) visitStatements(h.body, visitor)
         break
       case 'loop':
@@ -419,6 +425,7 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.url)
         if (node.query) read(node.query)
         if (node.body) read(node.body)
+        if (node.headers) read(node.headers)
         break
       case 'sort':
         read(node.target)

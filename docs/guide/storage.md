@@ -69,7 +69,23 @@ Assign the initial value through the same ref, setter or Dart field to reset a p
 | Android                 | The app’s private `filesDir/mavis` directory.                                                                                                          |
 | Compose Desktop         | Application Support on macOS, local app data on Windows, or `XDG_DATA_HOME` (default `~/.local/share`) on Linux, under the app identifier and `Mavis`. |
 
-The filename comes from a hash of the key. The JSON contains the stored value in readable form. This storage suits preferences, drafts and small app collections. Credentials belong in the platform’s secure credential store.
+The filename comes from a hash of the key. The JSON contains the stored value in readable form. This storage suits preferences, drafts and small app collections. Keep tokens and other credentials in a [secure stored state](#secrets).
+
+## Secrets
+
+`{ secure: true }` keeps a value where the platform keeps secrets, with the same reads and writes as any other stored state:
+
+```ts
+const token = ref(stored('token', '', { secure: true }))
+```
+
+| Target          | Where a secure value is kept                                                                                                                                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS and macOS   | The Keychain, as a generic password of the service `<app identifier>.mavis`, readable after the first unlock and never moved to another device. The Keychain keeps it after the app is removed, so an empty marker file tells a value of this install from an old one. |
+| Android         | A file sealed with AES/GCM by a 256-bit key of the Android Keystore, which never leaves the device. A file restored from a backup on another device cannot be opened, and the state starts from `initial`.                                                             |
+| Compose Desktop | A file that only its user can read, as Compose reaches no keychain there.                                                                                                                                                                                              |
+
+The options are written as they are, `{ secure: true }`, so that the source shows what is kept where. Assign the initial value, as `token.value = ''`, to sign out.
 
 Pass a stable `--id` to `mavis-compiler build --app` to keep the namespace across project renames. Generated projects include their native storage dependencies. For standalone generated sources, Swift uses the host bundle identifier (or process name), Android uses the host app’s private directory, and JVM desktop accepts `-Dmavis.app.id=com.example.library`. Compose requires `kotlinx-serialization-json`. Desktop tests can select an isolated base directory with `-Dmavis.storage.dir=/path/to/test-data`.
 

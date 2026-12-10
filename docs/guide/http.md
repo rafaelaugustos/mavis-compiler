@@ -112,6 +112,40 @@ Use an absolute HTTP(S) URL. For a search, `query` sets the URL parameter `q` wi
 
 A bound response accepts a 2xx status and JSON matching the full declared type. Required fields, nested array elements and primitive kinds are checked. Extra object fields are ignored. A missing field, a quoted number in a numeric field, malformed JSON, an empty bound response or a network failure calls the error handler and preserves the previous result. Omit the binding when a successful write returns no content, including `204`.
 
+## Headers and signing in
+
+`fetchJson` and `request()` take `headers`, a record of texts. A header set there replaces the one Mavis Compiler sets, such as `Accept`. Keep the token of a session in a [secure stored state](/guide/storage#secrets), and build its headers in a function that every request calls:
+
+```ts
+const token = ref(stored('token', '', { secure: true }))
+
+function auth(): Record<string, string> {
+  return { Authorization: `Bearer ${token.value}` }
+}
+
+async function login() {
+  const credentials: Credentials = { email: email.value, password: password.value }
+  const session = await fetchJson<Session>('https://api.example.com/login', {
+    method: 'POST',
+    body: credentials,
+  })
+  token.value = session.token
+  profile.value = await fetchJson<Profile>('https://api.example.com/me', { headers: auth() })
+}
+
+function logout() {
+  token.value = ''
+}
+```
+
+```swift
+let session = try await MvFetch.json(Session.self, method: "POST", url: "https://api.example.com/login", query: nil, body: try Foundation.JSONEncoder().encode(credentials))
+token = session.token
+profile = try await MvFetch.json(Profile.self, method: "GET", url: "https://api.example.com/me", query: nil, body: nil, headers: auth().entries)
+```
+
+A value that is not a record of texts is refused, and so is a model, whose fields would not be sent as headers.
+
 ## Loading, search and pull to refresh
 
 Set a loading flag in `start`. Clear it in `success` and `error`. Use `Progress` while waiting and offer an `Action` or retry `Button` that increments the GET trigger. Keep the request as a direct child of the screen while switching its visible content.

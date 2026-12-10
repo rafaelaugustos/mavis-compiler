@@ -65,7 +65,7 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
       const name = member(state.name, declared)
       const initial = expression(state.initial, declared)
       const seed = state.storageKey
-        ? `MavisStorage.read("${escaped(state.storageKey)}", default: ${initial})`
+        ? `MavisStorage.read("${escaped(state.storageKey)}", ${state.secure ? 'secure: true, ' : ''}default: ${initial})`
         : initial
       out.line(`@State private var ${name}: ${typeName(state.type)} = ${seed}`)
     }

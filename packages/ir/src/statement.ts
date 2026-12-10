@@ -90,6 +90,7 @@ export interface Send {
   url: Expression
   query?: Expression
   body?: Expression
+  headers?: Expression
   span: Span
 }
 
@@ -221,6 +222,7 @@ export interface HttpCall {
   url: Expression
   query?: Expression
   body?: Expression
+  headers?: Expression
   result?: Type
   handlers: Handler[]
   span: Span

@@ -108,6 +108,8 @@ export interface Field {
 export interface State {
   /** Stable app-scoped key used to restore and persist this state. */
   storageKey?: string
+  /** Kept in the Keychain, or sealed with a key of the Android Keystore, rather than in a plain file. */
+  secure?: true
   name: string
   type: Type
   initial: Expression

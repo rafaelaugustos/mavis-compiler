@@ -638,5 +638,7 @@ export interface Fetch {
   url: Expression
   query?: Expression
   body?: Expression
+  /** A record of texts, as `{ Authorization: \`Bearer ${token}\` }`. */
+  headers?: Expression
   type: Type
 }

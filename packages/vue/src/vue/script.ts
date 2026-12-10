@@ -455,13 +455,17 @@ export function lowerScript(
     },
   }
 
-  const initial = ({ call, type }: PendingValue): Pick<ir.State, 'initial' | 'storageKey'> => {
+  const initial = ({
+    call,
+    type,
+  }: PendingValue): Pick<ir.State, 'initial' | 'storageKey' | 'secure'> => {
     const [value] = call.arguments
     if (!value) throw refuse(context, call, 'unsupported-state', 'A ref needs one initial value')
     const seed = storedInitial(value, context)
     return {
       initial: conform(lowerExpression(seed.value, initially, type), type, seed.value, context),
       ...(seed.storageKey && { storageKey: seed.storageKey }),
+      ...(seed.secure && { secure: seed.secure }),
     }
   }
 

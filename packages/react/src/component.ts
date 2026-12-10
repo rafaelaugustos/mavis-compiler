@@ -440,8 +440,10 @@ export function lowerComponent(
   }
   for (const entry of values) {
     const { held } = entry
-    const { value, storageKey } =
-      held.kind === 'state' && !entry.ref ? storedInitial(entry.value, c) : { value: entry.value }
+    const { value, storageKey, secure } =
+      held.kind === 'state' && !entry.ref
+        ? storedInitial(entry.value, c)
+        : { value: entry.value, storageKey: undefined, secure: undefined }
     let lowered = lowerExpression(value, c, held.type)
     if (held.kind === 'state') {
       if (entry.ref && lowered.kind === 'state') {
@@ -468,6 +470,7 @@ export function lowerComponent(
       })
       out.state.push({
         ...(storageKey && { storageKey }),
+        ...(secure && { secure }),
         name: held.name,
         type: held.type,
         initial: conform(lowered, held.type, value, c),

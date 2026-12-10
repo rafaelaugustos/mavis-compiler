@@ -173,7 +173,7 @@ function component(
     for (const s of c.state) {
       const seed = expr(s.initial, { ...ctx, span: s.span })
       const initial = s.storageKey
-        ? `__mvStore.read(${quote(s.storageKey)}, ${codec(s.type, ctx)}) { ${seed} }`
+        ? `__mvStore.read(${quote(s.storageKey)}, ${codec(s.type, ctx)}${s.secure ? ', secure = true' : ''}) { ${seed} }`
         : seed
       out.line(`var ${name(s.name)}: ${type(s.type, ctx)} by mutableStateOf(${initial})`)
     }

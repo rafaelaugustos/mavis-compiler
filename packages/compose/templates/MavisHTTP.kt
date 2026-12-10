@@ -36,10 +36,12 @@ private suspend fun exchange(request: Request): Reply = suspendCancellableCorout
     })
 }
 
-internal suspend fun mvFetch(method: String, url: String, query: String?, body: String?): String {
+internal suspend fun mvFetch(method: String, url: String, query: String?, body: String?,
+                             headers: Map<String, String> = emptyMap()): String {
     val endpoint = url.toHttpUrl()
     val target = if (query == null) endpoint else endpoint.newBuilder().setQueryParameter("q", query).build()
     val request = Request.Builder().url(target).header("Accept", "application/json")
+        .apply { headers.forEach { (name, value) -> header(name, value) } }
         .method(method, body?.toRequestBody(media)).build()
     val reply = exchange(request)
     if (reply.status !in 200..299) {
@@ -65,9 +67,10 @@ internal class MvRequestOwner(private val scope: CoroutineScope) {
 
     fun observe(method: String, url: String, query: String?, trigger: Double, body: () -> String?,
                 receive: (String) -> Unit, start: () -> Unit, success: () -> Unit,
-                fieldError: (String, String) -> Unit, error: (String) -> Unit) {
+                fieldError: (String, String) -> Unit, error: (String) -> Unit,
+                headers: Map<String, String> = emptyMap()) {
         val next = Triple(if (method == "GET") url else null, query, trigger)
-        val launch = { send(method, url, query, body, receive, start, success, fieldError, error) }
+        val launch = { send(method, url, query, body, receive, start, success, fieldError, error, headers) }
         refresh = launch
         if (key != next) {
             val initial = key == null
@@ -78,7 +81,8 @@ internal class MvRequestOwner(private val scope: CoroutineScope) {
 
     fun send(method: String, url: String, query: String?, body: () -> String?,
              receive: (String) -> Unit, start: () -> Unit, success: () -> Unit,
-             fieldError: (String, String) -> Unit, error: (String) -> Unit) {
+             fieldError: (String, String) -> Unit, error: (String) -> Unit,
+             headers: Map<String, String> = emptyMap()) {
         val issued = ++generation
         job?.cancel()
         busy = true
@@ -90,6 +94,7 @@ internal class MvRequestOwner(private val scope: CoroutineScope) {
                 val endpoint = url.toHttpUrl()
                 val target = if (query == null) endpoint else endpoint.newBuilder().setQueryParameter("q", query).build()
                 val request = Request.Builder().url(target).header("Accept", "application/json")
+                    .apply { headers.forEach { (name, value) -> header(name, value) } }
                     .method(method, payload).build()
                 val reply = exchange(request)
                 if (generation != issued) return@launch
@@ -119,10 +124,11 @@ internal class MvRequestOwner(private val scope: CoroutineScope) {
 @Composable
 internal fun MvRequest(method: String, url: String, query: String?, trigger: Double, body: () -> String?,
                        receive: (String) -> Unit, start: () -> Unit, success: () -> Unit,
-                       fieldError: (String, String) -> Unit, error: (String) -> Unit): MvRequestOwner {
+                       fieldError: (String, String) -> Unit, error: (String) -> Unit,
+                       headers: Map<String, String> = emptyMap()): MvRequestOwner {
     val scope = rememberCoroutineScope()
     val owner = remember { MvRequestOwner(scope) }
-    SideEffect { owner.observe(method, url, query, trigger, body, receive, start, success, fieldError, error) }
+    SideEffect { owner.observe(method, url, query, trigger, body, receive, start, success, fieldError, error, headers) }
     return owner
 }
 

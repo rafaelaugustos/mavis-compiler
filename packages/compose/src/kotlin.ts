@@ -649,5 +649,6 @@ function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, ctx: Context): string {
     ? `${codec(node.body.type, ctx)}.encode(${expr(node.body, ctx)}, true).toString()`
     : 'null'
   const query = node.query ? expr(node.query, ctx) : 'null'
-  return `${quote(node.method)}, ${expr(node.url, ctx)}, ${query}, ${body}`
+  const headers = node.headers ? `, ${expr(node.headers, ctx)}` : ''
+  return `${quote(node.method)}, ${expr(node.url, ctx)}, ${query}, ${body}${headers}`
 }

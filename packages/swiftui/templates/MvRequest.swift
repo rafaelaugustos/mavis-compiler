@@ -12,6 +12,7 @@ struct MvRequest: ViewModifier {
         let method: String
         let url: String
         let query: String?
+        var headers: [(String, String)] = []
         let bodyData: () throws -> Data?
         let receive: (Data) throws -> Void
         let start: () -> Void
@@ -20,13 +21,14 @@ struct MvRequest: ViewModifier {
         let error: (String) -> Void
     }
 
-    init(method: String, url: String, query: String?, trigger: Double, refreshable: Bool,
+    init(method: String, url: String, query: String?, headers: [(String, String)] = [],
+         trigger: Double, refreshable: Bool,
          bodyData: @escaping () throws -> Data?, receive: @escaping (Data) throws -> Void,
          start: @escaping () -> Void, success: @escaping () -> Void,
          fieldError: @escaping (String, String) -> Void, error: @escaping (String) -> Void) {
         self.trigger = trigger
         self.refreshable = refreshable
-        operation = Operation(method: method, url: url, query: query, bodyData: bodyData, receive: receive,
+        operation = Operation(method: method, url: url, query: query, headers: headers, bodyData: bodyData, receive: receive,
                               start: start, success: success, fieldError: fieldError, error: error)
     }
 
@@ -38,7 +40,8 @@ struct MvRequest: ViewModifier {
         return { try captured.get() }
     }
 
-    nonisolated static func message(method: String, url: String, query: String?, body: Data?) throws -> URLRequest {
+    nonisolated static func message(method: String, url: String, query: String?, body: Data?,
+                                    headers: [(String, String)] = []) throws -> URLRequest {
         guard var parts = URLComponents(string: url),
               ["http", "https"].contains(parts.scheme?.lowercased() ?? ""),
               parts.host != nil else { throw URLError(.badURL) }
@@ -55,6 +58,7 @@ struct MvRequest: ViewModifier {
         outbound.setValue("application/json", forHTTPHeaderField: "Accept")
         outbound.httpBody = body
         if body != nil { outbound.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        for (name, value) in headers { outbound.setValue(value, forHTTPHeaderField: name) }
         return outbound
     }
 
@@ -95,7 +99,7 @@ struct MvRequest: ViewModifier {
             let message: URLRequest
             do {
                 message = try MvRequest.message(method: request.method, url: request.url, query: request.query,
-                                                body: request.bodyData())
+                                                body: request.bodyData(), headers: request.headers)
             } catch {
                 request.error(error.localizedDescription)
                 return nil
@@ -151,19 +155,21 @@ enum MvFetch {
         var errorDescription: String? { message }
     }
 
-    static func send(method: String, url: String, query: String?, body: Data?) async throws {
-        _ = try await data(method: method, url: url, query: query, body: body)
+    static func send(method: String, url: String, query: String?, body: Data?,
+                     headers: [(String, String)] = []) async throws {
+        _ = try await data(method: method, url: url, query: query, body: body, headers: headers)
     }
 
     static func json<T: Decodable>(_ type: T.Type, method: String, url: String, query: String?,
-                                   body: Data?) async throws -> T {
-        let data = try await data(method: method, url: url, query: query, body: body)
+                                   body: Data?, headers: [(String, String)] = []) async throws -> T {
+        let data = try await data(method: method, url: url, query: query, body: body, headers: headers)
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw Failure(message: "The response does not match the declared JSON type.") }
     }
 
-    private static func data(method: String, url: String, query: String?, body: Data?) async throws -> Data {
-        let message = try MvRequest.message(method: method, url: url, query: query, body: body)
+    private static func data(method: String, url: String, query: String?, body: Data?,
+                             headers: [(String, String)]) async throws -> Data {
+        let message = try MvRequest.message(method: method, url: url, query: query, body: body, headers: headers)
         let (data, response) = try await URLSession.shared.data(for: message)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
