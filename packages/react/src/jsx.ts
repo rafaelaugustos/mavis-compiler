@@ -22,6 +22,8 @@ import {
 } from '@rafaelaugusto/mavis-compiler-ui'
 import { decodeHTML } from 'entities'
 import ts from 'typescript'
+import { routerNavigation } from '@rafaelaugusto/mavis-compiler-frontend'
+import { ROUTER_MODULES } from './router.js'
 import { isProvider } from './context.js'
 import { UI, imported, type ReactBindings } from './bindings.js'
 
@@ -224,6 +226,18 @@ export function render(
     if (isProvider(node.tagName, c.checker)) {
       if (props.length) return fail(props[0]!, 'A provider takes only what it shows')
       return children(kids)
+    }
+    if (origin && ROUTER_MODULES.has(origin.from) && origin.name === 'RouterProvider') {
+      const read = bindings.routes
+      if (!read || 'problem' in read)
+        return fail(
+          node.tagName,
+          read && 'problem' in read
+            ? read.problem
+            : 'RouterProvider shows the routes of React Router',
+          'unsupported-router',
+        )
+      return routerNavigation(read.routes, (name) => imports.get(name), c, c.span(node))
     }
     const local = node.tagName.getText()
     if (imports.has(local)) {

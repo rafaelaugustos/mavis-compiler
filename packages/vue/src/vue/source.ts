@@ -4,7 +4,8 @@ import { readSheet, type Sheet } from '@rafaelaugusto/mavis-compiler-ui'
 import { readOutline, type Outline } from './outline.js'
 import { readSfc } from './sfc.js'
 import { readTemplate, type TemplateNode } from './template-tree.js'
-import { readRoutes, type Routes } from './router.js'
+import type { Routes } from '@rafaelaugusto/mavis-compiler-frontend'
+import { readRoutes } from './router.js'
 import { buildVirtualModule, type VirtualModule } from './virtual.js'
 
 /** A component as it is read before any of it is typed. */

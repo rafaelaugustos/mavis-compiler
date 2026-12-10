@@ -50,7 +50,8 @@ export function lowerBody(body: ts.ConciseBody, context: Context): ir.Statement[
     return [...lowered, missing]
   }
   const only = () => (context.result ? giveBack(body, body, context) : lowerEffect(body, context))
-  return recover(context.diagnostics, () => [only()]) ?? []
+  const many = context.result ? undefined : context.bindings.updates?.(body, context)
+  return many ?? recover(context.diagnostics, () => [only()]) ?? []
 }
 
 /** Whether every way through the statement ends in a return, so that its end is never reached. */
@@ -79,7 +80,12 @@ function lowerStatements(statements: readonly ts.Statement[], context: Context):
 
 function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
   if (ts.isVariableStatement(node)) return lowerVariables(node, context)
-  if (ts.isExpressionStatement(node)) return [lowerEffect(node.expression, context)]
+  if (ts.isExpressionStatement(node))
+    return (
+      context.bindings.updates?.(node.expression, context) ?? [
+        lowerEffect(node.expression, context),
+      ]
+    )
   if (ts.isForStatement(node)) return [countedLoop(node, context)]
   if (ts.isForOfStatement(node)) return [iteration(node, context)]
   if (ts.isForInStatement(node)) return [keysLoop(node, context)]

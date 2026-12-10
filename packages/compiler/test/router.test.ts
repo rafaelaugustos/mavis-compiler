@@ -22,7 +22,7 @@ afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function build(dir: string, entry: string, target: Target) {
+function build(dir: string, entry: string, target: Target): ReturnType<typeof compile> {
   return compile({
     root: dir,
     files: [join(dir, entry)],
@@ -172,5 +172,91 @@ const route = useRoute()
     expect(missing.diagnostics.map(({ message }) => message)).toEqual([
       'RouterView shows the routes of createRouter in router.ts or router/index.ts beside this component',
     ])
+  })
+})
+
+const react: Record<string, string> = {
+  'router.tsx': `import { createBrowserRouter } from 'react-router'
+import Home from './screens/Home'
+import Profile from './screens/Profile'
+
+export const router = createBrowserRouter([
+  { path: '/', element: <Home /> },
+  { path: '/profile/:id', Component: Profile },
+])
+`,
+  'App.tsx': `import { RouterProvider } from 'react-router'
+import { router } from './router'
+
+export default function App() {
+  return <RouterProvider router={router} />
+}
+`,
+  'screens/Home.tsx': `import { useNavigate } from 'react-router'
+import { Button, Screen } from '@rafaelaugusto/mavis-compiler-react/ui'
+
+export default function Home() {
+  const navigate = useNavigate()
+  return (
+    <Screen>
+      <Button onClick={() => navigate('/profile/7', { replace: true })}>Open Ana</Button>
+    </Screen>
+  )
+}
+`,
+  'screens/Profile.tsx': `import { useNavigate, useParams } from 'react-router'
+import { Button, Column, Screen, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+
+export default function Profile() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  return (
+    <Screen>
+      <Column>
+        <Text>{'Profile ' + id}</Text>
+        <Button onClick={() => navigate(-1)}>Go back</Button>
+      </Column>
+    </Screen>
+  )
+}
+`,
+}
+
+describe('React Router', () => {
+  it('shows the screen of each route, given the params that it takes apart', () => {
+    const result = build(project(react), 'App.tsx', 'swiftui')
+    expect(result.diagnostics).toEqual([])
+    expect(file(result, 'App.swift')).toContain(
+      'id: routeParam(route: route, pattern: "/profile/:id", name: "id"))',
+    )
+    expect(file(result, 'Home.swift')).toContain('routerReplace("/profile/7")')
+    expect(file(result, 'Profile.swift')).toContain('routerBack()')
+    const kotlin = build(project(react), 'App.tsx', 'compose')
+    expect(kotlin.diagnostics).toEqual([])
+  })
+
+  it('says which hooks of the router it cannot take', () => {
+    const result = build(
+      project({
+        ...react,
+        'screens/Home.tsx': `import { useLocation } from 'react-router'
+import { Screen, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+
+export default function Home() {
+  const location = useLocation()
+  return (
+    <Screen>
+      <Text>{location.pathname}</Text>
+    </Screen>
+  )
+}
+`,
+      }),
+      'App.tsx',
+      'swiftui',
+    )
+    expect(result.diagnostics.map(({ message }) => message)).toContain(
+      'useLocation is not supported yet: a screen takes its params apart with useParams, and goes elsewhere with useNavigate',
+    )
   })
 })

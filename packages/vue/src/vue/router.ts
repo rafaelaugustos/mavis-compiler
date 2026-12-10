@@ -1,18 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import type { Route, Routes } from '@rafaelaugusto/mavis-compiler-frontend'
 import ts from 'typescript'
-
-/** A route of vue-router: the path it is opened at, and the component it shows. */
-export interface Route {
-  path: string
-  /** The name the component of the route is known by among those the app shows. */
-  component: string
-  file: string
-  /** Whether the parameters of its path are given to the component as props. */
-  props: boolean
-}
-
-export type Routes = { routes: Route[] } | { problem: string }
 
 const SHAPE =
   "A route of createRouter is { path: '/profile/:id', component: Profile, props: true }, or its component is () => import('./Profile.vue')"

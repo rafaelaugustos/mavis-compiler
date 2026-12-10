@@ -657,3 +657,4 @@ function clashes(
       span,
     }))
 }
+export * from './router.js'

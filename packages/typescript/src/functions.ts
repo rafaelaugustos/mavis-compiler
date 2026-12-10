@@ -96,36 +96,52 @@ export class SharedFunctions {
 
   /** `router.push(path)`, `router.replace(path)` and `router.back()` of vue-router. */
   private routed(node: ts.PropertyAccessExpression): Signature | undefined {
-    const name = ROUTED[node.name.text]
+    const kind = node.name.text
+    if (kind !== 'push' && kind !== 'replace' && kind !== 'back') return undefined
+    return this.router(kind, this.context(node.getSourceFile()).span(node))
+  }
+
+  /** What a router does to the path of the app: opens a screen, replaces it, or goes back. */
+  router(kind: 'push' | 'replace' | 'back', span: ir.Span): Signature | undefined {
+    const name = ROUTED[kind]
     if (!name || !this.stores) return undefined
     const known = this.adopted.get(name)
     if (known) return known
-    const span = this.context(node.getSourceFile()).span(node)
     const path = this.stores.routing(span)
     const to: ir.Parameter = { name: 'to', type: { kind: 'string' } }
+    const list = path.type as ir.ArrayType
     const pushed: ir.Statement = {
-      kind: 'append',
+      kind: 'assign',
       target: path,
-      value: { kind: 'local', name: 'to', type: to.type },
+      operator: '=',
+      value: {
+        kind: 'concat',
+        parts: [
+          path,
+          { kind: 'array', elements: [{ kind: 'local', name: 'to', type: to.type }], type: list },
+        ],
+        type: list,
+      },
       span,
     }
     const popped: ir.Statement = {
-      kind: 'remove',
+      kind: 'assign',
       target: path,
-      start: { kind: 'literal', value: -1, type: { kind: 'integer' } },
-      count: { kind: 'literal', value: 1, type: { kind: 'integer' } },
+      operator: '=',
+      value: {
+        kind: 'slice',
+        of: path,
+        start: { kind: 'literal', value: 0, type: { kind: 'integer' } },
+        end: { kind: 'literal', value: -1, type: { kind: 'integer' } },
+        type: list,
+      },
       span,
     }
     const declaration: ir.FunctionDeclaration = {
       name,
-      parameters: node.name.text === 'back' ? [] : [to],
+      parameters: kind === 'back' ? [] : [to],
       result: undefined,
-      body:
-        node.name.text === 'push'
-          ? [pushed]
-          : node.name.text === 'back'
-            ? [popped]
-            : [popped, pushed],
+      body: kind === 'push' ? [pushed] : kind === 'back' ? [popped] : [popped, pushed],
       span,
     }
     this.adopted.set(name, declaration)

@@ -154,6 +154,40 @@ The routes are those of `createRouter` in `router.ts` or `router/index.ts`, besi
 
 The path is a store of its own, `RouterStore`. A path that no route matches opens the screen of `/`. `useRoute`, nested routes, redirects, guards, named routes in `push` and `RouterLink` are not supported yet: a screen reads its params as props, and a `Button` calls `router.push`. Install `vue-router` in the project, so that its types are there.
 
+## With React Router
+
+An app written with [React Router](https://reactrouter.com) keeps its routes too. `<RouterProvider router={router} />` shows the routes of `createBrowserRouter` in `router.tsx` or `router/index.tsx`, beside the component that shows it, which is its root:
+
+```tsx [router.tsx]
+import { createBrowserRouter } from 'react-router'
+import Home from './screens/Home'
+import Profile from './screens/Profile'
+
+export const router = createBrowserRouter([
+  { path: '/', element: <Home /> },
+  { path: '/profile/:id', Component: Profile },
+])
+```
+
+```tsx [screens/Profile.tsx]
+import { useNavigate, useParams } from 'react-router'
+import { Button, Screen, Text, Toolbar } from '@rafaelaugusto/mavis-compiler-react/ui'
+
+export default function Profile() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  return (
+    <Screen>
+      <Toolbar title="Profile" />
+      <Text>{'Profile ' + id}</Text>
+      <Button onClick={() => navigate(-1)}>Go back</Button>
+    </Screen>
+  )
+}
+```
+
+`navigate(path)` opens the screen of a path, `navigate(path, { replace: true })` puts it in the place of the one on top, and `navigate(-1)` goes back. A screen takes the params of its path apart with `useParams`, which become props of text that the route gives it. `react-router-dom` is read as `react-router`. `useLocation`, nested routes, loaders, actions and `Link` are not supported yet.
+
 ## Choosing between screen components
 
 Use a route model when different entries should open different screens. In Expenses, each entry holds a screen name and a typed `Expense`. Selecting a row appends a detail entry. Choosing **Edit amount** on the detail screen appends an editor entry for that expense.

@@ -207,11 +207,75 @@ export default function Summary() {
 `,
 }
 
+const zustand: Record<string, string> = {
+  'item.ts': item,
+  'cart.ts': `import { create } from 'zustand'
+import type { Item } from './item'
+
+interface Cart {
+  items: Item[]
+  total: number
+  add: (item: Item) => void
+  clear: () => void
+}
+
+export const useCartStore = create<Cart>()((set) => ({
+  items: [],
+  total: 0,
+  add: (item) => set((state) => ({ items: [...state.items, item], total: state.total + item.price })),
+  clear: () => set({ items: [], total: 0 }),
+}))
+`,
+  'App.tsx': `import { Column } from '@rafaelaugusto/mavis-compiler-react/ui'
+import Shop from './Shop'
+
+export default function App() {
+  return (
+    <Column>
+      <Shop />
+    </Column>
+  )
+}
+`,
+  'Shop.tsx': `import { Button, Column, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+import { useCartStore } from './cart'
+import Summary from './Summary'
+
+export default function Shop() {
+  const items = useCartStore((state) => state.items)
+  const { add, clear } = useCartStore()
+  return (
+    <Column>
+      <Text>{'Items: ' + items.length}</Text>
+      <Button onClick={() => add({ name: 'Tea', price: 4 })}>Add</Button>
+      <Button onClick={clear}>Clear</Button>
+      <Summary />
+    </Column>
+  )
+}
+`,
+  'Summary.tsx': `import { Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+import { useCartStore } from './cart'
+
+export default function Summary() {
+  const cart = useCartStore()
+  return <Text>{'Total: ' + cart.total + ' for ' + cart.items.length}</Text>
+}
+`,
+}
+
 describe.each([
-  { name: 'a Vue store', files: vue, entry: 'App.vue', shows: 'App.swift' },
-  { name: 'a Pinia store', files: pinia, entry: 'App.vue', shows: 'App.swift' },
-  { name: 'a React context', files: react, entry: 'App.tsx', shows: 'Shop.swift' },
-])('state that every screen shares, in $name', ({ files, entry, shows }) => {
+  { name: 'a Vue store', files: vue, entry: 'App.vue', shows: 'App.swift', derived: true },
+  {
+    name: 'a Zustand store',
+    files: zustand,
+    entry: 'App.tsx',
+    shows: 'Shop.swift',
+    derived: false,
+  },
+  { name: 'a Pinia store', files: pinia, entry: 'App.vue', shows: 'App.swift', derived: true },
+  { name: 'a React context', files: react, entry: 'App.tsx', shows: 'Shop.swift', derived: true },
+])('state that every screen shares, in $name', ({ files, entry, shows, derived }) => {
   it('is one observable object for the whole app in Swift', () => {
     const result = build(project(files), entry, 'swiftui')
     expect(result.diagnostics).toEqual([])
@@ -219,7 +283,7 @@ describe.each([
     expect(store).toContain('@Observable\nfinal class CartStore {')
     expect(store).toContain('static let shared = CartStore()')
     expect(store).toContain('var items: [Item] = []')
-    expect(store).toContain('var total: Int {')
+    expect(store).toContain(derived ? 'var total: Int {' : 'var total: Int = 0')
     expect(file(result, shows)).toContain(
       'Text(verbatim: "Items: \\(CartStore.shared.items.count)")',
     )
@@ -235,7 +299,9 @@ describe.each([
     const store = file(result, 'CartStore.kt')
     expect(store).toContain('object CartStore {')
     expect(store).toContain('var items: List<Item> by mutableStateOf(listOf<Item>())')
-    expect(store).toContain('val total: Long get() =')
+    expect(store).toContain(
+      derived ? 'val total: Long get() =' : 'var total: Long by mutableStateOf(0L)',
+    )
     expect(result.files.map(({ contents }) => contents).join('\n')).toContain('CartStore.items = ')
   })
 

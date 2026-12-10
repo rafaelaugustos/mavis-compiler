@@ -25,6 +25,8 @@ export interface Bindings {
   emission(node: ts.CallExpression): Emission | undefined
   setter?(node: ts.Expression): ir.StateReference | undefined
   update?(node: ts.CallExpression, context: Context): ir.Statement | undefined
+  /** What a call that changes several things at once does, as `set({ … })` of a Zustand store. */
+  updates?(node: ts.Expression, context: Context): ir.Statement[] | undefined
   expression?(node: ts.Expression, context: Context): ir.Expression | undefined
 }
 

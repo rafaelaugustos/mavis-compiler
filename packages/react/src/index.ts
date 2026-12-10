@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative, sep } from 'node:path'
 import ts from 'typescript'
+import { readReactRoutes } from './router.js'
 import { componentFrontend, type Source } from '@rafaelaugusto/mavis-compiler-frontend'
 import {
   AuthoredFile,
@@ -81,6 +82,10 @@ export const reactFrontend = componentFrontend({
         })
       }
     }
+    const routes = file.text.includes('RouterProvider') ? readReactRoutes(path) : undefined
+    if (routes && 'routes' in routes)
+      for (const { component, file: shown } of routes.routes)
+        imports.push({ name: component, from: shown, span: file.span(0, 0) })
     return {
       text: file.text,
       imports,
@@ -91,6 +96,7 @@ export const reactFrontend = componentFrontend({
         diagnostics.push(...errors)
         if (errors.length) return undefined
         const bindings = new ReactBindings(project.checker)
+        bindings.routes = routes
         const context: Context = {
           ...project,
           bindings,
