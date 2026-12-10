@@ -706,6 +706,11 @@ export const compose: ir.Backend = {
           span: root.span,
         })
     }
+    const needed = ir.mergeRequirements(
+      module.requirements ?? [],
+      diagnostics,
+      platform === 'mobile' ? 'android' : 'desktop',
+    )
     return {
       files: diagnostics.length
         ? []
@@ -717,6 +722,7 @@ export const compose: ir.Backend = {
               platform,
               [...resources.values()],
               networkImages || storage.http,
+              needed,
             )
           : [...files, ...[...resources.values()].map((f) => ({ ...f, path: 'mavis/' + f.path }))],
       diagnostics: diagnostics.sort(ir.byPosition),

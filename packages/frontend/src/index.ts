@@ -557,11 +557,13 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
       )
       const models = used.flatMap((model) => (model.diagnostics.length > 0 ? [] : [model.model]))
       const reachedNatives = natives.all
+      const requirements = natives.requirements
       return {
         module: {
           version: ir.IR_VERSION,
           ...narrowIntegers({ models, components }),
           ...(reachedNatives.length > 0 && { natives: reachedNatives }),
+          ...(requirements.length > 0 && { requirements }),
         },
         diagnostics,
       }

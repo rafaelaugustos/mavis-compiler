@@ -34,3 +34,38 @@ export function nativeView<Props extends object>(): NativeView<Props> {
 export function nativeFunction<Signature extends (...values: never[]) => unknown>(): Signature {
   return elsewhere as unknown as Signature
 }
+
+/** What a native may ask the person for, each with the reason that is shown when it asks. */
+export type Permission =
+  | 'camera'
+  | 'microphone'
+  | 'location'
+  | 'photos'
+  | 'contacts'
+  | 'calendar'
+  | 'bluetooth'
+  | 'motion'
+  | 'biometrics'
+  | 'speech'
+
+/** What the natives of a file need from the project an app is generated into. */
+export interface Requirements {
+  permissions?: Partial<Record<Permission, string>>
+  /** Swift packages, each taken from a version up to the next major one. */
+  swift?: { packages?: { url: string; from: string; products: string[] }[] }
+  /** Gradle coordinates, as group:artifact:version, for Android and for the desktop. */
+  kotlin?: { dependencies?: string[] }
+  android?: {
+    dependencies?: string[]
+    /** Android permissions beyond the shared ones, as android.permission.VIBRATE. */
+    permissions?: string[]
+    /** Values the Android manifest gives the app, as an API key that an SDK reads. */
+    metadata?: Record<string, string>
+  }
+  desktop?: { dependencies?: string[] }
+}
+
+/** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */
+export function requirements(needed: Requirements): void {
+  void needed
+}

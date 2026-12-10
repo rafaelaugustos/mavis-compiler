@@ -6,6 +6,7 @@ import type {
   Diagnostic,
   Model,
   Native,
+  NativeRequirements,
   Platform,
   Span,
 } from '@rafaelaugusto/mavis-compiler-ir'
@@ -24,6 +25,8 @@ export interface Site {
   models: ReadonlyMap<string, Model>
   /** What the module shows or calls that is written in Swift by hand. */
   natives?: ReadonlyMap<string, Native>
+  /** What the natives need from the package: its dependencies, and what iOS asks for. */
+  requirements?: Omit<NativeRequirements, 'span'>
   assets?: ImageAssets
   writtenFields?: ReadonlySet<Field>
   storedModels?: ReadonlySet<Model>
@@ -48,6 +51,7 @@ export type Whole = Pick<
   | 'components'
   | 'models'
   | 'natives'
+  | 'requirements'
   | 'diagnostics'
   | 'platform'
   | 'storedModels'

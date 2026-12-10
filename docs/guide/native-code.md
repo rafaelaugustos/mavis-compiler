@@ -291,6 +291,50 @@ fun Card(
 
 A slot that is given nothing is an empty closure, so the native code always has one to call. What a slot is given is laid out across its width and as tall as it needs, and the native code places it. Mark a slot `?` when it may be left empty: TypeScript holds TSX to the declaration.
 
+## Packages and permissions
+
+A native that uses a vendor SDK, or asks for the camera, says so in the file that declares it, with a `requirements` call written in literals:
+
+```ts [src/native/scanner.ts]
+import { nativeFunction, requirements } from '@rafaelaugusto/mavis-compiler/native'
+
+requirements({
+  permissions: { camera: 'Scans the barcode of a product' },
+  swift: {
+    packages: [
+      {
+        url: 'https://github.com/googlemaps/ios-maps-sdk',
+        from: '10.0.0',
+        products: ['GoogleMaps'],
+      },
+    ],
+  },
+  kotlin: { dependencies: ['org.jetbrains.kotlinx:kotlinx-datetime:0.6.1'] },
+  android: {
+    dependencies: ['com.google.maps.android:maps-compose:6.4.1'],
+    permissions: ['android.permission.VIBRATE'],
+    metadata: { 'com.google.android.geo.API_KEY': 'your key' },
+  },
+  desktop: { dependencies: ['org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0'] },
+})
+
+export const scanBarcode = nativeFunction<() => Promise<string>>()
+```
+
+Every build writes them into the project it generates, so they are kept from one build to the next:
+
+| Asked for     | iPhone and iPad                                          | Mac      | Android                                                | Desktop                    |
+| ------------- | -------------------------------------------------------- | -------- | ------------------------------------------------------ | -------------------------- |
+| `permissions` | A capability with its purpose string, in `Package.swift` | Nothing  | `<uses-permission>` in `AndroidManifest.xml`           | Nothing                    |
+| `swift`       | A package of `Package.swift`, its products in the target | The same |                                                        |                            |
+| `kotlin`      |                                                          |          | `implementation` in `build.gradle.kts`                 | `implementation`, the same |
+| `android`     |                                                          |          | Dependencies, permissions and `<meta-data>` of the app |                            |
+| `desktop`     |                                                          |          |                                                        | Dependencies               |
+
+The permissions are the same on every platform: `camera`, `microphone`, `location`, `photos`, `contacts`, `calendar`, `bluetooth`, `motion`, `biometrics` and `speech`. iOS shows the reason when it asks. Asking is still the native's work, as `AVCaptureDevice.requestAccess` does in Swift and `rememberLauncherForActivityResult` in Kotlin.
+
+Only the files whose natives the app uses count. Two of them may ask for the same package, which is then taken once, but not at two versions: the build says where each version is asked for.
+
 ## Types that cross
 
 | TypeScript                     | Swift            | Kotlin           |
@@ -319,6 +363,6 @@ Swift and Kotlin check the rest when the app is built.
 ## Limits
 
 - A native view sizes itself in its own code, or by what holds it.
-- A native can use what the platform's SDK has, such as MapKit, AVFoundation or the Android framework. Declaring packages and permissions for the generated project is not supported yet.
+- A Swift package is taken from a version up to the next major one, and a Gradle library comes from Google's repository or Maven Central.
 - Natives are declared and used from Vue and React. Dart comes later.
 - A native is named as a component is, so no component of the app may share its name.

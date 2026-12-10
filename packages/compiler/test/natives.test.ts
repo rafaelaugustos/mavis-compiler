@@ -2,7 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { hasSwift, typecheck } from '../../../test/support/swift.js'
+import {
+  hasManifestAPI,
+  hasSwift,
+  typecheck,
+  typecheckManifest,
+} from '../../../test/support/swift.js'
 import { compile, type Target } from '../src/compile.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -520,6 +525,169 @@ async function go() { await pause(1); await scanBarcode() }
     expect(build(dir, 'Scan.vue', 'compose').diagnostics.map(({ message }) => message)).toEqual([
       'native/scanner.kt has no scanBarcode: write suspend fun scanBarcode(): String',
       'native/scanner.kt has no pause: write suspend fun pause(seconds: Double)',
+    ])
+  })
+})
+
+describe('what natives need from the project', () => {
+  const scanner = `import { nativeFunction, requirements } from '@rafaelaugusto/mavis-compiler/native'
+
+requirements({
+  permissions: { camera: 'Scans the barcode of a product', location: 'Shows the stores near you' },
+  swift: {
+    packages: [
+      { url: 'https://github.com/apple/swift-collections.git', from: '1.1.0', products: ['Collections'] },
+    ],
+  },
+  kotlin: { dependencies: ['org.jetbrains.kotlinx:kotlinx-datetime:0.6.1'] },
+  android: {
+    dependencies: ['com.google.android.gms:play-services-location:21.3.0'],
+    permissions: ['android.permission.VIBRATE'],
+    metadata: { 'com.google.android.geo.API_KEY': 'KEY & "more"' },
+  },
+  desktop: { dependencies: ['org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0'] },
+})
+
+export const scan = nativeFunction<() => string>()
+`
+  const unused = `import { nativeFunction, requirements } from '@rafaelaugusto/mavis-compiler/native'
+
+requirements({ permissions: { microphone: 'Records a note' } })
+
+export const record = nativeFunction<() => void>()
+`
+  const files = {
+    'Scan.vue': `<script setup lang="ts">
+import { ref } from 'vue'
+import { scan } from './native/scanner'
+const code = ref('')
+function go() {
+  code.value = scan()
+}
+</script>
+<template><Button @click="go()">{{ code }}</Button></template>`,
+    'native/scanner.ts': scanner,
+    'native/scanner.swift': 'func scan() -> String { "" }\n',
+    'native/scanner.kt': 'fun scan(): String = ""\n',
+    'native/recorder.ts': unused,
+  }
+
+  it('declares the packages and permissions in the Swift package', () => {
+    const dir = project(files)
+    const result = build(dir, 'Scan.vue', 'swiftui')
+    expect(result.diagnostics).toEqual([])
+    const manifest = file(result, 'Package.swift')
+    expect(manifest).toContain(`            capabilities: [
+                .camera(purposeString: "Scans the barcode of a product"),
+                .locationWhenInUse(purposeString: "Shows the stores near you"),
+            ]`)
+    expect(manifest).toContain(`    dependencies: [
+        .package(url: "https://github.com/apple/swift-collections.git", from: "1.1.0"),
+    ],`)
+    expect(manifest).toContain(
+      '.executableTarget(name: "AppModule", dependencies: [.product(name: "Collections", package: "swift-collections")], path: "Sources"),',
+    )
+    expect(manifest).not.toContain('microphone')
+    if (!hasManifestAPI) return
+    const written = join(dir, 'Package.swift')
+    writeFileSync(written, manifest)
+    expect(typecheckManifest(written).stderr).toBe('')
+  })
+
+  it('takes the packages on a Mac, which asks for nothing in the manifest', () => {
+    const dir = project(files)
+    const manifest = file(build(dir, 'Scan.vue', 'swiftui', 'desktop'), 'Package.swift')
+    expect(manifest).toContain('.package(url: "https://github.com/apple/swift-collections.git"')
+    expect(manifest).toContain('dependencies: [.product(name: "Collections"')
+    expect(manifest).not.toContain('capabilities')
+  })
+
+  it('declares the dependencies, permissions and metadata of an Android app', () => {
+    const dir = project(files)
+    const result = build(dir, 'Scan.vue', 'compose')
+    expect(result.diagnostics).toEqual([])
+    const manifest = file(result, 'AndroidManifest.xml')
+    expect(manifest)
+      .toContain(`<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application`)
+    expect(manifest).toContain(
+      '<meta-data android:name="com.google.android.geo.API_KEY" android:value="KEY &amp; &quot;more&quot;" />',
+    )
+    expect(manifest).not.toContain('RECORD_AUDIO')
+    const gradle = file(result, 'build.gradle.kts')
+    expect(gradle).toContain('implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")')
+    expect(gradle).toContain(
+      'implementation("com.google.android.gms:play-services-location:21.3.0")',
+    )
+    expect(gradle).not.toContain('coroutines-swing')
+    const desktop = file(build(dir, 'Scan.vue', 'compose', 'desktop'), 'build.gradle.kts')
+    expect(desktop).toContain('implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")')
+    expect(desktop).toContain(
+      'implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")',
+    )
+    expect(desktop).not.toContain('play-services')
+  })
+
+  it('refuses two files that ask for one library at two versions', () => {
+    const dir = project({
+      ...files,
+      'Scan.vue': files['Scan.vue'].replace(
+        "import { scan } from './native/scanner'",
+        "import { scan } from './native/scanner'\nimport { record } from './native/recorder'",
+      ),
+      'native/recorder.ts': `import { nativeFunction, requirements } from '@rafaelaugusto/mavis-compiler/native'
+
+requirements({
+  swift: {
+    packages: [{ url: 'https://github.com/apple/swift-collections.git', from: '1.2.0', products: ['DequeModule'] }],
+  },
+  kotlin: { dependencies: ['org.jetbrains.kotlinx:kotlinx-datetime:0.7.0'] },
+})
+
+export const record = nativeFunction<() => void>()
+`,
+      'native/recorder.swift': 'func record() {}\n',
+      'native/recorder.kt': 'fun record() {}\n',
+    })
+    const said = (target: Target) =>
+      build(dir, 'Scan.vue', target).diagnostics.map(({ code, message }) => `${code}: ${message}`)
+    expect(said('swiftui')).toEqual([
+      'conflicting-requirement: https://github.com/apple/swift-collections.git is asked for from 1.2.0 here and from 1.1.0 in native/scanner.ts',
+    ])
+    expect(said('compose')).toEqual([
+      'conflicting-requirement: org.jetbrains.kotlinx:kotlinx-datetime is asked for at 0.7.0 here and at 0.6.1 in native/scanner.ts',
+    ])
+  })
+
+  it('says how to write what it cannot read', () => {
+    const dir = project({
+      'Scan.vue': files['Scan.vue'],
+      'native/scanner.ts': `import { nativeFunction, requirements } from '@rafaelaugusto/mavis-compiler/native'
+
+const reason = 'Scans'
+requirements({ permissions: { camera: reason } })
+requirements({ permissions: { camera: '' } })
+requirements({ android: { dependencies: ['play-services-location'] } })
+requirements({ swift: { packages: [{ url: 'https://example.com/a', from: '1.0', products: ['A'] }] } })
+requirements({ ios: {} } as never)
+
+export const scan = nativeFunction<() => string>()
+`,
+    })
+    expect(
+      build(dir, 'Scan.vue', 'swiftui').diagnostics.map(
+        ({ code, message }) => `${code}: ${message}`,
+      ),
+    ).toEqual([
+      'invalid-requirement: The reason for camera is written as a string',
+      'invalid-requirement: The reason for camera is empty',
+      'invalid-requirement: A dependency is written as group:artifact:version',
+      'invalid-requirement: Its version is written as 1.2.3',
+      'invalid-requirement: requirements is written as an object',
     ])
   })
 })

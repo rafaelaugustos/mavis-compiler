@@ -63,6 +63,7 @@ export class Natives {
   readonly diagnostics: ir.Diagnostic[] = []
   private readonly read = new Map<ts.VariableDeclaration, ir.Native | undefined>()
   private readonly named = new Map<string, ir.Native>()
+  private readonly needs = new Map<ts.SourceFile, ir.NativeRequirements[]>()
 
   constructor(
     private readonly root: string,
@@ -87,15 +88,41 @@ export class Natives {
     return [...this.named.values()]
   }
 
-  private lower({ kind, declaration, call }: Declared): ir.Native {
-    const source = declaration.getSourceFile()
+  /** What the files of the natives that are reached need, in the order they were reached. */
+  get requirements(): ir.NativeRequirements[] {
+    return [...this.needs.values()].flat()
+  }
+
+  private typing(source: ts.SourceFile): Typing {
     const path = relative(this.root, source.fileName).split(sep).join('/')
     const file = new AuthoredFile(path, source.text)
-    const typing: Typing = {
+    return {
       checker: this.checker,
       models: this.models,
       span: (node) => file.span(node.getStart(source), node.getEnd()),
     }
+  }
+
+  /** The requirements written in a file, read the first time one of its natives is reached. */
+  private require(source: ts.SourceFile): void {
+    if (this.needs.has(source)) return
+    const found: ir.NativeRequirements[] = []
+    this.needs.set(source, found)
+    const typing = this.typing(source)
+    for (const statement of source.statements) {
+      if (!ts.isExpressionStatement(statement)) continue
+      const call = statement.expression
+      if (!ts.isCallExpression(call)) continue
+      if (importedName(call.expression, this.checker) !== 'requirements') continue
+      const read = recover(this.diagnostics, () => readRequirements(call, typing))
+      if (read) found.push(read)
+    }
+  }
+
+  private lower({ kind, declaration, call }: Declared): ir.Native {
+    const source = declaration.getSourceFile()
+    this.require(source)
+    const typing = this.typing(source)
     const name = declaration.name.text
     const maker = kind === 'view' ? 'nativeView' : 'nativeFunction'
     const [written, ...more] = call.typeArguments ?? []
@@ -289,4 +316,109 @@ export function nativeAwaited(
     throw refuse(context, node, 'unsupported-expression', 'await is written in an async function')
   }
   return { call, native }
+}
+
+const COORDINATE = /^[\w.-]+:[\w.-]+:[\w.+-]+$/
+const VERSION = /^\d+\.\d+\.\d+$/
+
+/** What a call to requirements asks for, which is written with literals only. */
+function readRequirements(call: ts.CallExpression, typing: Typing): ir.NativeRequirements {
+  const invalid = (node: ts.Node, message: string) =>
+    refuse(typing, node, 'invalid-requirement', message)
+  const [given, ...more] = call.arguments
+  if (!given || more.length) throw invalid(call, 'requirements takes one object')
+  const object = (node: ts.Node, what: string): Map<string, ts.Expression> => {
+    if (!ts.isObjectLiteralExpression(node)) throw invalid(node, `${what} is written as an object`)
+    const members = new Map<string, ts.Expression>()
+    for (const property of node.properties) {
+      if (!ts.isPropertyAssignment(property) || ts.isComputedPropertyName(property.name))
+        throw invalid(property, `${what} is written with plain properties`)
+      members.set(property.name.text, property.initializer)
+    }
+    return members
+  }
+  const known = (members: Map<string, ts.Expression>, names: string[], what: string) => {
+    for (const [name, value] of members) {
+      if (!names.includes(name)) {
+        throw invalid(value.parent, `${what} has no ${name}: it has ${names.join(', ')}`)
+      }
+    }
+  }
+  const text = (node: ts.Node, what: string, shape?: RegExp, example?: string): string => {
+    if (!ts.isStringLiteral(node) && !ts.isNoSubstitutionTemplateLiteral(node))
+      throw invalid(node, `${what} is written as a string`)
+    if (node.text.trim() === '') throw invalid(node, `${what} is empty`)
+    if (shape && !shape.test(node.text)) throw invalid(node, `${what} is written as ${example}`)
+    return node.text
+  }
+  const texts = (node: ts.Node | undefined, what: string, shape?: RegExp, example?: string) => {
+    if (node === undefined) return []
+    if (!ts.isArrayLiteralExpression(node)) throw invalid(node, `${what} is written as an array`)
+    return node.elements.map((element) => text(element, what, shape, example))
+  }
+  const top = object(given, 'requirements')
+  known(top, ['permissions', 'swift', 'kotlin', 'android', 'desktop'], 'requirements')
+  const part = (name: string, members: string[]) => {
+    const node = top.get(name)
+    if (!node) return new Map<string, ts.Expression>()
+    const read = object(node, name)
+    known(read, members, name)
+    return read
+  }
+  const permissions = part('permissions', [...ir.PERMISSIONS])
+  const swift = part('swift', ['packages'])
+  const kotlin = part('kotlin', ['dependencies'])
+  const android = part('android', ['dependencies', 'permissions', 'metadata'])
+  const desktop = part('desktop', ['dependencies'])
+  const packages = swift.get('packages')
+  if (packages && !ts.isArrayLiteralExpression(packages))
+    throw invalid(packages, 'packages is written as an array')
+  const coordinate = 'group:artifact:version'
+  const shared = texts(kotlin.get('dependencies'), 'A dependency', COORDINATE, coordinate)
+  const metadata = android.get('metadata')
+  return {
+    permissions: [...permissions].map(([name, reason]) => ({
+      name: name as ir.Permission,
+      reason: text(reason, `The reason for ${name}`),
+    })),
+    swiftPackages: (packages?.elements ?? []).map((element) => {
+      const each = object(element, 'A package')
+      known(each, ['url', 'from', 'products'], 'A package')
+      const url = each.get('url')
+      const from = each.get('from')
+      const products = each.get('products')
+      if (!url || !from || !products)
+        throw invalid(element, 'A package has a url, from and products')
+      const named = texts(products, 'A product')
+      if (!named.length) throw invalid(products, 'A package gives at least one product')
+      return {
+        url: text(url, 'Its url'),
+        from: text(from, 'Its version', VERSION, '1.2.3'),
+        products: named,
+      }
+    }),
+    dependencies: {
+      android: [
+        ...shared,
+        ...texts(android.get('dependencies'), 'A dependency', COORDINATE, coordinate),
+      ],
+      desktop: [
+        ...shared,
+        ...texts(desktop.get('dependencies'), 'A dependency', COORDINATE, coordinate),
+      ],
+    },
+    androidPermissions: texts(
+      android.get('permissions'),
+      'An Android permission',
+      /^[A-Za-z_][\w]*(\.[A-Za-z_][\w]*)+$/,
+      'android.permission.VIBRATE',
+    ),
+    androidMetadata: metadata
+      ? [...object(metadata, 'metadata')].map(([name, value]) => ({
+          name,
+          value: text(value, `The value of ${name}`),
+        }))
+      : [],
+    span: typing.span(call),
+  }
 }

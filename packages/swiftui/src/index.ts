@@ -9,6 +9,7 @@ import {
   type Backend,
   type Diagnostic,
   type OutputFile,
+  mergeRequirements,
 } from '@rafaelaugusto/mavis-compiler-ir'
 import { nativeFiles } from './emit/native.js'
 import { storageSource } from './emit/storage.js'
@@ -41,6 +42,7 @@ export const swiftui: Backend = {
       components: new Map(module.components.map((node) => [node.name, node])),
       models: new Map(module.models.map((node) => [node.name, node])),
       natives: new Map((module.natives ?? []).map((node) => [node.name, node])),
+      requirements: mergeRequirements(module.requirements ?? [], diagnostics, 'swift'),
       diagnostics,
       platform,
       storedModels: storage.models,

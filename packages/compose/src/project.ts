@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs'
-import type { App, OutputFile, Platform } from '@rafaelaugusto/mavis-compiler-ir'
+import {
+  mergeRequirements,
+  type App,
+  type NativeRequirements,
+  type OutputFile,
+  type Permission,
+  type Platform,
+} from '@rafaelaugusto/mavis-compiler-ir'
 import { name, quote } from './kotlin.js'
 import { folder } from './layout.js'
 
@@ -96,6 +103,31 @@ const CONFIGURATION_CHANGES = [
   'uiMode',
 ].join('|')
 
+/** What Android calls each permission that a native may ask the person for. */
+const ANDROID_PERMISSIONS: Readonly<Record<Permission, string[]>> = {
+  camera: ['android.permission.CAMERA'],
+  microphone: ['android.permission.RECORD_AUDIO'],
+  location: [
+    'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.ACCESS_FINE_LOCATION',
+  ],
+  photos: ['android.permission.READ_MEDIA_IMAGES'],
+  contacts: ['android.permission.READ_CONTACTS'],
+  calendar: ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR'],
+  bluetooth: ['android.permission.BLUETOOTH_CONNECT', 'android.permission.BLUETOOTH_SCAN'],
+  motion: ['android.permission.ACTIVITY_RECOGNITION'],
+  biometrics: ['android.permission.USE_BIOMETRIC'],
+  speech: ['android.permission.RECORD_AUDIO'],
+}
+
+function xml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
 export function packaged(
   files: OutputFile[],
   app: App,
@@ -103,6 +135,7 @@ export function packaged(
   platform: Platform,
   assets: OutputFile[] = [],
   needsInternet = false,
+  needed: Omit<NativeRequirements, 'span'> = mergeRequirements([], [], 'android'),
 ): OutputFile[] {
   const android = platform === 'mobile'
   const extra: string[] = []
@@ -126,7 +159,25 @@ export function packaged(
   if (has('util/Lists.kt'))
     extra.push('"org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0"')
   if (has('data/Json.kt')) extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
+  for (const coordinate of needed.dependencies[android ? 'android' : 'desktop'])
+    extra.push(JSON.stringify(coordinate))
   const dependencies = extra.map((dependency) => `\n    implementation(${dependency})`).join('')
+  const permissions = [
+    ...new Set([
+      ...(needsInternet ? ['android.permission.INTERNET'] : []),
+      ...needed.permissions.flatMap(({ name }) => ANDROID_PERMISSIONS[name]),
+      ...needed.androidPermissions,
+    ]),
+  ]
+  const declared = permissions
+    .map((permission) => `\n    <uses-permission android:name="${permission}" />`)
+    .join('')
+  const metadata = needed.androidMetadata
+    .map(
+      ({ name, value }) =>
+        `\n        <meta-data android:name="${xml(name)}" android:value="${xml(value)}" />`,
+    )
+    .join('')
   const src = `src/main/kotlin/${folder(base)}/`
   const root = `import ${base}.ui.${name(app.root)}`
   const hosts: OutputFile[] = android
@@ -137,8 +188,8 @@ export function packaged(
         },
         {
           path: 'src/main/AndroidManifest.xml',
-          contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${needsInternet ? '\n    <uses-permission android:name="android.permission.INTERNET" />' : ''}
-    <application android:label="${app.name}" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+          contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${declared}
+    <application android:label="${app.name}" android:theme="@android:style/Theme.Material.Light.NoActionBar">${metadata}
         <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
