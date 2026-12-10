@@ -95,6 +95,10 @@ A handler is statements, a function written in place, or the name of a function 
 
 `build` follows imports, so `Checklist.vue` alone brings `ChecklistItem.vue` with it. Compile the components of an app together: `position` is an `Int` because every `:position` that is given is one, and what `toggle` hands over is typed by every `emit`.
 
+Components and the files of their types may sit in any folder. An import is relative, as in `./ChecklistItem.vue`, or goes through an alias of the `tsconfig.json` nearest to the entry, as in `@/components/ChecklistItem.vue` with `"paths": { "@/*": ["./src/*"] }`. That file's `extends` is followed, and the `baseUrl` it sets is used. An alias that Vite declares only in `vite.config.ts` must be declared in `tsconfig.json` as well, as Vite's templates already do for editors.
+
+The generated files are grouped by what they are, not by the folders of the source, so two components may not share a file name.
+
 ## Defaults
 
 A prop with a default may be left out. Vue writes the default in two ways, and both compile:

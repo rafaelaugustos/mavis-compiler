@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs'
-import { dirname, extname, join, relative, resolve } from 'node:path'
+import { dirname, extname, join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { componentFrontend, type Source } from '@rafaelaugusto/mavis-compiler-frontend'
 import {
@@ -22,7 +22,7 @@ export const reactFrontend = componentFrontend({
     allowImportingTsExtensions: true,
     noUncheckedSideEffectImports: false,
   },
-  read(file, path, diagnostics) {
+  read(file, path, diagnostics, paths) {
     const syntax = ts.createSourceFile(
       path,
       file.text,
@@ -36,8 +36,8 @@ export const reactFrontend = componentFrontend({
       if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
         continue
       const specifier = statement.moduleSpecifier.text
-      if (!specifier.startsWith('.')) continue
-      const absolute = resolve(dirname(path), specifier)
+      const absolute = paths.isLocal(specifier) ? paths.resolve(specifier, path) : undefined
+      if (!absolute) continue
       const span = file.span(statement.moduleSpecifier.getStart(), statement.moduleSpecifier.end)
       if (specifier.endsWith('.css') && !statement.importClause) {
         if (!statSync(absolute, { throwIfNoEntry: false })?.isFile()) {
@@ -49,7 +49,9 @@ export const reactFrontend = componentFrontend({
           continue
         }
         const css = new AuthoredFile(
-          join(dirname(file.path), specifier),
+          join(dirname(file.path), relative(dirname(path), absolute))
+            .split(sep)
+            .join('/'),
           readFileSync(absolute, 'utf8'),
         )
         sheet.rules.push(...readSheet([{ text: css.text, offset: 0 }], css, diagnostics).rules)
@@ -60,7 +62,7 @@ export const reactFrontend = componentFrontend({
       const resolved = ts.resolveModuleName(
         specifier,
         path,
-        { moduleResolution: ts.ModuleResolutionKind.Bundler },
+        { moduleResolution: ts.ModuleResolutionKind.Bundler, ...paths.options },
         ts.sys,
       ).resolvedModule?.resolvedFileName
       if (
@@ -70,7 +72,7 @@ export const reactFrontend = componentFrontend({
       ) {
         imports.push({
           name: clause.name.text,
-          from: resolved ? relative(dirname(path), resolved) : specifier,
+          from: resolved ?? specifier,
           span,
         })
       }

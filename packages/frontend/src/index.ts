@@ -1,9 +1,10 @@
 import { readFileSync, statSync } from 'node:fs'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { relative, resolve, sep } from 'node:path'
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   AuthoredFile,
   createProject,
+  modulePaths,
   changingReads,
   narrowIntegers,
   reached,
@@ -13,6 +14,7 @@ import {
   declareShared,
   Models,
   recover,
+  type ModulePaths,
   type Project,
   type SharedModel,
   type Typing,
@@ -57,7 +59,12 @@ export interface Adapter {
   modulePath(path: string): string
   unreadable: string
   options?: ts.CompilerOptions
-  read(file: AuthoredFile, path: string, diagnostics: ir.Diagnostic[]): Source | undefined
+  read(
+    file: AuthoredFile,
+    path: string,
+    diagnostics: ir.Diagnostic[],
+    paths: ModulePaths,
+  ): Source | undefined
 }
 
 /** One file of an app, with what was refused in it. */
@@ -72,18 +79,18 @@ interface Unit {
 }
 
 /** The files given and, from one to the next, every component that they import. */
-function readApp(root: string, files: string[], adapter: Adapter): Unit[] {
+function readApp(root: string, files: string[], adapter: Adapter, paths: ModulePaths): Unit[] {
   const units = new Map<string, Unit>()
   const pending = files.map((file) => resolve(root, file))
   for (const path of pending) {
     if (units.has(path)) continue
-    const unit = readUnit(root, path, adapter)
+    const unit = readUnit(root, path, adapter, paths)
     units.set(path, unit)
     pending.push(...unit.imports.values())
   }
   const all = [...units.values()]
   refuseHomonyms(all)
-  refuseCircles(all, units)
+  refuseCircles(all, units, paths)
   return all
 }
 
@@ -91,15 +98,15 @@ function shownPath(root: string, path: string): string {
   return relative(root, path).split(sep).join('/')
 }
 
-function readUnit(root: string, path: string, adapter: Adapter): Unit {
+function readUnit(root: string, path: string, adapter: Adapter, paths: ModulePaths): Unit {
   const file = new AuthoredFile(shownPath(root, path), readFileSync(path, 'utf8'))
   const diagnostics: ir.Diagnostic[] = []
   const name = recover(diagnostics, () => componentName(file))
-  const source = recover(diagnostics, () => adapter.read(file, path, diagnostics))
+  const source = recover(diagnostics, () => adapter.read(file, path, diagnostics, paths))
   const imports = new Map<string, string>()
   for (const imported of source?.imports ?? []) {
-    const from = resolve(dirname(path), imported.from)
-    if (statSync(from, { throwIfNoEntry: false })?.isFile()) {
+    const from = paths.resolve(imported.from, path)
+    if (from && statSync(from, { throwIfNoEntry: false })?.isFile()) {
       imports.set(imported.name, from)
     } else {
       diagnostics.push({
@@ -127,7 +134,7 @@ function refuseHomonyms(units: Unit[]): void {
   }
 }
 
-function refuseCircles(units: Unit[], byPath: ReadonlyMap<string, Unit>): void {
+function refuseCircles(units: Unit[], byPath: ReadonlyMap<string, Unit>, paths: ModulePaths): void {
   const settled = new Set<Unit>()
   const visit = (unit: Unit, above: Unit[]): void => {
     if (settled.has(unit)) return
@@ -139,7 +146,7 @@ function refuseCircles(units: Unit[], byPath: ReadonlyMap<string, Unit>): void {
         continue
       }
       const written = unit.source?.imports.find(
-        ({ from }) => resolve(dirname(unit.path), from) === path,
+        ({ from }) => paths.resolve(from, unit.path) === path,
       )
       unit.diagnostics.push({
         code: 'unsupported-import',
@@ -169,13 +176,13 @@ export interface LoweredApp {
  * Lowers every component after the ones it shows, since it is lowered against what they declare.
  * What shows a refused component is left out there without a word: the refusal is said already.
  */
-function lowerApp(root: string, units: Unit[], adapter: Adapter): LoweredApp {
+function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePaths): LoweredApp {
   const readable = (unit: Unit) => unit.source !== undefined && unit.diagnostics.length === 0
   const modules = units.map((unit) => ({
     path: adapter.modulePath(unit.path),
     text: unit.source && readable(unit) ? unit.source.text : adapter.unreadable,
   }))
-  const project = createProject(modules, adapter.options)
+  const project = createProject(modules, { ...adapter.options, ...paths.options })
   const models = new Models(project.checker)
   const written = new Set(modules.map(({ path }) => path))
   const shared = declareShared(typeFiles(root, project, models, written))
@@ -463,8 +470,9 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
   return {
     name: adapter.name,
     lower({ root, files }) {
-      const units = readApp(root, files, adapter)
-      const { components: lowered, shared } = lowerApp(root, units, adapter)
+      const paths = modulePaths(resolve(root, files[0] ?? '.'))
+      const units = readApp(root, files, adapter, paths)
+      const { components: lowered, shared } = lowerApp(root, units, adapter, paths)
       const all = lowered.map(({ component }) => component)
       const used = reached(shared, all)
       const found = [
