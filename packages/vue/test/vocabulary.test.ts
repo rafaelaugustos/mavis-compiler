@@ -69,12 +69,12 @@ it('points to the Vue source when an interpolated name is unknown', () => {
   )
 })
 
-it('reports ambiguous labels, retired tags and imports', () => {
+it("reports ambiguous labels, unknown tags and imports other than Vue's", () => {
   expect(read('<Text text="a">b</Text>').diagnostics.map((d) => d.code)).toContain(
     'invalid-template',
   )
-  expect(read('<StackLayout />').diagnostics.map((d) => d.code)).toContain('unknown-element')
-  expect(read('<Text />', 'nativescript-vue').diagnostics.length).toBeGreaterThan(0)
+  expect(read('<VerticalBox />').diagnostics.map((d) => d.code)).toContain('unknown-element')
+  expect(read('<Text />', '@vue/reactivity').diagnostics.length).toBeGreaterThan(0)
 })
 
 it('accepts kebab-case component props and shorthand Vue booleans', () => {
