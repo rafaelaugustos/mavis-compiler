@@ -50,6 +50,7 @@ export function lowerSource(
     checker: project.checker,
     natives: project.natives,
     shared: project.shared,
+    stores: project.stores,
     bindings,
     models: new Models(project.checker, shared),
     locals: new Map(),

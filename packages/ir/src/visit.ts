@@ -1,5 +1,5 @@
 import type { Expression, Place } from './expression.js'
-import type { Component, Field, Module } from './module.js'
+import type { Component, Field, Module, Store } from './module.js'
 import type { Span } from './span.js'
 import type { CountedLoop, Statement } from './statement.js'
 import type { Type } from './type.js'
@@ -560,5 +560,29 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         visitViews(node.children, visitor)
         break
     }
+  }
+}
+
+/** A store as a component that shows nothing, for what reads the parts of a component. */
+export function storeComponent(store: Store): Component {
+  return {
+    name: store.name,
+    props: [],
+    events: [],
+    state: store.state,
+    computed: store.computed,
+    functions: [],
+    effects: [],
+    watchers: [],
+    models: [],
+    view: {
+      kind: 'stack',
+      axis: 'vertical',
+      spacing: 0,
+      children: [],
+      style: {},
+      span: store.span,
+    },
+    span: store.span,
   }
 }

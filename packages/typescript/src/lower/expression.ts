@@ -3,6 +3,7 @@ import ts from 'typescript'
 import { sharedCalled } from '../functions.js'
 import { nativeAwaited, nativeCalled } from '../native.js'
 import { lowerFetch } from './http.js'
+import { storeRead } from '../stores.js'
 import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
@@ -102,7 +103,7 @@ export function lowerExpression(
 
 function lowerUnnarrowed(node: ts.Expression, context: Context, expected?: ir.Type): ir.Expression {
   if (isNothing(node)) return lowerNothing(node, context, expected)
-  const read = context.bindings.read(node) ?? local(node, context)
+  const read = context.bindings.read(node) ?? storeRead(node, context) ?? local(node, context)
   if (read) return read
   const authored = context.bindings.expression?.(node, context)
   if (authored) return authored

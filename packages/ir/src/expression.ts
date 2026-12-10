@@ -134,12 +134,16 @@ export interface FreshIdentity {
 export interface StateReference {
   kind: 'state'
   name: string
+  /** The store that holds it, when it is a state that every component shares. */
+  store?: string
   type: Type
 }
 
 export interface ComputedReference {
   kind: 'computed'
   name: string
+  /** The store that holds it, when it is a value that every component shares. */
+  store?: string
   type: Type
 }
 

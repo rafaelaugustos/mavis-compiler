@@ -9,7 +9,25 @@ const INTEGER = { kind: 'integer' } as const
  * its own, an event by the one that raises it, and a field of a model of the module by all of
  * them, so a module is narrowed as a whole.
  */
-export function narrowIntegers({ models, components }: ir.Parts): ir.Parts {
+export function narrowIntegers({ stores = [], ...parts }: ir.Parts): ir.Parts {
+  const kept = stores.map(ir.storeComponent)
+  const narrowed = narrowParts({ ...parts, components: [...parts.components, ...kept] })
+  const count = parts.components.length
+  return {
+    ...narrowed,
+    components: narrowed.components.slice(0, count),
+    ...(stores.length > 0 && {
+      stores: narrowed.components.slice(count).map(({ name, state, computed, span }) => ({
+        name,
+        state,
+        computed,
+        span,
+      })),
+    }),
+  }
+}
+
+function narrowParts({ models, components }: ir.Parts): ir.Parts {
   const integers = new Set<Holder>([
     ...components.flatMap(holders),
     ...models.flatMap(fields).map((field) => within(MODULE, field)),
@@ -292,9 +310,12 @@ class Narrowing {
     return this.within([bind(node.name, whole, node.mutable ? node : undefined)])
   }
 
-  /** A holder as the module knows it. Without a component, the name is one of this one's own. */
+  /**
+   * A holder as the module knows it. Without a component, the name is one of this one's own; a
+   * state of a store is named with its store already.
+   */
   private named(key: Holder, component = this.whole.name): Holder {
-    if (typeof key !== 'string') return key
+    if (typeof key !== 'string' || key.includes(' ')) return key
     return within(this.module.fields.has(key) ? MODULE : component, key)
   }
 
@@ -304,6 +325,7 @@ class Narrowing {
 
   /** What a place gives its values to. */
   private holder(place: ir.Place): Holder | undefined {
+    if (place.kind === 'state' && place.store) return within(place.store, place.name)
     if (place.kind === 'state' || place.kind === 'prop') return place.name
     return place.kind === 'local' ? this.scope.variables.get(place.name) : owner(place)
   }
@@ -387,7 +409,7 @@ class Narrowing {
 
   private place(node: ir.Place): ir.Place {
     if (node.kind === 'state' || node.kind === 'prop') {
-      return { ...node, type: this.held(node.name, node.type) }
+      return { ...node, type: this.held(this.holder(node)!, node.type) }
     }
     if (node.kind === 'member') {
       return { ...node, of: this.retype(node.of), type: this.held(owner(node), node.type) }
@@ -758,6 +780,7 @@ class Narrowing {
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
       case 'state':
       case 'computed':
+        return this.holds(node.store ? within(node.store, node.name) : node.name)
       case 'prop':
         return this.holds(node.name)
       case 'local':

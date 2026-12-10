@@ -21,10 +21,12 @@ import {
   type Signature,
   isAsyncFunction,
   awaitedResult,
+  namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import { ReactBindings, imported, UI } from './bindings.js'
 import { render } from './jsx.js'
+import { importsContext, provided, type Provided } from './context.js'
 
 type FunctionNode = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression
 const isFunction = (node: ts.Node | undefined): node is FunctionNode =>
@@ -98,7 +100,8 @@ function componentFunction(
             e.isTypeOnly ||
             (sym && !(context.checker.getAliasedSymbol(sym).flags & ts.SymbolFlags.Value)) ||
             context.natives?.of(e.name) !== undefined ||
-            context.shared?.of(e.name) !== undefined
+            context.shared?.of(e.name) !== undefined ||
+            importsContext(e.name, context.checker)
           )
         })
       )
@@ -348,6 +351,19 @@ export function lowerComponent(
       const init = d.initializer
       if (!init)
         throw refuse(c, d, 'unsupported-declaration', 'A declaration needs an initial value')
+      const reading = ts.isCallExpression(init) ? provided(init, c) : undefined
+      if (reading === null) {
+        throw refuse(
+          c,
+          init,
+          'refused-context',
+          `${init.getText()} cannot be read: its provider is refused`,
+        )
+      }
+      if (reading) {
+        readContext(d.name, reading, bindings, c)
+        continue
+      }
       const call = ts.isCallExpression(init) ? init : undefined
       const from = call && imported(call.expression, c.checker)
       const hook = from?.from === 'react' ? from.name : undefined
@@ -496,10 +512,18 @@ export function lowerComponent(
       )
     }
     const reads = dependencies(deps, c, bindings)
-    const handler = bindings.function(run)
+    const handler = bindings.function(run) ?? namedFunction(run, c)
     let action: ir.Statement[]
     if (handler && !handler.parameters.length && !handler.result)
-      action = [{ kind: 'call', function: handler.name, arguments: [], span: c.span(run) }]
+      action = [
+        {
+          kind: 'call',
+          function: handler.name,
+          ...('shared' in handler && handler.shared === true ? { shared: true as const } : {}),
+          arguments: [],
+          span: c.span(run),
+        },
+      ]
     else if (
       isFunction(run) &&
       run.body &&
@@ -534,4 +558,46 @@ function dependencies(node: ts.Expression, c: Context, bindings: ReactBindings):
   return node.elements.flatMap((element) =>
     bindings.lookup(bindings.setters, element) ? [] : [lowerExpression(element, c)],
   )
+}
+
+/** `const { items, add } = useCart()`, or `const cart = useCart()` read as `cart.items`. */
+function readContext(
+  name: ts.BindingName,
+  members: Provided,
+  bindings: ReactBindings,
+  c: Context,
+): void {
+  if (ts.isIdentifier(name)) {
+    const symbol = bindings.symbol(name)
+    if (symbol) bindings.provided.set(symbol, members)
+    return
+  }
+  if (!ts.isObjectBindingPattern(name)) {
+    throw refuse(
+      c,
+      name,
+      'unsupported-context',
+      'Name what a context gives, or take it apart by name',
+    )
+  }
+  for (const element of name.elements) {
+    const written = element.propertyName ?? element.name
+    if (
+      element.dotDotDotToken ||
+      element.initializer ||
+      !ts.isIdentifier(element.name) ||
+      !ts.isIdentifier(written)
+    ) {
+      throw refuse(c, element, 'unsupported-context', 'Take what a context gives apart by name')
+    }
+    const member = members.get(written.text)
+    if (!member) {
+      throw refuse(c, element, 'unsupported-context', `The context gives no ${written.text}`)
+    }
+    const symbol = bindings.symbol(element.name)
+    if (!symbol) continue
+    if (member.kind === 'held') bindings.held.set(symbol, member.held)
+    else if (member.kind === 'setter') bindings.setters.set(symbol, member.held)
+    else bindings.functions.set(symbol, member.signature)
+  }
 }

@@ -3,6 +3,8 @@ import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { AuthoredFile } from './origin.js'
 import { recover } from './refusal.js'
+import { declaredSymbol } from './symbols.js'
+import type { Stores } from './stores.js'
 import { declareLocal, refuse, type Context, type Signature } from './lower/context.js'
 import type { Models } from './lower/models.js'
 import { lowerBody } from './lower/statement.js'
@@ -24,8 +26,12 @@ interface Read {
  */
 export class SharedFunctions {
   readonly diagnostics: ir.Diagnostic[] = []
+  /** The stores, whose refs and computed values the functions read and assign. */
+  stores: Stores | undefined
   private readonly read = new Map<ts.FunctionDeclaration, Read | null>()
   private readonly named = new Map<string, ts.FunctionDeclaration>()
+  /** The functions of React contexts, which their providers declare. */
+  private readonly adopted = new Map<string, ir.FunctionDeclaration>()
 
   constructor(
     private readonly root: string,
@@ -56,21 +62,22 @@ export class SharedFunctions {
     const own = new Set(component.functions.map(({ name }) => name))
     const found = new Map<string, ir.FunctionDeclaration>()
     const clashes = new Set<string>()
-    const reach = (name: string) => {
-      if (own.has(name)) clashes.add(name)
+    const reach = (name: string, isShared: boolean) => {
+      if (own.has(name) && isShared) clashes.add(name)
       if (own.has(name) || found.has(name)) return
       const declaration = this.named.get(name)
-      const read = declaration && this.read.get(declaration)?.declaration
+      const read =
+        (declaration && this.read.get(declaration)?.declaration) ?? this.adopted.get(name)
       if (!read) return
       found.set(name, read)
       ir.visitStatements(read.body, visitor)
     }
     const visitor: ir.Visitor = {
       expression(node) {
-        if (node.kind === 'invoke' && node.shared) reach(node.function)
+        if (node.kind === 'invoke' && !node.native) reach(node.function, node.shared === true)
       },
       statement(node) {
-        if (node.kind === 'call' && node.shared) reach(node.function)
+        if (node.kind === 'call' && !node.native) reach(node.function, node.shared === true)
       },
     }
     ir.visit(component, visitor)
@@ -78,12 +85,22 @@ export class SharedFunctions {
     return { functions, clashes: [...clashes] }
   }
 
+  /** A function that a React context gives, which every component that reads it gets a copy of. */
+  adopt(declaration: ir.FunctionDeclaration): ir.Diagnostic | undefined {
+    if (this.named.has(declaration.name) || this.adopted.has(declaration.name)) {
+      return {
+        code: 'duplicate-function',
+        message: `${declaration.name} is already a function that components share: rename one`,
+        span: declaration.span,
+      }
+    }
+    this.adopted.set(declaration.name, declaration)
+    return undefined
+  }
+
   /** A function declared in a `.ts` file of the app, which is not a component or a native. */
   private declarationOf(node: ts.Node): ts.FunctionDeclaration | undefined {
-    let symbol = this.checker.getSymbolAtLocation(node)
-    if (symbol && symbol.flags & ts.SymbolFlags.Alias)
-      symbol = this.checker.getAliasedSymbol(symbol)
-    const declaration = symbol?.valueDeclaration
+    const declaration = declaredSymbol(node, this.checker)?.valueDeclaration
     if (!declaration || !ts.isFunctionDeclaration(declaration) || !declaration.name)
       return undefined
     const source = declaration.getSourceFile()
@@ -104,6 +121,7 @@ export class SharedFunctions {
       models: this.models,
       natives: this.natives,
       shared: this,
+      stores: this.stores,
       bindings: {
         read: () => undefined,
         function: () => undefined,
@@ -204,6 +222,17 @@ export function awaitedResult(
 /** Whether a name that a component imports is a function of a `.ts` file. */
 export function importsFunction(name: ts.Identifier, context: Pick<Context, 'shared'>): boolean {
   return context.shared?.of(name) !== undefined
+}
+
+/** The function that a name stands for: one of the component, or one of a `.ts` file. */
+export function namedFunction(
+  node: ts.Node,
+  context: Pick<Context, 'bindings' | 'shared'>,
+): (Signature & { shared?: true }) | undefined {
+  const own = context.bindings.function(node)
+  if (own) return own
+  const found = context.shared?.of(node)
+  return found ? { ...found, shared: true } : undefined
 }
 
 /** The function of a `.ts` file that a call calls, if it calls one. */

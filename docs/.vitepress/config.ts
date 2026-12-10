@@ -73,6 +73,7 @@ export default defineConfig({
           { text: 'Objects and functions', link: '/guide/objects-and-functions' },
           { text: 'Values that may be missing', link: '/guide/optionals' },
           { text: 'Async functions and errors', link: '/guide/async-and-errors' },
+          { text: 'Values shared between screens', link: '/guide/stores' },
           { text: 'Variables and arrays', link: '/guide/variables-and-arrays' },
           { text: 'Components', link: '/guide/components' },
           { text: 'Inputs and disabled actions', link: '/guide/inputs' },

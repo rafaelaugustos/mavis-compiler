@@ -141,7 +141,9 @@ export function readOutline(
     const isPackage = ts.isStringLiteral(from) && from.text.startsWith('@rafaelaugusto/')
     if (!isVueModule(from) && !isPackage && bindings && ts.isNamedImports(bindings)) {
       for (const element of bindings.elements) {
-        if (!element.isTypeOnly) outline.natives.push(element.name.text)
+        if (element.isTypeOnly) continue
+        outline.natives.push(element.name.text)
+        add(element.name)
       }
     }
     if (!isVueModule(from)) return

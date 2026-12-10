@@ -61,7 +61,7 @@ const TOP_LEVEL =
   'Only imports, types, props, events, models, refs, reactive objects, computed values, watchers and functions are supported at the top of a script'
 const DEFAULT = 'A default is a literal or an array of literals, for now'
 const IMPORTS =
-  'Only vue, components in .vue files, types and functions of .ts files can be imported for now'
+  'Only vue, components in .vue files, types, and functions, refs and computed values of .ts files can be imported for now'
 const SLOTS =
   'useSlots and defineSlots are not supported yet: a component has the slots that its template shows'
 
@@ -374,6 +374,19 @@ export function lowerScript(
   const declare = (statement: ts.Statement) => {
     if (isTypeDeclaration(statement)) return
     if (ts.isImportDeclaration(statement)) {
+      const named = statement.importClause?.namedBindings
+      for (const element of named && ts.isNamedImports(named) ? named.elements : []) {
+        const kept = element.isTypeOnly ? undefined : context.stores?.of(element.name)
+        if (kept === null) {
+          context.diagnostics.push({
+            code: 'refused-store',
+            message: `${element.name.text} cannot be read: the file that declares it is refused`,
+            span: context.span(element),
+          })
+        }
+        const declared = kept === null ? context.stores?.of(element.name, true) : kept
+        if (declared) bindings.declareStore(element.name, declared)
+      }
       const isKnown =
         isVueModule(statement.moduleSpecifier) ||
         isComponent(statement) ||
@@ -581,7 +594,8 @@ function importsNatives({ importClause }: ts.ImportDeclaration, context: Context
     values.every(
       (element) =>
         context.natives?.of(element.name) !== undefined ||
-        context.shared?.of(element.name) !== undefined,
+        context.shared?.of(element.name) !== undefined ||
+        context.stores?.of(element.name) !== undefined,
     )
   )
 }

@@ -10,6 +10,7 @@ import {
   refuse,
   soleResult,
   type Context,
+  namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import {
   acceptsTextChildren,
@@ -21,6 +22,7 @@ import {
 } from '@rafaelaugusto/mavis-compiler-ui'
 import { decodeHTML } from 'entities'
 import ts from 'typescript'
+import { isProvider } from './context.js'
 import { UI, imported, type ReactBindings } from './bindings.js'
 
 type Tag = ts.JsxOpeningElement | ts.JsxSelfClosingElement
@@ -93,7 +95,7 @@ export function render(
       return { parameters, body: lowerBody(fn.body, c) }
     }
     const setter = bindings.lookup(bindings.setters, node)
-    const helper = bindings.function(node),
+    const helper = bindings.function(node) ?? namedFunction(node, c),
       emit = bindings.event(node)
     const signature = helper ?? emit
     if (!setter && !signature)
@@ -116,7 +118,13 @@ export function render(
     const result: ir.Statement = setter
       ? { kind: 'assign', target: { ...setter }, operator: '=', value: args[0]!, span }
       : helper
-        ? { kind: 'call', function: helper.name, arguments: args, span }
+        ? {
+            kind: 'call',
+            function: helper.name,
+            ...('shared' in helper && helper.shared === true ? { shared: true as const } : {}),
+            arguments: args,
+            span,
+          }
         : { kind: 'emit', event: emit!.name, arguments: args, span }
     return { parameters: expected.map((p) => p.name), body: [result] }
   }
@@ -211,6 +219,10 @@ export function render(
     const origin = imported(node.tagName, c.checker)
     if (origin?.from === 'react' && origin.name === 'Fragment') {
       if (props.length) return fail(props[0]!, 'Fragment only takes a list key')
+      return children(kids)
+    }
+    if (isProvider(node.tagName, c.checker)) {
+      if (props.length) return fail(props[0]!, 'A provider takes only what it shows')
       return children(kids)
     }
     const local = node.tagName.getText()

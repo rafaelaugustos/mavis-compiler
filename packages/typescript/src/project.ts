@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
 import type { Diagnostic, Span } from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import type { SharedFunctions } from './functions.js'
+import type { Stores } from './stores.js'
 import type { Natives } from './native.js'
 import type { Range } from './origin.js'
 
@@ -18,6 +19,8 @@ export interface Project {
   natives?: Natives
   /** The functions of the `.ts` files that components import. */
   shared?: SharedFunctions
+  /** The refs and computed values of `.ts` files, which every component shares. */
+  stores?: Stores
 }
 
 const options: ts.CompilerOptions = {

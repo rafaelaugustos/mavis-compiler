@@ -1,5 +1,7 @@
 export * from './bound.js'
 export * from './functions.js'
+export * from './symbols.js'
+export * from './stores.js'
 export * from './integers.js'
 export * from './lower/context.js'
 export * from './lower/declare.js'

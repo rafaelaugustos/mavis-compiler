@@ -1,6 +1,7 @@
 import { relative, sep } from 'node:path'
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
+import { declaredSymbol, scriptSymbol } from './symbols.js'
 import { refuse, type Context, type Typing } from './lower/context.js'
 import type { Models } from './lower/models.js'
 import { lowerType } from './lower/type.js'
@@ -23,7 +24,7 @@ interface Declared {
 
 /** What a name is imported as from the native module, if it is imported from there. */
 function importedName(node: ts.Node, checker: ts.TypeChecker): string | undefined {
-  const specifier = checker.getSymbolAtLocation(node)?.declarations?.[0]
+  const specifier = scriptSymbol(node, checker)?.declarations?.[0]
   if (!specifier || !ts.isImportSpecifier(specifier)) return undefined
   const from = specifier.parent.parent.parent.moduleSpecifier
   if (!ts.isStringLiteral(from) || from.text !== NATIVE_MODULE) return undefined
@@ -45,9 +46,7 @@ function isSlot(member: ts.Symbol, checker: ts.TypeChecker): boolean {
 
 /** The declaration that a name stands for, where it is made with nativeView or nativeFunction. */
 function declared(node: ts.Node, checker: ts.TypeChecker): Declared | undefined {
-  let symbol = checker.getSymbolAtLocation(node)
-  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
-  const declaration = symbol?.valueDeclaration
+  const declaration = declaredSymbol(node, checker)?.valueDeclaration
   if (!declaration || !ts.isVariableDeclaration(declaration)) return undefined
   if (!ts.isIdentifier(declaration.name)) return undefined
   const call = declaration.initializer

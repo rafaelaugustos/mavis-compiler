@@ -130,8 +130,10 @@ export function expr(e: ir.Expression, ctx: Context): string {
       return /^[+-]?\d+$/.test(String(e.value)) ? `${e.value}.0` : String(e.value)
     }
     case 'state':
-    case 'prop':
     case 'computed':
+      if (e.store) return `${e.store}.${name(e.name)}`
+      return `${ctx.owner}.${name(e.name)}`
+    case 'prop':
       return `${ctx.owner}.${name(e.name)}`
     case 'local':
       return name(e.name)

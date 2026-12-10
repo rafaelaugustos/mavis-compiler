@@ -17,6 +17,7 @@ import { packaged } from './emit/app.js'
 import { permissionsSource } from './emit/permissions.js'
 import { component } from './emit/component.js'
 import { sharedModel } from './emit/model.js'
+import { store } from './emit/store.js'
 import { isCached } from './emit/computed.js'
 import type { Whole } from './site.js'
 
@@ -55,6 +56,10 @@ export const swiftui: Backend = {
       ...module.models.map((node) => ({
         path: `Models/${node.name}.swift`,
         contents: sharedModel(node, whole),
+      })),
+      ...(module.stores ?? []).map((node) => ({
+        path: `Stores/${node.name}.swift`,
+        contents: store(node, whole),
       })),
       ...module.components.map((node) => ({
         path: `Views/${node.name}.swift`,

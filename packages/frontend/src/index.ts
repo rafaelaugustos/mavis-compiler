@@ -15,6 +15,7 @@ import {
   Models,
   Natives,
   SharedFunctions,
+  Stores,
   recover,
   type ModulePaths,
   type Project,
@@ -182,6 +183,8 @@ export interface LoweredApp {
   components: Lowered[]
   /** The functions of the `.ts` files that components import. */
   functions: SharedFunctions
+  /** The refs and computed values of `.ts` files, which every component shares. */
+  stores: Stores
   /** The models of the files that the components import their types from. */
   shared: SharedModel[]
   natives: Natives
@@ -202,7 +205,11 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
   const natives = new Natives(root, project.checker, models)
   project.natives = natives
   const functions = new SharedFunctions(root, project.program, project.checker, models, natives)
+  const stores = new Stores(root, project.program, project.checker, models, natives)
+  functions.stores = stores
+  stores.shared = functions
   project.shared = functions
+  project.stores = stores
   const written = new Set(modules.map(({ path }) => path))
   const shared = declareShared(typeFiles(root, project, models, written))
   const byPath = new Map(units.map((unit) => [unit.path, unit]))
@@ -280,6 +287,7 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
     shared,
     natives,
     functions,
+    stores,
   }
 }
 
@@ -573,9 +581,11 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
         shared,
         natives,
         functions,
+        stores,
       } = lowerApp(root, units, adapter, paths)
       const all = lowered.map(({ component }) => component)
-      const used = reached(shared, all)
+      const kept = stores.all
+      const used = reached(shared, [...all, ...kept.map(ir.storeComponent)])
       const found = [
         ...sharedArrays(all),
         ...all.flatMap((component) => [...changingReads(component), ...staleReads(component)]),
@@ -589,6 +599,8 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
         ...used.flatMap((model) => model.diagnostics).sort(ir.byPosition),
         ...[...natives.diagnostics, ...homonyms(natives.all, all)].sort(ir.byPosition),
         ...functions.diagnostics.sort(ir.byPosition),
+        ...stores.diagnostics.sort(ir.byPosition),
+        ...clashes(kept, all, used),
       ]
       const refused = new Set(diagnostics.map(({ span }) => span.file))
       const components = lowered.flatMap(({ component, isWhole }) =>
@@ -600,7 +612,11 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
       return {
         module: {
           version: ir.IR_VERSION,
-          ...narrowIntegers({ models, components }),
+          ...narrowIntegers({
+            models,
+            components,
+            ...(kept.length > 0 && { stores: kept }),
+          }),
           ...(reachedNatives.length > 0 && { natives: reachedNatives }),
           ...(requirements.length > 0 && { requirements }),
         },
@@ -608,4 +624,23 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
       }
     },
   }
+}
+
+/** A store is a type of each target, so it is named like no component and no model. */
+function clashes(
+  stores: ir.Store[],
+  components: ir.Component[],
+  models: SharedModel[],
+): ir.Diagnostic[] {
+  const taken = new Set([
+    ...components.map(({ name }) => name),
+    ...models.map(({ model }) => model.name),
+  ])
+  return stores
+    .filter(({ name }) => taken.has(name))
+    .map(({ name, span }) => ({
+      code: 'duplicate-store',
+      message: `${name} is the name of this file's store and of a component or a model: rename one`,
+      span,
+    }))
 }

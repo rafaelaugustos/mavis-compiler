@@ -35,6 +35,8 @@ export function expression(node: ir.Expression, site: Site): string {
       return node.type.kind === 'double' ? doubleLiteral(node.value) : String(node.value)
     case 'state':
     case 'computed':
+      if (node.store) return `${node.store}.shared.${identifier(node.name)}`
+      return owned(node.name, site)
     case 'prop':
       return owned(node.name, site)
     case 'local':

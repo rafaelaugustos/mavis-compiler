@@ -18,6 +18,7 @@ import {
   literalArrayLength,
 } from './expression.js'
 import { lowerRequest } from './http.js'
+import { storeRead } from '../stores.js'
 import { conform, describeType, lowerType } from './type.js'
 
 const assignments = new Map<ts.SyntaxKind, ir.AssignmentOperator>([
@@ -816,7 +817,7 @@ function assign(
 
 export function lowerPlace(node: ts.Expression, context: Context): ir.Place {
   if (ts.isParenthesizedExpression(node)) return lowerPlace(node.expression, context)
-  const read = context.bindings.read(node)
+  const read = context.bindings.read(node) ?? storeRead(node, context)
   if (read?.kind === 'state') return read
   const bound = context.bindings.bound?.(node)
   if (bound) return bound

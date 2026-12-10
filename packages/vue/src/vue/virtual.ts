@@ -65,8 +65,9 @@ export function buildVirtualModule(
 ): VirtualModule {
   const text = new MappedText(file)
   const scriptEnd = script ? text.copy(script).end : 0
-  const { names, props, events, models } = outline
-  const vue = outline.vue ?? (props || events || models.length ? installedVue(path) : undefined)
+  const { names, props, events, models, natives } = outline
+  const needsVue = props || events || models.length || natives.length
+  const vue = outline.vue ?? (needsVue ? installedVue(path) : undefined)
   const exposed = `{ ${names.map((name) => `${name}: typeof ${name}`).join('; ')} }`
   const unwrapped = vue ? `import('${vue}').ShallowUnwrapRef<${exposed}>` : exposed
   text.add(`\ndeclare const ${CONTEXT}: ${unwrapped}`)

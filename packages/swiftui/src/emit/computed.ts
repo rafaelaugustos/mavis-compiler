@@ -23,7 +23,7 @@ export function computedSources(value: ir.Expression, component: ir.Component): 
   const visitor: ir.Visitor = {
     expression(node) {
       if (node.kind === 'state' || node.kind === 'prop' || node.kind === 'computed')
-        roots.set(`${node.kind} ${node.name}`, node)
+        roots.set(`${node.kind} ${'store' in node ? (node.store ?? '') : ''} ${node.name}`, node)
       if (node.kind === 'member' && ir.present(node.of.type).kind === 'object') observing = true
       if (node.kind === 'invoke') enter(node.function)
     },

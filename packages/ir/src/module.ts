@@ -15,12 +15,25 @@ export interface Module {
   components: Component[]
   /** What the components show or call that each target implements by hand. */
   natives?: Native[]
+  /** The states that every component shares, each store made once for the whole app. */
+  stores?: Store[]
   /** What the files that declare natives need from the project of an app. */
   requirements?: NativeRequirements[]
 }
 
 /** What a module is made of, whatever version of the representation says it. */
 export type Parts = Omit<Module, 'version'>
+
+/**
+ * The refs and computed values of a `.ts` file, or the state of a React context, which every
+ * component that reads them shares.
+ */
+export interface Store {
+  name: string
+  state: State[]
+  computed: Computed[]
+  span: Span
+}
 
 export interface Component {
   name: string
