@@ -36,6 +36,7 @@ const unwrap = (node: ts.Expression): ts.Expression =>
 function componentFunction(
   source: ts.SourceFile,
   imports: Imported,
+  sheets: ReadonlySet<string>,
   context: Context,
 ): FunctionNode {
   let fn: FunctionNode | undefined
@@ -81,7 +82,7 @@ function componentFunction(
         from === STORAGE_MODULE ||
         from === HTTP_MODULE ||
         c?.isTypeOnly ||
-        (!c && from.startsWith('.') && from.endsWith('.css')) ||
+        (!c && sheets.has(from)) ||
         (c?.name && imports.has(c.name.text))
       )
         continue
@@ -228,10 +229,11 @@ export function lowerComponent(
   name: string,
   source: ts.SourceFile,
   imports: Imported,
+  sheets: ReadonlySet<string>,
   bindings: ReactBindings,
   c: Context,
 ): Draft {
-  const fn = componentFunction(source, imports, c),
+  const fn = componentFunction(source, imports, sheets, c),
     body = fn.body!
   const out: Omit<ir.Component, 'view'> = {
     name,

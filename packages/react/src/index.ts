@@ -32,6 +32,7 @@ export const reactFrontend = componentFrontend({
     )
     const imports: Source['imports'] = []
     const sheet: Sheet = { rules: [] }
+    const sheets = new Set<string>()
     for (const statement of syntax.statements) {
       if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
         continue
@@ -55,6 +56,7 @@ export const reactFrontend = componentFrontend({
           readFileSync(absolute, 'utf8'),
         )
         sheet.rules.push(...readSheet([{ text: css.text, offset: 0 }], css, diagnostics).rules)
+        sheets.add(specifier)
         continue
       }
       const clause = statement.importClause
@@ -96,7 +98,7 @@ export const reactFrontend = componentFrontend({
           variables: new Map(),
           span: (node) => file.span(node.getStart(source), node.end),
         }
-        const draft = lowerComponent(name, source, imported, bindings, context)
+        const draft = lowerComponent(name, source, imported, sheets, bindings, context)
         return {
           ...draft,
           finish(component) {

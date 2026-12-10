@@ -45,10 +45,12 @@ const tasks = ref<Task[]>([{ title: 'Write', done: false }])
 
 const react = (prefix: Prefix) => ({
   'src/shared/task.ts': model,
-  'src/features/tasks/TaskRow.tsx': `import { Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+  'src/styles/row.css': '.row {\n  padding: 4;\n}\n',
+  'src/features/tasks/TaskRow.tsx': `import { Column, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
 import type { Task } from '${prefix(2)}shared/task'
+import '${prefix(2)}styles/row.css'
 export default function TaskRow({ task }: { task: Task }) {
-  return <Text>{task.title}</Text>
+  return <Column className="row"><Text>{task.title}</Text></Column>
 }`,
   'src/App.tsx': `import { useState } from 'react'
 import { Column } from '@rafaelaugusto/mavis-compiler-react/ui'
