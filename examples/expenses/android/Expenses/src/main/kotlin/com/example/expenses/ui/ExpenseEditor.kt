@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.expenses.model.*
 import com.example.expenses.designsystem.*
 import com.example.expenses.util.*
@@ -80,4 +81,10 @@ fun ExpenseEditor(
             MvInput(__mvState.draft, { __mvState.draft = it }, "Amount", Modifier.fillMaxWidth().fillMaxHeight().padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 24.dp), MvTextStyle.current)
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ExpenseEditorPreview() {
+    ExpenseEditor(originalAmount = 1.0)
 }

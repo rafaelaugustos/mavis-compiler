@@ -10,7 +10,7 @@ import type {
   OutputFile,
   Platform,
 } from '@rafaelaugusto/mavis-compiler-ir'
-import { asksForPush, PUSH_TOKEN } from '@rafaelaugusto/mavis-compiler-ir'
+import { asksForPush, keptState, PUSH_TOKEN } from '@rafaelaugusto/mavis-compiler-ir'
 import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
 import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
 import { dartFrontend } from '@rafaelaugusto/mavis-compiler-dart'
@@ -36,6 +36,11 @@ export interface CompileOptions {
   platform?: Platform
   frontend?: Frontend
   backend?: Backend
+  /**
+   * A session whose builds keep the state of the component the app opens on, and of its stores,
+   * from one launch to the next, as --watch --run does.
+   */
+  keepState?: string
 }
 
 export interface CompileResult {
@@ -51,6 +56,7 @@ export function compile({
   frontend,
   target = 'swiftui',
   backend = targets[target],
+  keepState,
 }: CompileOptions): CompileResult {
   const [first = ''] = files
   if (!frontend && files.length) {
@@ -95,7 +101,8 @@ export function compile({
   if (misplaced.length) return { files: [], diagnostics: misplaced }
   const { push, ...rest } = app
   const notified = asksForPush(lowered.module.natives) ? { push: push ?? {} } : {}
-  return backend.emit(lowered.module, {
+  const module = keepState ? keptState(lowered.module, opened.name, keepState) : lowered.module
+  return backend.emit(module, {
     ...options,
     app: { ...rest, ...notified, root: opened.name },
   })

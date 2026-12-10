@@ -49,7 +49,7 @@ describe('an app', () => {
     expect(entry).toContain('@main\nstruct NotesApp: App {')
   })
 
-  it('writes the views as it writes them alone', () => {
+  it('writes the views as it writes them alone, with a preview each', () => {
     const module: ir.Module = {
       version: ir.IR_VERSION,
       models: [],
@@ -57,8 +57,10 @@ describe('an app', () => {
     }
     const alone = swiftui.emit(module)
     const inApp = swiftui.emit(module, { app: { ...app, root: 'Example' } })
+    const preview =
+      '\n#if DEBUG\nstruct Example_Previews: PreviewProvider {\n    static var previews: some View {\n        Example()\n    }\n}\n#endif\n'
     expect(inApp.files.slice(2).map(({ contents }) => contents)).toEqual(
-      alone.files.map(({ contents }) => contents),
+      alone.files.map(({ contents }) => contents + preview),
     )
   })
 

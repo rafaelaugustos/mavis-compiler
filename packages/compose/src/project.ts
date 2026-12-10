@@ -82,7 +82,9 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
-    implementation("androidx.compose.foundation:foundation:1.9.1")${extra}
+    implementation("androidx.compose.foundation:foundation:1.9.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.9.1")${extra}
+    debugImplementation("androidx.compose.ui:ui-tooling:1.9.1")
 }
 `
 

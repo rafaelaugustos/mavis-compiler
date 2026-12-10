@@ -53,6 +53,7 @@ export const swiftui: Backend = {
       storedModels: storage.models,
       writtenFields: app ? writtenModelFields(module) : undefined,
       assets,
+      previews: app !== undefined,
     }
     const pushed = destinationComponents(module)
     const sources: OutputFile[] = [

@@ -116,6 +116,9 @@ const options: CompileOptions = {
 const watching = values.watch === true
 let isOpened = false
 let following: (() => void) | undefined
+const keeping = watching && values.run === true
+const session = (): string => Date.now().toString(36)
+let kept = session()
 
 /** The app as it is asked for, and as mavis.json describes it, which is read again each build. */
 function described(): CompileOptions['app'] | false {
@@ -149,7 +152,10 @@ async function run(): Promise<boolean> {
     console.error(`${stamp()}Failed: mavis.json or the app's name is not right`)
     return false
   }
-  const { diagnostics, written } = build({ ...options, app }, out)
+  const { diagnostics, written } = build(
+    { ...options, app, ...(keeping && app && { keepState: kept }) },
+    out,
+  )
   const took = `${Math.round(performance.now() - started)} ms`
   for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
   if (!written) {
@@ -181,6 +187,7 @@ async function run(): Promise<boolean> {
   if (isOpened && watching) {
     following = await opener.follow((line) => console.log(line))
     if (following) say(`Showing what ${app.name} logs, until Ctrl+C`)
+    if (process.stdin.isTTY) say('Press r to open it again from its initial state')
   }
   if (!isOpened || !flows.length) return isOpened
   return opener.play(flows)
@@ -207,6 +214,17 @@ if (!watching) {
   }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
+  if (keeping && process.stdin.isTTY) {
+    process.stdin.setRawMode(true)
+    process.stdin.resume()
+    process.stdin.on('data', (key: Buffer) => {
+      const pressed = key.toString()
+      if (pressed === '\u0003') stop()
+      if (pressed.toLowerCase() !== 'r') return
+      kept = session()
+      builds.request()
+    })
+  }
   await builds.now()
   console.log('Watching for changes. Press Ctrl+C to stop.')
 }

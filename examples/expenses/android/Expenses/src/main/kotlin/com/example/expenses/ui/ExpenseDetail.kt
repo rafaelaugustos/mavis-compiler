@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.expenses.model.*
 import com.example.expenses.designsystem.*
 import com.example.expenses.util.*
@@ -75,3 +76,9 @@ fun ExpenseDetail(
 
 private val mvTextStyle0 = TextStyle(fontWeight = FontWeight(600), textAlign = TextAlign.Start)
 private val mvTextStyle1 = TextStyle(textAlign = TextAlign.Start)
+
+@Preview(showBackground = true)
+@Composable
+private fun ExpenseDetailPreview() {
+    ExpenseDetail(expenseId = 1L, expenses = listOf<Expense>(Expense(id = 1L, title = "Title", amount = 1.0, isPaid = false)))
+}

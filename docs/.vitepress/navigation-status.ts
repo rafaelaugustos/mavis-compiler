@@ -43,6 +43,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'console.log in the platform log, and crashes in the terminal',
   },
+  previews: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Previews of each view, and reloads that keep state',
+  },
   release: {
     status: 'new',
     release: '0.4.0',

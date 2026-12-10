@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.expenses.model.*
 import com.example.expenses.designsystem.*
 import com.example.expenses.util.*
@@ -186,3 +187,9 @@ private val mvShape0 = RoundedCornerShape(26.dp)
 private val mvTextStyle2 = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Start)
 private val mvTextStyle3 = TextStyle(fontWeight = FontWeight(600), textAlign = TextAlign.Start)
 private val mvTextStyle4 = TextStyle(color = Color(0xFFFF3B30), fontWeight = FontWeight(600), textAlign = TextAlign.Start)
+
+@Preview(showBackground = true)
+@Composable
+private fun ExpensesPreview() {
+    Expenses()
+}

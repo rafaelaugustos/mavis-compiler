@@ -46,6 +46,14 @@ struct ExpenseEditor: View {
     }
 }
 
+#if DEBUG
+struct ExpenseEditor_Previews: PreviewProvider {
+    static var previews: some View {
+        ExpenseEditor(originalAmount: 1.0)
+    }
+}
+#endif
+
 private extension String {
     /// JavaScript's `trim`: a byte order mark is white space, and a next-line character is not.
     var trimmed: String {

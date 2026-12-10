@@ -126,3 +126,43 @@ export function httpSlots(component: Component): Set<string> {
   })
   return sites
 }
+
+/** Whether a value of the type can be written down: its models never hold themselves. */
+function isFinite(
+  type: Type,
+  models: ReadonlyMap<string, Model>,
+  ancestors = new Set<string>(),
+): boolean {
+  if (type.kind === 'array') return isFinite(type.element, models, ancestors)
+  if (type.kind === 'map') return isFinite(type.value, models, ancestors)
+  if (type.kind === 'optional') return isFinite(type.of, models, ancestors)
+  if (type.kind !== 'object') return true
+  const model = models.get(type.name)
+  if (!model || ancestors.has(model.name)) return false
+  const next = new Set(ancestors).add(model.name)
+  return model.fields.every((field) => isFinite(field.type, models, next))
+}
+
+/**
+ * The module with the state of the component the app opens on, and of its stores, kept between
+ * the builds of one session, as stored state is between launches: a build that opens the app
+ * again finds it as the one before left it. A new session starts from the initial values.
+ */
+export function keptState(module: Module, root: string, session: string): Module {
+  const shared = new Map(module.models.map((m) => [m.name, m]))
+  const kept = <T extends { name: string; models?: Model[]; state: Component['state'] }>(
+    owner: T,
+  ): T => ({
+    ...owner,
+    state: owner.state.map((state) => {
+      const models = new Map([...shared, ...(owner.models ?? []).map((m) => [m.name, m] as const)])
+      if (state.storageKey !== undefined || !isFinite(state.type, models)) return state
+      return { ...state, storageKey: `__mvDev.${session}.${owner.name}.${state.name}` }
+    }),
+  })
+  return {
+    ...module,
+    components: module.components.map((c) => (c.name === root ? kept(c) : c)),
+    ...(module.stores && { stores: module.stores.map(kept) }),
+  }
+}
