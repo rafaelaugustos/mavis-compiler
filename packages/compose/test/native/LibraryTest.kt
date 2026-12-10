@@ -2,7 +2,6 @@ package com.example.library
 
 import com.example.library.designsystem.*
 import com.example.library.ui.*
-import com.example.library.util.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
