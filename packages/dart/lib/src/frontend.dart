@@ -58,7 +58,58 @@ class Unit {
 
 List<ClassMember> members(ClassDeclaration c) =>
     (c.body as BlockClassBody).members;
-String className(ClassDeclaration c) => c.namePart.typeName.lexeme;
+
+/// What a component is called in the module, where it shares its class name with another.
+final qualified = Expando<String>();
+String className(ClassDeclaration c) =>
+    qualified[c] ?? c.namePart.typeName.lexeme;
+
+String _word(String folder) => folder
+    .split(RegExp(r'[^A-Za-z0-9]+'))
+    .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+    .join();
+
+/// Names for components that share a class name, each qualified by the nearest folder that tells
+/// them apart, or by its whole path of folders when no one folder does.
+Map<String, String> qualifiedNames(List<(String path, String name)> files) {
+  final byName = <String, List<String>>{};
+  for (final (path, name) in files) {
+    (byName[name] ??= []).add(path);
+  }
+  final named = <String, String>{}, taken = <String>{};
+  for (final MapEntry(key: name, value: paths) in byName.entries) {
+    if (paths.length > 1) continue;
+    named[paths.single] = name;
+    taken.add(name);
+  }
+  final capital = RegExp(r'^[A-Z]');
+  for (final MapEntry(key: name, value: paths) in byName.entries) {
+    if (paths.length < 2) continue;
+    final folders = [
+      for (final path in paths) path.split('/').reversed.skip(1).toList(),
+    ];
+    final deepest = folders
+        .map((f) => f.length)
+        .reduce((a, b) => a > b ? a : b);
+    List<String>? chosen;
+    for (var depth = 0; depth < deepest && chosen == null; depth++) {
+      final words = [
+        for (final f in folders) _word(depth < f.length ? f[depth] : ''),
+      ];
+      if (words.every(capital.hasMatch) && words.toSet().length == words.length)
+        chosen = [for (final w in words) w + name];
+    }
+    chosen ??= [for (final f in folders) f.reversed.map(_word).join() + name];
+    if (!chosen.every(capital.hasMatch) ||
+        chosen.toSet().length < chosen.length)
+      continue;
+    for (final (i, each) in chosen.indexed) {
+      if (taken.add(each)) named[paths[i]] = each;
+    }
+  }
+  return named;
+}
+
 bool fromVocabulary(Element? e) => e?.library?.uri.toString() == vocabulary;
 bool isComponent(ClassDeclaration c) =>
     fromVocabulary(c.extendsClause?.superclass.element) &&
@@ -126,6 +177,7 @@ Future<Json> lowerApp(String root, List<String> files) async {
     sdkPath: p.dirname(p.dirname(Platform.resolvedExecutable)),
   );
   final units = <String, Unit>{}, names = <String, ClassDeclaration>{};
+  final components = <(Unit, ClassDeclaration)>[];
   final active = <String>{};
   Future<void> read(String file, AnalysisSession session) async {
     if (units.containsKey(file)) return;
@@ -199,6 +251,10 @@ Future<Json> lowerApp(String root, List<String> files) async {
           'Declare components, plain model classes and natives in Dart source files.',
         );
       final name = className(c);
+      if (isComponent(c)) {
+        components.add((unit, c));
+        continue;
+      }
       if (names.containsKey(name) || natives.has(name))
         unit.refuse(
           c,
@@ -217,6 +273,20 @@ Future<Json> lowerApp(String root, List<String> files) async {
       await read(file, collection.contextFor(file).currentSession);
     }
     if (diagnostics.isNotEmpty) return output();
+    final given = qualifiedNames([
+      for (final (unit, c) in components) (unit.path, className(c)),
+    ]);
+    for (final (unit, c) in components) {
+      final name = given[unit.path];
+      if (name == null || names.containsKey(name) || natives.has(name))
+        unit.refuse(
+          c,
+          'The app already declares a class named ${className(c)}.',
+          'duplicate-component',
+        );
+      qualified[c] = name;
+      names[name] = c;
+    }
     final declarations = <Lower>[];
     for (final unit in units.values) {
       final classes = unit.result.unit.declarations

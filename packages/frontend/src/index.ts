@@ -31,6 +31,7 @@ import {
   type Node,
   type Sheet,
 } from '@rafaelaugusto/mavis-compiler-ui'
+import { qualifiedNames } from './homonyms.js'
 import { componentsIn, misplacedSlots } from './slots.js'
 
 export type Shown = Pick<ir.Component, 'name' | 'props' | 'events' | 'slots'>
@@ -120,16 +121,25 @@ function readUnit(root: string, path: string, adapter: Adapter, paths: ModulePat
   return { path, file, name, source, imports, diagnostics }
 }
 
-/** A component is known by its name, in the module and in what a target makes of it. */
+/**
+ * A component is known by its name, in the module and in what a target makes of it. Files that
+ * share a name are told apart by their folders, and what still collides is refused.
+ */
 function refuseHomonyms(units: Unit[]): void {
-  const first = new Map<string, Unit>()
-  for (const unit of units) {
-    const other = unit.name === undefined ? undefined : first.get(unit.name)
-    if (unit.name !== undefined && !other) first.set(unit.name, unit)
-    if (!other) continue
+  const named = units.flatMap((unit) =>
+    unit.name === undefined ? [] : [{ unit, path: unit.file.path, name: unit.name }],
+  )
+  const qualified = qualifiedNames(named)
+  for (const { unit, name } of named) {
+    const given = qualified.get(unit.file.path)
+    if (given !== undefined) {
+      unit.name = given
+      continue
+    }
+    const other = named.find((each) => each.unit !== unit && each.name === name)?.unit
     unit.diagnostics.push({
       code: 'duplicate-component',
-      message: `${other.file.path} is already the component named ${unit.name}`,
+      message: `${other?.file.path ?? 'Another file'} is already the component named ${name}`,
       span: unit.file.span(0, 0),
     })
   }

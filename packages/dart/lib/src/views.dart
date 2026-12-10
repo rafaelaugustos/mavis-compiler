@@ -43,7 +43,12 @@ extension Views on Lower {
         children = <Json>[],
         slots = <Json>[];
     final native = fromVocabulary(n.constructorName.element);
-    final child = classes[name];
+    final shown = n.constructorName.type.element;
+    final child = native
+        ? null
+        : classes.values
+              .where((c) => c.declaredFragment?.element == shown)
+              .firstOrNull;
     final handWritten = child != null && isNativeView(child);
     if (child == owner)
       fail(n, 'A component cannot show itself.', 'unsupported-import');
@@ -168,7 +173,7 @@ extension Views on Lower {
         'kind': 'instance',
         'shown': {
           'kind': 'instance',
-          'component': name,
+          'component': className(child!),
           'props': props,
           'handlers': handlers,
           'span': span(n),

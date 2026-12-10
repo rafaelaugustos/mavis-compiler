@@ -1,3 +1,2 @@
-parts/more/Row.vue:1:1 duplicate-component: parts/Row.vue is already the component named Row
 parts/Self.vue:2:1 unsupported-import: Components that show each other in a circle are not supported yet
 parts/Pong.vue:2:1 unsupported-import: Components that show each other in a circle are not supported yet
