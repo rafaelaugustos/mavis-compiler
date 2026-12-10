@@ -20,8 +20,11 @@ export function supportedType(type: ts.Type, context: Typing): ir.Type | undefin
   if (type.flags & ts.TypeFlags.StringLike) return { kind: 'string' }
   if (type.flags & ts.TypeFlags.BooleanLike) return { kind: 'boolean' }
   if (type.isUnion()) {
-    const [first, ...rest] = type.types.map((member) => supportedType(member, context))
-    return first && rest.every((other) => other && ir.sameType(first, other)) ? first : undefined
+    const present = type.types.filter((member) => !isMissing(member))
+    const [first, ...rest] = present.map((member) => supportedType(member, context))
+    const joined =
+      first && rest.every((other) => other && ir.sameType(first, other)) ? first : undefined
+    return joined && present.length < type.types.length ? ir.optional(joined) : joined
   }
   if (checker.isArrayType(type)) {
     const [argument] = checker.getTypeArguments(type as ts.TypeReference)
@@ -32,8 +35,22 @@ export function supportedType(type: ts.Type, context: Typing): ir.Type | undefin
   return model && { kind: 'object', name: model.name }
 }
 
+/** null, undefined or void: what a value that may be missing is when it is. */
+export function isMissing(type: ts.Type): boolean {
+  return (type.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void)) !== 0
+}
+
+/** Whether a value of the type may be null or undefined, as TypeScript has it at that place. */
+export function mayBeMissing(type: ts.Type): boolean {
+  return isMissing(type) || (type.isUnion() && type.types.some(isMissing))
+}
+
 /** The type that holds a value of either, an integer being a number like a double. */
 export function commonType(first: ir.Type, second: ir.Type): ir.Type | undefined {
+  if (first.kind === 'optional' || second.kind === 'optional') {
+    const inner = commonType(ir.present(first), ir.present(second))
+    return inner && ir.optional(inner)
+  }
   if (ir.isNumeric(first) && ir.isNumeric(second)) {
     return first.kind === second.kind ? first : { kind: 'double' }
   }
@@ -55,6 +72,10 @@ export function conform(
   context: Context,
 ): ir.Expression {
   if (ir.sameType(value.type, type)) return value
+  if (type.kind === 'optional') {
+    if (value.kind === 'nothing') return { ...value, type }
+    if (ir.sameType(value.type, type.of)) return value
+  }
   throw refuse(
     context,
     node,

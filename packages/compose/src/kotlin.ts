@@ -54,6 +54,8 @@ export function type(t: ir.Type, ctx: Context): string {
           ? `${ctx.component.name}_${t.name}`
           : t.name,
       )
+    case 'optional':
+      return `${type(t.of, ctx)}?`
   }
 }
 
@@ -117,7 +119,15 @@ export function expr(e: ir.Expression, ctx: Context): string {
     case 'local':
       return name(e.name)
     case 'member':
-      return `${read(e.of)}.${name(e.name)}`
+      return `${read(e.of)}${e.optional ? '?.' : '.'}${name(e.name)}`
+    case 'nothing':
+      return 'null'
+    case 'coalesce':
+      return `(${read(e.value)} ?: ${read(e.fallback)})`
+    case 'unwrap':
+      return `${read(e.value)}!!`
+    case 'present':
+      return `(${read(e.value)} != null)`
     case 'invoke':
       return `${e.native ? '' : `${ctx.owner}.`}${name(e.function)}(${e.arguments.map(read).join(', ')})`
     case 'subscript':
@@ -161,6 +171,12 @@ export function expr(e: ir.Expression, ctx: Context): string {
       const parts = e.parts.map((p) => {
         if (p.type.kind === 'object' || p.type.kind === 'array')
           reject(ctx, 'unsupported-text', 'Only primitive values can be displayed as text')
+        if (p.type.kind === 'optional')
+          reject(
+            ctx,
+            'unsupported-optional-text',
+            "A value that may be missing is shown with ?? and the text for when it is, as in name ?? ''",
+          )
         if (p.type.kind === 'string') return read(p)
         if (p.type.kind === 'double') return needed(ctx, 'text', `mvText(${read(p)})`)
         return `${read(p)}.toString()`
@@ -234,7 +250,7 @@ export function expr(e: ir.Expression, ctx: Context): string {
       const found = indexed
         ? `${read(e.of)}.withIndex()${last ? '.reversed()' : ''}.firstOrNull ${lambda}?.value`
         : `${read(e.of)}.${last ? 'lastOrNull' : 'firstOrNull'} ${lambda}`
-      return `(${found} ?: ${read(e.fallback)})`
+      return e.fallback ? `(${found} ?: ${read(e.fallback)})` : `(${found})`
     }
     case 'slice': {
       const positions = [e.start, ...(e.end ? [e.end] : [])].map(double)

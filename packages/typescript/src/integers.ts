@@ -716,8 +716,13 @@ class Narrowing {
   }
 
   private isIntegral(node: ir.Expression): boolean {
+    if (node.type.kind === 'optional') return false
     switch (node.kind) {
       case 'freshIdentity':
+      case 'nothing':
+      case 'coalesce':
+      case 'unwrap':
+      case 'present':
         return false
       case 'literal':
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
@@ -763,7 +768,9 @@ class Narrowing {
       case 'abs':
         return this.isIntegral(node.operand)
       case 'find':
-        return this.isIntegral(node.of) && this.isIntegral(node.fallback)
+        return (
+          node.fallback !== undefined && this.isIntegral(node.of) && this.isIntegral(node.fallback)
+        )
       case 'slice':
       case 'sorted':
         return this.isIntegral(node.of)
@@ -849,6 +856,13 @@ class Narrowing {
       }
       case 'member':
         return { ...node, of: this.retype(node.of) }
+      case 'nothing':
+        return node
+      case 'coalesce':
+        return { ...node, value: this.retype(node.value), fallback: this.widen(node.fallback) }
+      case 'unwrap':
+      case 'present':
+        return { ...node, value: this.retype(node.value) }
       case 'invoke':
         return { ...node, arguments: this.arguments(node.function, node.arguments, node.native) }
       case 'object':
@@ -929,6 +943,10 @@ class Narrowing {
   private asInteger(node: ir.Expression): ir.Expression {
     const type = withNumbers(node.type, 'integer')
     switch (node.kind) {
+      case 'nothing':
+      case 'coalesce':
+      case 'unwrap':
+      case 'present':
       case 'clockPart':
       case 'freshIdentity':
         return node
@@ -1059,7 +1077,9 @@ class Narrowing {
       ...node,
       of: whole || !this.isIntegral(node.of) ? this.retype(node.of) : this.widen(node.of),
       body: inside.retype(node.body),
-      fallback: whole ? this.asInteger(node.fallback) : this.widen(node.fallback),
+      ...(node.fallback && {
+        fallback: whole ? this.asInteger(node.fallback) : this.widen(node.fallback),
+      }),
       type: whole ? withNumbers(node.type, 'integer') : node.type,
     }
   }

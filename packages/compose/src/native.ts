@@ -16,6 +16,8 @@ function kotlinType(type: ir.Type): string {
       return `List<${kotlinType(type.element)}>`
     case 'object':
       return name(type.name)
+    case 'optional':
+      return `${kotlinType(type.of)}?`
   }
 }
 

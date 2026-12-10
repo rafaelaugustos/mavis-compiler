@@ -166,7 +166,7 @@ private var next: Book {
 }
 ```
 
-The fallback is only worked out when nothing is found. A `find` without `??` is refused, with a message that says so.
+The fallback is only worked out when nothing is found. A `find` without `??` gives a [value that may be missing](/guide/optionals).
 
 ## A part of an array
 

@@ -193,13 +193,10 @@ export function lowerScript(
       recover(context.diagnostics, () => {
         const fallback = defaults.get(property.name)
         const isOptional = (property.flags & ts.SymbolFlags.Optional) !== 0
-        if (isOptional && !fallback) {
-          throw unsupported(
-            'A prop that may be missing needs a default, as in const { size = 12 } = defineProps<{ size?: number }>(), for now',
-          )
-        }
         const typeNode =
-          isOptional && ts.isPropertySignature(declaration) ? declaration.type : undefined
+          isOptional && fallback && ts.isPropertySignature(declaration)
+            ? declaration.type
+            : undefined
         const typed = typeNode
           ? checker.getTypeFromTypeNode(typeNode)
           : checker.getTypeOfSymbol(property)
@@ -209,7 +206,9 @@ export function lowerScript(
         declared.push({
           name: property.name,
           type,
-          ...(fallback && { default: constant(fallback, type, isMade) }),
+          ...(fallback
+            ? { default: constant(fallback, type, isMade) }
+            : type.kind === 'optional' && { default: { kind: 'nothing' as const, type } }),
           span: context.span(declaration),
         })
       })

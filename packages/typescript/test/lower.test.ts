@@ -936,9 +936,8 @@ describe('finding, slicing, splitting, the largest and sorting', () => {
     ])
   })
 
-  it('refuses a find with nothing to fall back on, and what it cannot match', () => {
+  it('refuses what it cannot match', () => {
     const source = `${declared}function run() {
-  const big = sizes.find((size) => size > 1)
   const ordered = sizes.toSorted()
   const same = sizes.sort((a, b) => a - b)
   const named = sizes.toSorted(compare)
@@ -950,15 +949,14 @@ describe('finding, slicing, splitting, the largest and sorting', () => {
 }
 function compare(a: number, b: number) { return a - b }`
     expect(refusals(source)).toEqual([
-      '4:21 unsupported-expression',
-      '5:19 unsupported-expression',
-      '6:22 unsupported-expression',
-      '7:32 unsupported-expression',
-      '8:30 unsupported-expression',
-      '9:31 unsupported-expression',
-      '10:28 unsupported-expression',
-      '11:15 unsupported-expression',
-      '12:16 unsupported-expression',
+      '4:19 unsupported-expression',
+      '5:22 unsupported-expression',
+      '6:32 unsupported-expression',
+      '7:30 unsupported-expression',
+      '8:31 unsupported-expression',
+      '9:28 unsupported-expression',
+      '10:15 unsupported-expression',
+      '11:16 unsupported-expression',
     ])
   })
 })

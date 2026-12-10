@@ -153,10 +153,13 @@ export function buildVirtualModule(
     } else if (node.kind === 'slot') {
       node.fallback.forEach(write)
     } else if (node.kind === 'condition') {
-      for (const branch of node.branches) {
-        if (branch.condition) embed(';(', branch.condition, ')\n')
+      node.branches.forEach((branch, position) => {
+        const opening = position === 0 ? ';if (' : 'else if ('
+        if (branch.condition) embed(opening, branch.condition, ') {\n')
+        else text.add('else {\n')
         branch.body.forEach(write)
-      }
+        text.add('}\n')
+      })
     } else {
       embed('for (const [', node.item, '')
       if (node.index) embed(', ', node.index, '')

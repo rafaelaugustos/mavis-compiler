@@ -144,10 +144,13 @@ function declareProps(
   for (const p of c.checker.getPropertiesOfType(type)) {
     const decl = p.valueDeclaration ?? p.declarations?.[0] ?? param
     const span = c.span(decl.getSourceFile() === param.getSourceFile() ? decl : param)
-    if (p.flags & ts.SymbolFlags.Optional)
-      throw refuse(c, param, 'unsupported-props', 'Component props and callbacks must be required')
     const pt = c.checker.getTypeOfSymbolAtLocation(p, param)
     const [signature] = pt.getCallSignatures()
+    if (
+      p.flags & ts.SymbolFlags.Optional &&
+      (signature || c.checker.getNonNullableType(pt).getCallSignatures().length)
+    )
+      throw refuse(c, param, 'unsupported-props', 'A callback prop must be required')
     if (signature) {
       if (
         !/^on[A-Z]/.test(p.name) ||
@@ -187,7 +190,12 @@ function declareProps(
     } else {
       const kind = lowerType(pt, param, c)
       bindings.props.set(p.name, { kind: 'prop', name: p.name, type: kind })
-      out.props.push({ name: p.name, type: kind, span })
+      out.props.push({
+        name: p.name,
+        type: kind,
+        ...(kind.kind === 'optional' && { default: { kind: 'nothing' as const, type: kind } }),
+        span,
+      })
     }
   }
   for (const value of [...out.props, ...out.events.flatMap((e) => e.parameters)]) {

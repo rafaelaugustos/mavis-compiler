@@ -15,6 +15,8 @@ export function codec(t: ir.Type, ctx: Context): string {
       return `MvCodecs.list(${codec(t.element, ctx)})`
     case 'object':
       return `${type(t, ctx)}.__mvCodec`
+    case 'optional':
+      return `MvCodecs.optional(${codec(t.of, ctx)})`
   }
 }
 
@@ -37,7 +39,10 @@ export function modelCodec(m: ir.Model, klass: string, ctx: Context, out: ir.Wri
         out.line(`${klass}(`)
         out.indent(() => {
           for (const field of m.fields) {
-            const value = `fields.getValue(${quote(field.name)})`
+            const value =
+              field.type.kind === 'optional'
+                ? `fields[${quote(field.name)}] ?: kotlinx.serialization.json.JsonNull`
+                : `fields.getValue(${quote(field.name)})`
             out.line(`${name(field.name)} = ${codec(field.type, ctx)}.decode(${value}, strict),`)
           }
         })

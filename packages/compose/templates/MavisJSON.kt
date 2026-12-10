@@ -32,6 +32,10 @@ internal object MvCodecs {
                 else !json.jsonPrimitive.isString || !number.isFinite())
         number
     }
+    fun <T : Any> optional(item: MvCodec<T>) = MvCodec<T?>(
+        { value, strict -> if (value == null) JsonNull else item.encode(value, strict) },
+        { json, strict -> if (json is JsonNull) null else item.decode(json, strict) },
+    )
     fun <T> list(item: MvCodec<T>) = MvCodec<List<T>>(
         { values, strict -> JsonArray(values.map { item.encode(it, strict) }) },
         { json, strict -> json.jsonArray.map { item.decode(it, strict) } },

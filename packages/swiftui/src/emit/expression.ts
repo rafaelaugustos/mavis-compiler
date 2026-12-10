@@ -89,7 +89,15 @@ export function expression(node: ir.Expression, site: Site): string {
       return `${typeName(node.type)}(${fields.join(', ')})`
     }
     case 'member':
-      return `${primary(node.of, site)}.${identifier(node.name)}`
+      return `${primary(node.of, site)}${node.optional ? '?.' : '.'}${identifier(node.name)}`
+    case 'nothing':
+      return 'nil'
+    case 'coalesce':
+      return `(${primary(node.value, site)} ?? ${primary(node.fallback, site)})`
+    case 'unwrap':
+      return `${primary(node.value, site)}!`
+    case 'present':
+      return `(${primary(node.value, site)} != nil)`
     case 'invoke':
       if (!node.native) return invocation(node.function, node.arguments, site)
       return `${node.awaited ? 'await ' : ''}${nativeCall(node.function, node.arguments, site)}`
@@ -153,7 +161,7 @@ function find(node: ir.Find, site: Site): string {
     node.index === undefined
       ? `${of}.${isLast ? 'last' : 'first'} ${closure}`
       : `${of}.enumerated()${isLast ? '.reversed()' : ''}.first ${closure}?.element`
-  return `(${found} ?? ${primary(node.fallback, inner)})`
+  return node.fallback ? `(${found} ?? ${primary(node.fallback, inner)})` : `(${found})`
 }
 
 /** Positions are numbers that may have a fraction, as JavaScript's are. */
@@ -357,8 +365,15 @@ function isPrimary(node: ir.Expression): boolean {
       return true
     case 'literal':
       return typeof node.value !== 'number' || node.value >= 0
+    case 'nothing':
+    case 'coalesce':
+    case 'unwrap':
+    case 'present':
+      return true
     case 'invoke':
       return !node.awaited
+    case 'member':
+      return !node.optional
     case 'state':
     case 'computed':
     case 'prop':
@@ -367,7 +382,6 @@ function isPrimary(node: ir.Expression): boolean {
     case 'subscript':
     case 'sequence':
     case 'object':
-    case 'member':
     case 'length':
     case 'interpolation':
     case 'convert':
@@ -440,6 +454,12 @@ function interpolated(part: ir.Expression, site: Site): string {
     refuse(site, 'unsupported-array-text', 'An array cannot be turned into text yet')
   } else if (part.type.kind === 'object') {
     refuse(site, 'unsupported-object-text', 'An object cannot be turned into text yet')
+  } else if (part.type.kind === 'optional') {
+    refuse(
+      site,
+      'unsupported-optional-text',
+      "A value that may be missing is shown with ?? and the text for when it is, as in name ?? ''",
+    )
   }
   return `\\(${expression(part, site)})`
 }

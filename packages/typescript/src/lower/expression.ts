@@ -4,7 +4,7 @@ import { nativeAwaited, nativeCalled } from '../native.js'
 import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
-import { commonType, conform, describeType, supportedType } from './type.js'
+import { commonType, conform, describeType, mayBeMissing, supportedType } from './type.js'
 
 type Combine = (left: ir.Expression, right: ir.Expression) => ir.Expression | undefined
 
@@ -36,6 +36,8 @@ const sum: Combine = (left, right) => {
   const joins = left.type.kind === 'string' || right.type.kind === 'string'
   return arithmetic('+')(left, right) ?? (joins ? ir.interpolate([left, right]) : undefined)
 }
+
+const NULLISH = ts.TypeFlags.Null | ts.TypeFlags.Undefined
 
 const equality =
   (operator: '==' | '!='): Combine =>
@@ -81,11 +83,23 @@ const strict = new Map<ts.SyntaxKind, string>([
   [ts.SyntaxKind.ExclamationEqualsToken, '!=='],
 ])
 
+/**
+ * TypeScript narrows a value that may be missing once the code has made sure it is there, as
+ * in `if (item)`: such a read is unwrapped, which the check before it keeps from failing.
+ */
 export function lowerExpression(
   node: ts.Expression,
   context: Context,
   expected?: ir.Type,
 ): ir.Expression {
+  const lowered = lowerUnnarrowed(node, context, expected)
+  if (lowered.type.kind !== 'optional' || lowered.kind === 'nothing') return lowered
+  if (mayBeMissing(context.checker.getTypeAtLocation(node))) return lowered
+  return { kind: 'unwrap', value: lowered, type: lowered.type.of }
+}
+
+function lowerUnnarrowed(node: ts.Expression, context: Context, expected?: ir.Type): ir.Expression {
+  if (isNothing(node)) return lowerNothing(node, context, expected)
   const read = context.bindings.read(node) ?? local(node, context)
   if (read) return read
   const authored = context.bindings.expression?.(node, context)
@@ -110,17 +124,25 @@ export function lowerExpression(
   if (
     ts.isBinaryExpression(node) &&
     node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
-    isFind(node.left, context)
+    isFind(node.left, context) &&
+    !isNothing(node.right)
   ) {
     return lowerFind(node.left, context, node.right)
   }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+  ) {
+    return lowerCoalesce(node, context, expected)
+  }
   if (ts.isBinaryExpression(node)) return lowerBinary(node, context)
   if (ts.isPrefixUnaryExpression(node)) return lowerUnary(node, context)
-  if (ts.isConditionalExpression(node)) return lowerConditional(node, context)
+  if (ts.isConditionalExpression(node)) return lowerConditional(node, context, expected)
+  const wanted = expected && ir.present(expected)
   if (ts.isArrayLiteralExpression(node))
-    return lowerArray(node, context, expected?.kind === 'array' ? expected : undefined)
+    return lowerArray(node, context, wanted?.kind === 'array' ? wanted : undefined)
   if (ts.isObjectLiteralExpression(node))
-    return lowerObject(node, context, expected?.kind === 'object' ? expected : undefined)
+    return lowerObject(node, context, wanted?.kind === 'object' ? wanted : undefined)
   if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
   if (ts.isAwaitExpression(node)) {
     const { call, native, permission } = nativeAwaited(node, context)
@@ -250,12 +272,114 @@ export function literalArrayLength(
 export function lowerCondition(node: ts.Expression, context: Context): ir.Expression {
   const condition = lowerExpression(node, context)
   if (condition.type.kind === 'boolean') return condition
+  if (condition.type.kind === 'optional') return truthy(condition, node, context)
   throw refuse(
     context,
     node,
     'unsupported-condition',
     `A condition has to be a boolean for now, and this is ${describeType(condition.type)}`,
   )
+}
+
+/**
+ * Whether a value that may be missing is there, as a condition: an object or an array is, but
+ * JavaScript takes an empty string, a zero and false as missing too.
+ */
+function truthy(value: ir.Expression, node: ts.Node, context: Context): ir.Expression {
+  const type = ir.present(value.type)
+  if (type.kind === 'object' || type.kind === 'array') {
+    return { kind: 'present', value, type: BOOLEAN }
+  }
+  if (type.kind === 'boolean') {
+    const right: ir.Literal = { kind: 'literal', value: true, type: BOOLEAN }
+    return { kind: 'comparison', operator: '==', left: value, right, type: BOOLEAN }
+  }
+  throw refuse(
+    context,
+    node,
+    'unsupported-condition',
+    `JavaScript takes ${type.kind === 'string' ? 'an empty string' : 'zero'} as false too: compare it with null, as in value !== null`,
+  )
+}
+
+function isNothing(node: ts.Expression): boolean {
+  return (
+    node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(node) && node.text === 'undefined')
+  )
+}
+
+/** null or undefined, typed as the value that may be missing where it is written. */
+function lowerNothing(node: ts.Expression, context: Context, expected?: ir.Type): ir.Nothing {
+  if (expected?.kind === 'optional') return { kind: 'nothing', type: expected }
+  const contextual = context.checker.getContextualType(node)
+  const type = contextual && supportedType(contextual, context)
+  if (type?.kind === 'optional') return { kind: 'nothing', type }
+  throw refuse(
+    context,
+    node,
+    'unsupported-expression',
+    `${node.getText()} is only supported where a value may be missing, as in ref<Item | null>(null)`,
+  )
+}
+
+/** `value ?? fallback`, which gives the fallback only when the value is null or undefined. */
+function lowerCoalesce(
+  node: ts.BinaryExpression,
+  context: Context,
+  expected?: ir.Type,
+): ir.Expression {
+  const value = lowerExpression(node.left, context)
+  if (value.type.kind !== 'optional' || isNothing(node.right)) return value
+  const fallback = lowerExpression(node.right, context, expected ?? value.type.of)
+  const type = commonType(value.type.of, fallback.type)
+  if (type) return { kind: 'coalesce', value, fallback, type }
+  throw refuse(
+    context,
+    node,
+    'unsupported-operands',
+    `?? needs a fallback of the type of the value, and these are ${describeType(value.type)} and ${describeType(fallback.type)}`,
+  )
+}
+
+/**
+ * `value === null` and the rest: whether a value that may be missing is there. A strict
+ * comparison tells null from undefined, so it is refused for a value that may be either.
+ */
+function lowerPresence(node: ts.BinaryExpression, context: Context): ir.Expression | undefined {
+  const token = node.operatorToken.kind
+  const loose =
+    token === ts.SyntaxKind.EqualsEqualsToken || token === ts.SyntaxKind.ExclamationEqualsToken
+  const equal =
+    token === ts.SyntaxKind.EqualsEqualsEqualsToken || token === ts.SyntaxKind.EqualsEqualsToken
+  if (!loose && !equal && token !== ts.SyntaxKind.ExclamationEqualsEqualsToken) return undefined
+  const [missing, other] = isNothing(node.right)
+    ? [node.right, node.left]
+    : isNothing(node.left)
+      ? [node.left, node.right]
+      : []
+  if (!missing || !other) return undefined
+  const value = lowerExpression(other, context)
+  if (value.type.kind !== 'optional') {
+    throw refuse(
+      context,
+      node,
+      'unsupported-operands',
+      `This is ${describeType(value.type)}, which is never ${missing.getText()}`,
+    )
+  }
+  const written = context.checker.getTypeAtLocation(other)
+  const kinds = written.isUnion() ? written.types : [written]
+  const flags = kinds.reduce((all, kind) => all | (kind.flags & NULLISH), 0)
+  if (!loose && (flags & NULLISH) === NULLISH) {
+    throw refuse(
+      context,
+      node.operatorToken,
+      'unsupported-operator',
+      `This may be null or undefined, which ${node.operatorToken.getText()} tells apart: compare with ${equal ? '== null' : '!= null'}, which takes both`,
+    )
+  }
+  const present: ir.Present = { kind: 'present', value, type: BOOLEAN }
+  return equal ? { kind: 'not', operand: present, type: BOOLEAN } : present
 }
 
 function local(node: ts.Expression, context: Context): ir.LocalReference | undefined {
@@ -277,6 +401,8 @@ function lowerTemplate(node: ts.TemplateExpression, context: Context): ir.Expres
 }
 
 function lowerBinary(node: ts.BinaryExpression, context: Context): ir.Expression {
+  const presence = lowerPresence(node, context)
+  if (presence) return presence
   const token = node.operatorToken
   const combine = operators.get(token.kind)
   if (!combine) {
@@ -290,8 +416,14 @@ function lowerBinary(node: ts.BinaryExpression, context: Context): ir.Expression
         : `The operator ${token.getText()} is not supported yet`,
     )
   }
-  const left = lowerExpression(node.left, context)
-  const right = lowerExpression(node.right, context)
+  const logic =
+    token.kind === ts.SyntaxKind.AmpersandAmpersandToken || token.kind === ts.SyntaxKind.BarBarToken
+  const operand = (side: ts.Expression) => {
+    const value = lowerExpression(side, context)
+    return logic && value.type.kind === 'optional' ? truthy(value, side, context) : value
+  }
+  const left = operand(node.left)
+  const right = operand(node.right)
   const combined = combine(left, right)
   if (combined) return combined
   throw refuse(
@@ -312,7 +444,9 @@ function lowerUnary(node: ts.PrefixUnaryExpression, context: Context): ir.Expres
       `The operator ${ts.tokenToString(node.operator)} is not supported yet`,
     )
   }
-  const operand = lowerExpression(node.operand, context)
+  const value = lowerExpression(node.operand, context)
+  const operand =
+    !negates && value.type.kind === 'optional' ? truthy(value, node.operand, context) : value
   if (!negates && operand.type.kind === 'boolean') return { kind: 'not', operand, type: BOOLEAN }
   if (negates && ir.isNumeric(operand.type)) {
     if (operand.kind === 'literal' && typeof operand.value === 'number' && operand.value !== 0) {
@@ -328,10 +462,18 @@ function lowerUnary(node: ts.PrefixUnaryExpression, context: Context): ir.Expres
   )
 }
 
-function lowerConditional(node: ts.ConditionalExpression, context: Context): ir.Expression {
+function lowerConditional(
+  node: ts.ConditionalExpression,
+  context: Context,
+  expected?: ir.Type,
+): ir.Expression {
   const condition = lowerCondition(node.condition, context)
-  const then = lowerExpression(node.whenTrue, context)
-  const otherwise = lowerExpression(node.whenFalse, context)
+  const [first, second] = isNothing(node.whenTrue)
+    ? [node.whenFalse, node.whenTrue]
+    : [node.whenTrue, node.whenFalse]
+  const one = lowerExpression(first, context, expected)
+  const other = lowerExpression(second, context, expected ?? ir.optional(one.type))
+  const [then, otherwise] = first === node.whenTrue ? [one, other] : [other, one]
   const type = commonType(then.type, otherwise.type)
   if (type) return { kind: 'conditional', condition, then, else: otherwise, type }
   throw refuse(
@@ -399,6 +541,7 @@ function lowerObject(
     expected ??
     [checker.getContextualType(node), written]
       .map((candidate) => candidate && supportedType(candidate, context))
+      .map((candidate) => candidate && ir.present(candidate))
       .find((candidate) => candidate?.kind === 'object')
   const model = type?.kind === 'object' ? models.named(type.name) : undefined
   if (type?.kind !== 'object' || !model) {
@@ -433,7 +576,9 @@ function lowerObject(
     values.set(name.text, value)
   }
   const fields = model.fields.flatMap((field) => {
-    const value = values.get(field.name)
+    const value =
+      values.get(field.name) ??
+      (field.type.kind === 'optional' ? { kind: 'nothing', type: field.type } : undefined)
     return value ? [{ name: field.name, value: conform(value, field.type, node, context) }] : []
   })
   return { kind: 'object', fields, type }
@@ -451,18 +596,40 @@ function shorthand(node: ts.ShorthandPropertyAssignment, context: Context): ir.E
   )
 }
 
+/**
+ * `of?.name` gives undefined when `of` is missing, and so does every read after it in the same
+ * chain, as in `of?.name.length`: each of them reads through.
+ */
 function lowerMember(node: ts.PropertyAccessExpression, context: Context): ir.Expression {
-  if (node.questionDotToken) {
-    throw refuse(context, node.questionDotToken, 'unsupported-operator', '?. is not supported yet')
-  }
   const of = lowerExpression(node.expression, context)
   const name = node.name.text
-  if (name === 'length' && (of.type.kind === 'array' || of.type.kind === 'string')) {
+  const chained = of.type.kind === 'optional' && ts.isOptionalChain(node)
+  if (of.type.kind === 'optional' && !chained) {
+    throw refuse(
+      context,
+      node.name,
+      'unsupported-expression',
+      `${node.expression.getText()} may be missing here: check it first, as in if (${node.expression.getText()}), or read it with ?.`,
+    )
+  }
+  const owner = ir.present(of.type)
+  if (name === 'length' && (owner.kind === 'array' || owner.kind === 'string')) {
+    if (chained) {
+      throw refuse(
+        context,
+        node.name,
+        'unsupported-expression',
+        `?.length is not supported yet: check that ${node.expression.getText()} is there first`,
+      )
+    }
     return { kind: 'length', of, type: { kind: 'integer' } }
   }
-  const model = of.type.kind === 'object' ? context.models.named(of.type.name) : undefined
+  const model = owner.kind === 'object' ? context.models.named(owner.name) : undefined
   const field = model?.fields.find((candidate) => candidate.name === name)
-  if (field) return { kind: 'member', of, name, type: field.type }
+  if (field) {
+    const type = chained ? ir.optional(field.type) : field.type
+    return { kind: 'member', of, name, ...(chained && { optional: true as const }), type }
+  }
   throw refuse(
     context,
     node.name,
@@ -510,11 +677,7 @@ function lowerArrayMethod(
     const compare = lowerComparator(method, given, of.type.element, node, context)
     return { kind: 'sorted', of, compare, type: of.type }
   }
-  if (FINDS.has(method)) {
-    throw unsupported(
-      `${method} gives undefined when no element is accepted, which nothing here can hold: write array.${method}(…) ?? fallback, with the value to use then`,
-    )
-  }
+  if (FINDS.has(method)) return lowerFind(node, context)
   throw unsupported(
     IN_PLACE.has(method)
       ? `${method} changes the array, so it is a statement of its own and gives nothing back, for now`
@@ -642,7 +805,7 @@ export function isFind(node: ts.Expression, context: Context): node is ts.CallEx
 }
 
 /** JavaScript gives undefined when no element is accepted, and `??` gives the fallback for it. */
-function lowerFind(node: ts.CallExpression, context: Context, otherwise: ts.Expression): ir.Find {
+function lowerFind(node: ts.CallExpression, context: Context, otherwise?: ts.Expression): ir.Find {
   const callee = node.expression as ts.PropertyAccessExpression
   const method = callee.name.text as ir.Find['method']
   const optional = callee.questionDotToken ?? node.questionDotToken
@@ -658,12 +821,8 @@ function lowerFind(node: ts.CallExpression, context: Context, otherwise: ts.Expr
   }
   const { element } = of.type
   const { result, item, index } = elementFunction(method, node, context)
-  const fallback = conform(
-    lowerExpression(otherwise, context, element),
-    element,
-    otherwise,
-    context,
-  )
+  const fallback =
+    otherwise && conform(lowerExpression(otherwise, context, element), element, otherwise, context)
   const bound = declareLocal(context, item, element)
   const position = index && declareLocal(context, index, INTEGER)
   const body = lowerCondition(result, context)
@@ -674,8 +833,7 @@ function lowerFind(node: ts.CallExpression, context: Context, otherwise: ts.Expr
     item: bound.name,
     index: position?.name,
     body,
-    fallback,
-    type: element,
+    ...(fallback ? { fallback, type: element } : { type: ir.optional(element) }),
   }
 }
 

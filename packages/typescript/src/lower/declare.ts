@@ -59,9 +59,6 @@ export function readFields(
     const written = property.declarations?.[0] ?? declaration
     const unsupported = (message: string) => refuse(context, written, 'unsupported-type', message)
     const field = (): ir.Field => {
-      if (property.flags & ts.SymbolFlags.Optional) {
-        throw unsupported('A field that may be missing is not supported yet')
-      }
       if (!(property.flags & ts.SymbolFlags.Property)) {
         throw unsupported('An object can only hold values in its fields for now')
       }

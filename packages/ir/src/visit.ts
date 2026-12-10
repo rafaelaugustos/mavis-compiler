@@ -79,6 +79,13 @@ export function operands(node: Expression): Expression[] {
     case 'member':
     case 'length':
       return [node.of]
+    case 'nothing':
+      return []
+    case 'coalesce':
+      return [node.value, node.fallback]
+    case 'unwrap':
+    case 'present':
+      return [node.value]
     case 'subscript':
       return [node.of, node.index, ...(node.fallback ? [node.fallback] : [])]
     case 'invoke':
@@ -99,7 +106,7 @@ export function operands(node: Expression): Expression[] {
     case 'abs':
       return [node.operand]
     case 'find':
-      return [node.of, node.body, node.fallback]
+      return [node.of, node.body, ...(node.fallback ? [node.fallback] : [])]
     case 'slice':
       return [node.of, node.start, ...(node.end ? [node.end] : [])]
     case 'split':

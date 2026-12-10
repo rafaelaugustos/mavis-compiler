@@ -23,7 +23,6 @@
 63:3 unsupported-loop: This loop could change the array it goes over, and JavaScript would go over the elements as they change: go over a copy, as in for (const item of [...items])
 65:19 unsupported-statement: break is not supported yet: return from a function, or loop over what filter or slice gives
 67:24 unsupported-loop: for…of over a string goes through its code points, which is not supported yet
-68:27 unsupported-expression: find gives undefined when no element is accepted, which nothing here can hold: write array.find(…) ?? fallback, with the value to use then
 69:19 unsupported-expression: toSorted without a function orders the elements as text, which is supported for strings only, for now: give it one that compares two elements, as in (a, b) => a - b
 70:28 unsupported-expression: sort changes the array, so it is a statement of its own and gives nothing back, for now
 71:19 unsupported-statement: A field of an object is always there, so a value for when it is missing is not supported

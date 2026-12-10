@@ -1,4 +1,4 @@
-import type { ArrayType, ObjectType, Type } from './type.js'
+import type { ArrayType, ObjectType, OptionalType, Type } from './type.js'
 
 export type Expression =
   | Literal
@@ -39,6 +39,41 @@ export type Expression =
   | Split
   | Extremum
   | Sorted
+  | Nothing
+  | Coalesce
+  | Unwrap
+  | Present
+
+/** null or undefined, where a value may be missing. */
+export interface Nothing {
+  kind: 'nothing'
+  type: OptionalType
+}
+
+/** `value ?? fallback`: the value when it is there, the fallback when it is not. */
+export interface Coalesce {
+  kind: 'coalesce'
+  value: Expression
+  fallback: Expression
+  type: Type
+}
+
+/**
+ * A value that may be missing, where the source has already made sure it is there, as after
+ * `if (item)`: Swift's `!` and Kotlin's `!!`, which never fail there.
+ */
+export interface Unwrap {
+  kind: 'unwrap'
+  value: Expression
+  type: Type
+}
+
+/** Whether a value that may be missing is there: `value != null`. */
+export interface Present {
+  kind: 'present'
+  value: Expression
+  type: { kind: 'boolean' }
+}
 
 export interface Literal {
   kind: 'literal'
@@ -228,6 +263,8 @@ export interface Member {
   kind: 'member'
   of: Expression
   name: string
+  /** `of?.name`: missing when what it is read from is, so its type is optional. */
+  optional?: true
   type: Type
 }
 
@@ -347,7 +384,8 @@ export interface Find {
   index: string | undefined
   /** Whether the function accepts the element. */
   body: Expression
-  fallback: Expression
+  /** What it gives when no element is accepted. Without one, it gives nothing and is optional. */
+  fallback?: Expression
   type: Type
 }
 

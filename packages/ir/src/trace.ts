@@ -88,7 +88,7 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
   ) => {
     reading(node.of, names, isWatched)
     if (node.kind === 'fold') reading(node.initial, names, isWatched)
-    if (node.kind === 'find') reading(node.fallback, names, isWatched)
+    if (node.kind === 'find' && node.fallback) reading(node.fallback, names, isWatched)
     if (node.kind === 'sorted') {
       if (node.compare) comparing(node.of, node.compare, names, isWatched)
       return

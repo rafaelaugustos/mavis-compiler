@@ -142,7 +142,7 @@ marks: List<String> = listOf<String>("*", "*"),
 
 A destructured prop is read by its name, in the script and in the template. A default is a literal or an array of literals. Vue asks for an array default in `withDefaults` as a function that returns it. The default counts when a number is typed: `rate` is a `Double` because one component gives it `1.5`, and `step` stays an `Int` because `1` and every `:step` given are whole.
 
-A default that reads anything, an object default, a renamed destructured prop and an optional prop without a default are refused.
+A default that reads anything, an object default and a renamed destructured prop are refused. An optional prop without a default [may be missing](/guide/optionals).
 
 ## v-model on a component
 

@@ -71,6 +71,7 @@ export default defineConfig({
           { text: 'Views and state', link: '/guide/views' },
           { text: 'Conditions and lists', link: '/guide/conditions-and-lists' },
           { text: 'Objects and functions', link: '/guide/objects-and-functions' },
+          { text: 'Values that may be missing', link: '/guide/optionals' },
           { text: 'Variables and arrays', link: '/guide/variables-and-arrays' },
           { text: 'Components', link: '/guide/components' },
           { text: 'Inputs and disabled actions', link: '/guide/inputs' },

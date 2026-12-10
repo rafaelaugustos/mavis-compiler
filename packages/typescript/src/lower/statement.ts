@@ -29,9 +29,27 @@ const steps = new Map<ts.SyntaxKind, ir.AssignmentOperator>([
 ])
 
 export function lowerBody(body: ts.ConciseBody, context: Context): ir.Statement[] {
-  if (ts.isBlock(body)) return lowerStatements(body.statements, context)
+  if (ts.isBlock(body)) {
+    const lowered = lowerStatements(body.statements, context)
+    const { result } = context
+    if (result?.kind !== 'optional' || returns(body)) return lowered
+    const missing: ir.Return = {
+      kind: 'return',
+      value: { kind: 'nothing', type: result },
+      span: context.span(body),
+    }
+    return [...lowered, missing]
+  }
   const only = () => (context.result ? giveBack(body, body, context) : lowerEffect(body, context))
   return recover(context.diagnostics, () => [only()]) ?? []
+}
+
+/** Whether every way through the statement ends in a return, so that its end is never reached. */
+function returns(node: ts.Statement | undefined): boolean {
+  if (!node) return false
+  if (ts.isReturnStatement(node)) return true
+  if (ts.isBlock(node)) return returns(node.statements.at(-1))
+  return ts.isIfStatement(node) && returns(node.thenStatement) && returns(node.elseStatement)
 }
 
 /** Whether an expression is written for what it changes, whatever value it also has. */
@@ -373,7 +391,6 @@ function lowerVariable(node: ts.VariableDeclaration, context: Context): ir.Let {
         : 'A variable is one name with a first value, for now',
     )
   }
-  if (isFind(initializer, context)) lowerExpression(initializer, context)
   const value = () => lowerExpression(initializer, context)
   return declareVariable(name, value, initializer, node, context)
 }

@@ -45,7 +45,11 @@ export class TemplateScope {
   }
 
   expression(written: Range): ts.Expression | undefined {
-    const found = unwrap(this.statementAround(written))
+    const around = this.statementAround(written)
+    if (around && ts.isIfStatement(around) && isAt(around.expression, written)) {
+      return around.expression
+    }
+    const found = unwrap(around)
     if (found && isAt(found, written)) return found
     const [given] = found && ts.isCallExpression(found) ? found.arguments : []
     return given && isAt(given, written) ? given : undefined
@@ -84,18 +88,37 @@ export class TemplateScope {
     return item && { source: over, item, index }
   }
 
-  /** The statement written for a range, inside however many loops. */
+  /** The statement written for a range, inside however many loops and conditions. */
   private statementAround(written: Range): ts.Statement | undefined {
-    let { statements } = this.body
+    let statements: readonly ts.Statement[] = this.body.statements
     for (;;) {
-      const found = statements.find(
-        (statement) => statement.getStart() <= written.start && written.end <= statement.getEnd(),
-      )
-      if (!found || !ts.isForOfStatement(found) || !ts.isBlock(found.statement)) return found
-      if (written.start < found.statement.getStart()) return found
-      statements = found.statement.statements
+      const found = statements.find((statement) => holds(statement, written))
+      const inner = found && within(found, written)
+      if (!found || !inner) return found
+      statements = inner
     }
   }
+}
+
+function holds(node: ts.Node, range: Range): boolean {
+  return node.getStart() <= range.start && range.end <= node.getEnd()
+}
+
+/**
+ * The statements inside a loop or a condition that a range is in, the template's own: not the
+ * expression that the loop goes over or the condition checks.
+ */
+function within(statement: ts.Statement, written: Range): readonly ts.Statement[] | undefined {
+  if (ts.isForOfStatement(statement)) {
+    const body = statement.statement
+    return ts.isBlock(body) && written.start >= body.getStart() ? body.statements : undefined
+  }
+  if (!ts.isIfStatement(statement) || holds(statement.expression, written)) return undefined
+  const branch = [statement.thenStatement, statement.elseStatement].find(
+    (candidate) => candidate && holds(candidate, written),
+  )
+  if (!branch) return undefined
+  return ts.isBlock(branch) ? branch.statements : [branch]
 }
 
 function isAt(node: ts.Node, range: Range): boolean {

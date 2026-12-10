@@ -133,6 +133,8 @@ export function typeName(type: Type): string {
       return `[${typeName(type.element)}]`
     case 'object':
       return identifier(type.name)
+    case 'optional':
+      return `${typeName(type.of)}?`
   }
 }
 

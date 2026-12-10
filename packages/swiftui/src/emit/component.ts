@@ -123,7 +123,7 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
 /** A key that is the same as long as what a computed value reads directly is the same one. */
 function cacheKey(root: ir.Expression, site: Site): string {
   const value = expression(root, site)
-  const { kind } = root.type
+  const { kind } = ir.present(root.type)
   return kind === 'double' || kind === 'array' || kind === 'object' ? `MvSame(${value})` : value
 }
 
