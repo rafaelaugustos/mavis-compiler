@@ -75,6 +75,7 @@ export default defineConfig({
           { text: 'Values that may be missing', link: '/guide/optionals' },
           { text: 'Async functions and errors', link: '/guide/async-and-errors' },
           { text: 'Values shared between screens', link: '/guide/stores' },
+          { text: 'Composables and hooks', link: '/guide/composables-and-hooks' },
           { text: 'Variables and arrays', link: '/guide/variables-and-arrays' },
           { text: 'Records', link: '/guide/records' },
           { text: 'Dates and times', link: '/guide/dates-and-times' },

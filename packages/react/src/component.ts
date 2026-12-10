@@ -24,11 +24,27 @@ import {
   namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
-import { ReactBindings, imported, UI } from './bindings.js'
+import { ReactBindings, imported, UI, type Tables } from './bindings.js'
 import { render } from './jsx.js'
 import { importsContext, provided, type Provided } from './context.js'
 
 type FunctionNode = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression
+
+/** The names and the values of the parameters of one call of a hook. */
+interface HookScope {
+  tables: Tables
+  aliases: Map<ts.Symbol, ir.Expression>
+}
+
+/** A statement of the component or of a hook it calls, or what ends reading a hook's call. */
+type Queued =
+  | { s: ts.Statement; scope?: HookScope; rename?: (identifier: ts.Identifier) => string }
+  | { done: () => void }
+
+const HOOK =
+  'A hook declares state, refs, memos, effects and functions, and returns what the component uses, as in return { count, increment } or return [on, toggle]'
+const DESTRUCTURE_HOOK =
+  'Destructure what a hook gives, as in const { count, increment } = useCounter() or const [on, toggle] = useToggle()'
 const isFunction = (node: ts.Node | undefined): node is FunctionNode =>
   !!node &&
   (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node))
@@ -101,6 +117,7 @@ function componentFunction(
             (sym && !(context.checker.getAliasedSymbol(sym).flags & ts.SymbolFlags.Value)) ||
             context.natives?.of(e.name) !== undefined ||
             context.shared?.of(e.name) !== undefined ||
+            context.shared?.composable(e.name) !== undefined ||
             importsContext(e.name, context.checker)
           )
         })
@@ -288,21 +305,42 @@ export function lowerComponent(
   own.forEach(fields)
   declareProps(fn, bindings, c, out)
   const members = new Set([...bindings.props.keys(), ...bindings.callbacks.keys()])
+  /** The call of a hook whose declarations are being read, and the names that call gives them. */
+  let scope: HookScope | undefined
+  let rename: ((identifier: ts.Identifier) => string) | undefined
+  function keep<T>(table: Map<ts.Symbol, T>, symbol: ts.Symbol, value: T) {
+    table.set(symbol, value)
+    if (!scope) return
+    const own = scope.tables.get(table) ?? new Map<ts.Symbol, unknown>()
+    scope.tables.set(table, own)
+    own.set(symbol, value)
+  }
+  const inScope = <T>(within: HookScope | undefined, run: () => T): T => {
+    if (!within) return run()
+    const aliases = c.aliases
+    c.aliases = new Map([...(aliases ?? []), ...within.aliases])
+    try {
+      return bindings.within(within.tables, run)
+    } finally {
+      c.aliases = aliases
+    }
+  }
   function memberName(identifier: ts.Identifier) {
-    let name = identifier.text
+    let name = rename ? rename(identifier) : identifier.text
     while (members.has(name)) name += '_'
     members.add(name)
     return name
   }
-  const functions: { sig: Signature; fn: FunctionNode; written: ts.Node }[] = []
+  const functions: { sig: Signature; fn: FunctionNode; written: ts.Node; scope?: HookScope }[] = []
   const values: {
     name: ts.Identifier
     value: ts.Expression
     held: ir.StateReference | ir.ComputedReference
     deps?: ts.Expression
     ref?: boolean
+    scope?: HookScope
   }[] = []
-  const effects: ts.CallExpression[] = []
+  const effects: { call: ts.CallExpression; scope?: HookScope }[] = []
 
   function signature(id: ts.Identifier, f: FunctionNode, written: ts.Node) {
     if (!f.body || f.typeParameters || f.asteriskToken)
@@ -324,10 +362,120 @@ export function lowerComponent(
           : lowerType(ret, id, c),
       ...(isAsync && { async: true as const }),
     }
-    functions.push({ sig, fn: f, written })
-    bindings.functions.set(bindings.symbol(id)!, sig)
+    functions.push({ sig, fn: f, written, scope })
+    keep(bindings.functions, bindings.symbol(id)!, sig)
   }
-  for (const s of defs) {
+
+  /**
+   * `const { count, increment } = useCounter(5)` or `const [on, toggle] = useToggle()`: what the
+   * hook declares becomes the component's own, under the names the component gives it, and what it
+   * keeps to itself under its own name after the hook's, so that two calls never share a value.
+   */
+  function expandHook(
+    pattern: ts.ObjectBindingPattern | ts.ArrayBindingPattern,
+    call: ts.CallExpression,
+    outer: { scope?: HookScope; rename?: (identifier: ts.Identifier) => string },
+  ): boolean {
+    const hook = c.shared?.composable(call.expression)
+    if (!hook?.body) return false
+    const body = hook.body.statements
+    const last = body.at(-1)
+    let returned = last && ts.isReturnStatement(last) ? last.expression : undefined
+    while (returned && (ts.isAsExpression(returned) || ts.isParenthesizedExpression(returned)))
+      returned = returned.expression
+    const given = new Map<string, ts.Identifier>()
+    if (returned && ts.isObjectLiteralExpression(returned) && ts.isObjectBindingPattern(pattern))
+      for (const property of returned.properties) {
+        if (ts.isShorthandPropertyAssignment(property)) given.set(property.name.text, property.name)
+        else if (
+          ts.isPropertyAssignment(property) &&
+          ts.isIdentifier(property.name) &&
+          ts.isIdentifier(property.initializer)
+        )
+          given.set(property.name.text, property.initializer)
+        else throw refuse(c, property, 'unsupported-hook', HOOK)
+      }
+    else if (returned && ts.isArrayLiteralExpression(returned) && ts.isArrayBindingPattern(pattern))
+      returned.elements.forEach((element, position) => {
+        if (!ts.isIdentifier(element)) throw refuse(c, element, 'unsupported-hook', HOOK)
+        given.set(String(position), element)
+      })
+    else throw refuse(c, last ?? hook, 'unsupported-hook', HOOK)
+    const names = new Map<string, string>()
+    const pairs: { binding: ts.Identifier; local: ts.Identifier }[] = []
+    pattern.elements.forEach((element, position) => {
+      if (ts.isOmittedExpression(element)) return
+      const key = ts.isArrayBindingPattern(pattern)
+        ? String(position)
+        : element.propertyName && ts.isIdentifier(element.propertyName)
+          ? element.propertyName.text
+          : ts.isIdentifier(element.name)
+            ? element.name.text
+            : undefined
+      const local = key === undefined ? undefined : given.get(key)
+      if (element.dotDotDotToken || element.initializer || !ts.isIdentifier(element.name) || !local)
+        throw refuse(c, element, 'unsupported-hook', DESTRUCTURE_HOOK)
+      names.set(local.text, outer.rename ? outer.rename(element.name) : element.name.text)
+      pairs.push({ binding: element.name, local })
+    })
+    const prefix = hook.name!.text.slice(3)
+    const own = (identifier: ts.Identifier) =>
+      names.get(identifier.text) ??
+      prefix.charAt(0).toLowerCase() +
+        prefix.slice(1) +
+        identifier.text.charAt(0).toUpperCase() +
+        identifier.text.slice(1)
+    const inner: HookScope = { tables: new Map(), aliases: new Map() }
+    hook.parameters.forEach((parameter, position) => {
+      const value = call.arguments[position] ?? parameter.initializer
+      const symbol = c.checker.getSymbolAtLocation(parameter.name)
+      if (!ts.isIdentifier(parameter.name) || parameter.dotDotDotToken || !value || !symbol)
+        throw refuse(
+          c,
+          parameter,
+          'unsupported-hook',
+          'A parameter of a hook is a name that each call gives a value',
+        )
+      const type = lowerType(c.checker.getTypeAtLocation(parameter.name), parameter.name, c)
+      inner.aliases.set(
+        symbol,
+        inScope(outer.scope, () => conform(lowerExpression(value, c), type, value, c)),
+      )
+    })
+    queue.unshift(
+      ...body.slice(0, -1).map((statement) => ({ s: statement, scope: inner, rename: own })),
+      {
+        done: () => {
+          scope = outer.scope
+          for (const { binding, local } of pairs) {
+            const from = bindings.symbol(local)
+            const to = bindings.symbol(binding)
+            if (!from || !to) continue
+            for (const table of [
+              bindings.held,
+              bindings.setters,
+              bindings.refs,
+              bindings.functions,
+            ] as Map<ts.Symbol, unknown>[]) {
+              const value = inner.tables.get(table)?.get(from)
+              if (value !== undefined) keep(table, to, value)
+            }
+          }
+        },
+      },
+    )
+    return true
+  }
+
+  const queue: Queued[] = defs.map((s) => ({ s }))
+  for (let item = queue.shift(); item; item = queue.shift()) {
+    if ('done' in item) {
+      item.done()
+      continue
+    }
+    const { s } = item
+    scope = item.scope
+    rename = item.rename
     if (isTypeDeclaration(s)) continue
     if (ts.isFunctionDeclaration(s) && s.name) {
       signature(s.name, s, s)
@@ -336,7 +484,7 @@ export function lowerComponent(
     if (ts.isExpressionStatement(s) && ts.isCallExpression(s.expression)) {
       const hook = imported(s.expression.expression, c.checker)
       if (hook?.from === 'react' && hook.name === 'useEffect') {
-        effects.push(s.expression)
+        effects.push({ call: s.expression, scope })
         continue
       }
     }
@@ -351,6 +499,14 @@ export function lowerComponent(
       const init = d.initializer
       if (!init)
         throw refuse(c, d, 'unsupported-declaration', 'A declaration needs an initial value')
+      if (
+        ts.isCallExpression(init) &&
+        (ts.isObjectBindingPattern(d.name) || ts.isArrayBindingPattern(d.name)) &&
+        expandHook(d.name, init, item)
+      )
+        continue
+      if (ts.isCallExpression(init) && c.shared?.composable(init.expression))
+        throw refuse(c, d, 'unsupported-hook', DESTRUCTURE_HOOK)
       const reading = ts.isCallExpression(init) ? provided(init, c) : undefined
       if (reading === null) {
         throw refuse(
@@ -432,125 +588,130 @@ export function lowerComponent(
         type: lowerType(type, id, c),
       }
       if (ref && held.kind === 'state')
-        bindings.refs.set(bindings.symbol(id)!, { ...held, kind: 'state' })
-      else bindings.held.set(bindings.symbol(id)!, held)
-      if (setter) bindings.setters.set(bindings.symbol(setter)!, { ...held, kind: 'state' })
-      values.push({ name: id, value, held, deps, ref })
+        keep(bindings.refs, bindings.symbol(id)!, { ...held, kind: 'state' as const })
+      else
+        keep(bindings.held, bindings.symbol(id)!, held as ir.StateReference | ir.ComputedReference)
+      if (setter)
+        keep(bindings.setters, bindings.symbol(setter)!, { ...held, kind: 'state' as const })
+      values.push({ name: id, value, held, deps, ref, scope })
     }
   }
-  for (const entry of values) {
-    const { held } = entry
-    const { value, storageKey, secure } =
-      held.kind === 'state' && !entry.ref
-        ? storedInitial(entry.value, c)
-        : { value: entry.value, storageKey: undefined, secure: undefined }
-    let lowered = lowerExpression(value, c, held.type)
-    if (held.kind === 'state') {
-      if (entry.ref && lowered.kind === 'state') {
-        if (lowered.type.kind === 'object' || lowered.type.kind === 'array')
-          throw refuse(
-            c,
-            value,
-            'unsupported-initializer',
-            'Initialize the ref with its own value. A model or array shared at initialization needs a common native reference.',
-          )
-        const read = lowered.name
-        lowered = out.state.find((s) => s.name === read)?.initial ?? lowered
-      }
-      ir.visitExpression(lowered, c.span(value), {
-        expression(e) {
-          if (['state', 'prop', 'computed', 'invoke'].includes(e.kind))
+  for (const entry of values)
+    inScope(entry.scope, () => {
+      const { held } = entry
+      const { value, storageKey, secure } =
+        held.kind === 'state' && !entry.ref
+          ? storedInitial(entry.value, c)
+          : { value: entry.value, storageKey: undefined, secure: undefined }
+      let lowered = lowerExpression(value, c, held.type)
+      if (held.kind === 'state') {
+        if (entry.ref && lowered.kind === 'state') {
+          if (lowered.type.kind === 'object' || lowered.type.kind === 'array')
             throw refuse(
               c,
               value,
               'unsupported-initializer',
-              'Initial state needs a constant value',
+              'Initialize the ref with its own value. A model or array shared at initialization needs a common native reference.',
             )
-        },
-      })
-      out.state.push({
-        ...(storageKey && { storageKey }),
-        ...(secure && { secure }),
-        name: held.name,
-        type: held.type,
-        initial: conform(lowered, held.type, value, c),
-        span: c.span(entry.name),
-      })
-    } else {
-      out.computed.push({
-        name: held.name,
-        type: held.type,
-        value: conform(lowered, held.type, value, c),
-        span: c.span(entry.name),
-      })
-      if (entry.deps) out.computed.at(-1)!.dependencies = dependencies(entry.deps, c, bindings)
-    }
-  }
-  for (const { fn: f, sig, written } of functions) {
-    f.parameters.forEach((p, i) =>
-      declareLocal(c, p.name as ts.Identifier, sig.parameters[i]!.type),
-    )
-    out.functions.push({
-      ...sig,
-      body: lowerBody(f.body!, { ...c, result: sig.result, async: sig.async }),
-      span: c.span(written),
+          const read = lowered.name
+          lowered = out.state.find((s) => s.name === read)?.initial ?? lowered
+        }
+        ir.visitExpression(lowered, c.span(value), {
+          expression(e) {
+            if (['state', 'prop', 'computed', 'invoke'].includes(e.kind))
+              throw refuse(
+                c,
+                value,
+                'unsupported-initializer',
+                'Initial state needs a constant value',
+              )
+          },
+        })
+        out.state.push({
+          ...(storageKey && { storageKey }),
+          ...(secure && { secure }),
+          name: held.name,
+          type: held.type,
+          initial: conform(lowered, held.type, value, c),
+          span: c.span(entry.name),
+        })
+      } else {
+        out.computed.push({
+          name: held.name,
+          type: held.type,
+          value: conform(lowered, held.type, value, c),
+          span: c.span(entry.name),
+        })
+        if (entry.deps) out.computed.at(-1)!.dependencies = dependencies(entry.deps, c, bindings)
+      }
     })
-  }
-  for (const call of effects) {
-    const [run, deps] = call.arguments
-    if (!run || !deps || call.arguments.length !== 2)
-      throw refuse(
-        c,
-        call,
-        'unsupported-watch',
-        'useEffect needs an explicit dependency array for native rendering',
+  for (const { fn: f, sig, written, scope: within } of functions)
+    inScope(within, () => {
+      f.parameters.forEach((p, i) =>
+        declareLocal(c, p.name as ts.Identifier, sig.parameters[i]!.type),
       )
-    const effectType = c.checker.getTypeAtLocation(run).getCallSignatures()[0]?.getReturnType()
-    if (effectType && !(effectType.flags & ts.TypeFlags.Void)) {
-      throw refuse(
-        c,
-        run,
-        'unsupported-effect-cleanup',
-        'A native effect can update state or a ref. Effect cleanup functions are not supported.',
-      )
-    }
-    const reads = dependencies(deps, c, bindings)
-    const handler = bindings.function(run) ?? namedFunction(run, c)
-    let action: ir.Statement[]
-    if (handler && !handler.parameters.length && !handler.result)
-      action = [
-        {
-          kind: 'call',
-          function: handler.name,
-          ...('shared' in handler && handler.shared === true ? { shared: true as const } : {}),
-          arguments: [],
-          span: c.span(run),
-        },
-      ]
-    else if (
-      isFunction(run) &&
-      run.body &&
-      !run.parameters.length &&
-      !has(run, ts.SyntaxKind.AsyncKeyword) &&
-      !run.asteriskToken
-    )
-      action = lowerBody(run.body, c)
-    else
-      throw refuse(
-        c,
-        run,
-        'unsupported-watch',
-        'An effect takes a synchronous callback without parameters or cleanup',
-      )
-    if (!reads.length) reads.push({ kind: 'literal', type: { kind: 'boolean' }, value: true })
-    out.watchers.push({
-      sameValue: true,
-      immediate: true,
-      sources: reads.map((source) => ({ source, value: undefined, previous: undefined })),
-      body: action,
-      span: c.span(call),
+      out.functions.push({
+        ...sig,
+        body: lowerBody(f.body!, { ...c, result: sig.result, async: sig.async }),
+        span: c.span(written),
+      })
     })
-  }
+  for (const { call, scope: within } of effects)
+    inScope(within, () => {
+      const [run, deps] = call.arguments
+      if (!run || !deps || call.arguments.length !== 2)
+        throw refuse(
+          c,
+          call,
+          'unsupported-watch',
+          'useEffect needs an explicit dependency array for native rendering',
+        )
+      const effectType = c.checker.getTypeAtLocation(run).getCallSignatures()[0]?.getReturnType()
+      if (effectType && !(effectType.flags & ts.TypeFlags.Void)) {
+        throw refuse(
+          c,
+          run,
+          'unsupported-effect-cleanup',
+          'A native effect can update state or a ref. Effect cleanup functions are not supported.',
+        )
+      }
+      const reads = dependencies(deps, c, bindings)
+      const handler = bindings.function(run) ?? namedFunction(run, c)
+      let action: ir.Statement[]
+      if (handler && !handler.parameters.length && !handler.result)
+        action = [
+          {
+            kind: 'call',
+            function: handler.name,
+            ...('shared' in handler && handler.shared === true ? { shared: true as const } : {}),
+            arguments: [],
+            span: c.span(run),
+          },
+        ]
+      else if (
+        isFunction(run) &&
+        run.body &&
+        !run.parameters.length &&
+        !has(run, ts.SyntaxKind.AsyncKeyword) &&
+        !run.asteriskToken
+      )
+        action = lowerBody(run.body, c)
+      else
+        throw refuse(
+          c,
+          run,
+          'unsupported-watch',
+          'An effect takes a synchronous callback without parameters or cleanup',
+        )
+      if (!reads.length) reads.push({ kind: 'literal', type: { kind: 'boolean' }, value: true })
+      out.watchers.push({
+        sameValue: true,
+        immediate: true,
+        sources: reads.map((source) => ({ source, value: undefined, previous: undefined })),
+        body: action,
+        span: c.span(call),
+      })
+    })
   const root = render(returned, imports, bindings, c)
   return { declared: out, root }
 }

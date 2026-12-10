@@ -43,14 +43,24 @@ export interface Script {
 type FunctionNode = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction
 
 /** A ref or a computed value, declared before the expression it was called with is read. */
+/** The names and the values of the parameters of one call of a composable. */
+interface Scope {
+  names: Map<ts.Symbol, string>
+  aliases: Map<ts.Symbol, ir.Expression>
+}
+
 interface PendingValue {
   name: ts.Identifier
+  /** The component's name for it, when a composable declared it under another. */
+  as?: string
+  scope?: Scope
   type: ir.Type
   call: ts.CallExpression
   declaration: ts.Node
 }
 
 interface PendingFunction {
+  scope?: Scope
   signature: Signature
   node: FunctionNode
   body: ts.ConciseBody
@@ -62,6 +72,10 @@ const TOP_LEVEL =
 const DEFAULT = 'A default is a literal or an array of literals, for now'
 const IMPORTS =
   'Only vue, components in .vue files, types, and functions, refs and computed values of .ts files can be imported for now'
+const COMPOSABLE =
+  'A composable declares refs, computed values, functions and watchers, and returns what the component uses, as in return { count, increment }'
+const DESTRUCTURE =
+  'Destructure what a composable gives by name, as in const { count, increment } = useCounter()'
 const SLOTS =
   'useSlots and defineSlots are not supported yet: a component has the slots that its template shows'
 
@@ -84,8 +98,24 @@ export function lowerScript(
   const states: PendingValue[] = []
   const computed: PendingValue[] = []
   const functions: PendingFunction[] = []
-  const watchers: ts.CallExpression[] = []
-  const effects: ts.CallExpression[] = []
+  const watchers: { call: ts.CallExpression; scope?: Scope }[] = []
+  const effects: { call: ts.CallExpression; scope?: Scope }[] = []
+  /** The call of a composable whose declarations are being read. */
+  let scope: Scope | undefined
+  const mark = (name: ts.Identifier, as: string) => {
+    const symbol = checker.getSymbolAtLocation(name)
+    if (scope && symbol) scope.names.set(symbol, as)
+  }
+  const inScope = <T>(within: Scope | undefined, run: () => T): T => {
+    if (!within) return run()
+    const aliases = context.aliases
+    context.aliases = new Map([...(aliases ?? []), ...within.aliases])
+    try {
+      return bindings.within(within.names, run)
+    } finally {
+      context.aliases = aliases
+    }
+  }
   const props: ir.Prop[] = []
   const events: ir.Event[] = []
   const declaring = statements.flatMap(macros)
@@ -123,7 +153,12 @@ export function lowerScript(
     return lowerType(returned, name, context)
   }
 
-  const declareFunction = (name: ts.Identifier, node: FunctionNode, declaration: ts.Node) => {
+  const declareFunction = (
+    name: ts.Identifier,
+    node: FunctionNode,
+    declaration: ts.Node,
+    as = name.text,
+  ) => {
     if (!node.body || node.asteriskToken || node.typeParameters) {
       throw refuse(
         context,
@@ -151,13 +186,14 @@ export function lowerScript(
       }
     })
     const signature = {
-      name: name.text,
+      name: as,
       parameters,
       result: isAsync ? awaitedResult(node, name, context) : resultOf(node, name),
       ...(isAsync && { async: true as const }),
     }
     bindings.declareFunction(name, signature)
-    functions.push({ signature, node, body: node.body, declaration })
+    mark(name, as)
+    functions.push({ scope, signature, node, body: node.body, declaration })
   }
 
   /**
@@ -296,15 +332,28 @@ export function lowerScript(
     return true
   }
 
-  const declareVariable = (declaration: ts.VariableDeclaration) => {
+  const declareVariable = (
+    declaration: ts.VariableDeclaration,
+    as?: (name: ts.Identifier) => string,
+  ) => {
     const { name, initializer } = declaration
-    if (initializer && ts.isCallExpression(initializer) && declareMacro(initializer)) return
+    if (!as && initializer && ts.isCallExpression(initializer) && declareMacro(initializer)) return
     if (readsSlots(initializer)) throw refuse(context, declaration, 'unsupported-slot', SLOTS)
+    if (
+      ts.isObjectBindingPattern(name) &&
+      initializer &&
+      ts.isCallExpression(initializer) &&
+      expand(name, initializer, as ?? ((binding) => binding.text))
+    )
+      return
+    if (initializer && ts.isCallExpression(initializer) && composableOf(initializer.expression))
+      throw refuse(context, declaration, 'unsupported-composable', DESTRUCTURE)
     if (!ts.isIdentifier(name) || !initializer) {
-      throw refuse(context, declaration, 'unsupported-declaration', TOP_LEVEL)
+      throw refuse(context, declaration, 'unsupported-declaration', as ? COMPOSABLE : TOP_LEVEL)
     }
+    const named = as ? as(name) : name.text
     if (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)) {
-      return declareFunction(name, initializer, declaration)
+      return declareFunction(name, initializer, declaration, named)
     }
     const called = ts.isCallExpression(initializer)
       ? importedFromVue(initializer.expression, checker)
@@ -313,30 +362,164 @@ export function lowerScript(
       !ts.isCallExpression(initializer) ||
       (called !== 'ref' && called !== 'computed' && called !== 'reactive')
     ) {
-      throw refuse(context, declaration, 'unsupported-declaration', TOP_LEVEL)
+      throw refuse(context, declaration, 'unsupported-declaration', as ? COMPOSABLE : TOP_LEVEL)
     }
-    if (called === 'reactive') return declareReactive(name, initializer, declaration)
+    if (called === 'reactive') return declareReactive(name, initializer, declaration, named)
     if (called === 'ref' && initializer.arguments.length !== 1) {
       throw refuse(context, initializer, 'unsupported-state', 'A ref needs one initial value')
     }
     const held = valueType(name, checker)
     if (called === 'ref' && !supportedType(held, context)) declareShape(name, initializer, held)
     const type = lowerType(held, name, context)
-    const pending = { name, type, call: initializer, declaration }
+    const pending = { name, as: named, scope, type, call: initializer, declaration }
+    mark(name, named)
     if (called === 'ref') {
-      bindings.declareState(name, type)
+      bindings.declareState(name, type, named)
       states.push(pending)
     } else {
-      bindings.declareComputed(name, type)
+      bindings.declareComputed(name, type, named)
       computed.push(pending)
     }
+  }
+
+  /** The names the script declares at its top, which what a composable keeps to itself avoids. */
+  const taken = new Set<string>()
+  const take = (node: ts.BindingName) => {
+    if (ts.isIdentifier(node)) taken.add(node.text)
+    else
+      for (const element of node.elements) if (!ts.isOmittedExpression(element)) take(element.name)
+  }
+  for (const statement of statements) {
+    if (ts.isVariableStatement(statement))
+      statement.declarationList.declarations.forEach((declaration) => take(declaration.name))
+    if (ts.isFunctionDeclaration(statement) && statement.name) taken.add(statement.name.text)
+  }
+  const fresh = (wanted: string): string => {
+    let name = wanted
+    for (let count = 2; taken.has(name); count++) name = `${wanted}${count}`
+    taken.add(name)
+    return name
+  }
+
+  /** A function of a `.ts` file named `use…`, which holds state of its own for each caller. */
+  const composableOf = (callee: ts.Expression): ts.FunctionDeclaration | undefined =>
+    context.shared?.composable(callee)
+
+  /**
+   * `const { count, increment } = useCounter(5)`: what the composable declares becomes the
+   * component's own, under the names the component destructures, and what it keeps to itself
+   * under its own name after the composable's, so that two calls never share a value.
+   */
+  const expand = (
+    pattern: ts.ObjectBindingPattern,
+    call: ts.CallExpression,
+    named: (binding: ts.Identifier) => string,
+  ): boolean => {
+    const composable = composableOf(call.expression)
+    if (!composable?.body) return false
+    const body = composable.body.statements
+    const last = body.at(-1)
+    const returned =
+      last &&
+      ts.isReturnStatement(last) &&
+      last.expression &&
+      ts.isObjectLiteralExpression(last.expression)
+        ? last.expression
+        : undefined
+    if (!returned)
+      throw refuse(context, composable.name ?? composable, 'unsupported-composable', COMPOSABLE)
+    const given = new Map<string, string>()
+    for (const property of returned.properties) {
+      if (ts.isShorthandPropertyAssignment(property))
+        given.set(property.name.text, property.name.text)
+      else if (
+        ts.isPropertyAssignment(property) &&
+        ts.isIdentifier(property.name) &&
+        ts.isIdentifier(property.initializer)
+      )
+        given.set(property.name.text, property.initializer.text)
+      else throw refuse(context, property, 'unsupported-composable', COMPOSABLE)
+    }
+    const names = new Map<string, string>()
+    for (const element of pattern.elements) {
+      const key =
+        element.propertyName && ts.isIdentifier(element.propertyName)
+          ? element.propertyName.text
+          : ts.isIdentifier(element.name)
+            ? element.name.text
+            : undefined
+      const local = key === undefined ? undefined : given.get(key)
+      if (element.dotDotDotToken || element.initializer || !ts.isIdentifier(element.name) || !local)
+        throw refuse(context, element, 'unsupported-composable', DESTRUCTURE)
+      const name = named(element.name)
+      names.set(local, name)
+      bindings.alias(element.name, name)
+      mark(element.name, name)
+    }
+    const prefix = composable.name!.text.slice(3)
+    const own = (local: ts.Identifier): string => {
+      const known = names.get(local.text)
+      if (known !== undefined) return known
+      const name = fresh(
+        prefix.charAt(0).toLowerCase() +
+          prefix.slice(1) +
+          local.text.charAt(0).toUpperCase() +
+          local.text.slice(1),
+      )
+      names.set(local.text, name)
+      return name
+    }
+    const inner: Scope = { names: new Map(), aliases: new Map() }
+    composable.parameters.forEach((parameter, position) => {
+      const value = call.arguments[position] ?? parameter.initializer
+      const symbol = checker.getSymbolAtLocation(parameter.name)
+      if (!ts.isIdentifier(parameter.name) || parameter.dotDotDotToken || !value || !symbol)
+        throw refuse(
+          context,
+          parameter,
+          'unsupported-composable',
+          'A parameter of a composable is a name that each call gives a value',
+        )
+      const type = lowerType(checker.getTypeAtLocation(parameter.name), parameter.name, context)
+      inner.aliases.set(
+        symbol,
+        inScope(scope, () => conform(lowerExpression(value, context), type, value, context)),
+      )
+    })
+    const outer = scope
+    scope = inner
+    try {
+      for (const statement of body.slice(0, -1))
+        recover(context.diagnostics, () => {
+          if (ts.isFunctionDeclaration(statement) && statement.name)
+            return declareFunction(statement.name, statement, statement, own(statement.name))
+          if (ts.isExpressionStatement(statement)) return declareEffect(statement)
+          if (
+            ts.isVariableStatement(statement) &&
+            statement.declarationList.flags & ts.NodeFlags.Const
+          )
+            return statement.declarationList.declarations.forEach((declaration) =>
+              declareVariable(declaration, own),
+            )
+          if (isTypeDeclaration(statement)) return
+          throw refuse(context, statement, 'unsupported-composable', COMPOSABLE)
+        })
+    } finally {
+      scope = outer
+    }
+    return true
   }
 
   /**
    * `reactive({ … })` is state that holds one object for good: its fields change, and Vue's deep
    * reactivity is what the observable objects of a target already have.
    */
-  const declareReactive = (name: ts.Identifier, call: ts.CallExpression, declaration: ts.Node) => {
+  const declareReactive = (
+    name: ts.Identifier,
+    call: ts.CallExpression,
+    declaration: ts.Node,
+    as = name.text,
+  ) => {
     const [value, extra] = call.arguments
     const given = value && checker.getTypeAtLocation(value)
     const isObject =
@@ -355,8 +538,9 @@ export function lowerScript(
     const held = checker.getTypeAtLocation(name)
     if (!supportedType(held, context)) declareShape(name, call, held)
     const type = lowerType(held, name, context)
-    bindings.declareReactive(name, type)
-    states.push({ name, type, call, declaration })
+    bindings.declareReactive(name, type, as)
+    mark(name, as)
+    states.push({ name, as, scope, type, call, declaration })
   }
 
   const declareEffect = (statement: ts.ExpressionStatement) => {
@@ -368,7 +552,7 @@ export function lowerScript(
     if (!calls || !ts.isCallExpression(call)) {
       throw refuse(context, statement, 'unsupported-declaration', TOP_LEVEL)
     }
-    calls.push(call)
+    calls.push({ call, scope })
   }
 
   const declare = (statement: ts.Statement) => {
@@ -463,7 +647,12 @@ export function lowerScript(
     if (!value) throw refuse(context, call, 'unsupported-state', 'A ref needs one initial value')
     const seed = storedInitial(value, context)
     return {
-      initial: conform(lowerExpression(seed.value, initially, type), type, seed.value, context),
+      initial: conform(
+        lowerExpression(seed.value, { ...initially, aliases: context.aliases }, type),
+        type,
+        seed.value,
+        context,
+      ),
       ...(seed.storageKey && { storageKey: seed.storageKey }),
       ...(seed.secure && { secure: seed.secure }),
     }
@@ -500,9 +689,9 @@ export function lowerScript(
       (pending) =>
         recover(context.diagnostics, () => [
           {
-            name: pending.name.text,
+            name: pending.as ?? pending.name.text,
             type: pending.type,
-            ...initial(pending),
+            ...inScope(pending.scope, () => initial(pending)),
             span: context.span(pending.declaration),
           },
         ]) ?? [],
@@ -511,20 +700,25 @@ export function lowerScript(
       (pending) =>
         recover(context.diagnostics, () => [
           {
-            name: pending.name.text,
+            name: pending.as ?? pending.name.text,
             type: pending.type,
-            value: derived(pending),
+            value: inScope(pending.scope, () => derived(pending)),
             span: context.span(pending.declaration),
           },
         ]) ?? [],
     ),
-    functions: functions.map(declared),
+    functions: functions.map((pending) => inScope(pending.scope, () => declared(pending))),
     watchers: watchers.flatMap(
-      (call) => recover(context.diagnostics, () => [lowerWatcher(call, bindings, context)]) ?? [],
+      ({ call, scope }) =>
+        recover(context.diagnostics, () => [
+          inScope(scope, () => lowerWatcher(call, bindings, context)),
+        ]) ?? [],
     ),
     effects: effects.flatMap(
-      (call) =>
-        recover(context.diagnostics, () => [lowerWatchEffect(call, bindings, context)]) ?? [],
+      ({ call, scope }) =>
+        recover(context.diagnostics, () => [
+          inScope(scope, () => lowerWatchEffect(call, bindings, context)),
+        ]) ?? [],
     ),
   }
 }
@@ -599,6 +793,7 @@ function importsNatives({ importClause }: ts.ImportDeclaration, context: Context
       (element) =>
         context.natives?.of(element.name) !== undefined ||
         context.shared?.of(element.name) !== undefined ||
+        context.shared?.composable(element.name) !== undefined ||
         context.stores?.of(element.name) !== undefined,
     )
   )

@@ -97,6 +97,16 @@ export function readOutline(
   const add = (name: ts.Node | undefined) => {
     if (name && ts.isIdentifier(name)) outline.names.push(name.text)
   }
+  /** What the script destructures from a composable, `const { count } = useCounter()`. */
+  const given = ({ name, initializer }: ts.VariableDeclaration) => {
+    const isComposable =
+      initializer &&
+      ts.isCallExpression(initializer) &&
+      ts.isIdentifier(initializer.expression) &&
+      /^use[A-Z0-9]/.test(initializer.expression.text)
+    if (isComposable && ts.isObjectBindingPattern(name))
+      for (const element of name.elements) if (!element.dotDotDotToken) add(element.name)
+  }
 
   /** The members of a type written in place, or of one that the script declares by name. */
   const members = (type: ts.TypeNode): Members | undefined => {
@@ -157,7 +167,10 @@ export function readOutline(
 
   for (const statement of source.statements) {
     if (ts.isVariableStatement(statement)) {
-      statement.declarationList.declarations.forEach((declaration) => add(declaration.name))
+      statement.declarationList.declarations.forEach((declaration) => {
+        add(declaration.name)
+        given(declaration)
+      })
     } else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
       add(statement.name)
     } else if (ts.isImportDeclaration(statement)) {
