@@ -55,7 +55,7 @@
     "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
     "directory": "packages/compiler"
   },
-  "homepage": "https://typewing.rafaelaugusto.dev",
+  "homepage": "https://mavis-compiler.rafaelaugusto.dev",
   "publishConfig": {
     "access": "public"
   },

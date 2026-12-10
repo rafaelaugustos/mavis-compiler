@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://typewing.rafaelaugusto.dev"><b>Documentation</b></a> ·
-  <a href="https://typewing.rafaelaugusto.dev/guide/quick-start">Quick start</a> ·
-  <a href="https://typewing.rafaelaugusto.dev/guide/native-components">Native components</a> ·
-  <a href="https://typewing.rafaelaugusto.dev/guide/example">The example app</a> ·
-  <a href="https://typewing.rafaelaugusto.dev/guide/status">Status and limits</a>
+  <a href="https://mavis-compiler.rafaelaugusto.dev"><b>Documentation</b></a> ·
+  <a href="https://mavis-compiler.rafaelaugusto.dev/guide/quick-start">Quick start</a> ·
+  <a href="https://mavis-compiler.rafaelaugusto.dev/guide/native-components">Native components</a> ·
+  <a href="https://mavis-compiler.rafaelaugusto.dev/guide/example">The example app</a> ·
+  <a href="https://mavis-compiler.rafaelaugusto.dev/guide/status">Status and limits</a>
 </p>
 
 <p align="center">
@@ -41,7 +41,7 @@ const count = ref(0)
 </template>
 ```
 
-For SwiftUI this becomes a `View` with an `@State private var count: Int`, a `VStack` with `Text(verbatim:)` and a `Button`. For Compose it becomes a composable with a state holder that keeps `count` in `mutableStateOf`. `count` is an `Int` because it only ever holds integers. The [Expenses example](https://typewing.rafaelaugusto.dev/guide/example) shows a whole app in Vue, React and Dart next to the Swift and Kotlin written from it.
+For SwiftUI this becomes a `View` with an `@State private var count: Int`, a `VStack` with `Text(verbatim:)` and a `Button`. For Compose it becomes a composable with a state holder that keeps `count` in `mutableStateOf`. `count` is an `Int` because it only ever holds integers. The [Expenses example](https://mavis-compiler.rafaelaugusto.dev/guide/example) shows a whole app in Vue, React and Dart next to the Swift and Kotlin written from it.
 
 ## Quick start
 
@@ -61,25 +61,25 @@ pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --out ios
 pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --target compose --out android
 ```
 
-[Quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) · [React](https://typewing.rafaelaugusto.dev/guide/react) · [Dart](https://typewing.rafaelaugusto.dev/guide/dart)
+[Quick start](https://mavis-compiler.rafaelaugusto.dev/guide/quick-start) · [React](https://mavis-compiler.rafaelaugusto.dev/guide/react) · [Dart](https://mavis-compiler.rafaelaugusto.dev/guide/dart)
 
 ## At a glance
 
 - **Sources:** Vue SFCs with `<script setup lang="ts">`, React TSX with hooks, Dart component classes.
-- **Targets:** SwiftUI for iOS and macOS, Jetpack Compose for Android and Compose Desktop. `--app` writes a project that Xcode or Gradle opens, in [each platform's own layout](https://typewing.rafaelaugusto.dev/guide/project-layout).
+- **Targets:** SwiftUI for iOS and macOS, Jetpack Compose for Android and Compose Desktop. `--app` writes a project that Xcode or Gradle opens, in [each platform's own layout](https://mavis-compiler.rafaelaugusto.dev/guide/project-layout).
 - **State:** refs and `useState`, computed values, watchers and effects, typed models shared between components, props and events.
-- **Language:** the array, string and number methods listed in [Status and limits](https://typewing.rafaelaugusto.dev/guide/status), with JavaScript's answers at the edges. A number that only holds integers is an `Int`.
+- **Language:** the array, string and number methods listed in [Status and limits](https://mavis-compiler.rafaelaugusto.dev/guide/status), with JavaScript's answers at the edges. A number that only holds integers is an `Int`.
 - **Views:** layouts and scoped CSS, screens with toolbars and typed navigation paths, tabs, search, lazy keyed lists, inputs, forms, pickers, alerts, sheets, images and Liquid Glass.
 - **Data:** typed JSON over HTTP and values stored across launches.
 - **Checks:** TypeScript and the Dart analyzer check the source. What Mavis Compiler does not translate is refused, not approximated.
 
 ## Learn more
 
-- Every element and its native counterpart: [Native components](https://typewing.rafaelaugusto.dev/guide/native-components)
-- Examples: [Expenses](https://typewing.rafaelaugusto.dev/guide/example), [Reading list](https://typewing.rafaelaugusto.dev/guide/reading-list), [Library](https://typewing.rafaelaugusto.dev/guide/library), [Messenger](https://typewing.rafaelaugusto.dev/guide/messenger), [Relay](https://typewing.rafaelaugusto.dev/guide/relay)
-- What compiles and what is refused: [Status and limits](https://typewing.rafaelaugusto.dev/guide/status), [Refusals](https://typewing.rafaelaugusto.dev/guide/refusals)
-- How the platforms differ: [Platform behaviour](https://typewing.rafaelaugusto.dev/guide/differences)
-- How it is built: [How it works](https://typewing.rafaelaugusto.dev/guide/how-it-works), [Architecture](https://typewing.rafaelaugusto.dev/architecture), [Development](https://typewing.rafaelaugusto.dev/guide/development)
+- Every element and its native counterpart: [Native components](https://mavis-compiler.rafaelaugusto.dev/guide/native-components)
+- Examples: [Expenses](https://mavis-compiler.rafaelaugusto.dev/guide/example), [Reading list](https://mavis-compiler.rafaelaugusto.dev/guide/reading-list), [Library](https://mavis-compiler.rafaelaugusto.dev/guide/library), [Messenger](https://mavis-compiler.rafaelaugusto.dev/guide/messenger), [Relay](https://mavis-compiler.rafaelaugusto.dev/guide/relay)
+- What compiles and what is refused: [Status and limits](https://mavis-compiler.rafaelaugusto.dev/guide/status), [Refusals](https://mavis-compiler.rafaelaugusto.dev/guide/refusals)
+- How the platforms differ: [Platform behaviour](https://mavis-compiler.rafaelaugusto.dev/guide/differences)
+- How it is built: [How it works](https://mavis-compiler.rafaelaugusto.dev/guide/how-it-works), [Architecture](https://mavis-compiler.rafaelaugusto.dev/architecture), [Development](https://mavis-compiler.rafaelaugusto.dev/guide/development)
 
 ## License
 
