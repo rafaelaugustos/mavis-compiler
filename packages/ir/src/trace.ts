@@ -89,7 +89,7 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
 
   const change = (place: ir.Place, names: Names, isWatched: boolean) => {
     if (place.kind === 'local') return
-    if (place.kind === 'state') {
+    if (place.kind === 'state' || place.kind === 'prop') {
       changed.set(place.name, place.name)
       return
     }

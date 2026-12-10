@@ -8,6 +8,10 @@ export interface Pet {
   owner: Owner
 }
 
+export interface Tag {
+  label: string
+}
+
 export interface Unused {
   when: Date
 }

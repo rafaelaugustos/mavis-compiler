@@ -8,6 +8,7 @@ import {
   narrowIntegers,
   reached,
   sharedArrays,
+  staleReads,
   Refusal,
   declareShared,
   Models,
@@ -365,7 +366,10 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
       const { components: lowered, shared } = lowerApp(root, units, adapter)
       const all = lowered.map(({ component }) => component)
       const used = reached(shared, all)
-      const found = [...sharedArrays(all), ...all.flatMap((component) => changingReads(component))]
+      const found = [
+        ...sharedArrays(all),
+        ...all.flatMap((component) => [...changingReads(component), ...staleReads(component)]),
+      ]
       const diagnostics = [
         ...units.flatMap((unit) =>
           [...unit.diagnostics, ...found.filter(({ span }) => span.file === unit.file.path)].sort(

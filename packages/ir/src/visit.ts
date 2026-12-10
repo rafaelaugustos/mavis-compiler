@@ -109,6 +109,8 @@ export interface Visitor {
 }
 
 export function visit(component: Component, visitor: Visitor): void {
+  for (const prop of component.props)
+    if (prop.default) visitExpression(prop.default, prop.span, visitor)
   for (const capture of component.captures ?? [])
     visitExpression(capture.value, component.span, visitor)
   for (const state of component.state) visitExpression(state.initial, state.span, visitor)
@@ -394,6 +396,7 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         break
       case 'instance':
         for (const { value } of node.props) read(value)
+        for (const { place } of node.bound ?? []) read(place)
         for (const { body } of node.handlers) visitStatements(body, visitor)
         break
       case 'when':

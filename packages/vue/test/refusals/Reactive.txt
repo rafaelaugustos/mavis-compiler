@@ -1,0 +1,5 @@
+4:14 unsupported-state: reactive holds one object, for now: keep any other value in a ref
+5:27 unsupported-type: The type { depth: number; } is not supported yet
+5:34 unsupported-type: This object has no type the component declares: give it an interface
+6:1 unsupported-declaration: Only imports, types, props, events, models, refs, reactive objects, computed values, watchers and functions are supported at the top of a script
+9:7 unsupported-watch: Watching an object is not supported yet: watch one of its fields with a getter

@@ -179,7 +179,11 @@ class Narrowing {
       ...(node.captures && {
         captures: node.captures.map((c) => ({ ...c, value: this.retype(c.value) })),
       }),
-      props: node.props.map((prop) => ({ ...prop, type: this.held(prop.name, prop.type) })),
+      props: node.props.map((prop) => ({
+        ...prop,
+        type: this.held(prop.name, prop.type),
+        ...(prop.default && { default: this.given(prop.name, prop.default) }),
+      })),
       events: node.events.map((event) => ({
         ...event,
         parameters: event.parameters.map((parameter) => ({
@@ -286,7 +290,7 @@ class Narrowing {
 
   /** What a place gives its values to. */
   private holder(place: ir.Place): Holder | undefined {
-    if (place.kind === 'state') return place.name
+    if (place.kind === 'state' || place.kind === 'prop') return place.name
     return place.kind === 'local' ? this.scope.variables.get(place.name) : owner(place)
   }
 
@@ -319,12 +323,24 @@ class Narrowing {
     })
   }
 
-  /** A prop is a holder of the component shown, and so are the values its events hand over. */
+  /**
+   * A prop is a holder of the component shown, and so are the values its events hand over. A
+   * bound prop and its place give each other their values.
+   */
   private instance(node: ir.Instance): ir.Instance {
     const shown = this.module.components.get(node.component)
     const handed = (event: string, position: number) => {
       const parameter = shown?.events.find(({ name }) => name === event)?.parameters[position]
       return parameter !== undefined && this.holds(valueOf(event, parameter.name), shown?.name)
+    }
+    const bound = (name: string, place: ir.Place): ir.Place => {
+      if (!shown) return this.place(place)
+      this.given(name, place, shown.name)
+      const holder = this.holder(place)
+      if (holder !== undefined && this.holds(holder) && !this.holds(name, shown.name)) {
+        this.refuted.add(this.named(holder))
+      }
+      return this.place(place)
     }
     return {
       ...node,
@@ -332,6 +348,12 @@ class Narrowing {
         ...prop,
         value: shown ? this.given(prop.name, prop.value, shown.name) : this.retype(prop.value),
       })),
+      ...(node.bound && {
+        bound: node.bound.map((argument) => ({
+          ...argument,
+          place: bound(argument.name, argument.place),
+        })),
+      }),
       handlers: node.handlers.map((handler) => ({
         ...handler,
         body: this.within(
@@ -342,7 +364,9 @@ class Narrowing {
   }
 
   private place(node: ir.Place): ir.Place {
-    if (node.kind === 'state') return { ...node, type: this.held(node.name, node.type) }
+    if (node.kind === 'state' || node.kind === 'prop') {
+      return { ...node, type: this.held(node.name, node.type) }
+    }
     if (node.kind === 'member') {
       return { ...node, of: this.retype(node.of), type: this.held(owner(node), node.type) }
     }

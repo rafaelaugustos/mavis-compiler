@@ -44,7 +44,7 @@ function appName(app: ir.App): string {
 function entry(app: ir.App, root: ir.Component, whole: Whole): string {
   const name = appName(app)
   const site = start(whole, root.span)
-  if (root.props.length > 0) {
+  if (root.props.some((prop) => !prop.default)) {
     refuse(
       site,
       'unsupported-app',

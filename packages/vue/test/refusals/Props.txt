@@ -1,4 +1,4 @@
-11:3 unsupported-props: A prop that may be missing is not supported yet
+11:3 unsupported-props: A prop that may be missing needs a default, as in const { size = 12 } = defineProps<{ size?: number }>(), for now
 12:3 unsupported-props: Owner is only known to this component: declare it in a .ts file that both import, so that a prop can hold one
 13:3 unsupported-props: Owner is only known to this component: declare it in a .ts file that both import, so that a prop can hold one
 14:3 unsupported-type: The type Date is not supported yet

@@ -178,25 +178,55 @@ export function lowerTemplate(
     return answer(names, lowerBody(written.body, context))
   }
 
+  /** `v-model` gives a model of the component a place, which it reads and assigns. */
+  const bind = (prop: WrittenProp, shown: Shown): ir.BoundArgument => {
+    const name = camelize(prop.name)
+    const declared = shown.props.find((candidate) => candidate.name === name)
+    if (!declared?.bound) {
+      throw new Refusal({
+        code: declared ? 'unsupported-model' : 'unknown-prop',
+        message: declared
+          ? `${name} is a prop of ${shown.name} that it does not assign, so it is given as :${name}`
+          : `${shown.name} has no model for ${modelDirective(name)}`,
+        span: prop.span,
+      })
+    }
+    const written = expression(prop.written, prop.span)
+    const place = lowerPlace(written, context)
+    conform(place, declared.type, written, context)
+    return { name, place }
+  }
+
   const instance = (node: TemplateElement, shown: Shown): Instance => {
     const props: ir.Argument[] = []
+    const bound: ir.BoundArgument[] = []
     const handlers: ir.Handler[] = []
     const attributes: Attribute[] = []
     const refusal = (code: string, message: string, span: ir.Span) =>
       new Refusal({ code, message, span })
+    const given = (name: string) =>
+      props.some((prop) => prop.name === name) || bound.some((prop) => prop.name === name)
     for (const prop of node.props) {
       const { span } = prop
       recover(context.diagnostics, () => {
-        if (prop.kind === 'model') {
-          throw refusal(
-            'unsupported-directive',
-            'v-model on a component is not supported yet',
-            span,
-          )
-        }
         const name = camelize(prop.name)
+        if (prop.kind === 'model') {
+          if (given(name)) throw refusal('duplicate-prop', `${prop.name} is given twice`, span)
+          bound.push(bind(prop, shown))
+          return
+        }
         if (prop.kind === 'event') {
           const event = shown.events.find((event) => camelize(event.name) === name)
+          const model = shown.props.find(
+            (candidate) => candidate.bound && name === camelize(`update:${candidate.name}`),
+          )
+          if (model) {
+            throw refusal(
+              'unsupported-model',
+              `${prop.name} is how ${shown.name} assigns its ${model.name} model, which is given with ${modelDirective(model.name)}`,
+              span,
+            )
+          }
           if (!event) {
             throw refusal('unknown-event', `${shown.name} has no ${prop.name} event`, span)
           }
@@ -211,8 +241,15 @@ export function lowerTemplate(
         if (!declared) {
           throw refusal('unknown-prop', `${prop.name} is not a prop of ${shown.name}`, span)
         }
-        if (props.some((given) => given.name === name)) {
+        if (given(name)) {
           throw refusal('duplicate-prop', `${prop.name} is given twice`, span)
+        }
+        if (declared.bound) {
+          throw refusal(
+            'unsupported-model',
+            `${prop.name} is a model of ${shown.name}, which is given with ${modelDirective(name)}`,
+            span,
+          )
         }
         if (prop.kind !== 'static') {
           const written = expression(prop.written, span)
@@ -230,7 +267,9 @@ export function lowerTemplate(
       })
     }
     const written = new Set(node.props.map((prop) => camelize(prop.name)))
-    const missing = shown.props.filter(({ name }) => !written.has(name)).map(({ name }) => name)
+    const missing = shown.props
+      .filter((prop) => !written.has(prop.name) && !prop.default)
+      .map(({ name, bound }) => (bound ? modelDirective(name) : name))
     const [child] = node.children
     if (missing.length > 0) {
       context.diagnostics.push({
@@ -248,7 +287,14 @@ export function lowerTemplate(
     }
     return {
       kind: 'instance',
-      shown: { kind: 'instance', component: shown.name, props, handlers, span: node.span },
+      shown: {
+        kind: 'instance',
+        component: shown.name,
+        props,
+        ...(bound.length > 0 && { bound }),
+        handlers,
+        span: node.span,
+      },
       attributes,
       span: node.span,
     }
@@ -288,6 +334,13 @@ export function lowerTemplate(
           attributes.push({ name, value, span })
         } else if (prop.kind === 'model') {
           model = { place: undefined, span }
+          if (prop.name !== 'modelValue') {
+            throw new Refusal({
+              code: 'unsupported-directive',
+              message: `v-model:${prop.name} is for a component, and ${node.tag} takes v-model`,
+              span,
+            })
+          }
           model.place = lowerPlace(expression(prop.written, span), context)
         } else {
           if (node.tag === 'Request') {
@@ -362,6 +415,11 @@ export function lowerTemplate(
     )
 
   return nodes([template])[0]
+}
+
+/** How a template gives a model: `v-model` for `modelValue`, and `v-model:name` for another. */
+function modelDirective(name: string): string {
+  return name === 'modelValue' ? 'v-model' : `v-model:${name}`
 }
 
 function mentions(node: ts.Node, symbol: ts.Symbol, checker: ts.TypeChecker): boolean {

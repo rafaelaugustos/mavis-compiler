@@ -234,8 +234,11 @@ export interface Invocation {
   type: Type
 }
 
-/** What holds a value that can be replaced: a state, a variable, or a field of an object. */
-export type Place = StateReference | LocalReference | Member
+/**
+ * What holds a value that can be replaced: a state, a variable, a field of an object, or a bound
+ * prop, which hands the value to the place it was given.
+ */
+export type Place = StateReference | LocalReference | Member | PropReference
 
 /** How many elements an array has, or how many UTF-16 code units a string has. */
 export interface Length {

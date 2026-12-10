@@ -1,10 +1,20 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 import { http } from './http.js'
-import { reject, eventName, expr, name, quote, statements, type Context } from './kotlin.js'
+import {
+  assigned,
+  changeName,
+  reject,
+  eventName,
+  expr,
+  name,
+  quote,
+  statements,
+  type Context,
+} from './kotlin.js'
 
 type Parent = 'box' | 'column' | 'row' | undefined
 function control(value: ir.ControlValue, ctx: Context): string {
-  if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${expr(value, ctx)} = it }`
+  if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${assigned(value, 'it', ctx)} }`
   const body = new ir.Writer()
   body.indent(() => statements(value.body, body, ctx, 'twEdit'))
   return `${expr(value.value, ctx)}, twEdit@{ ${name(value.parameter)} ->\n${body.toString()}}`
@@ -398,6 +408,10 @@ export function view(
         out.line(`__twModifier = ${parentModifier},`)
         if (back) out.line(`__twBack = ${back.name},`)
         for (const arg of node.props) out.line(`${name(arg.name)} = ${read(arg.value)},`)
+        for (const arg of node.bound ?? []) {
+          out.line(`${name(arg.name)} = ${read(arg.place)},`)
+          out.line(`${name(changeName(arg.name))} = { ${assigned(arg.place, 'it', ctx)} },`)
+        }
         for (const handler of node.handlers) {
           const event = target.events.find((e) => e.name === handler.event)!
           const args = event.parameters.map((_, i) =>

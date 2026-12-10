@@ -4,11 +4,13 @@ import { identifier } from '../swift.js'
 import { expression } from './expression.js'
 
 /**
- * The binding a control reads and writes a place through: the projection of the state that
- * holds it, or else of the object it is a field of.
+ * The binding a control reads and writes a place through: the projection of the state or the
+ * bound prop that holds it, or else of the object it is a field of.
  */
 export function projected(place: ir.Place, site: Site): string {
-  if (place.kind === 'state') return `${site.locals.has(place.name) ? 'self.' : ''}$${place.name}`
+  if (place.kind === 'state' || place.kind === 'prop') {
+    return `${site.locals.has(place.name) ? 'self.' : ''}$${place.name}`
+  }
   if (place.kind === 'local') {
     refuse(site, 'unsupported-binding', 'A control cannot keep its value in a variable')
     return identifier(place.name)

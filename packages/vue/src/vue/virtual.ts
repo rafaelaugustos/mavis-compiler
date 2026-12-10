@@ -33,6 +33,7 @@ type __TypewingEvent<C, K> = C extends { events: infer E }
     : E[Extract<keyof E, K>] extends infer V extends unknown[] ? V : any[]
   : any[]
 type __TypewingFirst<T> = T extends [infer F, ...unknown[]] ? F : T extends [] ? undefined : any
+type __TypewingDefaulted<P, D extends PropertyKey> = Omit<P, D> & Required<Pick<P, Extract<keyof P, D>>>
 declare function ${GIVE}<T>(value: T): void
 declare function ${ON}<T extends unknown[]>(handler: (...values: T) => unknown): void
 declare function ${DO}<T>(handler: ($event: __TypewingFirst<T>) => unknown): void
@@ -64,8 +65,8 @@ export function buildVirtualModule(
 ): VirtualModule {
   const text = new MappedText(file)
   const scriptEnd = script ? text.copy(script).end : 0
-  const { names, props, events } = outline
-  const vue = outline.vue ?? (props || events ? installedVue(path) : undefined)
+  const { names, props, events, models } = outline
+  const vue = outline.vue ?? (props || events || models.length ? installedVue(path) : undefined)
   const exposed = `{ ${names.map((name) => `${name}: typeof ${name}`).join('; ')} }`
   const unwrapped = vue ? `import('${vue}').ShallowUnwrapRef<${exposed}>` : exposed
   text.add(`\ndeclare const ${CONTEXT}: ${unwrapped}`)
@@ -76,8 +77,23 @@ export function buildVirtualModule(
   text.add('\ntype __TypewingEvents = ')
   if (events) text.copy(events.type)
   else text.add('{}')
-  text.add(`\ndeclare const ${GIVEN}: Readonly<__TypewingProps>\n`)
-  text.add('export default null! as { props: __TypewingProps; events: __TypewingEvents }\n')
+  text.add('\ntype __TypewingModels = {')
+  for (const model of models) {
+    text.add(` ${JSON.stringify(model.name)}: `)
+    text.copy(model.type)
+    text.add(';')
+  }
+  text.add(' }\ntype __TypewingUpdates = {')
+  for (const model of models)
+    text.add(
+      ` ${JSON.stringify(`update:${model.name}`)}: [value: __TypewingModels[${JSON.stringify(model.name)}]];`,
+    )
+  const defaulted = outline.defaults.map((name) => JSON.stringify(name)).join(' | ') || 'never'
+  text.add(` }\ntype __TypewingGiven = __TypewingDefaulted<__TypewingProps, ${defaulted}>`)
+  text.add(`\ndeclare const ${GIVEN}: Readonly<__TypewingGiven>\n`)
+  text.add(
+    'export default null! as { props: __TypewingGiven & __TypewingModels; events: __TypewingEvents & __TypewingUpdates }\n',
+  )
   text.add(`;(() => {\nlet { ${names.join(', ')} } = ${CONTEXT}\n`)
   text.add(`const { ${props?.names.join(', ') ?? ''} } = ${GIVEN}\n`)
 
@@ -98,7 +114,11 @@ export function buildVirtualModule(
       if (prop.kind === 'bound') {
         embed(`;${GIVE}<__TypewingProp<typeof ${component}, ${named}>>(`, prop.written, '\n)\n')
       } else if (prop.kind === 'model') {
-        embed(';(', prop.written, ')\n')
+        embed(
+          ';[',
+          prop.written,
+          `\n] = [null! as __TypewingProp<typeof ${component}, ${named}>]\n`,
+        )
       } else {
         const values = `<__TypewingEvent<typeof ${component}, ${named}>>`
         if (isFunction(file.text.slice(prop.written.start, prop.written.end))) {
