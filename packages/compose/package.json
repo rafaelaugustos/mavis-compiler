@@ -1,6 +1,6 @@
 {
   "name": "@rafaelaugusto/typewing-compose",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The Jetpack Compose and Compose Desktop backend for Typewing.",
   "type": "module",
   "exports": {
@@ -20,7 +20,7 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.2.0"
+    "@rafaelaugusto/typewing-ir": "0.3.0"
   },
   "repository": {
     "type": "git",

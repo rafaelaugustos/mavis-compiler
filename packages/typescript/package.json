@@ -1,6 +1,6 @@
 {
   "name": "@rafaelaugusto/typewing-typescript",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "What Typewing reads of TypeScript: types, expressions and statements, lowered to its IR.",
   "type": "module",
   "exports": {
@@ -19,7 +19,7 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.2.0",
+    "@rafaelaugusto/typewing-ir": "0.3.0",
     "typescript": "~6.0.3"
   },
   "repository": {

@@ -1,6 +1,6 @@
 {
   "name": "@rafaelaugusto/typewing-dart",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Compile typed Dart components to the Typewing IR.",
   "type": "module",
   "exports": {
@@ -22,10 +22,10 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.2.0",
-    "@rafaelaugusto/typewing-typescript": "0.2.0",
-    "@rafaelaugusto/typewing-ui": "0.2.0",
-    "@rafaelaugusto/typewing-frontend": "0.2.0"
+    "@rafaelaugusto/typewing-ir": "0.3.0",
+    "@rafaelaugusto/typewing-typescript": "0.3.0",
+    "@rafaelaugusto/typewing-ui": "0.3.0",
+    "@rafaelaugusto/typewing-frontend": "0.3.0"
   },
   "repository": {
     "type": "git",

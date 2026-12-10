@@ -1,6 +1,6 @@
 {
   "name": "@rafaelaugusto/typewing-vue",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The Vue single-file component frontend for the Typewing UI vocabulary.",
   "type": "module",
   "exports": {
@@ -19,13 +19,13 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.2.0",
-    "@rafaelaugusto/typewing-typescript": "0.2.0",
+    "@rafaelaugusto/typewing-ir": "0.3.0",
+    "@rafaelaugusto/typewing-typescript": "0.3.0",
     "@vue/compiler-dom": "^3.5.47",
     "@vue/compiler-sfc": "^3.5.47",
     "typescript": "~6.0.3",
-    "@rafaelaugusto/typewing-ui": "0.2.0",
-    "@rafaelaugusto/typewing-frontend": "0.2.0"
+    "@rafaelaugusto/typewing-ui": "0.3.0",
+    "@rafaelaugusto/typewing-frontend": "0.3.0"
   },
   "repository": {
     "type": "git",
