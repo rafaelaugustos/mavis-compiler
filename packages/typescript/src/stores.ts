@@ -99,6 +99,34 @@ export class Stores {
     return declaration && this.declared(declaration)
   }
 
+  /** The path of vue-router, a store of its own that the app shows the screens of. */
+  routing(span: ir.Span): ir.StateReference {
+    const type: ir.Type = { kind: 'array', element: { kind: 'string' } }
+    if (!this.adopted.some(({ name }) => name === ir.ROUTER_STORE))
+      this.adopted.push({
+        name: ir.ROUTER_STORE,
+        state: [{ name: 'path', type, initial: { kind: 'array', elements: [], type }, span }],
+        computed: [],
+        span,
+      })
+    return { kind: 'state', name: 'path', store: ir.ROUTER_STORE, type }
+  }
+
+  /** Whether a name holds the router, as `router` does after `const router = useRouter()`. */
+  isRouter(node: ts.Node): boolean {
+    return this.routerCall(node) === 'useRouter'
+  }
+
+  /** `useRouter` or `useRoute` of vue-router, when a name holds what one gave. */
+  routerCall(node: ts.Node): string | undefined {
+    if (!ts.isIdentifier(node)) return undefined
+    const declaration = scriptDeclaration(node, this.checker)
+    const call = declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
+    return call && ts.isCallExpression(call) && call.arguments.length === 0
+      ? this.imported(call.expression, 'vue-router')
+      : undefined
+  }
+
   /** `storeToRefs(cart)`, as Pinia gives the refs of a store. */
   refsOf(node: ts.Node): Setup | undefined {
     if (!ts.isCallExpression(node) || node.arguments.length !== 1) return undefined

@@ -192,6 +192,17 @@ export function asksForPhotos(natives: readonly Native[] | undefined): boolean {
 }
 
 /** Whether a module asks for a token of push notifications. */
+export const ROUTE_MATCHES = 'routeMatches'
+export const ROUTE_PARAM = 'routeParam'
+/** The store of the path of vue-router, which its `<RouterView>` shows the screens of. */
+export const ROUTER_STORE = 'RouterStore'
+
+/** Whether a module shows the routes of vue-router, which each target matches paths against. */
+export const routes = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) => native.kind === 'function' && native.builtIn && native.name === ROUTE_MATCHES,
+  ) ?? false
+
 export const WINDOW_WIDTH = 'windowWidth'
 
 /** Whether a module reads the width of the window, which the root of the app then measures. */

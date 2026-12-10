@@ -346,6 +346,14 @@ export function lowerScript(
     if (!as && initializer && ts.isCallExpression(initializer) && declareMacro(initializer)) return
     if (readsSlots(initializer)) throw refuse(context, declaration, 'unsupported-slot', SLOTS)
     if (!as && ts.isIdentifier(name) && initializer && context.stores?.instance(name)) return
+    if (!as && ts.isIdentifier(name) && context.stores?.isRouter(name)) return
+    if (!as && ts.isIdentifier(name) && context.stores?.routerCall(name) === 'useRoute')
+      throw refuse(
+        context,
+        declaration,
+        'unsupported-route',
+        'A screen of vue-router reads the params of its path as props: give its route props: true',
+      )
     const refs = !as && initializer ? context.stores?.refsOf(initializer) : undefined
     if (refs && ts.isObjectBindingPattern(name)) {
       for (const element of name.elements) {
@@ -607,7 +615,7 @@ export function lowerScript(
         isComponent(statement) ||
         importsNatives(statement, context) ||
         (ts.isStringLiteral(statement.moduleSpecifier) &&
-          [STORAGE_MODULE, HTTP_MODULE, LINKS_MODULE, I18N_MODULE, 'pinia'].includes(
+          [STORAGE_MODULE, HTTP_MODULE, LINKS_MODULE, I18N_MODULE, 'pinia', 'vue-router'].includes(
             statement.moduleSpecifier.text,
           ))
       if (isKnown || importsTypes(statement, checker)) return

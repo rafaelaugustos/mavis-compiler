@@ -4,6 +4,7 @@ import { readSheet, type Sheet } from '@rafaelaugusto/mavis-compiler-ui'
 import { readOutline, type Outline } from './outline.js'
 import { readSfc } from './sfc.js'
 import { readTemplate, type TemplateNode } from './template-tree.js'
+import { readRoutes, type Routes } from './router.js'
 import { buildVirtualModule, type VirtualModule } from './virtual.js'
 
 /** A component as it is read before any of it is typed. */
@@ -14,6 +15,8 @@ export interface Source {
   template: TemplateNode
   module: VirtualModule
   sheet: Sheet
+  /** The routes of vue-router that its `<RouterView>` shows, and where that is written. */
+  router?: { read: Routes; span: ir.Span }
 }
 
 export function readSource(
@@ -28,5 +31,24 @@ export function readSource(
   const sheet = readSheet(sfc.styles, file, diagnostics, theme)
   if (!template || diagnostics.length > 0) return undefined
   const module = buildVirtualModule(file, path, sfc.script, template, outline)
-  return { file, path, outline, template, module, sheet }
+  const view = routerView(template)
+  const router = view && { read: readRoutes(path), span: view.span }
+  return { file, path, outline, template, module, sheet, ...(router && { router }) }
+}
+
+/** The `<RouterView>` of a template, which shows the screens of vue-router. */
+function routerView(node: unknown): { span: ir.Span } | undefined {
+  if (!node || typeof node !== 'object') return undefined
+  const held = node as { kind?: string; tag?: string; span?: ir.Span }
+  if (held.kind === 'element' && (held.tag === 'RouterView' || held.tag === 'router-view'))
+    return { span: held.span! }
+  for (const value of Object.values(node)) {
+    const found = Array.isArray(value)
+      ? value.map(routerView).find(Boolean)
+      : typeof value === 'object' && value !== null && 'kind' in value
+        ? routerView(value)
+        : undefined
+    if (found) return found
+  }
+  return undefined
 }

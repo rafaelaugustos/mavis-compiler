@@ -18,7 +18,13 @@ const REQUEST_PERMISSION = 'requestPermission'
 export const FIREBASE_MESSAGING = 'com.google.firebase:firebase-messaging:25.0.2'
 
 /** The built-ins that give their result at once, and are not awaited. */
-const SETTLED = new Set([ir.CANCEL_NOTIFICATION, ir.REPORT_ERROR, ir.WINDOW_WIDTH])
+const SETTLED = new Set([
+  ir.CANCEL_NOTIFICATION,
+  ir.REPORT_ERROR,
+  ir.WINDOW_WIDTH,
+  ir.ROUTE_MATCHES,
+  ir.ROUTE_PARAM,
+])
 
 /** What sells in an Android app: Google Play Billing. */
 export const PLAY_BILLING = 'com.android.billingclient:billing:8.3.0'
@@ -49,6 +55,21 @@ const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 
     result: ir.optional({ kind: 'string' }),
   },
   [ir.WINDOW_WIDTH]: { parameters: [], result: { kind: 'double' } },
+  [ir.ROUTE_MATCHES]: {
+    parameters: [
+      { name: 'route', type: { kind: 'string' } },
+      { name: 'pattern', type: { kind: 'string' } },
+    ],
+    result: { kind: 'boolean' },
+  },
+  [ir.ROUTE_PARAM]: {
+    parameters: [
+      { name: 'route', type: { kind: 'string' } },
+      { name: 'pattern', type: { kind: 'string' } },
+      { name: 'name', type: { kind: 'string' } },
+    ],
+    result: { kind: 'string' },
+  },
   [ir.PRODUCT_PRICE]: {
     parameters: [{ name: 'productId', type: { kind: 'string' } }],
     result: ir.optional({ kind: 'string' }),
@@ -191,6 +212,11 @@ export class Natives {
    * on Android, and shows notifications there from Android 13 once the person allows it.
    */
   private builtIn(name: string, node: ts.Node): ir.Native {
+    return this.ensure(name, this.typing(node.getSourceFile()).span(node))
+  }
+
+  /** A built-in that the compiler calls on its own, as vue-router's matching of paths. */
+  ensure(name: string, span: ir.Span): ir.Native {
     const known = this.named.get(name)
     if (known) return known
     const native: ir.NativeFunction = {
@@ -199,7 +225,7 @@ export class Natives {
       builtIn: true,
       ...(!SETTLED.has(name) && { async: true as const }),
       ...BUILT_INS[name]!,
-      span: this.typing(node.getSourceFile()).span(node),
+      span,
     }
     this.named.set(name, native)
     if ([ir.PRODUCT_PRICE, ir.PURCHASE, ir.IS_PURCHASED, ir.RESTORE_PURCHASES].includes(name))

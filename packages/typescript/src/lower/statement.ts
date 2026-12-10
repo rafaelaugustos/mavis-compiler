@@ -1098,7 +1098,10 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     if (update) return update
     const set = lowerDateSetter(node, (date) => lowerPlace(date, context), context)
     if (set) return set
-    const changed = lowerInPlace(node, context)
+    const routed =
+      ts.isPropertyAccessExpression(node.expression) &&
+      context.stores?.isRouter(node.expression.expression) === true
+    const changed = routed ? undefined : lowerInPlace(node, context)
     if (changed) return changed
     const raised = context.bindings.emission(node)
     if (raised) return lowerEmission(raised, node, context)

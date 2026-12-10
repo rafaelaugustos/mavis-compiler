@@ -97,6 +97,63 @@ class Expenses extends Component {
 
 SwiftUI uses `NavigationStack(path:)` and the system Back control on iOS and macOS. Compose supplies a Back button, handles Android system Back, and accepts Escape on desktop. While editing text, Android can use Back to dismiss the keyboard and leave text editing before it pops the screen. The toolbar Back button goes directly to the previous screen.
 
+## With vue-router
+
+An app written with [vue-router](https://router.vuejs.org) keeps its routes. `<RouterView />` is a `Navigation` that starts with the screen of `/`, and each `router.push` opens the screen of the route its path matches:
+
+```ts [router/index.ts]
+import { createRouter, createWebHistory } from 'vue-router'
+import HomeView from '../views/HomeView.vue'
+import ProfileView from '../views/ProfileView.vue'
+
+export default createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: HomeView },
+    { path: '/profile/:id', component: ProfileView, props: true },
+    { path: '/about', component: () => import('../views/AboutView.vue') },
+  ],
+})
+```
+
+```vue [views/HomeView.vue]
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+</script>
+
+<template>
+  <Screen>
+    <Toolbar title="Home" />
+    <Button text="Open Ana" @click="router.push('/profile/7')" />
+  </Screen>
+</template>
+```
+
+```vue [views/ProfileView.vue]
+<script setup lang="ts">
+const props = defineProps<{ id: string }>()
+</script>
+
+<template>
+  <Screen>
+    <Toolbar title="Profile" />
+    <Text :text="'Profile ' + props.id" />
+  </Screen>
+</template>
+```
+
+The routes are those of `createRouter` in `router.ts` or `router/index.ts`, beside the component that shows `<RouterView />`, which is its root. Each component of a route has `Screen` as its root, and a route with `props: true` gives it the params of its path as props of text. A lazy route, `() => import('./AboutView.vue')`, is shown as any other.
+
+| vue-router             | Is                                                                |
+| ---------------------- | ----------------------------------------------------------------- |
+| `router.push(path)`    | Opens the screen of the path, over the others                     |
+| `router.replace(path)` | Puts the screen of the path in the place of the one on top        |
+| `router.back()`        | Takes the screen on top away, as the back button and the swipe do |
+
+The path is a store of its own, `RouterStore`. A path that no route matches opens the screen of `/`. `useRoute`, nested routes, redirects, guards, named routes in `push` and `RouterLink` are not supported yet: a screen reads its params as props, and a `Button` calls `router.push`. Install `vue-router` in the project, so that its types are there.
+
 ## Choosing between screen components
 
 Use a route model when different entries should open different screens. In Expenses, each entry holds a screen name and a typed `Expense`. Selecting a row appends a detail entry. Choosing **Edit amount** on the detail screen appends an editor entry for that expense.

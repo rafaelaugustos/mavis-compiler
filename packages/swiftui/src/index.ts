@@ -16,6 +16,7 @@ import {
   reportsErrors,
   sells,
   measuresWindow,
+  routes,
   asksForPhotos,
   flatTexts,
   Writer,
@@ -101,6 +102,7 @@ export const swiftui: Backend = {
     if (reportsErrors(module.natives)) native.add('MvSentry')
     if (sells(module.natives)) native.add('MvPurchases')
     if (measuresWindow(module.natives)) native.add('MvWindow')
+    if (routes(module.natives)) native.add('MvRouter')
     if (sources.some((source) => /\bMvSocket\(/.test(source.contents))) native.add('MvSocket')
     if (sources.some((source) => /\bMvI18n\b/.test(source.contents))) {
       native.add('MvI18n')

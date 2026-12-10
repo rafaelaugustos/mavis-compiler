@@ -30,6 +30,7 @@ import type {
 } from '@rafaelaugusto/mavis-compiler-ui'
 import type { Loop, TemplateScope } from './scope.js'
 import type { Source } from './source.js'
+import type { Route } from './router.js'
 import type {
   TemplateBranch,
   TemplateContent,
@@ -48,7 +49,7 @@ export type Shown = Pick<ir.Component, 'name' | 'props' | 'events' | 'slots'>
 export type Imported = ReadonlyMap<string, Shown | undefined>
 
 export function lowerTemplate(
-  { template, module, outline }: Source,
+  { template, module, outline, router }: Source,
   scope: TemplateScope,
   context: Context,
   imported: Imported,
@@ -375,8 +376,126 @@ export function lowerTemplate(
     span: node.span,
   })
 
+  /**
+   * `<RouterView>`: a Navigation bound to the path of vue-router, which starts with the screen of
+   * `/` and shows, for each path pushed, the screen of the route it matches, given its params.
+   */
+  const routed = (node: TemplateElement): Node[] => {
+    const { span } = node
+    const read = router?.read
+    if (!read || 'problem' in read) {
+      context.diagnostics.push({
+        code: 'unsupported-router',
+        message:
+          read && 'problem' in read ? read.problem : 'RouterView shows the routes of vue-router',
+        span,
+      })
+      return []
+    }
+    const natives = context.natives
+    const path = context.stores?.routing(span)
+    if (!natives || !path) return []
+    natives.ensure(ir.ROUTE_MATCHES, span)
+    const entry: ir.Expression = { kind: 'local', name: 'route', type: { kind: 'string' } }
+    const show = (route: Route): Node[] => {
+      const shown = imported.get(route.component)
+      if (!shown) return []
+      const params = route.props
+        ? route.path
+            .split('/')
+            .filter((part) => part.startsWith(':'))
+            .map((part) => part.slice(1))
+        : []
+      const props: ir.Argument[] = []
+      for (const name of params) {
+        const prop = shown.props.find((each) => each.name === name)
+        if (!prop) continue
+        if (prop.type.kind !== 'string') {
+          context.diagnostics.push({
+            code: 'unsupported-router',
+            message: `${name} is a param of ${route.path}, which is text: declare it as a string in ${shown.name}`,
+            span,
+          })
+          continue
+        }
+        natives.ensure(ir.ROUTE_PARAM, span)
+        props.push({
+          name,
+          value: {
+            kind: 'invoke',
+            function: ir.ROUTE_PARAM,
+            native: true,
+            arguments: [entry, ir.text(route.path), ir.text(name)],
+            type: { kind: 'string' },
+          },
+        })
+      }
+      const missing = shown.props.filter(
+        (prop) => !prop.default && !prop.optional && !props.some(({ name }) => name === prop.name),
+      )
+      if (missing.length > 0)
+        context.diagnostics.push({
+          code: 'missing-prop',
+          message: `${shown.name} needs ${missing.map(({ name }) => name).join(', ')}: the route of ${route.path} gives it the params of its path with props: true`,
+          span,
+        })
+      const shows: ir.Instance = {
+        kind: 'instance',
+        component: shown.name,
+        props,
+        handlers: [],
+        span,
+      }
+      return [{ kind: 'instance', shown: shows, attributes: [], span }]
+    }
+    const start = read.routes.find((route) => route.path === '/')!
+    const destination = read.routes
+      .filter((route) => route !== start)
+      .reduceRight<Node[]>(
+        (otherwise, route) => [
+          {
+            kind: 'when',
+            condition: {
+              kind: 'invoke',
+              function: ir.ROUTE_MATCHES,
+              native: true,
+              arguments: [entry, ir.text(route.path)],
+              type: { kind: 'boolean' },
+            },
+            then: show(route),
+            else: otherwise,
+            span,
+          },
+        ],
+        show(start),
+      )
+    return [
+      {
+        kind: 'element',
+        tag: 'Navigation',
+        attributes: [],
+        events: [],
+        model: { place: path, span },
+        children: [
+          ...show(start),
+          {
+            kind: 'each',
+            items: path,
+            item: 'route',
+            index: undefined,
+            key: undefined,
+            children: destination,
+            span,
+          },
+        ],
+        span,
+      },
+    ]
+  }
+
   /** A tag that the script imported a component under is that component, and no element. */
   const tagged = (node: TemplateElement): Node[] => {
+    if (node.tag === 'RouterView' || node.tag === 'router-view') return routed(node)
     const name = componentNamed(node.tag, outline)
     if (name === undefined || !imported.has(name)) return [element(node)]
     const shown = imported.get(name)

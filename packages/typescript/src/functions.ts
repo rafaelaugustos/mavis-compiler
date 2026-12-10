@@ -11,6 +11,13 @@ import { lowerBody } from './lower/statement.js'
 import { lowerType } from './lower/type.js'
 import { isAsyncFunction, type Natives } from './native.js'
 
+/** What vue-router's `router.push`, `router.replace` and `router.back` are in the app. */
+const ROUTED: Record<string, string> = {
+  push: 'routerPush',
+  replace: 'routerReplace',
+  back: 'routerBack',
+}
+
 /** A function of a `.ts` file, as it is read once for every component that calls it. */
 interface Read {
   signature: Signature
@@ -46,6 +53,8 @@ export class SharedFunctions {
    * the function is refused, or undefined when it names something else.
    */
   of(node: ts.Node): Signature | null | undefined {
+    if (ts.isPropertyAccessExpression(node) && this.stores?.isRouter(node.expression))
+      return this.routed(node)
     const declaration = this.declarationOf(node)
     if (!declaration || isComposable(declaration)) return undefined
     if (!this.read.has(declaration)) this.lower(declaration)
@@ -83,6 +92,44 @@ export class SharedFunctions {
     ir.visit(component, visitor)
     const functions = [...found.values()].map((declaration) => structuredClone(declaration))
     return { functions, clashes: [...clashes] }
+  }
+
+  /** `router.push(path)`, `router.replace(path)` and `router.back()` of vue-router. */
+  private routed(node: ts.PropertyAccessExpression): Signature | undefined {
+    const name = ROUTED[node.name.text]
+    if (!name || !this.stores) return undefined
+    const known = this.adopted.get(name)
+    if (known) return known
+    const span = this.context(node.getSourceFile()).span(node)
+    const path = this.stores.routing(span)
+    const to: ir.Parameter = { name: 'to', type: { kind: 'string' } }
+    const pushed: ir.Statement = {
+      kind: 'append',
+      target: path,
+      value: { kind: 'local', name: 'to', type: to.type },
+      span,
+    }
+    const popped: ir.Statement = {
+      kind: 'remove',
+      target: path,
+      start: { kind: 'literal', value: -1, type: { kind: 'integer' } },
+      count: { kind: 'literal', value: 1, type: { kind: 'integer' } },
+      span,
+    }
+    const declaration: ir.FunctionDeclaration = {
+      name,
+      parameters: node.name.text === 'back' ? [] : [to],
+      result: undefined,
+      body:
+        node.name.text === 'push'
+          ? [pushed]
+          : node.name.text === 'back'
+            ? [popped]
+            : [popped, pushed],
+      span,
+    }
+    this.adopted.set(name, declaration)
+    return declaration
   }
 
   /** A function that a React context gives, which every component that reads it gets a copy of. */
