@@ -90,6 +90,24 @@ export function requestPushToken(): Promise<string | null> {
   return Promise.resolve(null)
 }
 
+/**
+ * Lets the person choose a photo from their library, and gives the \`file:\` URL of a copy of it in
+ * the app's cache, which an Image shows and fetchJson uploads, or null when they choose none.
+ */
+export function pickPhoto(): Promise<string | null> {
+  return Promise.resolve(null)
+}
+
+/**
+ * Lets the person take a photo with the camera, and gives the \`file:\` URL of it in the app's
+ * cache, or null when they take none or there is no camera, as on a simulator and a computer.
+ * The reason is the one iOS shows when it asks for the camera.
+ */
+export function takePhoto(reason: string): Promise<string | null> {
+  void reason
+  return Promise.resolve(null)
+}
+
 /** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */
 export function requirements(needed: Requirements): void {
   void needed

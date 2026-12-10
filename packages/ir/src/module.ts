@@ -178,6 +178,18 @@ export interface NativeFunction {
 
 /** The built-in that asks for a token of push notifications, which the compiler writes. */
 export const PUSH_TOKEN = 'requestPushToken'
+export const PICK_PHOTO = 'pickPhoto'
+export const TAKE_PHOTO = 'takePhoto'
+
+/** Whether a module chooses or takes photos, which each target writes the pickers of. */
+export function asksForPhotos(natives: readonly Native[] | undefined): boolean {
+  return (natives ?? []).some(
+    (native) =>
+      native.kind === 'function' &&
+      native.builtIn &&
+      (native.name === PICK_PHOTO || native.name === TAKE_PHOTO),
+  )
+}
 
 /** Whether a module asks for a token of push notifications. */
 export const asksForPush = (natives: readonly Native[] | undefined): boolean =>

@@ -11,6 +11,7 @@ import {
   type OutputFile,
   mergeRequirements,
   asksForPush,
+  asksForPhotos,
   flatTexts,
   Writer,
   type Translations,
@@ -89,6 +90,7 @@ export const swiftui: Backend = {
     if (sources.some((source) => /\bMvDate\b/.test(source.contents))) native.add('MvDate')
     if (sources.some((source) => /\bMvLog\b/.test(source.contents))) native.add('MvLog')
     if (sources.some((source) => /\bColor\(light: /.test(source.contents))) native.add('MvColor')
+    if (asksForPhotos(module.natives)) native.add('MvPhotos')
     if (sources.some((source) => /\bMvI18n\b/.test(source.contents))) {
       native.add('MvI18n')
       sources.push({

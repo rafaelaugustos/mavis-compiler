@@ -58,6 +58,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'Texts in the language of the person, with values and plurals',
   },
+  photos: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Choose and take photos, and upload them as multipart',
+  },
   release: {
     status: 'new',
     release: '0.4.0',

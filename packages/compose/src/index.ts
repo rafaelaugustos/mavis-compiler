@@ -715,6 +715,13 @@ export const compose: ir.Backend = {
         path: 'platform/MavisPermissions.kt',
         contents: permissionsSource(base, needed.permissions, platform === 'mobile'),
       })
+    if (ir.asksForPhotos(module.natives))
+      files.push({
+        path: 'platform/MavisPhotos.kt',
+        contents: template(
+          platform === 'mobile' ? 'MavisPhotosAndroid.kt' : 'MavisPhotosDesktop.kt',
+        ).replace(/^package mavis\.generated$/m, `package ${base}.platform`),
+      })
     if (ir.asksForPush(module.natives))
       files.push({
         path: 'platform/MavisPush.kt',

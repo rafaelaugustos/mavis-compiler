@@ -15,6 +15,32 @@ extension Expressions on Lower {
     if (n is DoubleLiteral && n.value.isFinite)
       return literal(n.value, decimal);
     if (n is SimpleIdentifier) return reference(n);
+    if (n is NullLiteral) return nothing(n);
+    if (n is PostfixExpression && n.operator.lexeme == '!') {
+      final value = expr(n.operand);
+      if (value['type']['kind'] != 'optional') return value;
+      return {'kind': 'unwrap', 'value': value, 'type': value['type']['of']};
+    }
+    if (n is BinaryExpression && n.operator.lexeme == '??')
+      return {
+        'kind': 'coalesce',
+        'value': expr(n.leftOperand),
+        'fallback': expr(n.rightOperand),
+        'type': t(),
+      };
+    if (n is BinaryExpression &&
+        {'==', '!='}.contains(n.operator.lexeme) &&
+        (n.leftOperand is NullLiteral || n.rightOperand is NullLiteral)) {
+      final value = expr(
+        n.leftOperand is NullLiteral ? n.rightOperand : n.leftOperand,
+      );
+      if (value['type']['kind'] != 'optional')
+        fail(n, 'Only a value that may be null is compared with null.');
+      final present = {'kind': 'present', 'value': value, 'type': boolean};
+      return n.operator.lexeme == '!='
+          ? present
+          : {'kind': 'not', 'operand': present, 'type': boolean};
+    }
     if (n is PrefixedIdentifier) return member(n.prefix, n.identifier);
     if (n is PropertyAccess && n.target != null && n.operator.lexeme == '.')
       return member(n.target!, n.propertyName);
@@ -143,8 +169,7 @@ extension Expressions on Lower {
     if (n is AwaitExpression)
       return nativeCall(awaitedCall(n), awaited: true, value: true);
     if (n is MethodInvocation &&
-        (natives.function(n.methodName.element) != null ||
-            isPermissionRequest(n)))
+        (natives.function(n.methodName.element) != null || isBuiltIn(n)))
       return nativeCall(n, awaited: false, value: true);
     if (n is MethodInvocation) return invocation(n);
     return fail(
@@ -184,6 +209,37 @@ extension Expressions on Lower {
         (parent is AssignmentExpression ? parent.writeElement : null);
   }
 
+  /// `null`, as the type of where it is written: a variable, an assignment, an argument or what
+  /// a function gives back.
+  Json nothing(NullLiteral n) {
+    final parent = n.parent;
+    DartType? wanted;
+    if (parent is VariableDeclaration)
+      wanted = parent.declaredFragment?.element.type;
+    else if (parent is AssignmentExpression && parent.rightHandSide == n)
+      wanted = parent.writeType;
+    else if (parent is ArgumentList || parent is NamedExpression)
+      wanted = n.correspondingParameter?.type;
+    else if (parent is ReturnStatement || parent is ExpressionFunctionBody) {
+      final function = n.thisOrAncestorOfType<FunctionBody>()?.parent;
+      final returned = function is MethodDeclaration
+          ? function.declaredFragment?.element.returnType
+          : function is FunctionExpression
+          ? function.declaredFragment?.element.returnType
+          : null;
+      wanted = returned is InterfaceType && returned.isDartAsyncFuture
+          ? returned.typeArguments.single
+          : returned;
+    }
+    final written = wanted == null ? null : type(wanted, n);
+    if (written == null || written['kind'] != 'optional')
+      fail(
+        n,
+        'null is written where a value may be missing, as String? name = null.',
+      );
+    return {'kind': 'nothing', 'type': written};
+  }
+
   Json reference(SimpleIdentifier n) {
     final elem = identifierElement(n), name = n.name;
     final kind = elem is LocalVariableElement || elem is FormalParameterElement
@@ -193,17 +249,17 @@ extension Expressions on Lower {
         : methods[name]?.isGetter == true
         ? 'computed'
         : fail(n, 'Unknown native value $name.');
-    return {
-      'kind': kind,
-      'name': name,
-      'type': type(
-        n.staticType ??
-            (elem is VariableElement
-                ? elem.type
-                : fields(owner)[name]?.declaredFragment?.element.type),
-        n,
-      ),
-    };
+    final declared = elem is VariableElement
+        ? elem.type
+        : fields(owner)[name]?.declaredFragment?.element.type;
+    final written = type(declared ?? n.staticType, n);
+    final value = {'kind': kind, 'name': name, 'type': written};
+    final promoted = n.staticType;
+    if (written['kind'] == 'optional' &&
+        promoted != null &&
+        promoted.nullabilitySuffix == NullabilitySuffix.none)
+      return {'kind': 'unwrap', 'value': value, 'type': written['of']};
+    return value;
   }
 
   Json member(Expression target, SimpleIdentifier name) {
@@ -240,7 +296,7 @@ extension Expressions on Lower {
     final native = call is MethodInvocation
         ? natives.function(call.methodName.element)
         : null;
-    if (!isPermissionRequest(call) &&
+    if (!isBuiltIn(call) &&
         (native == null ||
             !native.$2.declaredFragment!.element.returnType.isDartAsyncFuture))
       fail(
@@ -260,14 +316,22 @@ extension Expressions on Lower {
     bool value = false,
   }) {
     final name = n.methodName.name;
-    if (isPermissionRequest(n)) {
+    if (isBuiltIn(n)) {
       if (!awaited)
         fail(
           n,
           '$name finishes later: await it in an async method.',
           'unsupported-expression',
         );
-      final arguments = [literal(askedPermission(unit, n, natives), string)];
+      natives.builtIns.putIfAbsent(name, () => span(n));
+      if (name == 'takePhoto') askedCamera(unit, n, natives);
+      final arguments = switch (name) {
+        'requestPermission' => [
+          literal(askedPermission(unit, n, natives), string),
+        ],
+        'takePhoto' => [expr(n.argumentList.arguments.first)],
+        _ => <Json>[],
+      };
       return value
           ? {
               'kind': 'invoke',
@@ -275,7 +339,9 @@ extension Expressions on Lower {
               'native': true,
               'awaited': true,
               'arguments': arguments,
-              'type': boolean,
+              'type': name == 'requestPermission'
+                  ? boolean
+                  : {'kind': 'optional', 'of': string},
             }
           : {
               'kind': 'call',

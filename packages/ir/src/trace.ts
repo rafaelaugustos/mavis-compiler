@@ -218,6 +218,7 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           if (node.query) reads(node.query)
           if (node.body) reads(node.body)
           if (node.headers) reads(node.headers)
+          if (node.files) reads(node.files)
           break
         case 'loop': {
           reads(node.variable.value)

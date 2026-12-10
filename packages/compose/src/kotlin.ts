@@ -670,6 +670,7 @@ function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, ctx: Context): string {
     : 'null'
   const query = node.query ? expr(node.query, ctx) : 'null'
   const headers = node.headers ? `, headers = ${expr(node.headers, ctx)}` : ''
+  const files = node.files ? `, files = ${expr(node.files, ctx)}` : ''
   const offline = node.offline ? ', offline = true' : ''
-  return `${quote(node.method)}, ${expr(node.url, ctx)}, ${query}, ${body}${headers}${offline}`
+  return `${quote(node.method)}, ${expr(node.url, ctx)}, ${query}, ${body}${headers}${files}${offline}`
 }

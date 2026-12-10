@@ -163,8 +163,7 @@ extension Statements on Lower {
         'span': span(n),
       };
     if (n is MethodInvocation &&
-        (natives.function(n.methodName.element) != null ||
-            isPermissionRequest(n)))
+        (natives.function(n.methodName.element) != null || isBuiltIn(n)))
       return nativeCall(n, awaited: false);
     if (n is MethodInvocation && !n.isCascaded && n.operator?.lexeme != '?.') {
       final name = n.methodName.name,

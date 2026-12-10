@@ -656,6 +656,11 @@ export interface Fetch {
   body?: Expression
   /** A record of texts, as `{ Authorization: \`Bearer ${token}\` }`. */
   headers?: Expression
+  /**
+   * The files to send, a record of their `file:` URLs by the name of their field: the request is
+   * multipart, and each field of the body is a field of its own.
+   */
+  files?: Expression
   /** Answers with the last answer kept for the request when the network fails. */
   offline?: true
   type: Type

@@ -1,0 +1,143 @@
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { compile } from '@rafaelaugusto/mavis-compiler'
+import { hasDart } from '../../../test/support/dart.js'
+
+const root = mkdtempSync(join(tmpdir(), 'mavis-dart-builtins-'))
+const config = new URL('../../../.dart_tool/package_config.json', import.meta.url)
+
+describe.skipIf(!hasDart)('what the compiler writes for Dart too', () => {
+  beforeAll(() => {
+    const resolved = JSON.parse(readFileSync(config, 'utf8'))
+    for (const pkg of resolved.packages) pkg.rootUri = new URL(pkg.rootUri, config).href
+    resolved.packages.push({
+      name: 'probe',
+      rootUri: pathToFileURL(root + '/').href,
+      packageUri: 'lib/',
+      languageVersion: '3.10',
+    })
+    mkdirSync(join(root, '.dart_tool'))
+    mkdirSync(join(root, 'locales'))
+    writeFileSync(join(root, '.dart_tool/package_config.json'), JSON.stringify(resolved))
+    writeFileSync(join(root, 'pubspec.yaml'), 'name: probe\nenvironment:\n  sdk: ^3.10.0\n')
+    writeFileSync(
+      join(root, 'locales/en.json'),
+      JSON.stringify({ cart: { items: { one: '{count} item', other: '{count} items' } } }),
+    )
+  })
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+  it('reads the translations of the app as Vue and React do', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'cart.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Cart extends Component {
+  List<String> items = ['Tea'];
+
+  @override
+  View build() => Text(t('cart.items', {'count': items.length}));
+}
+`,
+    )
+    const view = (target: 'swiftui' | 'compose', end: string) => {
+      const result = compile({
+        root,
+        files: ['cart.dart'],
+        target,
+        translations: { folder: 'locales', fallback: 'en' },
+      })
+      expect(result.diagnostics).toEqual([])
+      return result.files.find(({ path }) => path.endsWith(end))?.contents ?? ''
+    }
+    expect(view('swiftui', 'Views/Cart.swift')).toContain(
+      'MvI18n.t("cart.items", ["count": "\\(items.count)"], count: items.count)',
+    )
+    expect(view('compose', 'ui/Cart.kt')).toContain(
+      'MvI18n.t("cart.items", mapOf("count" to (__mvState.items.size.toLong().toString())), count = __mvState.items.size.toLong())',
+    )
+  })
+
+  it('chooses and takes photos as Vue and React do', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'photos.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Photos extends Component {
+  String photo = '';
+
+  Future<void> choose() async {
+    final chosen = await pickPhoto();
+    if (chosen != null) photo = chosen;
+  }
+
+  Future<void> take() async {
+    final taken = await takePhoto('Takes a photo to upload');
+    if (taken != null) photo = taken;
+  }
+
+  @override
+  View build() => Column(
+    children: [
+      Button('Choose', onClick: choose),
+      Button('Take', onClick: take),
+    ],
+  );
+}
+`,
+    )
+    const result = compile({
+      root,
+      files: ['photos.dart'],
+      target: 'swiftui',
+      app: { name: 'Photos', identifier: 'com.example.photos' },
+    })
+    expect(result.diagnostics).toEqual([])
+    const file = (end: string) =>
+      result.files.find(({ path }) => path.endsWith(end))?.contents ?? ''
+    expect(file('Views/Photos.swift')).toContain('await pickPhoto()')
+    expect(file('Views/Photos.swift')).toContain(
+      'await takePhoto(reason: "Takes a photo to upload")',
+    )
+    expect(file('Support/MvPhotos.swift')).toContain('PHPickerViewController')
+    expect(file('Package.swift')).toContain('.camera(purposeString: "Takes a photo to upload")')
+  })
+
+  it('reads values that may be null', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'note.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Note extends Component {
+  String? note = null;
+  String shown = '';
+
+  void press() {
+    final given = note;
+    if (given != null) shown = given;
+    if (note == null) note = 'Tea';
+    shown = note ?? 'none';
+    shown = note!;
+    note = null;
+  }
+
+  @override
+  View build() => Button(note ?? 'Empty', onClick: press);
+}
+`,
+    )
+    const result = compile({ root, files: ['note.dart'], target: 'swiftui' })
+    expect(result.diagnostics).toEqual([])
+    const view = result.files.find(({ path }) => path.endsWith('Views/Note.swift'))!.contents
+    expect(view).toContain('@State private var note: String? = nil')
+    expect(view).toContain('if (given != nil) {')
+    expect(view).toContain('shown = given!')
+    expect(view).toContain('if !(note != nil) {')
+    expect(view).toContain('shown = (note ?? "none")')
+    expect(view).toContain('shown = note!')
+    expect(view).toContain('note = nil')
+  })
+})

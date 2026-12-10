@@ -7,16 +7,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import java.io.File
 import java.io.IOException
+import java.net.URI
+import java.net.URLConnection
 import java.security.MessageDigest
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -79,13 +84,37 @@ internal fun mvUserCache(app: String): File {
     return File(File(base, app), "Mavis HTTP")
 }
 
+/**
+ * A body with files is multipart: each field of the JSON body is a field of its own, a text as it
+ * is and any other value as JSON, and each file is sent under the name of its field.
+ */
+private fun mvMultipart(body: String?, files: Map<String, String>): RequestBody {
+    val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+    val fields = body?.let { Json.parseToJsonElement(it) as? JsonObject } ?: JsonObject(emptyMap())
+    for ((name, value) in fields.entries.sortedBy { it.key }) {
+        if (value is JsonNull) continue
+        val text = if (value is JsonPrimitive && value.isString) value.content else value.toString()
+        form.addFormDataPart(name, text)
+    }
+    for ((name, address) in files) {
+        val file = runCatching { File(URI(address)) }.getOrNull()?.takeIf { it.isFile }
+            ?: throw Exception("$address is not the file: URL of a file")
+        val type = URLConnection.guessContentTypeFromName(file.name) ?: "application/octet-stream"
+        form.addFormDataPart(name, file.name, file.asRequestBody(type.toMediaType()))
+    }
+    return form.build()
+}
+
 internal suspend fun mvFetch(method: String, url: String, query: String?, body: String?,
-                             headers: Map<String, String> = emptyMap(), offline: Boolean = false): String {
+                             headers: Map<String, String> = emptyMap(), files: Map<String, String> = emptyMap(),
+                             offline: Boolean = false): String {
     val endpoint = url.toHttpUrl()
     val target = if (query == null) endpoint else endpoint.newBuilder().setQueryParameter("q", query).build()
+    val payload = if (files.isEmpty()) body?.toRequestBody(media)
+        else withContext(Dispatchers.IO) { mvMultipart(body, files) }
     val request = Request.Builder().url(target).header("Accept", "application/json")
         .apply { headers.forEach { (name, value) -> header(name, value) } }
-        .method(method, body?.toRequestBody(media)).build()
+        .method(method, payload).build()
     val reply = try {
         exchange(request)
     } catch (failure: IOException) {

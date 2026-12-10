@@ -135,6 +135,31 @@ const CONFIGURATION_CHANGES = [
   'uiMode',
 ].join('|')
 
+/**
+ * A debug build may reach a server on the computer over plain HTTP: as localhost, as 127.0.0.1
+ * through \`adb reverse\`, and as 10.0.2.2 from the emulator. A release build reaches HTTPS only.
+ */
+const DEBUG_MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/mavis_debug_network" />
+</manifest>
+`
+
+const DEBUG_NETWORK = `<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
+`
+
+/** What lets the camera app write the photo that takePhoto gives into the app's cache. */
+const PHOTO_PROVIDER = `
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="\${applicationId}.mavis.photos" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/mavis_photo_paths" />
+        </provider>`
+
 /** What Android calls each permission that a native may ask the person for. */
 const ANDROID_PERMISSIONS: Readonly<Record<Permission, (string | [string, number])[]>> = {
   camera: ['android.permission.CAMERA'],
@@ -181,6 +206,7 @@ export function packaged(
   const android = platform === 'mobile'
   const extra: string[] = []
   const has = (path: string) => files.some((file) => file.path === path)
+  const photographs = has('platform/MavisPhotos.kt')
   const presentations = has('designsystem/Presentations.kt')
   const material3 = [
     'designsystem/Fields.kt',
@@ -261,7 +287,7 @@ export function packaged(
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>${opens ? linkFilters(app) : ''}
-        </activity>${messaging}
+        </activity>${messaging}${photographs ? PHOTO_PROVIDER : ''}
     </application>
 </manifest>
 `,
@@ -272,6 +298,21 @@ export function packaged(
         },
         ...storeResources(app),
         ...(firebase ? [{ path: 'src/main/res/values/firebase.xml', contents: firebase }] : []),
+        ...(needsInternet
+          ? [
+              { path: 'src/debug/AndroidManifest.xml', contents: DEBUG_MANIFEST },
+              { path: 'src/debug/res/xml/mavis_debug_network.xml', contents: DEBUG_NETWORK },
+            ]
+          : []),
+        ...(photographs
+          ? [
+              {
+                path: 'src/main/res/xml/mavis_photo_paths.xml',
+                contents:
+                  '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="mavis-photos" path="mavis-photos/" />\n</paths>\n',
+              },
+            ]
+          : []),
         ...(languages.length > 1
           ? [
               {

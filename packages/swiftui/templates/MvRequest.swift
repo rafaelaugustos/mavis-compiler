@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import UniformTypeIdentifiers
 import SwiftUI
 
 @MainActor
@@ -157,15 +158,59 @@ enum MvFetch {
     }
 
     static func send(method: String, url: String, query: String?, body: Data?,
-                     headers: [(String, String)] = [], offline: Bool = false) async throws {
+                     headers: [(String, String)] = [], files: [(String, String)] = [],
+                     offline: Bool = false) async throws {
+        let (body, headers) = try multipart(body, headers, files)
         _ = try await data(method: method, url: url, query: query, body: body, headers: headers, offline: offline)
     }
 
     static func json<T: Decodable>(_ type: T.Type, method: String, url: String, query: String?,
-                                   body: Data?, headers: [(String, String)] = [], offline: Bool = false) async throws -> T {
+                                   body: Data?, headers: [(String, String)] = [],
+                                   files: [(String, String)] = [], offline: Bool = false) async throws -> T {
+        let (body, headers) = try multipart(body, headers, files)
         let data = try await data(method: method, url: url, query: query, body: body, headers: headers, offline: offline)
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw Failure(message: "The response does not match the declared JSON type.") }
+    }
+
+    /// A body with files is multipart: each field of the JSON body is a field of its own, a text
+    /// as it is and any other value as JSON, and each file is sent under the name of its field.
+    private static func multipart(_ body: Data?, _ headers: [(String, String)],
+                                  _ files: [(String, String)]) throws -> (Data?, [(String, String)]) {
+        if files.isEmpty { return (body, headers) }
+        let boundary = "Mavis-\(UUID().uuidString)"
+        var form = Data()
+        func line(_ text: String) { form.append(Data((text + "\r\n").utf8)) }
+        let fields = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        for (name, value) in fields.sorted(by: { $0.key < $1.key }) where !(value is NSNull) {
+            let text: String
+            if let given = value as? String {
+                text = given
+            } else if let json = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]) {
+                text = String(decoding: json, as: UTF8.self)
+            } else { continue }
+            line("--\(boundary)")
+            line("Content-Disposition: form-data; name=\"\(name)\"")
+            line("")
+            line(text)
+        }
+        for (name, address) in files {
+            guard let file = URL(string: address), file.isFileURL else {
+                throw Failure(message: "\(address) is not the file: URL of a file")
+            }
+            let contents: Data
+            do { contents = try Data(contentsOf: file) }
+            catch { throw Failure(message: "\(file.lastPathComponent) cannot be read") }
+            let type = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+            line("--\(boundary)")
+            line("Content-Disposition: form-data; name=\"\(name)\"; filename=\"\(file.lastPathComponent)\"")
+            line("Content-Type: \(type)")
+            line("")
+            form.append(contents)
+            line("")
+        }
+        line("--\(boundary)--")
+        return (form, headers + [("Content-Type", "multipart/form-data; boundary=\(boundary)")])
     }
 
     /// Where the last answer of an offline request is kept: its file is named after the

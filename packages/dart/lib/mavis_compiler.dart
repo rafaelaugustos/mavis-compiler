@@ -659,3 +659,11 @@ enum Permission {
 /// Asks the person for a permission, once, and gives whether it is granted. The reason is the one
 /// iOS and macOS show, written into the app as `Requirements` would write it.
 external Future<bool> requestPermission(Permission permission, String reason);
+
+/// Lets the person choose a photo from their library, and gives the `file:`
+/// URL of a copy of it in the app's cache, or null when they choose none.
+external Future<String?> pickPhoto();
+
+/// Lets the person take a photo with the camera, and gives the `file:` URL of
+/// it, or null. The reason is the one iOS shows when it asks for the camera.
+external Future<String?> takePhoto(String reason);

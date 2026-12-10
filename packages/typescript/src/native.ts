@@ -24,6 +24,11 @@ const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 
     result: { kind: 'boolean' },
   },
   [ir.PUSH_TOKEN]: { parameters: [], result: ir.optional({ kind: 'string' }) },
+  [ir.PICK_PHOTO]: { parameters: [], result: ir.optional({ kind: 'string' }) },
+  [ir.TAKE_PHOTO]: {
+    parameters: [{ name: 'reason', type: { kind: 'string' } }],
+    result: ir.optional({ kind: 'string' }),
+  },
 }
 
 const MAKERS: Readonly<Record<string, ir.Native['kind']>> = {
@@ -139,6 +144,31 @@ export class Natives {
         span: native.span,
       })
     return native
+  }
+
+  /** The camera that takePhoto asks iOS for, with the reason it gives as a literal. */
+  camera(call: ts.CallExpression, context: Pick<Context, 'span'>): void {
+    const [reason, ...more] = call.arguments
+    const why =
+      reason && (ts.isStringLiteral(reason) || ts.isNoSubstitutionTemplateLiteral(reason))
+        ? reason.text.trim()
+        : ''
+    if (!why || more.length)
+      throw refuse(
+        context,
+        call,
+        'invalid-requirement',
+        "Give takePhoto the reason iOS shows when it asks for the camera, as a literal: takePhoto('Takes the photo of your profile')",
+      )
+    this.asked.push({
+      permissions: [{ name: 'camera', reason: why }],
+      swiftPackages: [],
+      dependencies: { android: [], desktop: [] },
+      repositories: [],
+      androidPermissions: [],
+      androidMetadata: [],
+      span: context.span(call),
+    })
   }
 
   /** The permission a call to requestPermission asks for, with the reason that it gives. */
@@ -378,6 +408,7 @@ export function nativeAwaited(
   }
   if (native.builtIn && native.name === REQUEST_PERMISSION)
     return { call, native, permission: context.natives!.permission(call, context) }
+  if (native.builtIn && native.name === ir.TAKE_PHOTO) context.natives!.camera(call, context)
   return { call, native }
 }
 

@@ -750,6 +750,7 @@ class Narrowing {
           ...(node.query && { query: this.retype(node.query) }),
           ...(node.body && { body: this.retype(node.body) }),
           ...(node.headers && { headers: this.retype(node.headers) }),
+          ...(node.files && { files: this.retype(node.files) }),
         }
       case 'loop': {
         const counted = this.isNonNegative(node.variable.value) && counts(node)
@@ -953,6 +954,7 @@ class Narrowing {
           ...(node.query && { query: this.retype(node.query) }),
           ...(node.body && { body: this.retype(node.body) }),
           ...(node.headers && { headers: this.retype(node.headers) }),
+          ...(node.files && { files: this.retype(node.files) }),
         }
       case 'coalesce':
         return { ...node, value: this.retype(node.value), fallback: this.widen(node.fallback) }

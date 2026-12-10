@@ -105,6 +105,7 @@ export interface Send {
   query?: Expression
   body?: Expression
   headers?: Expression
+  files?: Expression
   offline?: true
   span: Span
 }

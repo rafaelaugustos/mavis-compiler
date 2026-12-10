@@ -122,7 +122,32 @@ Json dartType(
   AstNode site, {
   bool iterable = false,
 }) {
+  if (t is InterfaceType &&
+      t.nullabilitySuffix == NullabilitySuffix.question &&
+      !t.isDartCoreNull) {
+    final inner = plainType(unit, classes, t, site, iterable);
+    if (inner != null) return {'kind': 'optional', 'of': inner};
+  }
   if (t is InterfaceType && t.nullabilitySuffix == NullabilitySuffix.none) {
+    final inner = plainType(unit, classes, t, site, iterable);
+    if (inner != null) return inner;
+  }
+  return unit.refuse(
+    site,
+    'Unsupported Dart type $t. Use bool, int, double, String, List<T>, a plain model, or one of them with ?.',
+    'unsupported-type',
+  );
+}
+
+/// What a Dart type is, whether or not it may be null.
+Json? plainType(
+  Unit unit,
+  Map<String, ClassDeclaration> classes,
+  InterfaceType t,
+  AstNode site,
+  bool iterable,
+) {
+  {
     if (t.isDartCoreBool) return boolean;
     if (t.isDartCoreString) return string;
     if (t.isDartCoreInt) return integer;
@@ -137,11 +162,7 @@ Json dartType(
     if (declared != null && !isComponent(declared) && !isNativeView(declared))
       return {'kind': 'object', 'name': name};
   }
-  return unit.refuse(
-    site,
-    'Unsupported Dart type $t. Use bool, int, double, String, List<T> or a plain model.',
-    'unsupported-type',
-  );
+  return null;
 }
 
 String eventOf(Unit unit, String field, AstNode site) {
@@ -613,7 +634,7 @@ class Lower {
   }
 
   bool constantInitial(Json e) => switch (e['kind']) {
-    'literal' => true,
+    'literal' || 'nothing' => true,
     'negation' => constantInitial(e['operand']),
     'array' => (e['elements'] as List).every((v) => constantInitial(v)),
     'object' => (e['fields'] as List).every((v) => constantInitial(v['value'])),

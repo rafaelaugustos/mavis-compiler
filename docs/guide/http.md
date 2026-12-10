@@ -146,6 +146,8 @@ profile = try await MvFetch.json(Profile.self, method: "GET", url: "https://api.
 
 A value that is not a record of texts is refused, and so is a model, whose fields would not be sent as headers.
 
+`fetchJson` also takes `files`, the `file:` URLs of the files to [upload](/guide/photos#uploading) by the name of their field, and then sends the request as multipart.
+
 ## Loading, search and pull to refresh
 
 Set a loading flag in `start`. Clear it in `success` and `error`. Use `Progress` while waiting and offer an `Action` or retry `Button` that increments the GET trigger. Keep the request as a direct child of the screen while switching its visible content.

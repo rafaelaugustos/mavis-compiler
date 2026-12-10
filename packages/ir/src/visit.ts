@@ -196,6 +196,7 @@ export function operands(node: Expression): Expression[] {
         ...(node.query ? [node.query] : []),
         ...(node.body ? [node.body] : []),
         ...(node.headers ? [node.headers] : []),
+        ...(node.files ? [node.files] : []),
       ]
     case 'interpolation':
       return node.parts
@@ -433,6 +434,7 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         if (node.query) read(node.query)
         if (node.body) read(node.body)
         if (node.headers) read(node.headers)
+        if (node.files) read(node.files)
         break
       case 'sort':
         read(node.target)

@@ -20,8 +20,11 @@ class NativeTable {
   final requirements = <Unit, TopLevelVariableDeclaration>{};
   final used = <String>{};
 
-  /// The permissions that requestPermission asks for, each as a requirement of its own.
+  /// The permissions that requestPermission and takePhoto ask for, each as a requirement of its own.
   final asked = <Json>[];
+
+  /// The natives the compiler writes for every target that are called, with where each is first.
+  final builtIns = <String, Json>{};
 
   bool has(String name) =>
       views.containsKey(name) || functions.containsKey(name);
@@ -35,18 +38,25 @@ class NativeTable {
   }
 
   List<Json> lower(Map<String, ClassDeclaration> classes) {
+    final photo = {'kind': 'optional', 'of': string};
     final natives = <Json>[
-      if (asked.isNotEmpty)
+      for (final MapEntry(key: name, value: span) in builtIns.entries)
         {
           'kind': 'function',
-          'name': 'requestPermission',
+          'name': name,
           'builtIn': true,
           'async': true,
-          'parameters': [
-            {'name': 'permission', 'type': string},
-          ],
-          'result': boolean,
-          'span': asked.first['span'],
+          'parameters': switch (name) {
+            'requestPermission' => [
+              {'name': 'permission', 'type': string},
+            ],
+            'takePhoto' => [
+              {'name': 'reason', 'type': string},
+            ],
+            _ => <Json>[],
+          },
+          'result': name == 'requestPermission' ? boolean : photo,
+          'span': span,
         },
     ];
     for (final name in used) {
@@ -341,6 +351,39 @@ bool isPermissionRequest(Expression n) =>
     n is MethodInvocation &&
     fromVocabulary(n.methodName.element) &&
     n.methodName.name == 'requestPermission';
+
+/// Whether a call is to a native the compiler writes for every target.
+bool isBuiltIn(Expression n) =>
+    n is MethodInvocation &&
+    fromVocabulary(n.methodName.element) &&
+    const {
+      'requestPermission',
+      'pickPhoto',
+      'takePhoto',
+    }.contains(n.methodName.name);
+
+/// The camera a call to takePhoto asks iOS for, kept with the reason it gives.
+void askedCamera(Unit unit, MethodInvocation n, NativeTable natives) {
+  final arguments = n.argumentList.arguments;
+  final reason = arguments.isEmpty ? null : arguments.first;
+  if (reason is! SimpleStringLiteral || reason.value.trim().isEmpty)
+    unit.refuse(
+      n,
+      "Give takePhoto the reason iOS shows when it asks for the camera, as a literal: takePhoto('Takes the photo of your profile').",
+      'invalid-requirement',
+    );
+  natives.asked.add({
+    'permissions': [
+      {'name': 'camera', 'reason': reason.value.trim()},
+    ],
+    'swiftPackages': <Json>[],
+    'dependencies': {'android': <String>[], 'desktop': <String>[]},
+    'repositories': <String>[],
+    'androidPermissions': <String>[],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+}
 
 /// The permission a call to requestPermission asks for, kept with the reason it gives.
 String askedPermission(Unit unit, MethodInvocation n, NativeTable natives) {
