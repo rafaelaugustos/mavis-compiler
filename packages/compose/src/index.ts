@@ -473,6 +473,22 @@ const libraryTypes = new Set([
 ])
 
 /** A file of Mavis Compiler's own, in the layer that it belongs to and in the package of the app. */
+/** A date as JSON writes it, the text of `toJSON`, or null for an invalid one. */
+const DATE_CODEC = `
+internal val MvCodecs.date: MvCodec<MvDate>
+    get() = MvCodec(
+        { value, _ -> if (value.time.isNaN()) JsonNull else JsonPrimitive(value.iso) },
+        { json, _ -> if (json is JsonNull) MvDate(Double.NaN) else MvDate.parse(json.jsonPrimitive.content) },
+    )
+`
+
+function holdsDate(type: ir.Type): boolean {
+  if (type.kind === 'array') return holdsDate(type.element)
+  if (type.kind === 'map') return holdsDate(type.value)
+  if (type.kind === 'optional') return holdsDate(type.of)
+  return type.kind === 'date'
+}
+
 function support(base: string, layer: Layer, path: string, contents: string): ir.OutputFile {
   return {
     path: `${layer}/${path}`,
@@ -657,9 +673,11 @@ export const compose: ir.Backend = {
       if (!c) continue
       const out = new ir.Writer()
       const persistent = storage.models.has(m)
-      out.line(
-        header(base, 'model', persistent ? ['data'] : [], 'import androidx.compose.runtime.*'),
-      )
+      const layers: Layer[] = [
+        ...(persistent ? (['data'] as const) : []),
+        ...(m.fields.some((field) => holdsDate(field.type)) ? (['util'] as const) : []),
+      ]
+      out.line(header(base, 'model', layers, 'import androidx.compose.runtime.*'))
       model(
         m,
         out,
@@ -732,6 +750,18 @@ export const compose: ir.Backend = {
         ),
       )
     }
+    if (helpers.delete('dates'))
+      own(
+        'util',
+        'Dates.kt',
+        template('MavisDates.kt')
+          .replace(
+            '/* imports */',
+            data ? `import ${base}.data.*\nimport kotlinx.serialization.json.*` : '',
+          )
+          .replace('/* json */', data ? DATE_CODEC : '') +
+          template(platform === 'mobile' ? 'MavisDatesAndroid.kt' : 'MavisDatesDesktop.kt'),
+      )
     if (helpers.delete('collections'))
       own('util', 'Collections.kt', template('MavisCollections.kt'))
     if (helpers.delete('lists')) own('util', 'Lists.kt', template('MavisLists.kt'))

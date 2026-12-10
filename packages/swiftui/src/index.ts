@@ -79,6 +79,7 @@ export const swiftui: Backend = {
       native.add('MvComputed')
     if (storage.models.size) native.add('MvJSONField')
     if (sources.some((source) => /\bMvMap\b/.test(source.contents))) native.add('MvMap')
+    if (sources.some((source) => /\bMvDate\b/.test(source.contents))) native.add('MvDate')
     if (storage.http) native.add('MvRequest')
     for (const c of module.components)
       visitViews([c.view], {

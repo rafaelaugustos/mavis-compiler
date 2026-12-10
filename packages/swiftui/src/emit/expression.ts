@@ -164,6 +164,17 @@ export function expression(node: ir.Expression, site: Site): string {
     case 'sorted':
       site.needs.add('sort')
       return `${primary(node.of, site)}.${comparing('mvSorted', node.compare, site)}`
+    case 'makeDate':
+      return madeDate(node, site)
+    case 'datePart': {
+      const of = primary(node.of, site)
+      if (node.part === 'time') return `${of}.time`
+      return `${of}.part(.${node.part}${node.utc ? ', utc: true' : ''})`
+    }
+    case 'dateText':
+      return dateText(node, site)
+    case 'dateWith':
+      return `${primary(node.of, site)}.with(.${node.part}, ${double(node.value, site)}${node.utc ? ', utc: true' : ''})`
     case 'record':
       return record(node, site)
     case 'lookup':
@@ -179,6 +190,36 @@ export function expression(node: ir.Expression, site: Site): string {
       return `${primary(node.of, site)}.mvElement(at: ${position})`
     }
   }
+}
+
+function double(node: ir.Expression, site: Site): string {
+  const value = expression(node, site)
+  return node.type.kind === 'integer' ? `Double(${value})` : value
+}
+
+function madeDate({ from }: ir.MakeDate, site: Site): string {
+  switch (from.kind) {
+    case 'now':
+      return 'MvDate.now()'
+    case 'time':
+      return `MvDate(time: ${double(from.time, site)})`
+    case 'text':
+      return `MvDate(parsing: ${expression(from.text, site)})`
+    case 'parts':
+      return `MvDate(parts: [${from.parts.map((part) => double(part, site)).join(', ')}], utc: ${from.utc})`
+  }
+}
+
+function dateText({ of, format }: ir.DateText, site: Site): string {
+  if (format.kind === 'iso') return `${primary(of, site)}.iso`
+  const options = [
+    format.locale !== undefined && `locale: "${escaped(format.locale)}"`,
+    format.skeleton !== undefined && `skeleton: "${escaped(format.skeleton)}"`,
+    format.dateStyle && `date: .${format.dateStyle}`,
+    format.timeStyle && `time: .${format.timeStyle}`,
+    format.timeZone !== undefined && `timeZone: "${escaped(format.timeZone)}"`,
+  ].filter(Boolean)
+  return `${primary(of, site)}.text(${options.join(', ')})`
 }
 
 /** A record written out: its keys in order, each spread record merged in where it is written. */
@@ -526,6 +567,10 @@ function isPrimary(node: ir.Expression): boolean {
     case 'split':
     case 'extremum':
     case 'sorted':
+    case 'makeDate':
+    case 'datePart':
+    case 'dateText':
+    case 'dateWith':
     case 'record':
     case 'lookup':
     case 'hasKey':

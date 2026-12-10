@@ -791,6 +791,10 @@ class Narrowing {
       case 'hasKey':
       case 'recordPart':
       case 'at':
+      case 'makeDate':
+      case 'datePart':
+      case 'dateText':
+      case 'dateWith':
         return false
       case 'literal':
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
@@ -1036,6 +1040,21 @@ class Narrowing {
         return { ...node, of: this.retype(node.of), key: this.retype(node.key) }
       case 'recordPart':
         return { ...node, of: this.retype(node.of) }
+      case 'makeDate': {
+        const { from } = node
+        if (from.kind === 'time') return { ...node, from: { ...from, time: this.widen(from.time) } }
+        if (from.kind === 'text')
+          return { ...node, from: { ...from, text: this.retype(from.text) } }
+        if (from.kind === 'parts') {
+          return { ...node, from: { ...from, parts: from.parts.map((part) => this.widen(part)) } }
+        }
+        return node
+      }
+      case 'datePart':
+      case 'dateText':
+        return { ...node, of: this.retype(node.of) }
+      case 'dateWith':
+        return { ...node, of: this.retype(node.of), value: this.widen(node.value) }
       case 'at': {
         const of = this.retype(node.of)
         const type: ir.OptionalType =
@@ -1064,6 +1083,10 @@ class Narrowing {
       case 'hasKey':
       case 'recordPart':
       case 'at':
+      case 'makeDate':
+      case 'datePart':
+      case 'dateText':
+      case 'dateWith':
         return node
       case 'literal':
       case 'state':

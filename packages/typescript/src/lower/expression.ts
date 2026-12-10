@@ -7,7 +7,15 @@ import { storeRead } from '../stores.js'
 import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
-import { commonType, conform, describeType, mayBeMissing, supportedType } from './type.js'
+import { lowerNewDate } from './dates.js'
+import {
+  commonType,
+  conform,
+  describeType,
+  isStandard,
+  mayBeMissing,
+  supportedType,
+} from './type.js'
 
 type Combine = (left: ir.Expression, right: ir.Expression) => ir.Expression | undefined
 
@@ -36,6 +44,7 @@ const arithmetic =
       : undefined
 
 const sum: Combine = (left, right) => {
+  if (left.type.kind === 'date' || right.type.kind === 'date') return undefined
   const joins = left.type.kind === 'string' || right.type.kind === 'string'
   return arithmetic('+')(left, right) ?? (joins ? ir.interpolate([left, right]) : undefined)
 }
@@ -157,6 +166,13 @@ function lowerUnnarrowed(node: ts.Expression, context: Context, expected?: ir.Ty
   if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
   if (ts.isAwaitExpression(node)) return lowerAwaited(node, context)
   if (ts.isCallExpression(node)) return lowerCall(node, context)
+  if (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'Date' &&
+    isStandard(context.checker.getSymbolAtLocation(node.expression))
+  )
+    return lowerNewDate(node, context)
   if (ts.isIdentifier(node)) {
     throw refuse(
       context,
@@ -461,10 +477,26 @@ function local(node: ts.Expression, context: Context): ir.Expression | undefined
 function lowerTemplate(node: ts.TemplateExpression, context: Context): ir.Expression {
   return ir.interpolate([
     ir.text(node.head.text),
-    ...node.templateSpans.flatMap((span) => [
-      lowerExpression(span.expression, context),
-      ir.text(span.literal.text),
-    ]),
+    ...node.templateSpans.flatMap((span) => {
+      const value = lowerExpression(span.expression, context)
+      if (value.type.kind === 'date') {
+        throw refuse(
+          context,
+          span.expression,
+          'unsupported-expression',
+          'A date is written as each JavaScript engine writes it: use toISOString or toLocaleDateString',
+        )
+      }
+      if (value.type.kind === 'map') {
+        throw refuse(
+          context,
+          span.expression,
+          'unsupported-expression',
+          'JavaScript writes a record as [object Object]: write its keys or its values',
+        )
+      }
+      return [value, ir.text(span.literal.text)]
+    }),
   ])
 }
 
@@ -506,6 +538,30 @@ function lowerBinary(node: ts.BinaryExpression, context: Context): ir.Expression
   }
   const left = operand(node.left)
   const right = operand(node.right)
+  if (left.type.kind === 'date' && right.type.kind === 'date') {
+    if (
+      token.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+      token.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
+    ) {
+      throw refuse(
+        context,
+        token,
+        'unsupported-operands',
+        `${token.getText()} asks whether both are one Date object: compare their times, as in a.getTime() ${token.getText()} b.getTime()`,
+      )
+    }
+    if (token.kind !== ts.SyntaxKind.PlusToken) {
+      const time = (of: ir.Expression): ir.DatePart => ({
+        kind: 'datePart',
+        of,
+        part: 'time',
+        utc: false,
+        type: DOUBLE,
+      })
+      const times = combine(time(left), time(right))
+      if (times) return times
+    }
+  }
   const combined = combine(left, right)
   if (combined) return combined
   throw refuse(

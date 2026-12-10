@@ -142,6 +142,8 @@ export interface Assignment {
   target: Place
   operator: AssignmentOperator
   value: Expression
+  /** A `Date` that a setter changes, which every holder of it would see in JavaScript. */
+  inPlace?: true
   span: Span
 }
 

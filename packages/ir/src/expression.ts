@@ -52,6 +52,78 @@ export type Expression =
   | HasKey
   | RecordPart
   | ElementAt
+  | MakeDate
+  | DatePart
+  | DateText
+  | DateWith
+
+/**
+ * A `Date`: the milliseconds since 1970 in UTC, as JavaScript keeps it, which are not a number
+ * for an invalid date. `parts` are the year, the month from 0 and the day, hours, minutes,
+ * seconds and milliseconds that follow, in local time unless `utc`.
+ */
+export interface MakeDate {
+  kind: 'makeDate'
+  from:
+    | { kind: 'now' }
+    | { kind: 'time'; time: Expression }
+    | { kind: 'text'; text: Expression }
+    | { kind: 'parts'; parts: Expression[]; utc: boolean }
+  type: { kind: 'date' }
+}
+
+export type DatePartName =
+  | 'time'
+  | 'year'
+  | 'month'
+  | 'day'
+  | 'weekday'
+  | 'hours'
+  | 'minutes'
+  | 'seconds'
+  | 'milliseconds'
+  | 'offset'
+
+/** A part of a date, in local time unless `utc`: `getTime()`, `getFullYear()` and the others. */
+export interface DatePart {
+  kind: 'datePart'
+  of: Expression
+  part: DatePartName
+  utc: boolean
+  type: { kind: 'double' }
+}
+
+export type DateStyle = 'full' | 'long' | 'medium' | 'short'
+
+/**
+ * A date as text: `toISOString()`, or as a locale writes it, by a style or by the fields that
+ * a skeleton of Unicode date symbols asks for, as `Intl.DateTimeFormat` builds one.
+ */
+export interface DateText {
+  kind: 'dateText'
+  of: Expression
+  format:
+    | { kind: 'iso' }
+    | {
+        kind: 'locale'
+        locale?: string
+        skeleton?: string
+        dateStyle?: DateStyle
+        timeStyle?: DateStyle
+        timeZone?: string
+      }
+  type: { kind: 'string' }
+}
+
+/** The date with one part given another value, as a setter gives it: `setDate`, `setHours`. */
+export interface DateWith {
+  kind: 'dateWith'
+  of: Expression
+  part: Exclude<DatePartName, 'weekday' | 'offset'>
+  value: Expression
+  utc: boolean
+  type: { kind: 'date' }
+}
 
 /** A record written out, as `{}` or `{ tea: 4 }` where a `Record<string, T>` is expected. */
 export interface RecordLiteral {

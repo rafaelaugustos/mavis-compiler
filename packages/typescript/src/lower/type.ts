@@ -35,10 +35,28 @@ export function supportedType(type: ts.Type, context: Typing): ir.Type | undefin
     const element = argument && supportedType(argument, context)
     return element && { kind: 'array', element }
   }
+  if (isDateType(type)) return { kind: 'date' }
   const record = recordValue(type, context)
   if (record) return record.kind === 'optional' ? undefined : { kind: 'map', value: record }
   const model = models.of(type)
   return model && { kind: 'object', name: model.name }
+}
+
+/** `Date` as the standard library declares it, and not a type of the app named so. */
+export function isDateType(type: ts.Type): boolean {
+  const symbol = type.getSymbol()
+  return symbol?.name === 'Date' && isStandard(symbol)
+}
+
+/** Whether only the standard library of TypeScript declares a name. */
+export function isStandard(symbol: ts.Symbol | undefined): boolean {
+  const declarations = symbol?.declarations ?? []
+  return (
+    declarations.length > 0 &&
+    declarations.every((declaration) =>
+      /(^|[\\/])lib\.[^\\/]+\.d\.ts$/.test(declaration.getSourceFile().fileName),
+    )
+  )
 }
 
 /** The values of an object used as a dictionary, `Record<string, T>` or `{ [key: string]: T }`. */

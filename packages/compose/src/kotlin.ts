@@ -31,6 +31,7 @@ export type Helper =
   | 'collections'
   | 'lists'
   | 'strings'
+  | 'dates'
 
 export function reject(ctx: Context, code: string, message: string): void {
   ctx.diagnostics.push({ code, message, span: ctx.span })
@@ -73,6 +74,9 @@ export function type(t: ir.Type, ctx: Context): string {
       return `${type(t.of, ctx)}?`
     case 'map':
       return `Map<String, ${type(t.value, ctx)}>`
+    case 'date':
+      ctx.helpers.add('dates')
+      return 'MvDate'
   }
 }
 
@@ -336,6 +340,27 @@ export function expr(e: ir.Expression, ctx: Context): string {
       return `kotlin.comparisons.${e.method}Of(${e.operands.map(read).join(', ')})`
     case 'sorted':
       return needed(ctx, 'collections', `${read(e.of)}.mvSorted ${comparator(e.compare, ctx)}`)
+    case 'makeDate':
+      ctx.helpers.add('dates')
+      return madeDate(e, ctx)
+    case 'datePart':
+      if (e.part === 'time') return `${read(e.of)}.time`
+      return `${read(e.of)}.part(MvDate.Part.${e.part.toUpperCase()}${e.utc ? ', true' : ''})`
+    case 'dateText': {
+      const { format } = e
+      if (format.kind === 'iso') return `${read(e.of)}.iso`
+      const styles = ['full', 'long', 'medium', 'short']
+      const options = [
+        format.locale !== undefined && `locale = ${quote(format.locale)}`,
+        format.skeleton !== undefined && `skeleton = ${quote(format.skeleton)}`,
+        format.dateStyle && `dateStyle = ${styles.indexOf(format.dateStyle)}`,
+        format.timeStyle && `timeStyle = ${styles.indexOf(format.timeStyle)}`,
+        format.timeZone !== undefined && `timeZone = ${quote(format.timeZone)}`,
+      ].filter(Boolean)
+      return `${read(e.of)}.text(${options.join(', ')})`
+    }
+    case 'dateWith':
+      return `${read(e.of)}.with(MvDate.Part.${e.part.toUpperCase()}, ${double(e.value)}${e.utc ? ', true' : ''})`
     case 'record':
       return record(e, ctx)
     case 'lookup':
@@ -346,6 +371,22 @@ export function expr(e: ir.Expression, ctx: Context): string {
       return `${read(e.of)}.${e.part}.toList()`
     case 'at':
       return needed(ctx, 'collections', `${read(e.of)}.mvElementAt(${double(e.index)})`)
+  }
+}
+
+function madeDate({ from }: ir.MakeDate, ctx: Context): string {
+  const read = (value: ir.Expression) => expr(value, ctx)
+  const double = (v: ir.Expression) =>
+    v.type.kind === 'integer' ? `${read(v)}.toDouble()` : read(v)
+  switch (from.kind) {
+    case 'now':
+      return 'MvDate.now()'
+    case 'time':
+      return `MvDate(${double(from.time)})`
+    case 'text':
+      return `MvDate.parse(${read(from.text)})`
+    case 'parts':
+      return `MvDate.parts(listOf(${from.parts.map(double).join(', ')}), ${from.utc})`
   }
 }
 

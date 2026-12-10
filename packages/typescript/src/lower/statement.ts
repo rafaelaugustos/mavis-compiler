@@ -19,6 +19,7 @@ import {
   recordKey,
 } from './expression.js'
 import { isGlobal } from './builtin.js'
+import { lowerDateSetter } from './dates.js'
 import { lowerRequest } from './http.js'
 import { storeRead } from '../stores.js'
 import { conform, describeType, lowerType } from './type.js'
@@ -1039,6 +1040,8 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     if (request) return request
     const update = context.bindings.update?.(node, context)
     if (update) return update
+    const set = lowerDateSetter(node, (date) => lowerPlace(date, context), context)
+    if (set) return set
     const changed = lowerInPlace(node, context)
     if (changed) return changed
     const raised = context.bindings.emission(node)

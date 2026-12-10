@@ -3,6 +3,9 @@ import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 const MESSAGE =
   'An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in [...array]'
 
+const DATE =
+  'A date that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in new Date(date)'
+
 const RECORD =
   'A record that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in { ...record }'
 
@@ -40,7 +43,8 @@ function changes(node: ir.Statement): ir.Place | undefined {
     node.kind === 'remove' ||
     node.kind === 'sort' ||
     node.kind === 'put' ||
-    node.kind === 'delete'
+    node.kind === 'delete' ||
+    (node.kind === 'assign' && node.inPlace)
   return inPlace ? node.target : undefined
 }
 
@@ -59,6 +63,8 @@ function fresh(component: ir.Component): (node: ir.Expression) => boolean {
       case 'split':
       case 'record':
       case 'recordPart':
+      case 'makeDate':
+      case 'fetch':
         return true
       case 'traverse':
         return node.method === 'filter' || node.method === 'map'
@@ -102,6 +108,7 @@ function stored(component: ir.Component, isNew: (node: ir.Expression) => boolean
     if (isNew(value)) return
     if (value.type.kind === 'array') shared.set(span, MESSAGE)
     if (value.type.kind === 'map') shared.set(span, RECORD)
+    if (value.type.kind === 'date') shared.set(span, DATE)
   }
   ir.visit(component, {
     statement(node) {
@@ -267,7 +274,7 @@ function stores(node: ir.Statement): node is Storing {
     node.kind === 'let' ||
     node.kind === 'append' ||
     node.kind === 'put' ||
-    (node.kind === 'assign' && node.operator === '=')
+    (node.kind === 'assign' && node.operator === '=' && !node.inPlace)
   )
 }
 
@@ -279,7 +286,8 @@ function owned(body: ir.Statement[], isNew: (node: ir.Expression) => boolean): S
   ir.visitStatements(body, {
     statement(node) {
       if (node.kind === 'let') give(node.name, node.value)
-      if (node.kind === 'assign' && node.target.kind === 'local') give(node.target.name, node.value)
+      if (node.kind === 'assign' && node.target.kind === 'local' && !node.inPlace)
+        give(node.target.name, node.value)
     },
   })
   return new Set([...given].flatMap(([name, isOwn]) => (isOwn ? [name] : [])))

@@ -1,6 +1,6 @@
 12:3 unsupported-props: Owner is only known to this component: declare it in a .ts file that both import, so that a prop can hold one
 13:3 unsupported-props: Owner is only known to this component: declare it in a .ts file that both import, so that a prop can hold one
-14:3 unsupported-type: The type Date is not supported yet
+14:3 unsupported-type: The type Map<string, number> is not supported yet
 19:3 unsupported-events: Each value of moved has a name and is always there, as in moved: [value: number], for now
 20:3 unsupported-events: Owner is only known to this component: declare it in a .ts file that both import, so that an event can hold one
 21:3 unsupported-events: Each value of cleared has a name and is always there, as in cleared: [value: number], for now

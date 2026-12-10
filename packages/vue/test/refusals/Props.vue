@@ -11,7 +11,7 @@ interface Props {
   subtitle?: string
   owner: Owner
   owners: Owner[]
-  when: Date
+  when: Map<string, number>
 }
 
 interface Events {

@@ -1,4 +1,4 @@
-import type { Expression, Place } from './expression.js'
+import type { Expression, MakeDate, Place } from './expression.js'
 import type { Component, Field, Module, Store } from './module.js'
 import type { Span } from './span.js'
 import type { CountedLoop, Statement } from './statement.js'
@@ -226,7 +226,20 @@ export function operands(node: Expression): Expression[] {
       return [node.of]
     case 'at':
       return [node.of, node.index]
+    case 'makeDate':
+      return madeFrom(node)
+    case 'datePart':
+    case 'dateText':
+      return [node.of]
+    case 'dateWith':
+      return [node.of, node.value]
   }
+}
+
+function madeFrom({ from }: MakeDate): Expression[] {
+  if (from.kind === 'time') return [from.time]
+  if (from.kind === 'text') return [from.text]
+  return from.kind === 'parts' ? from.parts : []
 }
 
 export interface Visitor {

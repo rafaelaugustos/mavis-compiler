@@ -77,6 +77,7 @@ export default defineConfig({
           { text: 'Values shared between screens', link: '/guide/stores' },
           { text: 'Variables and arrays', link: '/guide/variables-and-arrays' },
           { text: 'Records', link: '/guide/records' },
+          { text: 'Dates and times', link: '/guide/dates-and-times' },
           { text: 'Components', link: '/guide/components' },
           { text: 'Inputs and disabled actions', link: '/guide/inputs' },
           { text: 'Tabs and navigation', link: '/guide/tabs' },
