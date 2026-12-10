@@ -1,12 +1,17 @@
-12:48 unknown-prop: size is not a prop of Row
-13:5 missing-prop: Row needs count, tags
-14:20 unsupported-value: count is a number in Row, so it is given as :count
-15:20 duplicate-prop: label is given twice
-16:48 unknown-event: Row has no gone event
-17:10 unsupported-directive: v-model on a component is not supported yet
-18:48 unexpected-children: Row cannot be given children yet
-25:7 unsupported-handler: $event is count in Row, or else event, and a v-for already uses both names here: write the handler as a function that names the value
-27:57 unsupported-handler: An event is answered with statements, a function written here or a function of the script, for now
-28:57 unsupported-handler: A handler cannot be async yet
-29:64 unsupported-handler: A handler names the values of item-removed one by one, for now
-30:86 unsupported-expression: pop is not supported on an array yet
+15:48 unknown-prop: size is not a prop of Row
+16:5 missing-prop: Row needs count, tags
+17:20 unsupported-value: count is a number in Row, so it is given as :count
+18:20 duplicate-prop: label is given twice
+19:48 unknown-event: Row has no gone event
+20:10 unknown-prop: Row has no model for v-model
+21:48 unexpected-children: Row cannot be given children yet
+28:7 unsupported-handler: $event is count in Row, or else event, and a v-for already uses both names here: write the handler as a function that names the value
+30:57 unsupported-handler: An event is answered with statements, a function written here or a function of the script, for now
+31:57 unsupported-handler: A handler cannot be async yet
+32:64 unsupported-handler: A handler names the values of item-removed one by one, for now
+33:86 unsupported-expression: pop is not supported on an array yet
+34:5 missing-prop: Field needs v-model:size
+35:48 unsupported-model: label is a prop of Field that it does not assign, so it is given as :label
+36:12 unsupported-model: modelValue is a model of Field, which is given with v-model
+37:58 unsupported-model: update:modelValue is how Field assigns its modelValue model, which is given with v-model
+38:21 unsupported-assignment: Only component state, a variable and the fields of an object can be assigned

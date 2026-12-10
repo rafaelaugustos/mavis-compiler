@@ -97,7 +97,10 @@ function shown(node: ir.View): ir.Expression[] {
     case 'form':
       return []
     case 'instance':
-      return node.props.map(({ value }) => value)
+      return [
+        ...node.props.map(({ value }) => value),
+        ...(node.bound ?? []).map(({ place }) => place),
+      ]
     case 'when':
       return [node.condition]
     case 'each':

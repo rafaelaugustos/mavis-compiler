@@ -56,7 +56,10 @@ export interface StaticProp {
   span: ir.Span
 }
 
-/** `:name="…"`, `@name="…"` or `v-model="…"`, with where its expression is written in the file. */
+/**
+ * `:name="…"`, `@name="…"` or `v-model="…"`, with where its expression is written in the file. A
+ * `v-model` is named after the prop it binds on a component: `modelValue`, or its argument.
+ */
 export interface WrittenProp {
   kind: 'bound' | 'event' | 'model'
   name: string
@@ -97,7 +100,10 @@ export function readTemplate(
     const expression = written(directive.exp)
     if (expression && directive.modifiers.length === 0) {
       const at = span(directive.loc)
-      if (name === 'model' && !arg) return { kind: 'model', name, written: expression, span: at }
+      if (name === 'model' && (!arg || isPlain)) {
+        const bound = arg?.type === NodeTypes.SIMPLE_EXPRESSION ? arg.content : 'modelValue'
+        return { kind: 'model', name: bound, written: expression, span: at }
+      }
       if (kind && isPlain) return { kind, name: arg.content, written: expression, span: at }
     }
     report('unsupported-directive', `${spelled(directive)} is not supported yet`, directive.loc)

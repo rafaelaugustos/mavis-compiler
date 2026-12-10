@@ -32,10 +32,7 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
   out.line()
   out.block(`struct ${viewName(node.name, site)}: View {`, () => {
     if (visibility) out.line(`var ${visibility} = false`)
-    for (const prop of node.props) {
-      const declared = at(site, prop.span)
-      out.line(`let ${member(prop.name, declared)}: ${typeName(prop.type)}`)
-    }
+    for (const prop of node.props) out.line(property(prop, at(site, prop.span)))
     for (const line of handlers(node, site)) out.line(line)
     if (node.props.length + node.events.length > 0) out.line()
     for (const declared of node.models) {
@@ -110,6 +107,17 @@ function cacheKey(root: ir.Expression, site: Site): string {
   const value = expression(root, site)
   const { kind } = root.type
   return kind === 'double' || kind === 'array' || kind === 'object' ? `TwSame(${value})` : value
+}
+
+/**
+ * A prop is a constant of the view, and a bound one a binding to the place it was given. One
+ * with a default is a variable that has it, which the initializer Swift writes takes or leaves.
+ */
+function property(prop: ir.Prop, site: Site): string {
+  const declared = `${member(prop.name, site)}: ${typeName(prop.type)}`
+  if (prop.bound) return `@Binding var ${declared}`
+  if (prop.default) return `var ${declared} = ${expression(prop.default, site)}`
+  return `let ${declared}`
 }
 
 /**

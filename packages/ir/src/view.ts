@@ -348,6 +348,8 @@ export interface Instance {
   kind: 'instance'
   component: string
   props: Argument[]
+  /** The place each bound prop of the component reads and assigns. */
+  bound?: BoundArgument[]
   handlers: Handler[]
   span: Span
 }
@@ -355,6 +357,11 @@ export interface Instance {
 export interface Argument {
   name: string
   value: Expression
+}
+
+export interface BoundArgument {
+  name: string
+  place: Place
 }
 
 /** What to run when the component shown raises an event. */

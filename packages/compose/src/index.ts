@@ -2,6 +2,7 @@ import * as ir from '@rafaelaugusto/typewing-ir'
 import { listBuilders } from './kotlin.js'
 import { readFileSync } from 'node:fs'
 import {
+  changeName,
   eventName,
   expr,
   name,
@@ -84,7 +85,12 @@ function component(
     out.line()
   }
   const params = [
-    ...c.props.map((p) => ({ name: p.name, type: type(p.type, ctx), fallback: '' })),
+    ...c.props.flatMap((p) => {
+      const value = { name: p.name, type: type(p.type, ctx), fallback: '' }
+      if (p.default) value.fallback = ` = ${expr(p.default, { ...ctx, span: p.span })}`
+      if (!p.bound) return [value]
+      return [value, { name: changeName(p.name), type: `(${value.type}) -> Unit`, fallback: '' }]
+    }),
     ...c.events.map((e) => ({
       name: eventName(e.name),
       type: `(${e.parameters.map((p) => type(p.type, ctx)).join(', ')}) -> Unit`,
@@ -96,6 +102,12 @@ function component(
   ]
   const members = [...c.state, ...c.computed, ...c.functions, ...c.props].map((n) => n.name)
   const seen = new Set(members)
+  for (const p of c.props.filter((p) => p.bound)) {
+    const n = changeName(p.name)
+    if (seen.has(n))
+      reject({ ...ctx, span: p.span }, 'reserved-name', `The ${p.name} model collides with ${n}`)
+    seen.add(n)
+  }
   for (const e of c.events) {
     const n = eventName(e.name)
     if (seen.has(n))
@@ -629,7 +641,7 @@ export const compose: ir.Backend = {
     if (app) {
       const root = components.get(app.root)
       if (!root) throw new Error(`${app.root} is not a component of the module`)
-      if (root.props.length)
+      if (root.props.some((p) => !p.default))
         diagnostics.push({
           code: 'unsupported-app',
           message: 'The root of an app must take no required props',

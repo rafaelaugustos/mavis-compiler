@@ -556,7 +556,9 @@ function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): 
     return
   }
   const name = identifier(shown.name)
-  const props = shown.props.flatMap(({ name }) => {
+  const props = shown.props.flatMap(({ name, bound }) => {
+    const place = bound && node.bound?.find((argument) => argument.name === name)?.place
+    if (place) return [`${identifier(name)}: ${projected(place, site)}`]
     const given = node.props.find((prop) => prop.name === name)
     return given ? [`${identifier(name)}: ${expression(given.value, site)}`] : []
   })

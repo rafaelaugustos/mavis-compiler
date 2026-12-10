@@ -11,4 +11,4 @@
 33:13 unsupported-watch: watchEffect takes a function without parameters, which cannot be async yet
 34:13 unsupported-watch: watchEffect takes a function without parameters, which cannot be async yet
 35:1 unsupported-watch: watchEffect takes one function and no options, for now
-36:7 unsupported-declaration: Only imports, types, props, events, refs, computed values, watchers and functions are supported at the top of a script
+36:7 unsupported-declaration: Only imports, types, props, events, models, refs, reactive objects, computed values, watchers and functions are supported at the top of a script

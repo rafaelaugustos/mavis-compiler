@@ -55,6 +55,16 @@ export function type(t: ir.Type, ctx: Context): string {
   }
 }
 
+/** What a composable calls to change a value that it is given, as in `onValueChange`. */
+export const changeName = (prop: string) =>
+  'on' + prop.charAt(0).toUpperCase() + prop.slice(1) + 'Change'
+
+/** Gives a place a value: a bound prop hands it to whoever holds it. */
+export function assigned(target: ir.Place, value: string, ctx: Context): string {
+  if (target.kind !== 'prop') return `${expr(target, ctx)} = ${value}`
+  return `${ctx.owner}.${name(changeName(target.name))}(${value})`
+}
+
 export const eventName = (event: string) =>
   'on' +
   event
@@ -300,7 +310,16 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         )
         break
       case 'assign':
-        out.line(`${read(node.target)} ${node.operator} ${read(node.value)}`)
+        if (node.target.kind !== 'prop') {
+          out.line(`${read(node.target)} ${node.operator} ${read(node.value)}`)
+        } else if (node.operator === '=') {
+          out.line(assigned(node.target, read(node.value), here))
+        } else {
+          const operator = node.operator.slice(0, -1)
+          out.line(
+            assigned(node.target, `${read(node.target)} ${operator} ${read(node.value)}`, here),
+          )
+        }
         break
       case 'append':
         if (!ctx.builders?.has(node)) ctx.helpers.add('lists')

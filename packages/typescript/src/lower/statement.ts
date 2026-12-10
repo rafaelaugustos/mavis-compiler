@@ -596,6 +596,8 @@ export function lowerPlace(node: ts.Expression, context: Context): ir.Place {
   if (ts.isParenthesizedExpression(node)) return lowerPlace(node.expression, context)
   const read = context.bindings.read(node)
   if (read?.kind === 'state') return read
+  const bound = context.bindings.bound?.(node)
+  if (bound) return bound
   const assigned = read ? undefined : variable(node, context)
   if (assigned) return assigned
   if (!read && ts.isPropertyAccessExpression(node)) {

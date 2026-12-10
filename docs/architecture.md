@@ -52,8 +52,9 @@ listed there.
   shows its children once per element of an array. An `else if` is a `when` alone in an `else`.
 - **Components by name.** A module holds components, each under a name of its own. One shows
   another with an `instance` view that names it, gives a value for each of its `props` and a
-  handler for the `events` it listens to. A component reads a `prop` and never assigns it, and an
-  `emit` statement raises one of its events with the values the event declares.
+  handler for the `events` it listens to. A prop with a `default` may be left out. A component
+  assigns only a `bound` prop, which the instance gives a place instead of a value, and an `emit`
+  statement raises one of its events with the values the event declares.
 - **Four kinds of names.** An expression reads `state`, a `computed` value, a `prop` or a `local`.
   A local is bound by what surrounds the expression: the item and the position of an `each` or of
   a `traverse`, the new and the previous value of a watcher, the parameter of a function or of a
@@ -192,7 +193,7 @@ The module's default export has the types of the component's props and events, c
 `defineProps` and `defineEmits` were given. Where a template shows a component, each value it gives
 is the argument of a function that expects the prop's type, and each handler the argument of one
 that expects a function of the event's values, so the checker reports a wrong one where it is
-written. A name that the component does not declare is typed `any` there and refused afterwards,
+written. A `v-model` given to a component assigns a value of the model's type to its place. A name that the component does not declare is typed `any` there and refused afterwards,
 by name.
 
 `@rafaelaugusto/typewing-typescript` lowers the nodes. It does not know Vue: the frontend gives it `Bindings`,
@@ -240,8 +241,9 @@ checker to JavaScript, so the version is pinned until its own API is stable.
 What holds a number becomes an `integer` when every value it is given is one. The holders are a
 state, a computed value, a prop, a value of an event, a field of a model, a parameter of a
 function, the result of a function and a variable that is assigned again: a field is given a value
-by every object written and every assignment to it, a parameter by every call, a prop by every
-component that shows its own, and a value of an event by every `emit`. A field of a model of the
+by every object written and every assignment to it, a parameter by every call, a prop by its
+default and every component that shows its own, and a value of an event by every `emit`. A bound
+prop and the place it is given hold the same values. A field of a model of the
 module is given its values by all the components. That is why a module is narrowed as a whole. A
 variable that is never assigned again is no holder, it has the type of its first value. An array is narrowed by its elements, and the item of an `each`
 or of a `traverse` follows its array. What a `fold` comes to is an integer when it starts from one
@@ -279,8 +281,10 @@ A computed value is a computed property, a `when` is an `if` in the view builder
 SwiftUI, the backend refuses: a `key` that is not the item, one of its fields or its position has
 no key path to become.
 
-A prop is a `let` of the view and an event a closure with a default that does nothing, so the
-initializer Swift writes for the struct takes the props and whichever handlers are given. An
+A prop is a `let` of the view, a `var` with its default when it has one, and an `@Binding var`
+when it is bound, and an event a closure with a default that does nothing, so the initializer
+Swift writes for the struct takes the props, `$place` for a bound one, and whichever defaulted
+props and handlers are given. An
 `instance` calls it, with a handler as a closure: `change` is `onChange`. An effect that raises an
 event is refused, since it runs for a superset of what it reads and would raise the event more
 often than the source does.

@@ -34,12 +34,22 @@ export interface Component {
   span: Span
 }
 
-/** A value that whoever shows the component gives it, and that the component only reads. */
+/**
+ * A value that whoever shows the component gives it. The component only reads it, unless it is
+ * bound: then whoever shows it gives a place, and assigning the prop assigns that place.
+ */
 export interface Prop {
   /** A companion argument for an array whose reference identity is observed. */
   identityOf?: string
   name: string
   type: Type
+  /** A constant that the prop holds when whoever shows the component gives none. */
+  default?: Expression
+  /**
+   * Whether the component assigns it. It is never read after it is assigned in one run of
+   * statements, so a target may show the new value at once or once the place has it.
+   */
+  bound?: true
   span: Span
 }
 
