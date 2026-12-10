@@ -311,7 +311,7 @@ export function packaged(
         },
         ...storeResources(app),
         ...(firebase ? [{ path: 'src/main/res/values/firebase.xml', contents: firebase }] : []),
-        ...(needsInternet
+        ...(needsInternet || needed.androidPermissions.includes('android.permission.INTERNET')
           ? [
               { path: 'src/debug/AndroidManifest.xml', contents: DEBUG_MANIFEST },
               { path: 'src/debug/res/xml/mavis_debug_network.xml', contents: DEBUG_NETWORK },
@@ -398,9 +398,15 @@ ${root}\nimport ${base}.designsystem.MvTheme${places
             .join('')}
 
 ${
-  caches
-    ? `fun main() {
-    MvOffline.directory = mvUserCache(${quote(app.identifier)})
+  caches || app.sentry
+    ? `fun main() {${
+        app.sentry
+          ? `
+    io.sentry.Sentry.init { options ->
+        options.dsn = ${quote(app.sentry.dsn)}${app.sentry.environment ? `\n        options.environment = ${quote(app.sentry.environment)}` : ''}
+    }`
+          : ''
+      }${caches ? `\n    MvOffline.directory = mvUserCache(${quote(app.identifier)})` : ''}
     application {
         Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${name(app.root)}() } }
     }

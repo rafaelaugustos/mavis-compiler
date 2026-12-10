@@ -22,9 +22,15 @@ import {
   asksForPush,
   keptState,
   PUSH_TOKEN,
+  REPORT_ERROR,
+  reportsErrors,
   SIGN_IN_WITH_APPLE,
   signsIn,
 } from '@rafaelaugusto/mavis-compiler-ir'
+
+const SENTRY_COCOA = 'https://github.com/getsentry/sentry-cocoa'
+const SENTRY_ANDROID = 'io.sentry:sentry-android:8.68.0'
+const SENTRY_JVM = 'io.sentry:sentry:8.68.0'
 import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
 import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
 import { dartFrontend } from '@rafaelaugusto/mavis-compiler-dart'
@@ -124,6 +130,16 @@ export function compile({
   if (!opened) throw new Error(`The app has no component to open on in ${first}`)
   const misplaced = [
     ...linkDiagnostics(lowered.module, opened, app),
+    ...(reportsErrors(lowered.module.natives) && !app.sentry
+      ? [
+          {
+            code: 'missing-sentry',
+            message:
+              'reportError sends to the Sentry project of the app: give mavis.json "sentry": { "dsn": "…" }',
+            span: lowered.module.natives!.find(({ name }) => name === REPORT_ERROR)!.span,
+          },
+        ]
+      : []),
     ...(target === 'compose' && platform !== 'desktop' ? pushDiagnostics(lowered.module, app) : []),
   ]
   if (misplaced.length) return { files: [], diagnostics: misplaced }
@@ -142,7 +158,22 @@ export function compile({
         }
       : {}
   const rest = { ...given, ...apple }
-  const module = keepState ? keptState(lowered.module, opened.name, keepState) : lowered.module
+  const sentry = app.sentry && {
+    permissions: [],
+    swiftPackages: [{ url: SENTRY_COCOA, from: '8.58.4', products: ['Sentry'] }],
+    dependencies: { android: [SENTRY_ANDROID], desktop: [SENTRY_JVM] },
+    repositories: [],
+    androidPermissions: ['android.permission.INTERNET'],
+    androidMetadata: [
+      { name: 'io.sentry.dsn', value: app.sentry.dsn },
+      ...(app.sentry.environment
+        ? [{ name: 'io.sentry.environment', value: app.sentry.environment }]
+        : []),
+    ],
+    span: opened.span,
+  }
+  const kept = keepState ? keptState(lowered.module, opened.name, keepState) : lowered.module
+  const module = sentry ? { ...kept, requirements: [...(kept.requirements ?? []), sentry] } : kept
   return backend.emit(module, {
     ...options,
     app: { ...rest, ...notified, root: opened.name },

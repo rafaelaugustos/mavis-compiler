@@ -14,7 +14,7 @@ export const CONFIG = 'mavis.json'
 /** What `mavis.json` adds to an app: what the stores show of it, and how it is signed. */
 export type AppConfig = Pick<
   App,
-  'version' | 'build' | 'icon' | 'splash' | 'apple' | 'links' | 'push'
+  'version' | 'build' | 'icon' | 'splash' | 'apple' | 'links' | 'push' | 'sentry'
 > & {
   identifier?: string
   /** The CSS file whose custom properties every stylesheet of the app reads. */
@@ -34,7 +34,9 @@ const KEYS = new Set([
   'push',
   'theme',
   'translations',
+  'sentry',
 ])
+const DSN = /^https?:\/\/[^@\s/]+@[^\s/]+\/\S+$/
 const SCHEME = /^[a-z][a-z0-9+.-]*$/
 const DOMAIN = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
 
@@ -148,7 +150,19 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
       fail(key, `${key} is not a setting of ${CONFIG}: it takes ${[...KEYS].join(', ')}`)
   }
   const config: AppConfig = {}
-  const { identifier, version, build, icon, splash, ios, links, push, theme, translations } = read
+  const {
+    identifier,
+    version,
+    build,
+    icon,
+    splash,
+    ios,
+    links,
+    push,
+    theme,
+    translations,
+    sentry,
+  } = read
   if (identifier !== undefined) {
     if (typeof identifier === 'string') config.identifier = identifier
     else fail('identifier', 'identifier is a string, as in com.example.shop')
@@ -308,6 +322,24 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
       }
       config.push = notified
     }
+  }
+  if (sentry !== undefined) {
+    const USE =
+      'sentry is an object, as in { "dsn": "https://key@o1.ingest.sentry.io/2", "environment": "production" }'
+    if (
+      !isObject(sentry) ||
+      Object.keys(sentry).some((key) => key !== 'dsn' && key !== 'environment')
+    )
+      fail('sentry', USE)
+    else if (typeof sentry.dsn !== 'string' || !DSN.test(sentry.dsn))
+      fail('dsn', 'dsn is the DSN of the Sentry project, as in https://key@o1.ingest.sentry.io/2')
+    else if (sentry.environment !== undefined && typeof sentry.environment !== 'string')
+      fail('environment', 'environment is a name, as in "production"')
+    else
+      config.sentry = {
+        dsn: sentry.dsn,
+        ...(typeof sentry.environment === 'string' && { environment: sentry.environment }),
+      }
   }
   if (theme !== undefined) {
     if (typeof theme !== 'string' || !theme.endsWith('.css'))

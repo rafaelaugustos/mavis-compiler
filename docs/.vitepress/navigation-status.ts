@@ -63,6 +63,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'Choose and take photos, and upload them as multipart',
   },
+  sentry: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Crashes and reportError sent to a Sentry project',
+  },
   'sign-in': {
     status: 'new',
     release: '0.5.0',

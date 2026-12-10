@@ -45,7 +45,8 @@ class NativeTable {
           'kind': 'function',
           'name': name,
           'builtIn': true,
-          if (name != 'cancelNotification') 'async': true,
+          if (name != 'cancelNotification' && name != 'reportError')
+            'async': true,
           'parameters': switch (name) {
             'requestPermission' => [
               {'name': 'permission', 'type': string},
@@ -66,6 +67,9 @@ class NativeTable {
             'cancelNotification' => [
               {'name': 'id', 'type': string},
             ],
+            'reportError' => [
+              {'name': 'message', 'type': string},
+            ],
             'authenticate' => [
               {'name': 'url', 'type': string},
               {'name': 'callbackScheme', 'type': string},
@@ -76,7 +80,7 @@ class NativeTable {
             ],
             _ => <Json>[],
           },
-          if (name != 'cancelNotification')
+          if (name != 'cancelNotification' && name != 'reportError')
             'result': switch (name) {
               'requestPermission' || 'scheduleNotification' => boolean,
               _ => photo,
@@ -390,6 +394,7 @@ bool isBuiltIn(Expression n) =>
       'authenticate',
       'signInWithApple',
       'signInWithGoogle',
+      'reportError',
     }.contains(n.methodName.name);
 
 /// What signing in asks of Android: the browser's Custom Tabs and the scheme

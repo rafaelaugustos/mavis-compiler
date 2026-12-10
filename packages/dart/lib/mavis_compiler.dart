@@ -694,6 +694,10 @@ external Future<bool> scheduleNotification(
   String? link,
 ]);
 
+/// Sends an error to the Sentry project that `mavis.json` names. Crashes are
+/// sent without it, the next time the app opens.
+external void reportError(String message);
+
 /// Opens [url] in a browser session of the app, as the page of an OAuth
 /// provider, and gives the link the page sends back to [callbackScheme], or
 /// null. The scheme is a literal, which Android opens the app on.

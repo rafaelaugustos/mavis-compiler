@@ -317,7 +317,7 @@ extension Expressions on Lower {
   }) {
     final name = n.methodName.name;
     if (isBuiltIn(n)) {
-      final later = name != 'cancelNotification';
+      final later = name != 'cancelNotification' && name != 'reportError';
       if (!awaited && later)
         fail(
           n,
@@ -348,6 +348,7 @@ extension Expressions on Lower {
         ],
         'takePhoto' ||
         'cancelNotification' ||
+        'reportError' ||
         'authenticate' ||
         'signInWithGoogle' => [
           for (final argument in n.argumentList.arguments) expr(argument),

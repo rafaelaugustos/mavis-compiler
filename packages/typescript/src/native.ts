@@ -42,6 +42,10 @@ const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 
     parameters: [{ name: 'reason', type: { kind: 'string' } }],
     result: ir.optional({ kind: 'string' }),
   },
+  [ir.REPORT_ERROR]: {
+    parameters: [{ name: 'message', type: { kind: 'string' } }],
+    result: undefined,
+  },
   [ir.AUTHENTICATE]: {
     parameters: [
       { name: 'url', type: { kind: 'string' } },
@@ -170,7 +174,7 @@ export class Natives {
       kind: 'function',
       name,
       builtIn: true,
-      ...(name !== ir.CANCEL_NOTIFICATION && { async: true as const }),
+      ...(name !== ir.CANCEL_NOTIFICATION && name !== ir.REPORT_ERROR && { async: true as const }),
       ...BUILT_INS[name]!,
       span: this.typing(node.getSourceFile()).span(node),
     }

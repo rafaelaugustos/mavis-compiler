@@ -109,6 +109,14 @@ export function takePhoto(reason: string): Promise<string | null> {
 }
 
 /**
+ * Sends an error to the Sentry project that `mavis.json` names, with what the app did before it.
+ * Crashes are sent without it, the next time the app opens.
+ */
+export function reportError(message: string): void {
+  void message
+}
+
+/**
  * Opens `url` in a browser session of the app, as the page of an OAuth provider, and gives the
  * link that the page sends back to `callbackScheme`, with its code or token, or null when the
  * person closes it. The scheme is written as a literal, which Android opens the app on.

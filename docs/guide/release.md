@@ -33,6 +33,7 @@ An app goes to TestFlight and to the internal testing of Google Play from the sa
 | `push.firebase`    | The `google-services.json` of the Firebase project that Android registers [push notifications](/guide/push) with |
 | `theme`            | A CSS file whose [custom properties](/guide/themes) every stylesheet of the app reads                            |
 | `translations`     | The folder of the [JSON file of each language](/guide/translations), or `{ "folder", "fallback" }`               |
+| `sentry`           | The `dsn` of a [Sentry project](/guide/sentry) that crashes and `reportError` go to, and its `environment`       |
 | `ios.team`         | The ten letters and digits of the Apple developer team that signs the app                                        |
 | `ios.entitlements` | More entitlements of the app, such as Sign in with Apple, written as in a `.entitlements` file                   |
 

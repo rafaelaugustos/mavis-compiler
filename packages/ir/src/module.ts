@@ -192,6 +192,14 @@ export function asksForPhotos(natives: readonly Native[] | undefined): boolean {
 }
 
 /** Whether a module asks for a token of push notifications. */
+/** The built-in that sends an error to the Sentry project of the app. */
+export const REPORT_ERROR = 'reportError'
+
+export const reportsErrors = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) => native.kind === 'function' && native.builtIn && native.name === REPORT_ERROR,
+  ) ?? false
+
 export const AUTHENTICATE = 'authenticate'
 export const SIGN_IN_WITH_APPLE = 'signInWithApple'
 export const SIGN_IN_WITH_GOOGLE = 'signInWithGoogle'

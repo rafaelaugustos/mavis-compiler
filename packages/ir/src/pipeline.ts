@@ -65,6 +65,8 @@ export interface App {
   links?: { scheme?: string; domains?: string[] }
   /** Push notifications, when the app asks for a token: Android registers with this Firebase project. */
   push?: { firebase?: FirebaseProject }
+  /** Where crashes and reported errors are sent: the DSN of a Sentry project, and its environment. */
+  sentry?: { dsn: string; environment?: string }
 }
 
 /** What google-services.json says of a Firebase project, and of each Android app in it. */

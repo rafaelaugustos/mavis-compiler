@@ -106,6 +106,7 @@ export default defineConfig({
           { text: 'WebSockets', link: '/guide/sockets' },
           { text: 'Local notifications', link: '/guide/notifications' },
           { text: 'Sign in', link: '/guide/sign-in' },
+          { text: 'Crash reports', link: '/guide/sentry' },
           { text: 'Screens and bars', link: '/guide/screens' },
           { text: 'Liquid Glass', link: '/guide/glass' },
         ],
