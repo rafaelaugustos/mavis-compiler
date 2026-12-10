@@ -12,7 +12,9 @@ const EXTENSIONS: Record<keyof NativeSources, string> = {
 /** The files that implement the natives of each declaration, beside it and named as it is. */
 export function nativeSources(module: Module, root: string): Map<string, NativeSources> {
   const found = new Map<string, NativeSources>()
-  for (const { span } of module.natives ?? []) {
+  for (const { span } of (module.natives ?? []).filter(
+    (native) => native.kind === 'view' || !native.builtIn,
+  )) {
     if (found.has(span.file)) continue
     const stem = span.file.replace(/\.(tsx?|dart)$/, '')
     const sources: NativeSources = {}

@@ -17,6 +17,31 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number]
 
+/** The keys of an Apple Info.plist that give the reason each permission is asked for. */
+export const USAGE_KEYS: Readonly<Record<Permission, readonly string[]>> = {
+  camera: ['NSCameraUsageDescription'],
+  microphone: ['NSMicrophoneUsageDescription'],
+  location: ['NSLocationUsageDescription', 'NSLocationWhenInUseUsageDescription'],
+  photos: ['NSPhotoLibraryUsageDescription'],
+  contacts: ['NSContactsUsageDescription'],
+  calendar: ['NSCalendarsUsageDescription', 'NSCalendarsFullAccessUsageDescription'],
+  bluetooth: ['NSBluetoothAlwaysUsageDescription'],
+  motion: ['NSMotionUsageDescription'],
+  biometrics: ['NSFaceIDUsageDescription'],
+  speech: ['NSSpeechRecognitionUsageDescription'],
+}
+
+/** The usage keys of the permissions asked for, as the entries of a plist's dictionary. */
+export function usageEntries(permissions: readonly { name: Permission; reason: string }[]): string {
+  const escaped = (text: string) =>
+    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return permissions
+    .flatMap(({ name, reason }) =>
+      USAGE_KEYS[name].map((key) => `<key>${key}</key><string>${escaped(reason)}</string>`),
+    )
+    .join('\n')
+}
+
 /** A Swift package that the Swift written for natives imports libraries of. */
 export interface SwiftPackage {
   url: string
@@ -32,6 +57,8 @@ export interface NativeRequirements {
   swiftPackages: SwiftPackage[]
   /** Gradle coordinates, as group:artifact:version, for Android and for the desktop. */
   dependencies: { android: string[]; desktop: string[] }
+  /** Maven repositories that Gradle takes them from, besides Google's and Maven Central. */
+  repositories: string[]
   /** Android permissions that no shared name covers, as android.permission.VIBRATE. */
   androidPermissions: string[]
   /** What the Android manifest gives the app, as an API key that an SDK reads. */
@@ -48,13 +75,14 @@ export function mergeRequirements(
   diagnostics: Diagnostic[],
   platform: 'swift' | 'android' | 'desktop',
 ): Omit<NativeRequirements, 'span'> {
-  const permissions = new Map<Permission, string>()
+  const permissions = new Map<Permission, { reason: string; span: Span }>()
   const packages = new Map<string, SwiftPackage & { span: Span }>()
   const coordinates = new Map<string, { version: string; span: Span }>()
   const merged: Omit<NativeRequirements, 'span'> = {
     permissions: [],
     swiftPackages: [],
     dependencies: { android: [], desktop: [] },
+    repositories: [],
     androidPermissions: [],
     androidMetadata: [],
   }
@@ -62,7 +90,13 @@ export function mergeRequirements(
     diagnostics.push({ code: 'conflicting-requirement', message, span })
   for (const each of all) {
     for (const { name, reason } of each.permissions) {
-      if (!permissions.has(name)) permissions.set(name, reason)
+      const known = permissions.get(name)
+      if (!known) permissions.set(name, { reason, span: each.span })
+      else if (known.reason !== reason)
+        conflict(
+          each.span,
+          `${name} is asked for with another reason here than in ${known.span.file}: give it one`,
+        )
     }
     for (const wanted of platform === 'swift' ? each.swiftPackages : []) {
       const known = packages.get(wanted.url)
@@ -81,6 +115,9 @@ export function mergeRequirements(
       }
     }
     if (platform !== 'swift') {
+      for (const url of each.repositories) {
+        if (!merged.repositories.includes(url)) merged.repositories.push(url)
+      }
       for (const coordinate of each.dependencies[platform]) {
         const library = coordinate.slice(0, coordinate.lastIndexOf(':'))
         const version = coordinate.slice(coordinate.lastIndexOf(':') + 1)
@@ -109,7 +146,7 @@ export function mergeRequirements(
         conflict(each.span, `${entry.name} is given two values in the Android manifest`)
     }
   }
-  merged.permissions = [...permissions].map(([name, reason]) => ({ name, reason }))
+  merged.permissions = [...permissions].map(([name, { reason }]) => ({ name, reason }))
   merged.swiftPackages = [...packages.values()].map(({ url, from, products }) => ({
     url,
     from,

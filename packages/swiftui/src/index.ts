@@ -14,6 +14,7 @@ import {
 import { nativeFiles } from './emit/native.js'
 import { storageSource } from './emit/storage.js'
 import { packaged } from './emit/app.js'
+import { permissionsSource } from './emit/permissions.js'
 import { component } from './emit/component.js'
 import { sharedModel } from './emit/model.js'
 import { isCached } from './emit/computed.js'
@@ -126,6 +127,11 @@ export const swiftui: Backend = {
       const path = 'Resources/' + asset.path
       if (!sources.some((f) => f.path === path)) sources.push({ ...asset, path })
     }
+    if (module.natives?.some((native) => native.kind === 'function' && native.builtIn))
+      sources.push({
+        path: 'Support/MavisPermissions.swift',
+        contents: permissionsSource(whole.requirements?.permissions ?? []),
+      })
     if (storage.enabled)
       sources.push({
         path: 'Support/MavisStorage.swift',

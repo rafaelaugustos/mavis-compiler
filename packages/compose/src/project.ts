@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import {
   mergeRequirements,
+  usageEntries,
   type App,
   type NativeRequirements,
   type OutputFile,
@@ -67,7 +68,7 @@ dependencies {
 }
 `
 
-const desktopBuild = (base: string, extra: string) => `plugins {
+const desktopBuild = (base: string, extra: string, usage: string) => `plugins {
     kotlin("jvm") version "2.2.20"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
     id("org.jetbrains.compose") version "1.9.1"
@@ -80,7 +81,18 @@ dependencies {
 }
 
 compose.desktop {
-    application { mainClass = "${base}.MainKt" }
+    application ${
+      usage
+        ? `{
+        mainClass = "${base}.MainKt"
+        nativeDistributions {
+            macOS {
+                infoPlist { extraKeysRawXml = ${quote(usage)} }
+            }
+        }
+    }`
+        : `{ mainClass = "${base}.MainKt" }`
+    }
 }
 `
 
@@ -104,17 +116,25 @@ const CONFIGURATION_CHANGES = [
 ].join('|')
 
 /** What Android calls each permission that a native may ask the person for. */
-const ANDROID_PERMISSIONS: Readonly<Record<Permission, string[]>> = {
+const ANDROID_PERMISSIONS: Readonly<Record<Permission, (string | [string, number])[]>> = {
   camera: ['android.permission.CAMERA'],
   microphone: ['android.permission.RECORD_AUDIO'],
   location: [
     'android.permission.ACCESS_COARSE_LOCATION',
     'android.permission.ACCESS_FINE_LOCATION',
   ],
-  photos: ['android.permission.READ_MEDIA_IMAGES'],
+  photos: [
+    'android.permission.READ_MEDIA_IMAGES',
+    ['android.permission.READ_EXTERNAL_STORAGE', 32],
+  ],
   contacts: ['android.permission.READ_CONTACTS'],
   calendar: ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR'],
-  bluetooth: ['android.permission.BLUETOOTH_CONNECT', 'android.permission.BLUETOOTH_SCAN'],
+  bluetooth: [
+    'android.permission.BLUETOOTH_CONNECT',
+    'android.permission.BLUETOOTH_SCAN',
+    ['android.permission.BLUETOOTH', 30],
+    ['android.permission.BLUETOOTH_ADMIN', 30],
+  ],
   motion: ['android.permission.ACTIVITY_RECOGNITION'],
   biometrics: ['android.permission.USE_BIOMETRIC'],
   speech: ['android.permission.RECORD_AUDIO'],
@@ -162,15 +182,19 @@ export function packaged(
   for (const coordinate of needed.dependencies[android ? 'android' : 'desktop'])
     extra.push(JSON.stringify(coordinate))
   const dependencies = extra.map((dependency) => `\n    implementation(${dependency})`).join('')
-  const permissions = [
-    ...new Set([
-      ...(needsInternet ? ['android.permission.INTERNET'] : []),
-      ...needed.permissions.flatMap(({ name }) => ANDROID_PERMISSIONS[name]),
-      ...needed.androidPermissions,
-    ]),
-  ]
-  const declared = permissions
-    .map((permission) => `\n    <uses-permission android:name="${permission}" />`)
+  const oldest = new Map<string, number | undefined>()
+  const permit = (entry: string | [string, number]) => {
+    const [permission, max] = typeof entry === 'string' ? [entry, undefined] : entry
+    if (!oldest.has(permission) || max === undefined) oldest.set(permission, max)
+  }
+  if (needsInternet) permit('android.permission.INTERNET')
+  for (const { name } of needed.permissions) ANDROID_PERMISSIONS[name].forEach(permit)
+  needed.androidPermissions.forEach(permit)
+  const declared = [...oldest]
+    .map(
+      ([permission, max]) =>
+        `\n    <uses-permission android:name="${permission}"${max === undefined ? '' : ` android:maxSdkVersion="${max}"`} />`,
+    )
     .join('')
   const metadata = needed.androidMetadata
     .map(
@@ -179,7 +203,8 @@ export function packaged(
     )
     .join('')
   const src = `src/main/kotlin/${folder(base)}/`
-  const root = `import ${base}.ui.${name(app.root)}`
+  const asks = android && has('platform/MavisPermissions.kt')
+  const root = `import ${base}.ui.${name(app.root)}${asks ? `\nimport ${base}.platform.MvPermissions` : ''}`
   const hosts: OutputFile[] = android
     ? [
         {
@@ -218,8 +243,17 @@ ${root}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}
         setContent { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
+    }${
+      asks
+        ? `
+
+    override fun onDestroy() {
+        if (MvPermissions.activity === this) MvPermissions.activity = null
+        super.onDestroy()
+    }`
+        : ''
     }
 }
 `,
@@ -247,14 +281,16 @@ fun main() = application {
     repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
-    repositories { google(); mavenCentral() }
+    repositories { google(); mavenCentral()${needed.repositories.map((url) => `; maven(${quote(url)})`).join('')} }
 }
 rootProject.name = ${quote(app.name)}
 `,
     },
     {
       path: 'build.gradle.kts',
-      contents: android ? androidBuild(app, base, dependencies) : desktopBuild(base, dependencies),
+      contents: android
+        ? androidBuild(app, base, dependencies)
+        : desktopBuild(base, dependencies, usageEntries(needed.permissions)),
     },
     ...gradleWrapper(),
     ...hosts,

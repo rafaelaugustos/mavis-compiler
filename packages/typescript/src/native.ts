@@ -8,6 +8,7 @@ import { AuthoredFile } from './origin.js'
 import { recover } from './refusal.js'
 
 export const NATIVE_MODULE = '@rafaelaugusto/mavis-compiler/native'
+const REQUEST_PERMISSION = 'requestPermission'
 
 const MAKERS: Readonly<Record<string, ir.Native['kind']>> = {
   nativeView: 'view',
@@ -64,6 +65,7 @@ export class Natives {
   private readonly read = new Map<ts.VariableDeclaration, ir.Native | undefined>()
   private readonly named = new Map<string, ir.Native>()
   private readonly needs = new Map<ts.SourceFile, ir.NativeRequirements[]>()
+  private readonly asked: ir.NativeRequirements[] = []
 
   constructor(
     private readonly root: string,
@@ -73,6 +75,7 @@ export class Natives {
 
   /** What a name stands for: a native, null for a native that is refused, or undefined. */
   of(node: ts.Node): ir.Native | null | undefined {
+    if (importedName(node, this.checker) === 'requestPermission') return this.builtIn(node)
     const found = declared(node, this.checker)
     if (!found) return undefined
     if (!this.read.has(found.declaration)) {
@@ -88,9 +91,55 @@ export class Natives {
     return [...this.named.values()]
   }
 
-  /** What the files of the natives that are reached need, in the order they were reached. */
+  /** What the files of the natives that are reached need, and the permissions requested. */
   get requirements(): ir.NativeRequirements[] {
-    return [...this.needs.values()].flat()
+    return [...[...this.needs.values()].flat(), ...this.asked]
+  }
+
+  /** requestPermission, which the compiler writes for every target. */
+  private builtIn(node: ts.Node): ir.Native {
+    const known = this.named.get(REQUEST_PERMISSION)
+    if (known) return known
+    const native: ir.NativeFunction = {
+      kind: 'function',
+      name: REQUEST_PERMISSION,
+      builtIn: true,
+      async: true,
+      parameters: [{ name: 'permission', type: { kind: 'string' } }],
+      result: { kind: 'boolean' },
+      span: this.typing(node.getSourceFile()).span(node),
+    }
+    this.named.set(REQUEST_PERMISSION, native)
+    return native
+  }
+
+  /** The permission a call to requestPermission asks for, with the reason that it gives. */
+  permission(call: ts.CallExpression, context: Pick<Context, 'span'>): string {
+    const [permission, reason, ...more] = call.arguments
+    const literal = (node: ts.Expression | undefined) =>
+      node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+        ? node.text
+        : undefined
+    const name = literal(permission)
+    const why = literal(reason)?.trim()
+    if (!name || !(ir.PERMISSIONS as readonly string[]).includes(name) || !why || more.length) {
+      throw refuse(
+        context,
+        call,
+        'invalid-requirement',
+        "Name the permission and give the reason in literals, as requestPermission('camera', 'Scans the barcode of a product')",
+      )
+    }
+    this.asked.push({
+      permissions: [{ name: name as ir.Permission, reason: why }],
+      swiftPackages: [],
+      dependencies: { android: [], desktop: [] },
+      repositories: [],
+      androidPermissions: [],
+      androidMetadata: [],
+      span: context.span(call),
+    })
+    return name
   }
 
   private typing(source: ts.SourceFile): Typing {
@@ -300,7 +349,7 @@ export function isAsyncFunction(
 export function nativeAwaited(
   node: ts.AwaitExpression,
   context: Pick<Context, 'natives' | 'span' | 'async'>,
-): { call: ts.CallExpression; native: ir.NativeFunction } {
+): { call: ts.CallExpression; native: ir.NativeFunction; permission?: string } {
   let call: ts.Expression = node.expression
   while (ts.isParenthesizedExpression(call)) call = call.expression
   const native = ts.isCallExpression(call) ? nativeCalled(call, context, true) : undefined
@@ -315,6 +364,8 @@ export function nativeAwaited(
   if (!context.async) {
     throw refuse(context, node, 'unsupported-expression', 'await is written in an async function')
   }
+  if (native.builtIn)
+    return { call, native, permission: context.natives!.permission(call, context) }
   return { call, native }
 }
 
@@ -367,7 +418,7 @@ function readRequirements(call: ts.CallExpression, typing: Typing): ir.NativeReq
   }
   const permissions = part('permissions', [...ir.PERMISSIONS])
   const swift = part('swift', ['packages'])
-  const kotlin = part('kotlin', ['dependencies'])
+  const kotlin = part('kotlin', ['dependencies', 'repositories'])
   const android = part('android', ['dependencies', 'permissions', 'metadata'])
   const desktop = part('desktop', ['dependencies'])
   const packages = swift.get('packages')
@@ -407,6 +458,12 @@ function readRequirements(call: ts.CallExpression, typing: Typing): ir.NativeReq
         ...texts(desktop.get('dependencies'), 'A dependency', COORDINATE, coordinate),
       ],
     },
+    repositories: texts(
+      kotlin.get('repositories'),
+      'A repository',
+      /^https:\/\/[^\s"$\\]+$/,
+      'an https:// url',
+    ),
     androidPermissions: texts(
       android.get('permissions'),
       'An Android permission',

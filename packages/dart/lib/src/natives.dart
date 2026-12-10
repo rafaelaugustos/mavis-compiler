@@ -20,6 +20,9 @@ class NativeTable {
   final requirements = <Unit, TopLevelVariableDeclaration>{};
   final used = <String>{};
 
+  /// The permissions that requestPermission asks for, each as a requirement of its own.
+  final asked = <Json>[];
+
   bool has(String name) =>
       views.containsKey(name) || functions.containsKey(name);
 
@@ -32,7 +35,20 @@ class NativeTable {
   }
 
   List<Json> lower(Map<String, ClassDeclaration> classes) {
-    final natives = <Json>[];
+    final natives = <Json>[
+      if (asked.isNotEmpty)
+        {
+          'kind': 'function',
+          'name': 'requestPermission',
+          'builtIn': true,
+          'async': true,
+          'parameters': [
+            {'name': 'permission', 'type': string},
+          ],
+          'result': boolean,
+          'span': asked.first['span'],
+        },
+    ];
     for (final name in used) {
       final view = views[name];
       if (view != null) {
@@ -55,6 +71,7 @@ class NativeTable {
           in requirements.entries)
         if (reached.contains(unit.result.path))
           readRequirements(unit, declaration),
+      ...asked,
     ];
   }
 }
@@ -274,6 +291,12 @@ Json readRequirements(Unit unit, TopLevelVariableDeclaration declaration) {
         ),
       ],
     },
+    'repositories': texts(
+      value.getField('kotlinRepositories'),
+      'A repository',
+      RegExp(r'^https://[^\s"$\\]+$'),
+      'an https:// url',
+    ),
     'androidPermissions': texts(
       value.getField('androidPermissions'),
       'An Android permission',
@@ -312,4 +335,40 @@ String checked(
   if (shape != null && !shape.hasMatch(text))
     invalid('$what is written as $example');
   return text;
+}
+
+bool isPermissionRequest(Expression n) =>
+    n is MethodInvocation &&
+    fromVocabulary(n.methodName.element) &&
+    n.methodName.name == 'requestPermission';
+
+/// The permission a call to requestPermission asks for, kept with the reason it gives.
+String askedPermission(Unit unit, MethodInvocation n, NativeTable natives) {
+  final [permission, reason, ...] = n.argumentList.arguments;
+  final element = permission is PrefixedIdentifier
+      ? permission.element
+      : permission is PropertyAccess
+      ? permission.propertyName.element
+      : null;
+  if (!fromVocabulary(element) ||
+      reason is! SimpleStringLiteral ||
+      reason.value.trim().isEmpty)
+    unit.refuse(
+      n,
+      "Name the permission and give the reason in literals, as requestPermission(Permission.camera, 'Scans the barcode of a product').",
+      'invalid-requirement',
+    );
+  final name = element!.name!;
+  natives.asked.add({
+    'permissions': [
+      {'name': name, 'reason': reason.value.trim()},
+    ],
+    'swiftPackages': <Json>[],
+    'dependencies': {'android': <String>[], 'desktop': <String>[]},
+    'repositories': <String>[],
+    'androidPermissions': <String>[],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+  return name;
 }

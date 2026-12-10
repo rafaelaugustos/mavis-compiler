@@ -54,7 +54,11 @@ export interface Requirements {
   /** Swift packages, each taken from a version up to the next major one. */
   swift?: { packages?: { url: string; from: string; products: string[] }[] }
   /** Gradle coordinates, as group:artifact:version, for Android and for the desktop. */
-  kotlin?: { dependencies?: string[] }
+  kotlin?: {
+    dependencies?: string[]
+    /** Maven repositories to take them from, besides Google's and Maven Central. */
+    repositories?: string[]
+  }
   android?: {
     dependencies?: string[]
     /** Android permissions beyond the shared ones, as android.permission.VIBRATE. */
@@ -63,6 +67,16 @@ export interface Requirements {
     metadata?: Record<string, string>
   }
   desktop?: { dependencies?: string[] }
+}
+
+/**
+ * Asks the person for a permission, once, and gives whether it is granted. The reason is the one
+ * iOS and macOS show, written into the app as `requirements` would write it.
+ */
+export function requestPermission(permission: Permission, reason: string): Promise<boolean> {
+  void permission
+  void reason
+  return Promise.resolve(false)
 }
 
 /** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */

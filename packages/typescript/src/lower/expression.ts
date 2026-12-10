@@ -123,7 +123,7 @@ export function lowerExpression(
     return lowerObject(node, context, expected?.kind === 'object' ? expected : undefined)
   if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
   if (ts.isAwaitExpression(node)) {
-    const { call, native } = nativeAwaited(node, context)
+    const { call, native, permission } = nativeAwaited(node, context)
     if (!native.result) {
       throw refuse(
         context,
@@ -137,7 +137,8 @@ export function lowerExpression(
       function: native.name,
       native: true,
       awaited: true,
-      arguments: lowerArguments(call, native, context),
+      arguments:
+        permission === undefined ? lowerArguments(call, native, context) : [ir.text(permission)],
       type: native.result,
     }
   }

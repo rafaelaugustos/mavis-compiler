@@ -457,13 +457,14 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     )
   }
   if (ts.isAwaitExpression(node)) {
-    const { call, native } = nativeAwaited(node, context)
+    const { call, native, permission } = nativeAwaited(node, context)
     return {
       kind: 'call',
       function: native.name,
       native: true,
       awaited: true,
-      arguments: lowerArguments(call, native, context),
+      arguments:
+        permission === undefined ? lowerArguments(call, native, context) : [ir.text(permission)],
       span: context.span(node),
     }
   }

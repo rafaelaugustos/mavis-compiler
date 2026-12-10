@@ -28,6 +28,12 @@ export function packaged(
         ? desktopManifest(app, resources, needed)
         : manifest(app, resources, needed),
     },
+    ...(isDesktop && needed.permissions.length
+      ? [{ path: 'Info.plist', contents: infoPlist(app, needed) }]
+      : []),
+    ...(!isDesktop && beyondCapabilities(needed)
+      ? [{ path: ADDITIONAL_PLIST, contents: plist(beyondCapabilities(needed)!) }]
+      : []),
     { path: `${SOURCES}/App/${appName(app)}.swift`, contents: entry(app, root, whole) },
     ...sources.map((file) => ({ ...file, path: `${SOURCES}/${file.path}` })),
   ].map((file) => ({ ...file, path: `${folder}/${file.path}` }))
@@ -131,7 +137,9 @@ function manifest(
             for (const { name, reason } of needed.permissions)
               out.line(`.${CAPABILITIES[name]}(purposeString: ${swiftString(reason)}),`)
           })
-          out.line(']')
+          out.line(beyondCapabilities(needed) ? '],' : ']')
+          if (beyondCapabilities(needed))
+            out.line(`additionalInfoPlistContentFilePath: "${ADDITIONAL_PLIST}"`)
         }
       })
       out.line('),')
@@ -160,7 +168,7 @@ function desktopManifest(
   out.indent(() => {
     out.line(`name: "${app.name}",`)
     out.line('platforms: [.macOS(.v14)],')
-    dependencies(out, app.name, resources, needed)
+    dependencies(out, app.name, resources, needed, needed.permissions.length > 0)
   })
   out.line(')')
   return out.toString()
@@ -195,6 +203,7 @@ function dependencies(
   target: string,
   resources: string,
   needed: Omit<ir.NativeRequirements, 'span'>,
+  embedded = false,
 ): void {
   const packages = needed.swiftPackages
   if (packages.length) {
@@ -212,9 +221,69 @@ function dependencies(
     ),
   )
   const taken = products.length ? `, dependencies: [${products.join(', ')}]` : ''
+  const linked = embedded ? `, linkerSettings: [${EMBEDDED_PLIST}]` : ''
   out.line('targets: [')
   out.indent(() =>
-    out.line(`.executableTarget(name: "${target}"${taken}, path: "${SOURCES}"${resources}),`),
+    out.line(
+      `.executableTarget(name: "${target}"${taken}, path: "${SOURCES}"${resources}${linked}),`,
+    ),
   )
   out.line(']')
+}
+
+/**
+ * A Mac runs the executable of the package, which has no bundle of its own: macOS reads why it
+ * asks for a permission from an Info.plist that the linker writes into the executable.
+ */
+const EMBEDDED_PLIST = `.unsafeFlags([${[
+  '-Xlinker',
+  '-sectcreate',
+  '-Xlinker',
+  '__TEXT',
+  '-Xlinker',
+  '__info_plist',
+  '-Xlinker',
+  'Info.plist',
+]
+  .map((flag) => `"${flag}"`)
+  .join(', ')}])`
+
+function infoPlist(app: ir.App, needed: Omit<ir.NativeRequirements, 'span'>): string {
+  return plist(
+    [
+      `<key>CFBundleIdentifier</key><string>${app.identifier}</string>`,
+      `<key>CFBundleName</key><string>${app.name}</string>`,
+      ir.usageEntries(needed.permissions),
+    ].join('\n'),
+  )
+}
+
+const ADDITIONAL_PLIST = 'AdditionalInfo.plist'
+
+/**
+ * What the capabilities of an iOS app do not write: they give a calendar the key that iOS 16
+ * read, and iOS 17 asks for full access by a key of its own.
+ */
+function beyondCapabilities(needed: Omit<ir.NativeRequirements, 'span'>): string | undefined {
+  const calendar = needed.permissions.find(({ name }) => name === 'calendar')
+  if (!calendar) return undefined
+  return ir
+    .usageEntries([calendar])
+    .split('\n')
+    .filter((entry) => entry.includes('NSCalendarsFullAccessUsageDescription'))
+    .join('\n')
+}
+
+function plist(entries: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+${entries
+  .split('\n')
+  .map((entry) => `    ${entry}`)
+  .join('\n')}
+</dict>
+</plist>
+`
 }

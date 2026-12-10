@@ -142,7 +142,9 @@ extension Expressions on Lower {
     }
     if (n is AwaitExpression)
       return nativeCall(awaitedCall(n), awaited: true, value: true);
-    if (n is MethodInvocation && natives.function(n.methodName.element) != null)
+    if (n is MethodInvocation &&
+        (natives.function(n.methodName.element) != null ||
+            isPermissionRequest(n)))
       return nativeCall(n, awaited: false, value: true);
     if (n is MethodInvocation) return invocation(n);
     return fail(
@@ -238,8 +240,9 @@ extension Expressions on Lower {
     final native = call is MethodInvocation
         ? natives.function(call.methodName.element)
         : null;
-    if (native == null ||
-        !native.$2.declaredFragment!.element.returnType.isDartAsyncFuture)
+    if (!isPermissionRequest(call) &&
+        (native == null ||
+            !native.$2.declaredFragment!.element.returnType.isDartAsyncFuture))
       fail(
         n,
         'Only a call to a native function that finishes later is awaited, for now.',
@@ -257,6 +260,32 @@ extension Expressions on Lower {
     bool value = false,
   }) {
     final name = n.methodName.name;
+    if (isPermissionRequest(n)) {
+      if (!awaited)
+        fail(
+          n,
+          '$name finishes later: await it in an async method.',
+          'unsupported-expression',
+        );
+      final arguments = [literal(askedPermission(unit, n, natives), string)];
+      return value
+          ? {
+              'kind': 'invoke',
+              'function': name,
+              'native': true,
+              'awaited': true,
+              'arguments': arguments,
+              'type': boolean,
+            }
+          : {
+              'kind': 'call',
+              'function': name,
+              'native': true,
+              'awaited': true,
+              'arguments': arguments,
+              'span': span(n),
+            };
+    }
     var returned = natives
         .function(n.methodName.element)!
         .$2

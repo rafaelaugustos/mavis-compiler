@@ -150,6 +150,8 @@ export interface NativeView {
 export interface NativeFunction {
   kind: 'function'
   name: string
+  /** Whether the compiler writes it for every target, as requestPermission, and not the app. */
+  builtIn?: true
   /** Whether it finishes later, so that it is awaited in an async function. */
   async?: true
   parameters: Parameter[]
@@ -161,6 +163,7 @@ export interface NativeFunction {
 export function nativesByFile(natives: readonly Native[]): Map<string, Native[]> {
   const files = new Map<string, Native[]>()
   for (const native of natives) {
+    if (native.kind === 'function' && native.builtIn) continue
     const declared = files.get(native.span.file)
     if (declared) declared.push(native)
     else files.set(native.span.file, [native])

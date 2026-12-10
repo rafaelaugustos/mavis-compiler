@@ -620,6 +620,7 @@ class Requirements {
   final Permissions? permissions;
   final List<SwiftPackage> swiftPackages;
   final List<String> kotlinDependencies;
+  final List<String> kotlinRepositories;
   final List<String> androidDependencies;
   final List<String> androidPermissions;
   final Map<String, String> androidMetadata;
@@ -628,9 +629,28 @@ class Requirements {
     this.permissions,
     this.swiftPackages = const [],
     this.kotlinDependencies = const [],
+    this.kotlinRepositories = const [],
     this.androidDependencies = const [],
     this.androidPermissions = const [],
     this.androidMetadata = const {},
     this.desktopDependencies = const [],
   });
 }
+
+/// What a native may ask the person for, as requestPermission names it.
+enum Permission {
+  camera,
+  microphone,
+  location,
+  photos,
+  contacts,
+  calendar,
+  bluetooth,
+  motion,
+  biometrics,
+  speech,
+}
+
+/// Asks the person for a permission, once, and gives whether it is granted. The reason is the one
+/// iOS and macOS show, written into the app as `Requirements` would write it.
+external Future<bool> requestPermission(Permission permission, String reason);

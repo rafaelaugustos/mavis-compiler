@@ -19,6 +19,7 @@ import { codec, modelCodec } from './storage.js'
 import { packaged } from './project.js'
 import { kotlinPackage, VIEWS_PACKAGE, type Layer } from './layout.js'
 import { nativeFiles } from './native.js'
+import { permissionsSource } from './permissions.js'
 
 const COMPOSE_IMPORTS = `import androidx.compose.runtime.*
 import androidx.compose.foundation.*
@@ -589,6 +590,11 @@ export const compose: ir.Backend = {
       ...(helpers.size ? (['util'] as const) : []),
       ...(handWritten.size ? (['platform'] as const) : []),
     ]
+    const needed = ir.mergeRequirements(
+      module.requirements ?? [],
+      diagnostics,
+      platform === 'mobile' ? 'android' : 'desktop',
+    )
     files.push(
       ...nativeFiles(
         module.natives ?? [],
@@ -597,6 +603,11 @@ export const compose: ir.Backend = {
         diagnostics,
       ),
     )
+    if (module.natives?.some((native) => native.kind === 'function' && native.builtIn))
+      files.push({
+        path: 'platform/MavisPermissions.kt',
+        contents: permissionsSource(base, needed.permissions, platform === 'mobile'),
+      })
     for (const { c, body } of written)
       files.push({
         path: `ui/${c.name}.kt`,
@@ -706,11 +717,6 @@ export const compose: ir.Backend = {
           span: root.span,
         })
     }
-    const needed = ir.mergeRequirements(
-      module.requirements ?? [],
-      diagnostics,
-      platform === 'mobile' ? 'android' : 'desktop',
-    )
     return {
       files: diagnostics.length
         ? []

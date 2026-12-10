@@ -839,3 +839,225 @@ class Scan extends Component {
     ])
   })
 })
+
+describe('asking for a permission', () => {
+  const ask = (second = `await requestPermission('location', 'Finds stores near you')`) => ({
+    'Ask.vue': `<script setup lang="ts">
+import { ref } from 'vue'
+import { requestPermission } from '@rafaelaugusto/mavis-compiler/native'
+const status = ref('Not asked')
+async function ask() {
+  const camera = await requestPermission('camera', 'Scans the barcode of a product')
+  if (!camera) {
+    status.value = 'No camera'
+    return
+  }
+  ${second}
+  status.value = 'Ready'
+}
+</script>
+<template><Button @click="ask()">{{ status }}</Button></template>`,
+  })
+  const said = (result: ReturnType<typeof build>) =>
+    result.diagnostics.map(({ code, message }) => `${code}: ${message}`)
+
+  it('asks on iOS for what the app declares, with the reason given', { timeout: 120_000 }, () => {
+    const dir = project(ask())
+    const result = build(dir, 'Ask.vue', 'swiftui')
+    expect(result.diagnostics).toEqual([])
+    expect(file(result, 'Sources/Views/Ask.swift')).toContain(`        Task {
+            let camera = await requestPermission(permission: "camera")`)
+    expect(file(result, 'Sources/Views/Ask.swift')).toContain(
+      '_ = await requestPermission(permission: "location")',
+    )
+    const manifest = file(result, 'Package.swift')
+    expect(manifest).toContain('.camera(purposeString: "Scans the barcode of a product"),')
+    expect(manifest).toContain('.locationWhenInUse(purposeString: "Finds stores near you"),')
+    const support = file(result, 'Sources/Support/MavisPermissions.swift')
+    expect(support).toContain('case "camera":')
+    expect(support).toContain('private final class MvLocationPermission')
+    expect(support).not.toContain('EventKit')
+    if (!hasSwift) return
+    const out = join(dir, 'out')
+    const paths = result.files
+      .filter(({ path }) => path.endsWith('.swift') && path.includes('/Sources/'))
+      .map(({ path, contents }) => {
+        const written = join(out, path)
+        mkdirSync(dirname(written), { recursive: true })
+        writeFileSync(written, contents)
+        return written
+      })
+    expect(typecheck(paths).stderr).toBe('')
+    expect(typecheck(paths, 'desktop').stderr).toBe('')
+  })
+
+  it('gives iOS 17 the key it reads for full access to the calendar', () => {
+    const dir = project(
+      ask(`await requestPermission('calendar', 'Adds the event to your calendar')`),
+    )
+    const result = build(dir, 'Ask.vue', 'swiftui')
+    const manifest = file(result, 'Package.swift')
+    expect(manifest)
+      .toContain(`                .calendars(purposeString: "Adds the event to your calendar"),
+            ],
+            additionalInfoPlistContentFilePath: "AdditionalInfo.plist"`)
+    expect(file(result, 'AdditionalInfo.plist')).toContain(
+      '<key>NSCalendarsFullAccessUsageDescription</key><string>Adds the event to your calendar</string>',
+    )
+    if (!hasManifestAPI) return
+    const written = join(dir, 'Package.swift')
+    writeFileSync(written, manifest)
+    expect(typecheckManifest(written).stderr).toBe('')
+  })
+
+  it('writes the reasons into the executable of a Mac', () => {
+    const result = build(project(ask()), 'Ask.vue', 'swiftui', 'desktop')
+    expect(file(result, 'Package.swift')).toContain(
+      'linkerSettings: [.unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "Info.plist"])]',
+    )
+    const plist = file(result, '/Info.plist')
+    expect(plist).toContain('<key>CFBundleIdentifier</key><string>com.example.maps</string>')
+    expect(plist).toContain(
+      '<key>NSCameraUsageDescription</key><string>Scans the barcode of a product</string>',
+    )
+    expect(plist).toContain(
+      '<key>NSLocationWhenInUseUsageDescription</key><string>Finds stores near you</string>',
+    )
+  })
+
+  it('asks on Android through the activity, and grants on a desktop', () => {
+    const dir = project(ask())
+    const android = build(dir, 'Ask.vue', 'compose')
+    expect(android.diagnostics).toEqual([])
+    const support = file(android, 'platform/MavisPermissions.kt')
+    expect(support).toContain('"camera" -> arrayOf("android.permission.CAMERA")')
+    expect(support).toContain('activity.activityResultRegistry.register(')
+    const activity = file(android, 'MainActivity.kt')
+    expect(activity).toContain('import com.example.maps.platform.MvPermissions')
+    expect(activity).toContain('        MvPermissions.activity = this')
+    expect(file(android, '/ui/Ask.kt')).toContain(
+      'val camera: Boolean = requestPermission("camera")',
+    )
+    const desktop = build(dir, 'Ask.vue', 'compose', 'desktop')
+    expect(file(desktop, 'platform/MavisPermissions.kt')).toContain(
+      'suspend fun requestPermission(permission: String): Boolean = true',
+    )
+    expect(file(desktop, 'Main.kt')).not.toContain('MvPermissions')
+    expect(file(desktop, 'build.gradle.kts')).toContain(
+      'infoPlist { extraKeysRawXml = "<key>NSCameraUsageDescription</key><string>Scans the barcode of a product</string>',
+    )
+  })
+
+  it('declares the older Android permissions where a newer one replaced them', () => {
+    const result = build(
+      project(ask(`await requestPermission('photos', 'Picks a photo of the product')`)),
+      'Ask.vue',
+      'compose',
+    )
+    const manifest = file(result, 'AndroidManifest.xml')
+    expect(manifest).toContain(
+      '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />',
+    )
+    expect(manifest).toContain(
+      '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+    )
+  })
+
+  it('refuses a permission asked for with two reasons, or not in literals', () => {
+    expect(
+      said(
+        build(
+          project(ask(`await requestPermission('camera', 'Takes a photo')`)),
+          'Ask.vue',
+          'swiftui',
+        ),
+      ),
+    ).toEqual([
+      'conflicting-requirement: camera is asked for with another reason here than in Ask.vue: give it one',
+    ])
+    expect(
+      said(
+        build(
+          project(
+            ask(
+              `const which = 'location'\n  await requestPermission(which, 'Finds stores near you')`,
+            ),
+          ),
+          'Ask.vue',
+          'swiftui',
+        ),
+      ),
+    ).toEqual([
+      "invalid-requirement: Name the permission and give the reason in literals, as requestPermission('camera', 'Scans the barcode of a product')",
+    ])
+  })
+
+  it('takes Gradle libraries from the repositories that natives name', () => {
+    const dir = project({
+      'Ask.vue': `<script setup lang="ts">
+import { ping } from './native/ping'
+</script>
+<template><Button @click="ping()">Ping</Button></template>`,
+      'native/ping.ts': `import { nativeFunction, requirements } from '@rafaelaugusto/mavis-compiler/native'
+
+requirements({ kotlin: { repositories: ['https://jitpack.io'] } })
+
+export const ping = nativeFunction<() => void>()
+`,
+      'native/ping.swift': 'func ping() {}\n',
+      'native/ping.kt': 'fun ping() {}\n',
+    })
+    expect(file(build(dir, 'Ask.vue', 'compose'), 'settings.gradle.kts')).toContain(
+      'repositories { google(); mavenCentral(); maven("https://jitpack.io") }',
+    )
+    writeFileSync(
+      join(dir, 'native/ping.ts'),
+      `import { nativeFunction, requirements } from '@rafaelaugusto/mavis-compiler/native'
+
+requirements({ kotlin: { repositories: ['http://example.com/maven'] } })
+
+export const ping = nativeFunction<() => void>()
+`,
+    )
+    expect(said(build(dir, 'Ask.vue', 'compose'))).toEqual([
+      'invalid-requirement: A repository is written as an https:// url',
+    ])
+  })
+
+  it.skipIf(!hasDart)('asks from Dart as from Vue', { timeout: 120_000 }, () => {
+    const vue = build(project(ask()), 'Ask.vue', 'swiftui')
+    const dart = build(
+      project({
+        'ask.dart': `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Ask extends Component {
+  String status = 'Not asked';
+
+  Future<void> ask() async {
+    final camera = await requestPermission(Permission.camera, 'Scans the barcode of a product');
+    if (!camera) {
+      status = 'No camera';
+      return;
+    }
+    await requestPermission(Permission.location, 'Finds stores near you');
+    status = 'Ready';
+  }
+
+  @override
+  View build() => Button(status, onClick: ask);
+}
+`,
+      }),
+      'ask.dart',
+      'swiftui',
+    )
+    expect(dart.diagnostics).toEqual([])
+    expect(file(dart, 'Package.swift')).toBe(file(vue, 'Package.swift'))
+    expect(file(dart, 'Sources/Support/MavisPermissions.swift')).toBe(
+      file(vue, 'Sources/Support/MavisPermissions.swift'),
+    )
+    expect(file(dart, 'Sources/Views/Ask.swift')).toContain(
+      'let camera = await requestPermission(permission: "camera")',
+    )
+  })
+})

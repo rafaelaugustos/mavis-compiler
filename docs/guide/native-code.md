@@ -374,7 +374,10 @@ requirements({
       },
     ],
   },
-  kotlin: { dependencies: ['org.jetbrains.kotlinx:kotlinx-datetime:0.6.1'] },
+  kotlin: {
+    dependencies: ['org.jetbrains.kotlinx:kotlinx-datetime:0.6.1'],
+    repositories: ['https://jitpack.io'],
+  },
   android: {
     dependencies: ['com.google.maps.android:maps-compose:6.4.1'],
     permissions: ['android.permission.VIBRATE'],
@@ -399,6 +402,7 @@ const requirements = Requirements(
     ),
   ],
   kotlinDependencies: ['org.jetbrains.kotlinx:kotlinx-datetime:0.6.1'],
+  kotlinRepositories: ['https://jitpack.io'],
   androidDependencies: ['com.google.maps.android:maps-compose:6.4.1'],
   androidPermissions: ['android.permission.VIBRATE'],
   androidMetadata: {'com.google.android.geo.API_KEY': 'your key'},
@@ -407,17 +411,71 @@ const requirements = Requirements(
 
 Every build writes them into the project it generates, so they are kept from one build to the next:
 
-| Asked for     | iPhone and iPad                                          | Mac      | Android                                                | Desktop                    |
-| ------------- | -------------------------------------------------------- | -------- | ------------------------------------------------------ | -------------------------- |
-| `permissions` | A capability with its purpose string, in `Package.swift` | Nothing  | `<uses-permission>` in `AndroidManifest.xml`           | Nothing                    |
-| `swift`       | A package of `Package.swift`, its products in the target | The same |                                                        |                            |
-| `kotlin`      |                                                          |          | `implementation` in `build.gradle.kts`                 | `implementation`, the same |
-| `android`     |                                                          |          | Dependencies, permissions and `<meta-data>` of the app |                            |
-| `desktop`     |                                                          |          |                                                        | Dependencies               |
+| Asked for     | iPhone and iPad                                          | Mac                                     | Android                                                | Desktop                                       |
+| ------------- | -------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ | --------------------------------------------- |
+| `permissions` | A capability with its purpose string, in `Package.swift` | An `Info.plist` linked into the program | `<uses-permission>` in `AndroidManifest.xml`           | The `infoPlist` of the packaged app for macOS |
+| `swift`       | A package of `Package.swift`, its products in the target | The same                                |                                                        |                                               |
+| `kotlin`      |                                                          |                                         | `implementation` in `build.gradle.kts`, `repositories` | The same                                      |
+| `android`     |                                                          |                                         | Dependencies, permissions and `<meta-data>` of the app |                                               |
+| `desktop`     |                                                          |                                         |                                                        | Dependencies                                  |
 
-The permissions are the same on every platform: `camera`, `microphone`, `location`, `photos`, `contacts`, `calendar`, `bluetooth`, `motion`, `biometrics` and `speech`. iOS shows the reason when it asks. Asking is still the native's work, as `AVCaptureDevice.requestAccess` does in Swift and `rememberLauncherForActivityResult` in Kotlin.
+The permissions are the same on every platform: `camera`, `microphone`, `location`, `photos`, `contacts`, `calendar`, `bluetooth`, `motion`, `biometrics` and `speech`. iOS and macOS show the reason when they ask. A calendar is given the key that iOS 17 reads for full access as well. On Android, a permission that replaced an older one, as `READ_MEDIA_IMAGES` replaced `READ_EXTERNAL_STORAGE`, brings the older one for the versions before it.
 
-Only the files whose natives the app uses count. Two of them may ask for the same package, which is then taken once, but not at two versions: the build says where each version is asked for.
+Gradle takes libraries from Google's repository, Maven Central and the `repositories` named, each an `https://` url. A Swift package can come from any git url.
+
+Only the files whose natives the app uses count. Two of them may ask for the same package, which is then taken once, but not at two versions: the build says where each version is asked for. A permission is not asked for with two reasons either.
+
+## Asking for a permission
+
+`requestPermission` asks the person, once, and gives whether the permission is granted. Its reason goes into the app as `requirements` would write it, so no native code is needed:
+
+::: code-group
+
+```vue [Vue]
+<script setup lang="ts">
+import { ref } from 'vue'
+import { requestPermission } from '@rafaelaugusto/mavis-compiler/native'
+
+const status = ref('')
+async function scan() {
+  if (!(await requestPermission('camera', 'Scans the barcode of a product'))) {
+    status.value = 'The camera is off'
+    return
+  }
+  status.value = 'Scanning'
+}
+</script>
+```
+
+```tsx [React]
+import { requestPermission } from '@rafaelaugusto/mavis-compiler/native'
+
+async function scan() {
+  if (!(await requestPermission('camera', 'Scans the barcode of a product'))) {
+    setStatus('The camera is off')
+    return
+  }
+  setStatus('Scanning')
+}
+```
+
+```dart [Dart]
+Future<void> scan() async {
+  if (!await requestPermission(Permission.camera, 'Scans the barcode of a product')) {
+    status = 'The camera is off';
+    return;
+  }
+  status = 'Scanning';
+}
+```
+
+:::
+
+The permission and the reason are written as literals. The compiler writes `requestPermission` for each target, for the permissions the app declares and no other, since the App Store turns away an app that links an API without a reason for it:
+
+- iOS and macOS ask through the framework of each permission, such as `AVCaptureDevice` for the camera, `CLLocationManager` for the location and `EKEventStore` for full access to the calendar. Motion is asked for on an iPhone and an iPad only, and a Mac gives `false`.
+- Android asks through the activity of the app, which `MainActivity` hands over, for the permissions of each version: on Android 12 and earlier, Bluetooth is granted when the app is installed. A location counts as granted when the approximate one is.
+- A desktop built with Compose grants them at once. macOS asks when a device is first used, with the reason of the packaged app.
 
 ## Types that cross
 
@@ -447,5 +505,5 @@ Swift and Kotlin check the rest when the app is built.
 ## Limits
 
 - A native view sizes itself in its own code, or by what holds it.
-- A Swift package is taken from a version up to the next major one, and a Gradle library comes from Google's repository or Maven Central.
+- A Swift package is taken from a version up to the next major one.
 - A native is named as a component is, so no component of the app may share its name.
