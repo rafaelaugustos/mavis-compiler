@@ -16,7 +16,7 @@ internal fun twStore(): TwStore = remember {
         else -> System.getenv("XDG_DATA_HOME")?.let(::File) ?: File(home, ".local/share")
     }
     val appId = /* app id */
-    TwStore(File(File(base, appId), "Typewing"))
+    TwStore.at(File(File(base, appId), "Typewing"))
 }
 
 internal fun twReadEntry(file: File) = file.readText(Charsets.UTF_8)

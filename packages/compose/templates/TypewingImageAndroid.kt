@@ -6,6 +6,7 @@ import android.util.Base64
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import java.io.InputStream
 
 @Composable
@@ -25,11 +26,24 @@ internal fun twImageOpener(): (String, Boolean) -> InputStream? {
     } }
 }
 
-internal fun twDecodeImage(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap? {
+/**
+ * Decodes every pixel, or every second, fourth and so on, as few as a frame of this size shows,
+ * and no more than 4096 across.
+ */
+internal fun twDecodeImage(bytes: ByteArray, size: IntSize, fill: Boolean): TwDecodedPicture? {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    val width = options.outWidth
+    val height = options.outHeight
+    if (width <= 0 || height <= 0) return null
+    val across = size.width.toFloat() / width
+    val down = size.height.toFloat() / height
+    val scale = if (fill) maxOf(across, down) else minOf(across, down)
+    var sample = 1
+    while (scale * sample * 2 <= 1f) sample *= 2
+    while (maxOf(width, height) / sample > 4096) sample *= 2
     options.inJustDecodeBounds = false
-    options.inSampleSize = 1
-    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 4096) options.inSampleSize *= 2
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+    options.inSampleSize = sample
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+    return TwDecodedPicture(bitmap.asImageBitmap(), sample == 1)
 }

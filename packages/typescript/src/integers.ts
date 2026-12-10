@@ -157,6 +157,8 @@ interface Scope {
   variables: ReadonlyMap<string, ir.Let>
   /** What a `return` here gives its value to. */
   result: string | undefined
+  /** The locals in reach that are never below zero. */
+  nonNegative?: ReadonlySet<string>
 }
 
 /** Rewrites a component for one guess of which names hold integers, noting the names it refutes. */
@@ -245,13 +247,22 @@ class Narrowing {
   private within(bound: Bound[], result = this.scope.result): Narrowing {
     const locals = new Map(this.scope.locals)
     const variables = new Map(this.scope.variables)
+    const nonNegative = new Set(this.scope.nonNegative)
     for (const [name, whole, declared] of bound) {
       if (name === undefined) continue
       locals.set(name, whole)
+      nonNegative.delete(name)
       if (declared) variables.set(name, declared)
       else variables.delete(name)
     }
-    const scope = { locals, variables, result }
+    const scope = { locals, variables, result, nonNegative }
+    return new Narrowing(this.whole, this.module, this.integers, this.refuted, scope)
+  }
+
+  /** The same scope, knowing that a local in it is never below zero. */
+  private knowing(name: string): Narrowing {
+    const nonNegative = new Set(this.scope.nonNegative).add(name)
+    const scope = { ...this.scope, nonNegative }
     return new Narrowing(this.whole, this.module, this.integers, this.refuted, scope)
   }
 
@@ -575,7 +586,11 @@ class Narrowing {
     let inside: Narrowing = this
     return body.map((node) => {
       const narrowed = inside.statement(node)
-      if (node.kind === 'let') inside = inside.declaring(node)
+      if (node.kind === 'let') {
+        const isNonNegative = !node.mutable && inside.isNonNegative(node.value)
+        inside = inside.declaring(node)
+        if (isNonNegative) inside = inside.knowing(node.name)
+      }
       return narrowed
     })
   }
@@ -627,7 +642,9 @@ class Narrowing {
       case 'emit':
         return { ...node, arguments: this.raised(node.event, node.arguments) }
       case 'loop': {
-        const inside = this.declaring(node.variable)
+        const counted = this.isNonNegative(node.variable.value) && counts(node)
+        const declared = this.declaring(node.variable)
+        const inside = counted ? declared.knowing(node.variable.name) : declared
         return {
           ...node,
           variable: this.statement(node.variable) as ir.Let,
@@ -670,12 +687,8 @@ class Narrowing {
       case 'invoke':
         return this.holds(resultOf(node.function))
       case 'arithmetic':
-        return (
-          node.operator !== '/' &&
-          node.operator !== '%' &&
-          this.isIntegral(node.left) &&
-          this.isIntegral(node.right)
-        )
+        if (node.operator === '%' && !this.isRemainderWhole(node)) return false
+        return node.operator !== '/' && this.isIntegral(node.left) && this.isIntegral(node.right)
       case 'negation':
         return this.isIntegral(node.operand)
       case 'conditional':
@@ -713,6 +726,45 @@ class Narrowing {
       case 'parse':
       case 'fixed':
       case 'isNaN':
+        return false
+    }
+  }
+
+  /**
+   * A remainder of integers is an integer when it can neither be NaN, as it is for a divisor of
+   * zero, nor -0, as it is for a dividend below zero that the divisor divides.
+   */
+  private isRemainderWhole(node: ir.Arithmetic): boolean {
+    const { right } = node
+    const divisor =
+      right.kind === 'negation' && right.operand.kind === 'literal' ? right.operand : right
+    return (
+      divisor.kind === 'literal' &&
+      typeof divisor.value === 'number' &&
+      divisor.value !== 0 &&
+      this.isNonNegative(node.left)
+    )
+  }
+
+  /** Whether an integer is never below zero, nor -0. */
+  private isNonNegative(node: ir.Expression): boolean {
+    switch (node.kind) {
+      case 'literal':
+        return typeof node.value === 'number' && node.value >= 0 && !Object.is(node.value, -0)
+      case 'length':
+        return true
+      case 'local':
+        return this.scope.nonNegative?.has(node.name) === true
+      case 'arithmetic':
+        if (node.operator === '%') return this.isNonNegative(node.left)
+        return (
+          (node.operator === '+' || node.operator === '*') &&
+          this.isNonNegative(node.left) &&
+          this.isNonNegative(node.right)
+        )
+      case 'conditional':
+        return this.isNonNegative(node.then) && this.isNonNegative(node.else)
+      default:
         return false
     }
   }
@@ -935,4 +987,32 @@ class Narrowing {
     }
     return { kind: 'convert', value: this.asInteger(node), type: withNumbers(node.type, 'double') }
   }
+}
+
+/**
+ * Whether a counted loop only ever adds to its variable: it steps by adding what is never below
+ * zero and its body never gives the variable another value.
+ */
+function counts(node: ir.CountedLoop): boolean {
+  const { name } = node.variable
+  const { step } = node
+  const isLiteral = (value: ir.Expression) =>
+    value.kind === 'literal' && typeof value.value === 'number' && value.value >= 0
+  if (
+    step.target.kind !== 'local' ||
+    step.target.name !== name ||
+    step.operator !== '+=' ||
+    !isLiteral(step.value)
+  )
+    return false
+  let changed = false
+  ir.visitStatements(node.body, {
+    write(target) {
+      if (target.kind === 'local' && target.name === name) changed = true
+    },
+    statement(inner) {
+      if (inner.kind === 'let' && inner.name === name) changed = true
+    },
+  })
+  return !changed
 }

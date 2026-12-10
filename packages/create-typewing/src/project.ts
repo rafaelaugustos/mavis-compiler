@@ -49,7 +49,7 @@ function build({ name, framework }: Choices, platform: Platform): string {
 function start(name: string, platform: Platform): string {
   const app = appName(name)
   if (platform === 'android')
-    return `cd android/${app} && ./gradlew installDebug && adb shell am start -n com.example.${app.toLowerCase()}/typewing.generated.TypewingActivity`
+    return `cd android/${app} && ./gradlew installDebug && adb shell am start -n com.example.${app.toLowerCase()}/.MainActivity`
   if (platform === 'compose-desktop') return `cd desktop/${app} && ./gradlew run`
   return platform === 'mobile' ? `open ios/${app}.swiftpm` : `swift run --package-path macos/${app}`
 }

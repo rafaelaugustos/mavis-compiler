@@ -103,12 +103,12 @@ it('shows the same app screen at the root and as a pushed destination with nativ
   const root = navigationProject('<Screen toolbarHidden><Text>{title}</Text></Screen>')
   const swift = compile({ root, files: ['App.tsx'] })
   expect(swift.diagnostics).toEqual([])
-  const app = swift.files.find((file) => file.path === 'App.swift')!.contents
+  const app = swift.files.find((file) => file.path === 'Views/App.swift')!.contents
   expect(app).toContain('Page(title: "Home")')
   expect(app).toContain('Page(__twPushed: true, title: id)')
   const compose = compile({ root, files: ['App.tsx'], target: 'compose' })
   expect(compose.diagnostics).toEqual([])
-  const kotlin = compose.files.find((file) => file.path === 'App.kt')!.contents
+  const kotlin = compose.files.find((file) => file.path === 'ui/App.kt')!.contents
   expect(kotlin.match(/__twBack = __twBack/g)).toHaveLength(1)
 })
 

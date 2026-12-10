@@ -9,6 +9,7 @@ import { statements } from './statement.js'
 import { support } from './support.js'
 import { endsOpen, pushedParameter, view } from './view.js'
 import { dependencyKeys, watcher } from './watcher.js'
+import { computedSources, isCached } from './computed.js'
 
 export function component(node: ir.Component, whole: Whole, pushed = false): string {
   const visibility =
@@ -65,16 +66,33 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
         })
       })
     }
+    const taken = new Set(
+      [...node.props, ...node.state, ...node.computed, ...node.functions].map(({ name }) => name),
+    )
+    for (const state of node.state) taken.add('_' + state.name)
     for (const [i, computed] of node.computed.entries()) {
       const declared = at(site, computed.span)
       const name = member(computed.name, declared)
       const value = expression(computed.value, declared)
+      const type = typeName(computed.type)
       const keys = computed.dependencies && dependencyKeys(computed.dependencies, declared)
-      if (keys)
-        out.line(`@State private var __twMemo${i} = _TypewingMemo<${typeName(computed.type)}>()`)
-      out.block(`private var ${name}: ${typeName(computed.type)} {`, () =>
-        out.line(keys ? `__twMemo${i}.read(${keys}) { ${value} }` : value),
-      )
+      if (keys) {
+        out.line(`@State private var __twMemo${i} = _TypewingMemo<${type}>()`)
+        out.block(`private var ${name}: ${type} {`, () =>
+          out.line(`__twMemo${i}.read(${keys}) { ${value} }`),
+        )
+      } else if (isCached(computed, node)) {
+        const { roots, observing } = computedSources(computed.value, node)
+        const cache = taken.has(computed.name + 'Cache') ? `__twMemo${i}` : computed.name + 'Cache'
+        taken.add(cache)
+        const read = roots.map((root) => cacheKey(root, declared)).join(', ')
+        out.line(`@State private var ${cache} = TwComputed<${type}>()`)
+        out.block(`private var ${name}: ${type} {`, () =>
+          out.line(
+            `${cache}.value(of: [${read}]${observing ? ', observing: true' : ''}) { ${value} }`,
+          ),
+        )
+      } else out.block(`private var ${name}: ${type} {`, () => out.line(value))
       out.line()
     }
     out.block('var body: some View {', () => body(node, out, site, slots, visibility))
@@ -85,6 +103,13 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
   })
   support(site.needs, out)
   return out.toString()
+}
+
+/** A key that is the same as long as what a computed value reads directly is the same one. */
+function cacheKey(root: ir.Expression, site: Site): string {
+  const value = expression(root, site)
+  const { kind } = root.type
+  return kind === 'double' || kind === 'array' || kind === 'object' ? `TwSame(${value})` : value
 }
 
 /**
@@ -153,11 +178,18 @@ function body(
       out.block('.onDisappear {', () => {
         for (const slot of slots) out.line(`${slot}.cancel()`)
       })
-    for (const state of stored)
-      out.block(
-        `.onChange(of: TypewingStorage.snapshot(${member(state.name, site)})) { _, data in`,
-        () => out.line(`TypewingStorage.write(data, key: "${escaped(state.storageKey!)}")`),
-      )
+    for (const state of stored) {
+      const name = member(state.name, site)
+      const key = `"${escaped(state.storageKey!)}"`
+      if (ir.holdsObjects(state.type))
+        out.block(`.onChange(of: TwSame(${name}), initial: true) {`, () =>
+          out.line(`TypewingStorage.track(${key}) { ${name} }`),
+        )
+      else
+        out.block(`.onChange(of: ${name}) { _, value in`, () =>
+          out.line(`TypewingStorage.save(value, key: ${key})`),
+        )
+    }
     for (const watched of node.watchers) watcher(watched, out, site)
     for (const ran of node.effects) effect(ran, node, out, site)
   }

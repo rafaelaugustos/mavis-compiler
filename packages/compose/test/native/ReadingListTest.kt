@@ -5,10 +5,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.Assert.*
-import typewing.generated.Book
-import typewing.generated.ReadingList
-import typewing.generated.TwCodecs
-import typewing.generated.TwStore
+import com.example.readinglist.data.TwCodecs
+import com.example.readinglist.data.TwStore
+import com.example.readinglist.model.Book
+import com.example.readinglist.ui.ReadingList
 
 class ReadingListTest {
     @get:Rule val ui = createComposeRule()

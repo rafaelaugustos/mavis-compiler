@@ -1,4 +1,9 @@
-package typewing.generated
+package com.example.messenger
+
+import com.example.messenger.data.*
+import com.example.messenger.designsystem.*
+import com.example.messenger.ui.*
+import com.example.messenger.util.*
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText

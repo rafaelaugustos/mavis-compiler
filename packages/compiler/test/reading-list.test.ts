@@ -9,14 +9,12 @@ import * as ir from '@rafaelaugusto/typewing-ir'
 import { vueFrontend } from '@rafaelaugusto/typewing-vue'
 import { reactFrontend } from '@rafaelaugusto/typewing-react'
 import { dartFrontend } from '@rafaelaugusto/typewing-dart'
+import { hasDart } from '../../../test/support/dart.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { compile, describeApp, targets } from '../src/compile.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const examples = join(root, 'examples/reading-list')
-const haveDart =
-  existsSync(join(root, '.dart_tool/package_config.json')) &&
-  spawnSync('dart', ['--version']).status === 0
 const sources = [
   [vueFrontend, 'vue/ReadingList.vue'],
   [reactFrontend, 'react/ReadingList.tsx'],
@@ -24,7 +22,7 @@ const sources = [
 ] as const
 
 for (const [frontend, entry] of sources) {
-  it.skipIf(frontend === dartFrontend && !haveDart)(
+  it.skipIf(frontend === dartFrontend && !hasDart)(
     `builds the persistent reading list from ${entry} for all four destinations`,
     { timeout: 120_000 },
     () => {
@@ -97,7 +95,7 @@ for (const [frontend, entry] of sources) {
         ])
           expect(screen).toContain(native)
         expect(
-          kotlin.files.find((f) => f.path.endsWith('/TypewingPresentations.kt'))!.contents,
+          kotlin.files.find((f) => f.path.endsWith('/designsystem/Presentations.kt'))!.contents,
         ).toContain(platform === 'mobile' ? 'ModalBottomSheet(' : 'Dialog(onDismissRequest')
         expect(kotlin.files.find((f) => f.path.endsWith('/build.gradle.kts'))!.contents).toContain(
           'kotlinx-serialization-json',
@@ -230,7 +228,7 @@ const emit = defineEmits<{ close: [] }>()
       for (const target of ['swiftui', 'compose'] as const) {
         const result = compile({ root: dir, files: [entry], target })
         expect(result.diagnostics).toEqual([])
-        const file = result.files.find((f) => f.path.startsWith('Library.'))!
+        const file = result.files.find((f) => /^(Views|ui)\/Library\./.test(f.path))!
         expect(file.contents).toContain('Details(')
         expect(file.contents).toContain(
           target === 'swiftui' ? 'decode([Book].self' : 'TwCodecs.list(Library_Book.__twCodec)',

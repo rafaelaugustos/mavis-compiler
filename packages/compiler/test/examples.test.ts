@@ -52,13 +52,14 @@ describe.each<Platform>(['mobile', 'desktop'])('expenses for %s', (platform) => 
     expect(diagnostics).toEqual([])
     expect(files.map(({ path }) => path)).toEqual([
       `${app}/Package.swift`,
-      `${app}/Sources/ExpensesApp.swift`,
-      `${app}/Sources/Expense.swift`,
-      `${app}/Sources/ExpenseRoute.swift`,
-      `${app}/Sources/Expenses.swift`,
-      `${app}/Sources/ExpenseRow.swift`,
-      `${app}/Sources/ExpenseDetail.swift`,
-      `${app}/Sources/ExpenseEditor.swift`,
+      `${app}/Sources/App/ExpensesApp.swift`,
+      `${app}/Sources/Models/Expense.swift`,
+      `${app}/Sources/Models/ExpenseRoute.swift`,
+      `${app}/Sources/Views/Expenses.swift`,
+      `${app}/Sources/Views/ExpenseRow.swift`,
+      `${app}/Sources/Views/ExpenseDetail.swift`,
+      `${app}/Sources/Views/ExpenseEditor.swift`,
+      `${app}/Sources/Support/TwComputed.swift`,
     ])
     for (const file of files) {
       await expect(file.contents).toMatchFileSnapshot(join(example, folder, file.path))

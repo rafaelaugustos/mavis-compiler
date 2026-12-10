@@ -43,20 +43,50 @@ function inParent(s: ir.Style, parent: Parent): string {
   return ''
 }
 
-function modifier(s: ir.Style, parent: Parent, base: string): string {
+/**
+ * A value that does not change, made once for the file rather than on every composition, as
+ * Compose's guidance on allocations in composition has it.
+ */
+function constant(ctx: Context, kind: string, code: string): string {
+  const made = ctx.constants
+  if (!made) return code
+  let named = made.get(code)
+  if (!named) {
+    named = `tw${kind}${[...made.values()].filter((n) => n.startsWith(`tw${kind}`)).length}`
+    made.set(code, named)
+  }
+  return named
+}
+
+/**
+ * Whether a view looks different stretched across a row than standing in its middle, where the
+ * row puts it anyway: a container, or what has something drawn behind it, as SwiftUI has it.
+ */
+function shows(node: ir.View): boolean {
+  if (node.kind === 'stack' || node.kind === 'layers' || node.kind === 'scroll') return true
+  return 'style' in node && (node.style.background !== undefined || node.style.glass !== undefined)
+}
+
+function modifier(
+  s: ir.Style,
+  parent: Parent,
+  base: string,
+  ctx: Context,
+  stretches = true,
+): string {
   let m = base + inParent(s, parent)
   if (s.margin) m += pad(s.margin)
   if (s.maxWidth !== undefined) m += `.twMaxWidth(${s.maxWidth}f)`
   if (s.width === 'fill') m += '.fillMaxWidth()'
   else if (typeof s.width === 'number') m += `.width(${dp(s.width)})`
-  if (s.height === 'fill') m += '.fillMaxHeight()'
+  if (s.height === 'fill' && stretches) m += '.fillMaxHeight()'
   else if (typeof s.height === 'number') m += `.height(${dp(s.height)})`
   if (s.opacity !== undefined) m += `.alpha(${s.opacity}f)`
   if (s.glass) {
     const shape =
       s.glass.cornerRadius === undefined
         ? 'CircleShape'
-        : `RoundedCornerShape(${dp(s.glass.cornerRadius)})`
+        : constant(ctx, 'Shape', `RoundedCornerShape(${dp(s.glass.cornerRadius)})`)
     const surface = s.glass.tint
       ? color(s.glass.tint)
       : s.glass.variant === 'clear'
@@ -64,13 +94,14 @@ function modifier(s: ir.Style, parent: Parent, base: string): string {
         : 'Color.White.copy(alpha = 0.90f)'
     m += `.clip(${shape}).background(${surface})`
   } else {
-    if (s.cornerRadius !== undefined) m += `.clip(RoundedCornerShape(${dp(s.cornerRadius)}))`
+    if (s.cornerRadius !== undefined)
+      m += `.clip(${constant(ctx, 'Shape', `RoundedCornerShape(${dp(s.cornerRadius)})`)})`
     if (s.background) m += `.background(${color(s.background)})`
   }
   if (s.padding) m += pad(s.padding)
   return m
 }
-function textStyle(s: ir.Style, alignment?: ir.Placement): string {
+function textStyle(s: ir.Style, ctx: Context, alignment?: ir.Placement): string {
   const props: string[] = []
   if (s.color) props.push(`color = ${color(s.color)}`)
   if (s.fontSize !== undefined) props.push(`fontSize = ${s.fontSize}.sp`)
@@ -80,7 +111,7 @@ function textStyle(s: ir.Style, alignment?: ir.Placement): string {
       `textAlign = TextAlign.${{ start: 'Start', center: 'Center', end: 'End' }[alignment]}`,
     )
   return props.length
-    ? `TwTextStyle.current.merge(TextStyle(${props.join(', ')}))`
+    ? `TwTextStyle.current.merge(${constant(ctx, 'TextStyle', `TextStyle(${props.join(', ')})`)})`
     : 'TwTextStyle.current'
 }
 
@@ -89,13 +120,16 @@ interface Scope extends Context {
 }
 /** A wrapping container constrains filling children to the space its content actually needs. */
 function intrinsic(node: ir.Stack | ir.Layers, components: Scope['components']): string {
-  const fills = (child: ir.View, extent: 'width' | 'height'): boolean => {
-    if ('style' in child) return child.style[extent] === 'fill'
-    if (child.kind === 'when') return [...child.then, ...child.else].some((v) => fills(v, extent))
-    if (child.kind === 'each') return child.children.some((v) => fills(v, extent))
+  const row = node.kind === 'stack' && node.axis === 'horizontal'
+  const fills = (child: ir.View, extent: 'width' | 'height', placed = true): boolean => {
+    const across = placed && row && extent === 'height'
+    if ('style' in child) return child.style[extent] === 'fill' && (!across || shows(child))
+    if (child.kind === 'when')
+      return [...child.then, ...child.else].some((v) => fills(v, extent, placed))
+    if (child.kind === 'each') return child.children.some((v) => fills(v, extent, placed))
     if (child.kind === 'instance') {
       const shown = components.get(child.component)
-      return !!shown && fills(shown.view, extent)
+      return !!shown && fills(shown.view, extent, false)
     }
     return false
   }
@@ -127,7 +161,10 @@ export function view(
     list.forEach((child) => view(child, out, ctx, inside, 'Modifier', backAction))
   const natural =
     node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx.components) : ''
-  const m = 'style' in node ? modifier(node.style, parent, base) + natural : base
+  const m =
+    'style' in node
+      ? modifier(node.style, parent, base, ctx, parent !== 'row' || shows(node)) + natural
+      : base
   switch (node.kind) {
     case 'progress':
       out.line(`TwProgress(${read(node.label)}, ${m})`)
@@ -311,13 +348,16 @@ export function view(
         }
       }
       if (node.style.color || node.style.fontWeight || node.style.fontSize)
-        out.block(`CompositionLocalProvider(TwTextStyle provides ${textStyle(node.style)}) {`, body)
+        out.block(
+          `CompositionLocalProvider(TwTextStyle provides ${textStyle(node.style, ctx)}) {`,
+          body,
+        )
       else body()
       break
     }
     case 'text':
       out.line(
-        `BasicText(${read(node.content)}, modifier = ${m}, style = ${textStyle(node.style, node.alignment)}, maxLines = ${node.wraps ? 'Int.MAX_VALUE' : '1'}, overflow = TextOverflow.Ellipsis)`,
+        `BasicText(${read(node.content)}, modifier = ${m}, style = ${textStyle(node.style, ctx, node.alignment)}, maxLines = ${node.wraps ? 'Int.MAX_VALUE' : '1'}, overflow = TextOverflow.Ellipsis)`,
       )
       break
     case 'image':
@@ -328,7 +368,7 @@ export function view(
     case 'pressable': {
       const { padding, ...style } = node.style
       out.line(
-        `TwPressable(${modifier(style, parent, base)}, ${read(node.label)}, ${node.disabled ? `!(${read(node.disabled)})` : 'true'}, Modifier${padding ? pad(padding) : ''}, twClick@{`,
+        `TwPressable(${modifier(style, parent, base, ctx, parent !== 'row' || shows(node))}, ${read(node.label)}, ${node.disabled ? `!(${read(node.disabled)})` : 'true'}, Modifier${padding ? pad(padding) : ''}, twClick@{`,
       )
       out.indent(() => statements(node.action, out, ctx, 'twClick'))
       out.block('}) {', () => children(node.children, 'column'))
@@ -336,7 +376,7 @@ export function view(
     }
     case 'button':
       out.block(
-        `TwButton(${read(node.label)}, ${m}, ${textStyle(node.style)}${node.disabled ? `, enabled = !(${read(node.disabled)})` : ''}) twClick@{`,
+        `TwButton(${read(node.label)}, ${m}, ${textStyle(node.style, ctx)}${node.disabled ? `, enabled = !(${read(node.disabled)})` : ''}) twClick@{`,
         () => statements(node.action, out, ctx, 'twClick'),
       )
       break
@@ -357,7 +397,7 @@ export function view(
         const ime = node.submitLabel ?? 'done'
         const submit = node.submit ? 'twSubmit@{' : 'null)'
         out.line(
-          `TwFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
+          `TwFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style, ctx)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
         )
         if (node.submit) {
           out.indent(() => statements(node.submit!, out, ctx, 'twSubmit'))
@@ -366,7 +406,7 @@ export function view(
         break
       }
       out.line(
-        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style)}${node.multiline ? ', multiline = true' : ''}${node.minLines || node.maxLines ? `, minLines = ${node.minLines ?? 1}, maxLines = ${node.maxLines ?? 'Int.MAX_VALUE'}` : ''})`,
+        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style, ctx)}${node.multiline ? ', multiline = true' : ''}${node.minLines || node.maxLines ? `, minLines = ${node.minLines ?? 1}, maxLines = ${node.maxLines ?? 'Int.MAX_VALUE'}` : ''})`,
       )
       break
     }

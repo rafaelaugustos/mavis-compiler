@@ -5,11 +5,9 @@ import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { hasSwift } from '../../../test/support/swift.js'
 import { compile } from '../src/compile.js'
+import { hasDart } from '../../../test/support/dart.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
-const dartAvailable =
-  existsSync(join(root, '.dart_tool/package_config.json')) &&
-  spawnSync('dart', ['--version']).status === 0
 
 const logic = `function sample():string {
   const names = ['Maya','Bea']
@@ -49,7 +47,7 @@ const sources = {
 }
 for (const [filename, source] of Object.entries(sources)) {
   const dart = filename.endsWith('.dart')
-  it.skipIf(dart && !dartAvailable)(
+  it.skipIf(dart && !hasDart)(
     `preserves loop bounds, positions and remainder in ${filename}`,
     { timeout: 120_000 },
     () => {

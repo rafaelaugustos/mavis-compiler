@@ -1,6 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { Module, Platform } from '@rafaelaugusto/typewing-ir'
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../../../test/support/fixtures.js'
@@ -18,6 +18,7 @@ describe.each(fixtures)('$name', (fixture) => {
     const directory = mkdtempSync(join(tmpdir(), 'typewing-'))
     const paths = emit(platform).files.map((file) => {
       const path = join(directory, file.path)
+      mkdirSync(dirname(path), { recursive: true })
       writeFileSync(path, file.contents)
       return path
     })

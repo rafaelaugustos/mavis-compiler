@@ -6,8 +6,8 @@ import { compile, describeApp } from '../src/index.js'
 
 const example = fileURLToPath(new URL('../../../examples/expenses/', import.meta.url))
 const cases = [
-  { platform: 'mobile', directory: 'android', entry: 'TypewingActivity.kt' },
-  { platform: 'desktop', directory: 'desktop', entry: 'TypewingMain.kt' },
+  { platform: 'mobile', directory: 'android', entry: 'MainActivity.kt' },
+  { platform: 'desktop', directory: 'desktop', entry: 'Main.kt' },
 ] as const
 
 it.each(cases)(
@@ -34,13 +34,13 @@ it.each(cases)(
     }
     for (const name of [
       entry,
-      'Expense.kt',
-      'Expenses.kt',
-      'ExpenseRow.kt',
-      'TypewingControls.kt',
-      'TypewingNumbers.kt',
+      'model/Expense.kt',
+      'ui/Expenses.kt',
+      'ui/ExpenseRow.kt',
+      'designsystem/Controls.kt',
+      'util/Numbers.kt',
     ]) {
-      expect(paths).toContain('Expenses/src/main/kotlin/typewing/generated/' + name)
+      expect(paths).toContain('Expenses/src/main/kotlin/com/example/expenses/' + name)
     }
     if (platform === 'mobile') expect(paths).toContain('Expenses/src/main/AndroidManifest.xml')
     for (const file of result.files) {

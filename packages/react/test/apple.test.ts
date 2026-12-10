@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compile } from '@rafaelaugusto/typewing'
 import type { Platform } from '@rafaelaugusto/typewing-ir'
@@ -22,6 +22,7 @@ it.skipIf(!hasSwift).each<Platform>(['mobile', 'desktop'])(
     try {
       const paths = files.map((file) => {
         const path = join(dir, file.path)
+        mkdirSync(dirname(path), { recursive: true })
         writeFileSync(path, file.contents)
         return path
       })

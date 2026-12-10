@@ -17,6 +17,8 @@ export type Helper =
   | 'glass'
   | 'glassGroup'
   | 'routePath'
+  | 'indexed'
+  | 'row'
 
 /** A helper that is written with another: `toFixed` writes a number too large for it as any number is written. */
 const REQUIRED: Partial<Record<Helper, Helper>> = { fixed: 'text', parsing: 'trimmed' }
@@ -53,6 +55,14 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
       out.line('let r = a % b')
       out.line('return r >= 0 ? r : (b > 0 ? r + b : r - b)')
     })
+  }
+  if (needed.has('row')) {
+    out.line()
+    ROW.forEach((line) => out.line(line))
+  }
+  if (needed.has('indexed')) {
+    out.line()
+    INDEXED.forEach((line) => out.line(line))
   }
   if (needed.has('routePath')) {
     out.line()
@@ -245,4 +255,29 @@ const EXTENSIONS: [extended: string, helpers: Helpers][] = [
   ['String', STRING],
   ['Double', DOUBLE],
   ['View', VIEW],
+]
+
+/** The positions of a collection beside its elements, as `enumerated` gives them, made as read. */
+const INDEXED = [
+  'private struct TwIndexed<Base: RandomAccessCollection>: RandomAccessCollection {',
+  '    let base: Base',
+  '    init(_ base: Base) { self.base = base }',
+  '    var startIndex: Base.Index { base.startIndex }',
+  '    var endIndex: Base.Index { base.endIndex }',
+  '    func index(after i: Base.Index) -> Base.Index { base.index(after: i) }',
+  '    func index(before i: Base.Index) -> Base.Index { base.index(before: i) }',
+  '    func index(_ i: Base.Index, offsetBy n: Int) -> Base.Index { base.index(i, offsetBy: n) }',
+  '    func distance(from a: Base.Index, to b: Base.Index) -> Int { base.distance(from: a, to: b) }',
+  '    subscript(position: Base.Index) -> (offset: Int, element: Base.Element) {',
+  '        (base.distance(from: base.startIndex, to: position), base[position])',
+  '    }',
+  '}',
+]
+
+/** A row in a view of its own, so that a change to an object that it shows draws it alone. */
+const ROW = [
+  'private struct TwRow<Content: View>: View {',
+  '    @ViewBuilder let content: () -> Content',
+  '    var body: some View { content() }',
+  '}',
 ]

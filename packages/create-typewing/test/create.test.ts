@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compile, describeApp } from '@rafaelaugusto/typewing'
 import { afterEach, describe, expect, it } from 'vitest'
+import { hasDart } from '../../../test/support/dart.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { parseFramework, parsePlatforms, refuseName, type Choices } from '../src/choices.js'
 import { create, type IO } from '../src/create.js'
@@ -221,7 +222,7 @@ describe('the creator', () => {
     },
   )
 
-  it.each(['react', 'dart'] as const)(
+  it.each((['react', 'dart'] as const).filter((framework) => framework !== 'dart' || hasDart))(
     'builds the %s starter for all four destinations through its own npm script',
     { timeout: 120_000 },
     async (framework) => {
@@ -253,10 +254,10 @@ describe('the creator', () => {
       const built = spawnSync('npm', ['run', 'build'], { cwd: app, encoding: 'utf8' })
       expect(built.status, built.stderr).toBe(0)
       for (const path of [
-        'ios/Notes.swiftpm/Sources/App.swift',
-        'macos/Notes/Sources/App.swift',
-        'android/Notes/src/main/kotlin/typewing/generated/App.kt',
-        'desktop/Notes/src/main/kotlin/typewing/generated/App.kt',
+        'ios/Notes.swiftpm/Sources/Views/App.swift',
+        'macos/Notes/Sources/Views/App.swift',
+        'android/Notes/src/main/kotlin/com/example/notes/ui/App.kt',
+        'desktop/Notes/src/main/kotlin/com/example/notes/ui/App.kt',
       ])
         expect(readFileSync(join(app, path), 'utf8')).toContain(
           framework === 'dart' ? 'lib/app.dart' : 'src/App.tsx',
@@ -397,12 +398,13 @@ describe.each(['mobile', 'desktop'] as const)('what is made for %s', (platform) 
     const { directory, files, diagnostics } = built()
     rmSync(directory, { recursive: true })
     expect(diagnostics).toEqual([])
-    expect(files.map(({ path }) => path.split('/').at(-1))).toEqual([
+    expect(files.map(({ path }) => path.split('/').slice(1).join('/'))).toEqual([
       'Package.swift',
-      'MyAppApp.swift',
-      'Task.swift',
-      'App.swift',
-      'TaskRow.swift',
+      'Sources/App/MyAppApp.swift',
+      'Sources/Models/Task.swift',
+      'Sources/Views/App.swift',
+      'Sources/Views/TaskRow.swift',
+      'Sources/Support/TwComputed.swift',
     ])
   })
 

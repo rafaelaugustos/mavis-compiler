@@ -8,7 +8,7 @@ import java.io.File
 @Composable
 internal fun twStore(): TwStore {
     val context = LocalContext.current.applicationContext
-    return remember(context) { TwStore(File(context.filesDir, "typewing")) }
+    return remember(context) { TwStore.at(File(context.filesDir, "typewing")) }
 }
 
 internal fun twReadEntry(file: File) = AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() }

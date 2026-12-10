@@ -9,9 +9,11 @@ export interface Context {
   span: ir.Span
   builders?: ReadonlySet<ir.Statement>
   owner: string
+  /** The values of a file that are made once, by what they are written as. */
+  constants?: Map<string, string>
 }
 export type Helper =
-  'text' | 'parse' | 'fixed' | 'trim' | 'round' | 'splice' | 'index' | 'collections'
+  'text' | 'parse' | 'fixed' | 'trim' | 'round' | 'splice' | 'index' | 'collections' | 'lists'
 
 export function reject(ctx: Context, code: string, message: string): void {
   ctx.diagnostics.push({ code, message, span: ctx.span })
@@ -269,10 +271,11 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         out.line(`${read(node.target)} ${node.operator} ${read(node.value)}`)
         break
       case 'append':
+        if (!ctx.builders?.has(node)) ctx.helpers.add('lists')
         out.line(
           ctx.builders?.has(node)
             ? `${read(node.target)}.add(${read(node.value)})`
-            : `${read(node.target)} += listOf(${read(node.value)})`,
+            : `${read(node.target)} = ${read(node.target)}.twAppend(${read(node.value)})`,
         )
         break
       case 'remove':

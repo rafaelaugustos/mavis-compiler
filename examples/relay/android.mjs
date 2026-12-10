@@ -46,6 +46,6 @@ writeFileSync(path, manifest)
 
 // This host supplies the optional native frame gauge and the same system insets as Relay.
 cpSync(
-  join(example, 'android/TypewingActivity.kt'),
-  join(main, 'kotlin/typewing/generated/TypewingActivity.kt'),
+  join(example, 'android/MainActivity.kt'),
+  join(main, 'kotlin/dev/typewing/relay/MainActivity.kt'),
 )

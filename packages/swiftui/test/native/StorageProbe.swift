@@ -11,13 +11,15 @@ struct StorageProbe {
         case "write":
             let book = Book(title: "Solaris", read: false)
             book.read = true
-            TypewingStorage.write(TypewingStorage.snapshot([book]), key: key)
-            TypewingStorage.write(TypewingStorage.snapshot("Unread"), key: "filter")
+            TypewingStorage.save([book], key: key)
+            TypewingStorage.save("Unread", key: "filter")
+            TypewingStorage.finish()
         case "restore":
             let books: [Book] = TypewingStorage.read(key, default: [])
             precondition(books.count == 1 && books[0].read && books[0].title == "Solaris")
             precondition(TypewingStorage.read("filter", default: "All") == "Unread")
-            TypewingStorage.write(TypewingStorage.snapshot(42), key: key)
+            TypewingStorage.save(42, key: key)
+            TypewingStorage.finish()
         case "fallback":
             defer { try? FileManager.default.removeItem(at: folder) }
             let books = TypewingStorage.read(key, default: [Book(title: "Default", read: false)])

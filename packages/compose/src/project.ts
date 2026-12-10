@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { App, OutputFile, Platform } from '@rafaelaugusto/typewing-ir'
 import { name, quote } from './kotlin.js'
+import { folder } from './layout.js'
 
 const wrapper = [
   'gradlew',
@@ -21,14 +22,14 @@ function gradleWrapper(): OutputFile[] {
         }
   })
 }
-const androidBuild = (app: App, extra: string) => `plugins {
+const androidBuild = (app: App, base: string, extra: string) => `plugins {
     id("com.android.application") version "8.13.2"
     id("org.jetbrains.kotlin.android") version "2.2.20"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
 }
 
 android {
-    namespace = "typewing.generated"
+    namespace = ${quote(base)}
     compileSdk = 36
     defaultConfig {
         applicationId = ${quote(app.identifier)}
@@ -36,6 +37,13 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -52,7 +60,7 @@ dependencies {
 }
 `
 
-const desktopBuild = (extra: string) => `plugins {
+const desktopBuild = (base: string, extra: string) => `plugins {
     kotlin("jvm") version "2.2.20"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
     id("org.jetbrains.compose") version "1.9.1"
@@ -65,25 +73,47 @@ dependencies {
 }
 
 compose.desktop {
-    application { mainClass = "typewing.generated.TypewingMainKt" }
+    application { mainClass = "${base}.MainKt" }
 }
 `
+
+/**
+ * What Android itself handles by recreating the activity, and a composable by drawing again:
+ * turning, resizing, folding and the keyboard leave the app's state where it was, as they do on
+ * an iPhone. A change of language still starts the activity over, as it restarts an iPhone app.
+ */
+const CONFIGURATION_CHANGES = [
+  'orientation',
+  'screenSize',
+  'screenLayout',
+  'smallestScreenSize',
+  'density',
+  'fontScale',
+  'keyboard',
+  'keyboardHidden',
+  'navigation',
+  'touchscreen',
+  'uiMode',
+].join('|')
 
 export function packaged(
   files: OutputFile[],
   app: App,
+  base: string,
   platform: Platform,
   assets: OutputFile[] = [],
   needsInternet = false,
 ): OutputFile[] {
   const android = platform === 'mobile'
   const extra: string[] = []
-  const presentations = files.some((file) => file.path === 'TypewingPresentations.kt')
-  const material3 = files.some((f) =>
-    ['TypewingFields.kt', 'TypewingTabs.kt', 'TypewingForms.kt', 'TypewingHTTP.kt'].includes(
-      f.path,
-    ),
-  )
+  const has = (path: string) => files.some((file) => file.path === path)
+  const presentations = has('designsystem/Presentations.kt')
+  const material3 = [
+    'designsystem/Fields.kt',
+    'designsystem/Tabs.kt',
+    'designsystem/Forms.kt',
+    'data/Http.kt',
+  ].some(has)
   if (material3)
     extra.push(
       android
@@ -92,27 +122,24 @@ export function packaged(
     )
   if (presentations && (!android || !material3))
     extra.push(android ? '"androidx.compose.material3:material3:1.4.0"' : 'compose.material')
-  if (files.some((file) => file.path === 'TypewingHTTP.kt'))
-    extra.push('"com.squareup.okhttp3:okhttp:4.12.0"')
-  if (files.some((file) => file.path === 'TypewingJSON.kt'))
-    extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
+  if (has('data/Http.kt')) extra.push('"com.squareup.okhttp3:okhttp:4.12.0"')
+  if (has('util/Lists.kt'))
+    extra.push('"org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0"')
+  if (has('data/Json.kt')) extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
   const dependencies = extra.map((dependency) => `\n    implementation(${dependency})`).join('')
-  const src = 'src/main/kotlin/typewing/generated/'
+  const src = `src/main/kotlin/${folder(base)}/`
+  const root = `import ${base}.ui.${name(app.root)}`
   const hosts: OutputFile[] = android
     ? [
         {
           path: 'gradle.properties',
-          contents:
-            'android.useAndroidX=true\n' +
-            (presentations || material3
-              ? 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n'
-              : ''),
+          contents: 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8\n',
         },
         {
           path: 'src/main/AndroidManifest.xml',
           contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${needsInternet ? '\n    <uses-permission android:name="android.permission.INTERNET" />' : ''}
     <application android:label="${app.name}" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name="typewing.generated.TypewingActivity"${files.some((f) => f.path === 'TypewingInteraction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''} android:exported="true">
+        <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -123,8 +150,12 @@ export function packaged(
 `,
         },
         {
-          path: src + 'TypewingActivity.kt',
-          contents: `package typewing.generated
+          path: 'src/main/baseline-prof.txt',
+          contents: baselineProfile(base),
+        },
+        {
+          path: src + 'MainActivity.kt',
+          contents: `package ${base}
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -132,8 +163,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
+${root}
 
-class TypewingActivity : ComponentActivity() {
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
@@ -144,11 +176,12 @@ class TypewingActivity : ComponentActivity() {
       ]
     : [
         {
-          path: src + 'TypewingMain.kt',
-          contents: `package typewing.generated
+          path: src + 'Main.kt',
+          contents: `package ${base}
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+${root}
 
 fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
@@ -170,7 +203,7 @@ rootProject.name = ${quote(app.name)}
     },
     {
       path: 'build.gradle.kts',
-      contents: android ? androidBuild(app, dependencies) : desktopBuild(dependencies),
+      contents: android ? androidBuild(app, base, dependencies) : desktopBuild(base, dependencies),
     },
     ...gradleWrapper(),
     ...hosts,
@@ -180,4 +213,13 @@ rootProject.name = ${quote(app.name)}
     })),
     ...files.map((f) => ({ ...f, path: src + f.path })),
   ].map((f) => ({ ...f, path: app.name + '/' + f.path }))
+}
+
+/**
+ * The app's own classes, compiled ahead of time when it is installed so that its first launch
+ * and first scroll do not wait for the JIT. Compose and the libraries bring profiles of their own.
+ */
+function baselineProfile(base: string): string {
+  const classes = folder(base)
+  return `HSPL${classes}/**->**(**)**\nL${classes}/**;\n`
 }

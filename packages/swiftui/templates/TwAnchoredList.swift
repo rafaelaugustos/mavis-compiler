@@ -11,8 +11,9 @@ private struct TwListFootprint<ID: Hashable>: Equatable {
     let nearEnd: Bool
 }
 
-struct TwAnchoredList<Item, ID: Hashable & Sendable, Row: View>: View {
-    let items: [Item]
+struct TwAnchoredList<Items: RandomAccessCollection, ID: Hashable & Sendable, Row: View>: View {
+    typealias Item = Items.Element
+    let items: Items
     let id: KeyPath<Item, ID>
     let initialEnd: Bool
     let followEnd: Bool

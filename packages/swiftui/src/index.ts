@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import {
+  holdsObjects,
   visitViews,
   byPosition,
   destinationComponents,
@@ -13,6 +14,7 @@ import { storageSource } from './emit/storage.js'
 import { packaged } from './emit/app.js'
 import { component } from './emit/component.js'
 import { sharedModel } from './emit/model.js'
+import { isCached } from './emit/computed.js'
 import type { Whole } from './site.js'
 
 export const swiftui: Backend = {
@@ -46,15 +48,23 @@ export const swiftui: Backend = {
     const pushed = destinationComponents(module)
     const sources: OutputFile[] = [
       ...module.models.map((node) => ({
-        path: `${node.name}.swift`,
+        path: `Models/${node.name}.swift`,
         contents: sharedModel(node, whole),
       })),
       ...module.components.map((node) => ({
-        path: `${node.name}.swift`,
+        path: `Views/${node.name}.swift`,
         contents: component(node, whole, pushed.has(node.name)),
       })),
     ]
     const native = new Set<string>()
+    if (
+      module.components.some(
+        (c) =>
+          c.computed.some((computed) => isCached(computed, c)) ||
+          c.state.some((state) => state.storageKey && holdsObjects(state.type)),
+      )
+    )
+      native.add('TwComputed')
     if (storage.models.size) native.add('TwJSONField')
     if (storage.http) native.add('TwRequest')
     for (const c of module.components)
@@ -78,7 +88,11 @@ export const swiftui: Backend = {
       const names =
         helper === 'TwInteraction'
           ? [helper, 'TwPressStyle', 'TwFieldFocus', 'TwMaxWidth']
-          : [helper]
+          : helper === 'TwComputed'
+            ? [helper, 'TwSame']
+            : helper === 'TwPicture'
+              ? [helper, 'TwPictureCache', 'TwDecodedPicture']
+              : [helper]
       for (const c of [
         ...module.components,
         ...module.models,
@@ -96,7 +110,7 @@ export const swiftui: Backend = {
         'utf8',
       )
       sources.push({
-        path: helper + '.swift',
+        path: `Support/${helper}.swift`,
         contents: contents.replace(
           '/* asset bundle */',
           app && assets?.size ? 'Bundle.module' : 'Bundle.main',
@@ -109,7 +123,7 @@ export const swiftui: Backend = {
     }
     if (storage.enabled)
       sources.push({
-        path: 'TypewingStorage.swift',
+        path: 'Support/TypewingStorage.swift',
         contents: storageSource(app?.identifier),
       })
     const root = app && whole.components.get(app.root)

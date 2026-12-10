@@ -7,15 +7,13 @@ import { expect, it } from 'vitest'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { compile, describeApp } from '../src/compile.js'
 import type { OutputFile } from '@rafaelaugusto/typewing-ir'
+import { hasDart } from '../../../test/support/dart.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const example = join(root, 'examples/library')
-const haveDart =
-  existsSync(join(root, '.dart_tool/package_config.json')) &&
-  spawnSync('dart', ['--version']).status === 0
 
 for (const entry of ['vue/Library.vue', 'react/Library.tsx', 'dart/library.dart']) {
-  it.skipIf(entry.endsWith('.dart') && !haveDart)(
+  it.skipIf(entry.endsWith('.dart') && !hasDart)(
     `generates tabs, screen inputs and assets for all four destinations from ${entry}`,
     { timeout: 180_000 },
     () => {
@@ -56,7 +54,7 @@ for (const entry of ['vue/Library.vue', 'react/Library.tsx', 'dart/library.dart'
               expect(view).toContain(call)
             if (platform === 'mobile')
               expect(source('AndroidManifest.xml')).toContain('android.permission.INTERNET')
-            else expect(source('TypewingTabs.kt')).toContain('PrimaryTabRow(')
+            else expect(source('designsystem/Tabs.kt')).toContain('PrimaryTabRow(')
           } else {
             const view = source('Library.swift')
             expect(view.match(/NavigationStack\(path:/g)).toHaveLength(2)

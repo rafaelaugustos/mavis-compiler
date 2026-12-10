@@ -2,6 +2,7 @@ package typewing.generated
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.IntSize
 import org.jetbrains.skia.Image
 import java.io.File
 import java.io.InputStream
@@ -23,4 +24,5 @@ internal fun twImageOpener(): (String, Boolean) -> InputStream? = remember {
     }
 }
 
-internal fun twDecodeImage(bytes: ByteArray) = Image.makeFromEncoded(bytes).use { it.toComposeImageBitmap() }
+internal fun twDecodeImage(bytes: ByteArray, size: IntSize, fill: Boolean): TwDecodedPicture =
+    TwDecodedPicture(Image.makeFromEncoded(bytes).use { it.toComposeImageBitmap() }, true)

@@ -1,22 +1,20 @@
 import { execFile, spawnSync } from 'node:child_process'
 import { createServer, type ServerResponse } from 'node:http'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { expect, it } from 'vitest'
 import { dartFrontend } from '@rafaelaugusto/typewing-dart'
 import { reactFrontend } from '@rafaelaugusto/typewing-react'
 import { vueFrontend } from '@rafaelaugusto/typewing-vue'
+import { hasDart } from '../../../test/support/dart.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { compile, describeApp, targets } from '../src/compile.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const example = join(root, 'examples/catalog')
-const haveDart =
-  existsSync(join(root, '.dart_tool/package_config.json')) &&
-  spawnSync('dart', ['--version']).status === 0
 const app = { ...describeApp('Catalog'), root: 'Catalog' }
 const sources = [
   [vueFrontend, 'vue/Catalog.vue'],
@@ -25,7 +23,7 @@ const sources = [
 ] as const
 
 for (const [frontend, entry] of sources) {
-  it.skipIf(frontend === dartFrontend && !haveDart)(
+  it.skipIf(frontend === dartFrontend && !hasDart)(
     `builds the HTTP catalog for all four destinations from ${entry}`,
     { timeout: 120_000 },
     () => {
@@ -121,7 +119,7 @@ const amount = ref(0)\nconst text = ref('')\nconst error = ref('')\nconst loadin
       expect(module.components[0]!.state.find((s) => s.name === 'amount')!.type.kind).toBe('double')
       const kotlin = targets.compose.emit(module)
       expect(kotlin.diagnostics).toEqual([])
-      const view = kotlin.files.find((f) => f.path === 'Editor.kt')!.contents
+      const view = kotlin.files.find((f) => f.path === 'ui/Editor.kt')!.contents
       for (const value of [
         'KeyboardType.Email',
         'KeyboardType.Number',
@@ -134,7 +132,7 @@ const amount = ref(0)\nconst text = ref('')\nconst error = ref('')\nconst loadin
       for (const platform of ['mobile', 'desktop'] as const) {
         const apple = targets.swiftui.emit(module, { platform })
         expect(apple.diagnostics).toEqual([])
-        const view = apple.files.find((f) => f.path === 'Editor.swift')!.contents
+        const view = apple.files.find((f) => f.path === 'Views/Editor.swift')!.contents
         expect(view).toContain('SwiftUI.SecureField')
         if (platform === 'mobile')
           for (const value of [
@@ -146,6 +144,7 @@ const amount = ref(0)\nconst text = ref('')\nconst error = ref('')\nconst loadin
         if (hasSwift) {
           const paths = apple.files.map((f) => {
             const p = join(dir, f.path)
+            mkdirSync(dirname(p), { recursive: true })
             writeFileSync(p, f.contents)
             return p
           })

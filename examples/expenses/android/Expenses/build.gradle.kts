@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "typewing.generated"
+    namespace = "com.example.expenses"
     compileSdk = 36
     defaultConfig {
         applicationId = "com.example.expenses"
@@ -13,6 +13,13 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -26,4 +33,5 @@ kotlin { jvmToolchain(17) }
 dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.foundation:foundation:1.9.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0")
 }

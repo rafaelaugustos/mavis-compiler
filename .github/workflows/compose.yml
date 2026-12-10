@@ -1,7 +1,13 @@
 name: Compose
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   expenses:
     name: Expenses (${{ matrix.framework }})
@@ -28,19 +34,19 @@ jobs:
             catalog: dart/catalog.dart
             messenger: dart/messenger.dart
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - uses: dart-lang/setup-dart@v1
         if: matrix.framework == 'Dart'
         with:
@@ -73,14 +79,16 @@ jobs:
         if: matrix.framework == 'React'
         run: |
           node packages/compiler/dist/cli.js build packages/react/test/native/StateProbe.tsx --target compose --out "$RUNNER_TEMP/probe"
-          cp "$RUNNER_TEMP/probe/StateProbe.kt" "$RUNNER_TEMP/probe/ArrayObserver.kt" "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
+          mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated"
+          cp -R "$RUNNER_TEMP/probe/." "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
           mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin"
           cp packages/react/test/native/StateProbeTest.kt "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin/"
       - name: Generate the Dart watcher test screen
         if: matrix.framework == 'Dart'
         run: |
           node packages/compiler/dist/cli.js build fixtures/tally/dart/tally.dart --target compose --out "$RUNNER_TEMP/probe"
-          cp "$RUNNER_TEMP/probe/Tally.kt" "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
+          mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated"
+          cp -R "$RUNNER_TEMP/probe/." "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
           mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin"
           cp packages/dart/test/native/TallyTest.kt "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin/"
       - name: Assemble the Android debug APK
@@ -129,11 +137,11 @@ jobs:
           build_example catalog "$CATALOG" Catalog
           build_example messenger "$MESSENGER" Messenger
   apple:
-    name: Native component examples (SwiftUI)
+    name: Every test, with Swift compiled and run (SwiftUI)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -141,4 +149,4 @@ jobs:
         with:
           sdk: '3.10.8'
       - run: npm ci && npm run build && dart pub get --enforce-lockfile
-      - run: npx vitest run packages/compiler/test/reading-list.test.ts packages/compiler/test/library.test.ts packages/compiler/test/catalog.test.ts packages/compiler/test/messenger.test.ts
+      - run: npm test

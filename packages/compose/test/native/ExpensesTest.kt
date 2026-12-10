@@ -6,9 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import typewing.generated.Expenses
-import typewing.generated.TwAction
-import typewing.generated.TwNavigation
+import com.example.expenses.designsystem.TwAction
+import com.example.expenses.designsystem.TwNavigation
+import com.example.expenses.ui.Expenses
 
 class ExpensesTest {
     @get:Rule val ui = createComposeRule()

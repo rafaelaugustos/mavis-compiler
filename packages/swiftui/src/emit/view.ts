@@ -4,7 +4,7 @@ import { at, binding, refuse, type Site } from '../site.js'
 import { escaped, handlerName, identifier, local, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/typewing-ir'
 import { branches } from './branch.js'
-import { expression, primary, range } from './expression.js'
+import { expression, range } from './expression.js'
 import { projected } from './place.js'
 import { statements } from './statement.js'
 import { alone, color, isBoxed, modifiers } from './style.js'
@@ -168,8 +168,9 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
         const rows = node.rows,
           key = identityOf(rows, site)!
         const indexed = rows.index !== undefined
+        if (indexed) site.needs.add('indexed')
         const data = indexed
-          ? `Array(${primary(rows.items, site)}.enumerated())`
+          ? `TwIndexed(${expression(rows.items, site)})`
           : expression(rows.items, site)
         const path = indexed ? (key === 'self' ? 'element' : 'element.' + key) : key
         let target = node.scrollTo ? expression(node.scrollTo, site) : 'nil'
@@ -183,7 +184,12 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
         out.block(
           `TwAnchoredList(items: ${data}, id: \\.${path}, initialEnd: ${node.initialAnchor === 'end'}, followEnd: ${!!node.followEnd}, target: ${target}, alignment: .${align}, trigger: ${node.scrollTrigger ? `Double(${expression(node.scrollTrigger, site)})` : '0'}) { ${args} in`,
           () =>
-            views(rows.children, binding({ ...site, within: 'vertical' }, [rows.item, rows.index])),
+            row(
+              rows.items,
+              rows.children,
+              out,
+              binding({ ...site, within: 'vertical' }, [rows.item, rows.index]),
+            ),
         )
         modified([...inner, ...outer], false)
         break
@@ -356,10 +362,24 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       break
     case 'each':
       out.block(repetition(node, site), () =>
-        views(node.children, binding(site, [node.item, node.index])),
+        row(node.items, node.children, out, binding(site, [node.item, node.index])),
       )
       break
   }
+}
+
+/**
+ * The views of one element of an array of objects, drawn in a view of their own: SwiftUI then
+ * draws again only the row of an object whose field changed, rather than the view of the whole
+ * array. A component shown for each element is already a view of its own.
+ */
+function row(items: ir.Expression, children: ir.View[], out: Writer, site: Site): void {
+  const [only, ...others] = children
+  const isOwn = only?.kind === 'instance' && others.length === 0
+  const views = () => children.forEach((child) => view(child, out, site))
+  if (isOwn || items.type.kind !== 'array' || items.type.element.kind !== 'object') return views()
+  site.needs.add('row')
+  out.block('TwRow {', views)
 }
 
 /**
@@ -576,8 +596,8 @@ function text(content: ir.Expression, site: Site): string {
 }
 
 /**
- * Positions come from `enumerated`, whose pairs hold each element by value: an index into the
- * array could outlive the element it pointed at.
+ * Positions come with the elements, from the array as it was when the view was made: an index
+ * into the array could outlive the element it pointed at. The pairs are made as they are read.
  */
 function repetition(node: ir.Each, site: Site): string {
   const item = local(node.item, site)
@@ -588,7 +608,8 @@ function repetition(node: ir.Each, site: Site): string {
     const items = counted ?? expression(node.items, site)
     return `ForEach(${items}, id: \\.${key ?? 'self'}) { ${item} in`
   }
-  const pairs = `Array(${counted ? `(${counted})` : primary(node.items, site)}.enumerated())`
+  site.needs.add('indexed')
+  const pairs = `TwIndexed(${counted ?? expression(node.items, site)})`
   const identity = key === undefined ? 'offset' : key === 'self' ? 'element' : `element.${key}`
   return `ForEach(${pairs}, id: \\.${identity}) { ${index ?? '_'}, ${item} in`
 }

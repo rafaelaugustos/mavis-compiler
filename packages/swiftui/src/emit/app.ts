@@ -7,8 +7,10 @@ const SOURCES = 'Sources'
 
 /**
  * The app as a Swift package, with no project file: its manifest, where it starts, and the files
- * of its views as they are written without an app. For an iPhone and an iPad it is the package
- * that Xcode and Swift Playgrounds open as an app, and for a Mac one that `swift run` runs.
+ * of its views as they are written without an app, in the folders of Apple's own sample apps:
+ * `App`, `Models`, `Views`, the `Support` that Typewing adds and the `Resources` it bundles. For
+ * an iPhone and an iPad it is the package that Xcode and Swift Playgrounds open as an app, and
+ * for a Mac one that `swift run` runs.
  */
 export function packaged(
   app: ir.App,
@@ -24,7 +26,7 @@ export function packaged(
       path: 'Package.swift',
       contents: isDesktop ? desktopManifest(app, resources) : manifest(app, resources),
     },
-    { path: `${SOURCES}/${appName(app)}.swift`, contents: entry(app, root, whole) },
+    { path: `${SOURCES}/App/${appName(app)}.swift`, contents: entry(app, root, whole) },
     ...sources.map((file) => ({ ...file, path: `${SOURCES}/${file.path}` })),
   ].map((file) => ({ ...file, path: `${folder}/${file.path}` }))
 }

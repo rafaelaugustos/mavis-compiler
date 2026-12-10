@@ -1,12 +1,13 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { Module } from '@rafaelaugusto/typewing-ir'
 import { compose } from '@rafaelaugusto/typewing-compose'
 import { swiftui } from '@rafaelaugusto/typewing-swiftui'
 import { expect, it } from 'vitest'
 import { fixtures } from '../../../test/support/fixtures.js'
 import { layout } from '../../../test/support/layout.js'
+import { hasDart } from '../../../test/support/dart.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { dartFrontend } from '../src/index.js'
 
@@ -30,7 +31,7 @@ function contract(module: Module) {
   )
 }
 
-it.each(fixtures)(
+it.skipIf(!hasDart).each(fixtures)(
   'compiles the $name layout from Dart to both targets',
   { timeout: 120_000 },
   (fixture) => {
@@ -47,6 +48,7 @@ it.each(fixtures)(
         try {
           const paths = generated.files.map((f) => {
             const path = join(dir, f.path)
+            mkdirSync(dirname(path), { recursive: true })
             writeFileSync(path, f.contents)
             return path
           })

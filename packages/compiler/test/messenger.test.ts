@@ -1,28 +1,26 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { dartFrontend } from '@rafaelaugusto/typewing-dart'
 import { reactFrontend } from '@rafaelaugusto/typewing-react'
 import { vueFrontend } from '@rafaelaugusto/typewing-vue'
+import { hasDart } from '../../../test/support/dart.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { imageAssets } from '../src/assets.js'
 import { compile, describeApp, targets } from '../src/compile.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const example = join(root, 'examples/messenger')
-const haveDart =
-  existsSync(join(root, '.dart_tool/package_config.json')) &&
-  spawnSync('dart', ['--version']).status === 0
 
 for (const [frontend, entry] of [
   [vueFrontend, 'vue/Messenger.vue'],
   [reactFrontend, 'react/Messenger.tsx'],
   [dartFrontend, 'dart/messenger.dart'],
 ] as const) {
-  it.skipIf(frontend === dartFrontend && !haveDart)(
+  it.skipIf(frontend === dartFrontend && !hasDart)(
     `builds native Messenger and its two bundled avatars from ${entry}`,
     { timeout: 120000 },
     () => {
@@ -39,7 +37,7 @@ for (const [frontend, entry] of [
           const swift = targets.swiftui.emit(module, { platform, assets: images.assets })
           expect(swift.diagnostics).toEqual([])
           expect(swift.files.filter((f) => f.path.endsWith('.png'))).toHaveLength(2)
-          const source = swift.files.find((f) => f.path === 'Messenger.swift')!.contents
+          const source = swift.files.find((f) => f.path === 'Views/Messenger.swift')!.contents
           for (const s of [
             'TwAnchoredList(',
             'TwPressStyle()',
@@ -158,8 +156,8 @@ export default function Editor() {
       const a = targets.swiftui.emit(module),
         k = targets.compose.emit(module)
       expect([...a.diagnostics, ...k.diagnostics]).toEqual([])
-      const sw = a.files.find((f) => f.path === 'Editor.swift')!.contents,
-        kt = k.files.find((f) => f.path === 'Editor.kt')!.contents
+      const sw = a.files.find((f) => f.path === 'Views/Editor.swift')!.contents,
+        kt = k.files.find((f) => f.path === 'ui/Editor.kt')!.contents
       expect(sw.match(/\.run\(TwRequest\.Operation\(/g)).toHaveLength(4)
       expect(kt.match(/\.send\(/g)).toHaveLength(4)
       expect(sw).toContain('amount: Double')
@@ -168,6 +166,7 @@ export default function Editor() {
           .filter((f) => f.path.endsWith('.swift'))
           .map((f) => {
             const path = join(dir, f.path)
+            mkdirSync(dirname(path), { recursive: true })
             writeFileSync(path, f.contents)
             return path
           })
