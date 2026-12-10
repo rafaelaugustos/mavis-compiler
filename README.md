@@ -54,7 +54,7 @@ pnpm install
 pnpm ios
 ```
 
-`pnpm ios` generates `ios/MyApp.swiftpm` and opens it in Xcode. `pnpm android` installs the app on a connected device or emulator. `pnpm build` generates every selected project. To add a native screen to an existing project, run the compiler directly:
+`pnpm ios` generates `ios/MyApp.swiftpm`, builds it and opens it on an iPhone simulator. `pnpm android` installs and opens the app on a connected device or emulator, and `pnpm dev` does it again on every save. `pnpm build` generates every selected project. To add a native screen to an existing project, run the compiler directly:
 
 ```sh
 pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --out ios
@@ -67,10 +67,12 @@ pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --target 
 
 - **Sources:** Vue SFCs with `<script setup lang="ts">`, React TSX with hooks, Dart component classes.
 - **Targets:** SwiftUI for iOS and macOS, Jetpack Compose for Android and Compose Desktop. `--app` writes a project that Xcode or Gradle opens, in [each platform's own layout](https://mavis-compiler.rafaelaugusto.dev/guide/project-layout).
-- **State:** refs and `useState`, computed values, watchers and effects, typed models shared between components, props and events.
+- **State:** refs and `useState`, computed values, watchers and effects, typed models shared between components, props and events, Vue stores and React contexts, and composables and hooks with state of their own.
 - **Language:** the array, string and number methods listed in [Status and limits](https://mavis-compiler.rafaelaugusto.dev/guide/status), with JavaScript's answers at the edges. A number that only holds integers is an `Int`.
 - **Views:** layouts and scoped CSS, screens with toolbars and typed navigation paths, tabs, search, lazy keyed lists, inputs, forms, pickers, alerts, sheets, images and Liquid Glass.
-- **Data:** typed JSON over HTTP and values stored across launches.
+- **Data:** typed JSON over HTTP with headers and `async`/`await`, answers kept for when the network fails, values stored across launches and secrets in the Keychain and the Android Keystore.
+- **The platform:** [native code](https://mavis-compiler.rafaelaugusto.dev/guide/native-code) in Swift and Kotlin, permissions, [links that open the app](https://mavis-compiler.rafaelaugusto.dev/guide/links), [push notifications](https://mavis-compiler.rafaelaugusto.dev/guide/push) and [transitions](https://mavis-compiler.rafaelaugusto.dev/guide/transitions).
+- **Shipping:** `--run` opens the app on a simulator or a device, [UI flows](https://mavis-compiler.rafaelaugusto.dev/guide/flows) play scenarios on both, and `--release` [builds for TestFlight and Google Play](https://mavis-compiler.rafaelaugusto.dev/guide/release).
 - **Checks:** TypeScript and the Dart analyzer check the source. What Mavis Compiler does not translate is refused, not approximated.
 
 ## Learn more

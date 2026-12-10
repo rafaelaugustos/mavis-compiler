@@ -3,67 +3,75 @@ import type { DefaultTheme } from 'vitepress'
 type Status = 'new' | 'updated'
 
 /** The latest release on npm. A page is marked for what that release brought to it. */
-export const RELEASE = '0.3.0'
+export const RELEASE = '0.4.0'
 
 /** What changed in what Mavis Compiler compiles, by page. Reviewed at each release, not at each edit. */
 const marks: Record<string, { status: Status; release: string; what: string }> = {
-  'project-layout': {
-    status: 'new',
-    release: '0.3.0',
-    what: 'Generated files in Apple’s and Google’s project structure',
-  },
   'native-code': {
     status: 'new',
     release: '0.4.0',
     what: 'Views and functions written in Swift and Kotlin',
   },
-  http: { status: 'new', release: '0.3.0', what: 'Typed JSON with Request and request()' },
-  forms: { status: 'new', release: '0.3.0', what: 'Form, Section, Progress and input options' },
-  storage: { status: 'new', release: '0.3.0', what: 'stored(key, initial)' },
-  tabs: { status: 'new', release: '0.3.0', what: 'Tabs with a navigation path each' },
-  search: { status: 'new', release: '0.3.0', what: 'Search on a Screen' },
-  dates: { status: 'new', release: '0.3.0', what: 'DatePicker' },
-  pressable: { status: 'new', release: '0.3.0', what: 'Pressable' },
-  'list-position': { status: 'new', release: '0.3.0', what: 'List anchors and scroll position' },
-  images: { status: 'new', release: '0.3.0', what: 'Bundled and URI images' },
-  editor: { status: 'new', release: '0.3.0', what: 'Completion and checks in Vue editors' },
+  stores: {
+    status: 'new',
+    release: '0.4.0',
+    what: 'Vue stores and React contexts shared between screens',
+  },
+  'composables-and-hooks': {
+    status: 'new',
+    release: '0.4.0',
+    what: 'Composables and hooks with state of their own',
+  },
+  'async-and-errors': {
+    status: 'new',
+    release: '0.4.0',
+    what: 'async functions, await, Promise.all, try and catch',
+  },
+  optionals: { status: 'new', release: '0.4.0', what: 'Values that may be missing' },
+  records: { status: 'new', release: '0.4.0', what: 'Record<string, T>' },
+  'dates-and-times': { status: 'new', release: '0.4.0', what: 'Date as JavaScript keeps it' },
+  transitions: { status: 'new', release: '0.4.0', what: 'Transition and screens that slide in' },
+  links: { status: 'new', release: '0.4.0', what: 'onLink and links that open the app' },
+  push: { status: 'new', release: '0.4.0', what: 'requestPushToken through APNs and FCM' },
+  flows: {
+    status: 'new',
+    release: '0.4.0',
+    what: 'UI flows played on a simulator and an emulator',
+  },
+  release: {
+    status: 'new',
+    release: '0.4.0',
+    what: 'mavis.json and builds for TestFlight and Google Play',
+  },
+  app: {
+    status: 'updated',
+    release: '0.4.0',
+    what: '--run on a simulator or a device, and --flow',
+  },
+  http: { status: 'updated', release: '0.4.0', what: 'Headers and signing in' },
+  storage: { status: 'updated', release: '0.4.0', what: 'Stored stores and secrets' },
+  'objects-and-functions': {
+    status: 'updated',
+    release: '0.4.0',
+    what: 'Functions that components share',
+  },
   components: {
     status: 'updated',
-    release: '0.3.0',
-    what: 'Slots, defaults, v-model on a component and reactive',
+    release: '0.4.0',
+    what: 'Components of the same name in different folders',
   },
-  screens: {
-    status: 'updated',
-    release: '0.3.0',
-    what: 'Typed navigation paths and app-defined screens',
-  },
-  inputs: { status: 'updated', release: '0.3.0', what: 'TextArea, focus and disabled actions' },
-  'variables-and-arrays': {
-    status: 'updated',
-    release: '0.3.0',
-    what: 'for…of, destructuring, find, slice, sort and counted loops',
-  },
+  'native-components': { status: 'updated', release: '0.4.0', what: 'Transition' },
   'strings-and-numbers': {
     status: 'updated',
-    release: '0.3.0',
-    what: 'split, Math.max and Math.min',
+    release: '0.4.0',
+    what: 'Replacing, padding, reading and formatting numbers',
   },
-  numbers: { status: 'updated', release: '0.3.0', what: 'Remainder' },
-  'layout-and-style': {
+  'variables-and-arrays': {
     status: 'updated',
-    release: '0.3.0',
-    what: 'Spacing and proportional maximum width',
+    release: '0.4.0',
+    what: 'Elements of an array, while, break and continue',
   },
-  reactivity: {
-    status: 'updated',
-    release: '0.3.0',
-    what: 'Cached computed values and watchers before the first frame',
-  },
-  status: {
-    status: 'updated',
-    release: '0.3.0',
-    what: 'What 0.3.0 brought',
-  },
+  status: { status: 'updated', release: '0.4.0', what: 'What 0.4.0 brought' },
 }
 
 const words: Record<Status, string> = { new: 'New', updated: 'Updated' }
