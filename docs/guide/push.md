@@ -127,4 +127,4 @@ FCM shows a notification that comes while the app is in the background, on the a
 
 ## What is refused
 
-An Android app that asks for a token, without `push.firebase` in `mavis.json` or with a `google-services.json` that has no Android app of the app's identifier. A desktop app is given no token. Dart apps do not ask for one yet.
+An Android app that asks for a token, without `push.firebase` in `mavis.json` or with a `google-services.json` that has no Android app of the app's identifier. A desktop app is given no token.

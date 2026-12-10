@@ -86,7 +86,7 @@ Future<void> remind() async {
 | `seconds` | How long from now it shows                                                                                     |
 | `link`    | Optional: the link [`onLink`](/guide/links) is given when the notification is tapped, as a push notification's |
 
-Tapping a notification opens the app, whether it is open, in the background or closed. A notification that comes while the app is open shows as a banner on iOS, and in the notification shade on Android.
+Tapping a notification opens the app, whether it is open, in the background or closed. [Background refresh](/guide/background) schedules one from work that the system runs with the app closed. A notification that comes while the app is open shows as a banner on iOS, and in the notification shade on Android.
 
 | Target          | What schedules it                                                                                                                                           |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -203,7 +203,8 @@ function declared(node: ir.FunctionDeclaration, out: Writer, site: Site): void {
   )
   const later = site.awaitable?.has(node.name)
   const effects = later ? ' async throws' : ''
-  const head = `private func ${member(node.name, site)}(${parameters.join(', ')})${effects}${result} {`
+  const access = node.name === ir.BACKGROUND ? '' : 'private '
+  const head = `${access}func ${member(node.name, site)}(${parameters.join(', ')})${effects}${result} {`
   out.block(head, () => {
     if (!node.async || later) return statements(node.body, out, inside)
     const fails = ir.mayFail(node.body)

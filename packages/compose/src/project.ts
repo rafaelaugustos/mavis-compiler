@@ -202,9 +202,11 @@ export function packaged(
   needsInternet = false,
   needed: Omit<NativeRequirements, 'span'> = mergeRequirements([], [], 'android'),
   languages: string[] = [],
+  background?: { minutes: number },
 ): OutputFile[] {
   const android = platform === 'mobile'
   const extra: string[] = []
+  const refreshes = android && background !== undefined
   const has = (path: string) => files.some((file) => file.path === path)
   const photographs = has('platform/MavisPhotos.kt')
   const presentations = has('designsystem/Presentations.kt')
@@ -226,8 +228,10 @@ export function packaged(
   if (has('util/Lists.kt'))
     extra.push('"org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0"')
   if (has('data/Json.kt')) extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
-  for (const coordinate of needed.dependencies[android ? 'android' : 'desktop'])
-    extra.push(JSON.stringify(coordinate))
+  const coordinates = needed.dependencies[android ? 'android' : 'desktop']
+  for (const coordinate of coordinates) extra.push(JSON.stringify(coordinate))
+  if (refreshes && !coordinates.some((each) => each.startsWith('androidx.work:work-runtime')))
+    extra.push(JSON.stringify(WORK_MANAGER))
   const dependencies = extra.map((dependency) => `\n    implementation(${dependency})`).join('')
   const oldest = new Map<string, number | undefined>()
   const permit = (entry: string | [string, number]) => {
@@ -286,7 +290,7 @@ export function packaged(
     ...(keeps ? [`import ${base}.data.MvFiles`] : []),
     ...(caches ? [`import ${base}.data.MvOffline`, `import ${base}.data.mvUserCache`] : []),
   ]
-  const root = `import ${base}.ui.${name(app.root)}${asks ? `\nimport ${base}.platform.MvPermissions` : ''}`
+  const root = `import ${base}.ui.${name(app.root)}${asks ? `\nimport ${base}.platform.MvPermissions` : ''}${refreshes ? `\nimport ${base}.platform.MvBackground` : ''}`
   const hosts: OutputFile[] = android
     ? [
         {
@@ -356,7 +360,7 @@ ${root}\nimport ${base}.designsystem.MvTheme${measures ? `\nimport ${base}.platf
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null${auths ? ' && !MvAuth.received(intent)' : ''}) ${opened('intent?')}` : ''}
+        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${refreshes ? `\n        MvBackground.schedule(this, ${background!.minutes})` : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null${auths ? ' && !MvAuth.received(intent)' : ''}) ${opened('intent?')}` : ''}
         setContent {
             val dark = isSystemInDarkTheme()
             DisposableEffect(dark) {
@@ -440,6 +444,14 @@ rootProject.name = ${quote(app.name)}
     },
     ...gradleWrapper(),
     ...hosts,
+    ...(refreshes
+      ? [
+          {
+            path: `${src}platform/MavisBackground.kt`,
+            contents: backgroundWorker(base, name(app.root), keeps, asks),
+          },
+        ]
+      : []),
     ...assets.map((f) => ({
       ...f,
       path: `src/main/${android ? 'assets' : 'resources'}/mavis/${f.path}`,
@@ -560,4 +572,48 @@ function linkFilters(app: App): string {
         ]
       : []),
   ].join('')
+}
+
+const WORK_MANAGER = 'androidx.work:work-runtime-ktx:2.10.2'
+
+/**
+ * The periodic work that WorkManager runs when Android lets it, every so many minutes at the
+ * earliest, which calls what the root component does in the background.
+ */
+function backgroundWorker(base: string, root: string, keeps: boolean, asks: boolean): string {
+  return `package ${base}.platform
+
+import android.content.Context
+import android.util.Log
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
+import ${base}.ui.${root}Background${keeps ? `\nimport ${base}.data.MvFiles` : ''}
+
+class MvBackgroundWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {${asks ? '\n        MvPermissions.context = applicationContext' : ''}${keeps ? '\n        if (MvFiles.directory == null) MvFiles.directory = applicationContext.filesDir' : ''}
+        try {
+            ${root}Background()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("Mavis", "The background refresh failed: " + error.stackTraceToString())
+        }
+        return Result.success()
+    }
+}
+
+object MvBackground {
+    fun schedule(context: Context, minutes: Long) {
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "mavis-background",
+            ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<MvBackgroundWorker>(minutes, TimeUnit.MINUTES).build(),
+        )
+    }
+}
+`
 }

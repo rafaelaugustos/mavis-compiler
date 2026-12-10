@@ -257,6 +257,51 @@ class Shop extends Component {
     ).toContain('object MvPurchases')
   })
 
+  it(
+    'refreshes in the background and opens links as Vue and React do',
+    { timeout: 120_000 },
+    () => {
+      writeFileSync(
+        join(root, 'feed.dart'),
+        `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Feed extends Component {
+  String opened = '';
+
+  Future<void> refresh() async {
+    await scheduleNotification('fresh', 'Feed', 'Refreshed', 1);
+  }
+
+  @override
+  void observe() {
+    onBackgroundRefresh(30, refresh);
+    onLink((url) {
+      opened = url;
+    });
+  }
+
+  @override
+  View build() => Text(opened);
+}
+`,
+      )
+      const app = { name: 'Feed', identifier: 'com.example.feed', links: { scheme: 'feed' } }
+      const swift = compile({ root, files: ['feed.dart'], target: 'swiftui', app })
+      expect(swift.diagnostics).toEqual([])
+      const views = swift.files.find(({ path }) => path.endsWith('Views/Feed.swift'))!.contents
+      expect(views).toContain('func __mvBackground() async throws {')
+      expect(views).toContain('.onOpenURL { __mvURL in')
+      expect(
+        swift.files.find(({ path }) => path.endsWith('App/FeedApp.swift'))!.contents,
+      ).toContain('.backgroundTask(.appRefresh("com.example.feed.refresh")) {')
+      const kotlin = compile({ root, files: ['feed.dart'], target: 'compose', app })
+      expect(kotlin.diagnostics).toEqual([])
+      expect(kotlin.files.find(({ path }) => path.endsWith('MainActivity.kt'))!.contents).toContain(
+        'MvBackground.schedule(this, 30)',
+      )
+    },
+  )
+
   it('asks for a push token as Vue and React do', { timeout: 120_000 }, () => {
     writeFileSync(
       join(root, 'inbox.dart'),

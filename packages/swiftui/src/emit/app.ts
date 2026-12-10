@@ -27,6 +27,7 @@ export function packaged(
   if (isXcodeProject(app, whole.platform)) {
     const entries = [
       ir.usageEntries(needed.permissions),
+      backgroundEntries(app, root),
       launchEntries(app),
       linkEntries(app),
       languageEntries(whole),
@@ -40,7 +41,13 @@ export function packaged(
   }
   const additional = isDesktop
     ? undefined
-    : [beyondCapabilities(needed), launchEntries(app), linkEntries(app), languageEntries(whole)]
+    : [
+        beyondCapabilities(needed),
+        backgroundEntries(app, root),
+        launchEntries(app),
+        linkEntries(app),
+        languageEntries(whole),
+      ]
         .filter(Boolean)
         .join('\n') || undefined
   return [
@@ -90,6 +97,15 @@ function entry(app: ir.App, root: ir.Component, whole: Whole): string {
       `${name} is what the app is called in Swift: call the app or that file something else`,
     )
   }
+  for (const each of whole.components.values())
+    if (each !== root && each.background)
+      refuse(
+        start(whole, each.span),
+        'unsupported-background',
+        `onBackgroundRefresh is called in ${root.name}, the component the app opens on`,
+      )
+  const refresh = whole.platform === 'mobile' ? root.background : undefined
+  const task = `"${escaped(app.identifier)}.refresh"`
   const out = new ir.Writer()
   const measured =
     whole.natives && ir.measuresWindow([...whole.natives.values()]) ? '.modifier(MvMeasured())' : ''
@@ -105,6 +121,10 @@ function entry(app: ir.App, root: ir.Component, whole: Whole): string {
   out.block(`struct ${name}: ${swiftUI('App')} {`, () => {
     if (whole.platform === 'mobile' && whole.natives && ir.notifies([...whole.natives.values()])) {
       out.line('@UIApplicationDelegateAdaptor(MvPushDelegate.self) private var delegate')
+      out.line()
+    }
+    if (refresh) {
+      out.line('@Environment(\\.scenePhase) private var phase')
       out.line()
     }
     if (whole.platform === 'desktop' || app.sentry) {
@@ -128,7 +148,24 @@ function entry(app: ir.App, root: ir.Component, whole: Whole): string {
         if (root.view.kind === 'screen') out.block('NavigationStack {', () => out.line(shown))
         else out.line(shown)
       })
+      if (refresh) {
+        out.block('.onChange(of: phase) { _, phase in', () =>
+          out.line(
+            `if phase == .background { MvBackground.schedule(${task}, minutes: ${refresh.minutes}) }`,
+          ),
+        )
+        out.block(`.backgroundTask(.appRefresh(${task})) {`, () => {
+          out.line(`MvBackground.schedule(${task}, minutes: ${refresh.minutes})`)
+          out.line('await Self.refresh()')
+        })
+      }
     })
+    if (refresh) {
+      out.line()
+      out.block('@MainActor private static func refresh() async {', () =>
+        out.line(`try? await ${identifier(root.name)}().${ir.BACKGROUND}()`),
+      )
+    }
   })
   return out.toString()
 }
@@ -299,6 +336,15 @@ function infoPlist(app: ir.App, needed: Omit<ir.NativeRequirements, 'span'>): st
 }
 
 const ADDITIONAL_PLIST = 'AdditionalInfo.plist'
+
+/** What lets iOS wake the app to refresh in the background, by the task it is given. */
+function backgroundEntries(app: ir.App, root: ir.Component): string | undefined {
+  if (!root.background) return undefined
+  return [
+    `<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>${app.identifier}.refresh</string></array>`,
+    '<key>UIBackgroundModes</key><array><string>fetch</string></array>',
+  ].join('\n')
+}
 
 /**
  * What the capabilities of an iOS app do not write: they give a calendar the key that iOS 16

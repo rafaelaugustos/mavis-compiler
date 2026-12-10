@@ -83,6 +83,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'OAuth pages, Sign in with Apple and Google, giving the token a server checks',
   },
+  background: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Work the system runs in the background, with no screen',
+  },
   notifications: {
     status: 'new',
     release: '0.5.0',

@@ -51,6 +51,8 @@ import kotlin.coroutines.resume
 /** The activity that asks for permissions, which MainActivity sets while it lives. */
 object MvPermissions {
     var activity: ComponentActivity? = null
+    /** The app, for what runs with no activity, as work in the background does. */
+    @Volatile var context: android.content.Context? = null
     internal var asked = 0
 }
 
@@ -65,9 +67,11 @@ ${cases.join('\n')}
 
 /** Asks for the Android permissions that are not granted yet, and gives whether enough are. */
 internal suspend fun mvAsk(wanted: Array<String>, enough: (Collection<Boolean>) -> Boolean): Boolean {
-    val activity = MvPermissions.activity ?: return false
-    val granted = { name: String -> activity.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED }
+    val activity = MvPermissions.activity
+    val context = activity ?: MvPermissions.context ?: return false
+    val granted = { name: String -> context.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED }
     if (wanted.isEmpty() || enough(wanted.map(granted))) return true
+    if (activity == null) return false
     return suspendCancellableCoroutine { continuation ->
         var launcher: ActivityResultLauncher<Array<String>>? = null
         launcher = activity.activityResultRegistry.register(

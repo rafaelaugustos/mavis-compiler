@@ -106,6 +106,7 @@ export default defineConfig({
           { text: 'Photos and uploads', link: '/guide/photos' },
           { text: 'WebSockets', link: '/guide/sockets' },
           { text: 'Local notifications', link: '/guide/notifications' },
+          { text: 'Background refresh', link: '/guide/background' },
           { text: 'Sign in', link: '/guide/sign-in' },
           { text: 'Crash reports', link: '/guide/sentry' },
           { text: 'In-app purchases', link: '/guide/purchases' },

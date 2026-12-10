@@ -562,6 +562,7 @@ class Lower {
         });
       }
     }
+    final app = <String, Object?>{};
     final build = methods['build'];
     if (build == null) fail(owner, 'A component needs a build method.');
     for (final m in methods.values) {
@@ -571,7 +572,7 @@ class Lower {
         fail(m, 'build and observe take no parameters.');
       if (name == 'build') continue;
       if (name == 'observe') {
-        observations(m, watchers, effects);
+        observations(m, watchers, effects, app);
         continue;
       }
       final rt = m.declaredFragment?.element.returnType;
@@ -614,9 +615,11 @@ class Lower {
         'models': <Json>[],
         'state': state,
         'computed': computed,
-        'functions': functions,
+        'functions': [...functions, ?app['refresh']],
         'watchers': watchers,
         'effects': effects,
+        if (app['links'] case final links?) 'links': links,
+        if (app['background'] case final background?) 'background': background,
         'span': span(owner),
       },
       'root': view(returned(build.body)),

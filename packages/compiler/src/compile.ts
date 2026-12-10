@@ -15,17 +15,20 @@ import type {
   Module,
   OutputFile,
   Platform,
+  Span,
   ThemeVariables,
 } from '@rafaelaugusto/mavis-compiler-ir'
 import { readTheme } from '@rafaelaugusto/mavis-compiler-ui'
 import {
   asksForPush,
+  BACKGROUND,
   keptState,
   PUSH_TOKEN,
   REPORT_ERROR,
   reportsErrors,
   SIGN_IN_WITH_APPLE,
   signsIn,
+  visitStatements,
 } from '@rafaelaugusto/mavis-compiler-ir'
 
 const SENTRY_COCOA = 'https://github.com/getsentry/sentry-cocoa'
@@ -130,6 +133,7 @@ export function compile({
   if (!opened) throw new Error(`The app has no component to open on in ${first}`)
   const misplaced = [
     ...linkDiagnostics(lowered.module, opened, app),
+    ...backgroundDiagnostics(lowered.module, opened),
     ...(reportsErrors(lowered.module.natives) && !app.sentry
       ? [
           {
@@ -247,6 +251,56 @@ function linkDiagnostics(
         ]
       : []),
   ]
+}
+
+const NO_SCREEN =
+  'What runs in the background has no screen: it reads and changes stores, and not the state of a component'
+
+/**
+ * What the app runs in the background, from the component it opens on, and only what has no
+ * screen: whatever the function reaches through the functions of its component reads no state
+ * of the component and none of its props.
+ */
+function backgroundDiagnostics(module: Module, opened: Module['components'][number]): Diagnostic[] {
+  const found: Diagnostic[] = module.components
+    .filter((each) => each.background && each !== opened)
+    .map((each) => ({
+      code: 'unsupported-background',
+      message: `onBackgroundRefresh is called in ${opened.name}, the component the app opens on, and not in ${each.name}`,
+      span: each.span,
+    }))
+  if (!opened.background) return found
+  const functions = new Map(opened.functions.map((each) => [each.name, each]))
+  const reached = new Set<string>()
+  const pending = [BACKGROUND]
+  let touched: Span | undefined
+  const owned = (node: { kind: string; store?: string }) =>
+    ((node.kind === 'state' || node.kind === 'computed') && !node.store) || node.kind === 'prop'
+  const reach = (name: string, native?: true, shared?: true) => {
+    if (!native && !shared && functions.has(name) && !reached.has(name)) pending.push(name)
+  }
+  while (pending.length && !touched) {
+    const name = pending.pop()!
+    reached.add(name)
+    let at = functions.get(name)!.span
+    visitStatements(functions.get(name)!.body, {
+      statement(node) {
+        at = node.span
+        if (node.kind === 'call') reach(node.function, node.native, node.shared)
+      },
+      write(target) {
+        let place: { kind: string; store?: string; of?: unknown } = target
+        while (place.kind === 'member' && place.of) place = place.of as typeof place
+        if (owned(place)) touched ??= at
+      },
+      expression(node) {
+        if (owned(node)) touched ??= at
+        if (node.kind === 'invoke') reach(node.function, node.native, node.shared)
+      },
+    })
+  }
+  if (touched) found.push({ code: 'unsupported-background', message: NO_SCREEN, span: touched })
+  return found
 }
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/

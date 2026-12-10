@@ -21,19 +21,19 @@ private const val CHANNEL = "mavis-notifications"
  * scheduled with the same id is replaced, and opening it opens `link` in the app.
  */
 suspend fun scheduleNotification(id: String, title: String, body: String, seconds: Double, link: String = ""): Boolean {
-    val activity = MvPermissions.activity ?: return false
+    val context = MvPermissions.activity ?: MvPermissions.context ?: return false
     if (Build.VERSION.SDK_INT >= 33 && !mvAsk(arrayOf("android.permission.POST_NOTIFICATIONS")) { given -> given.all { it } }) return false
     val request = OneTimeWorkRequestBuilder<MvNotificationWorker>()
         .setInitialDelay((seconds * 1000).toLong().coerceAtLeast(0), TimeUnit.MILLISECONDS)
         .setInputData(workDataOf("id" to id, "title" to title, "body" to body, "link" to link))
         .build()
-    WorkManager.getInstance(activity).enqueueUniqueWork("mavis-notification-$id", ExistingWorkPolicy.REPLACE, request)
+    WorkManager.getInstance(context).enqueueUniqueWork("mavis-notification-$id", ExistingWorkPolicy.REPLACE, request)
     return true
 }
 
 /** Takes back the notification scheduled with this id, if it has not shown yet. */
 fun cancelNotification(id: String) {
-    val context = MvPermissions.activity ?: return
+    val context = MvPermissions.activity ?: MvPermissions.context ?: return
     WorkManager.getInstance(context).cancelUniqueWork("mavis-notification-$id")
 }
 

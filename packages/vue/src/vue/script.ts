@@ -17,6 +17,9 @@ import {
   storedInitial,
   HTTP_MODULE,
   LINKS_MODULE,
+  BACKGROUND_MODULE,
+  isOnBackground,
+  lowerBackground,
   I18N_MODULE,
   STORAGE_MODULE,
   isOnLink,
@@ -108,6 +111,7 @@ export function lowerScript(
   /** The call of a composable whose declarations are being read. */
   let scope: Scope | undefined
   let link: { call: ts.CallExpression; scope: Scope | undefined } | undefined
+  let background: { call: ts.CallExpression; scope: Scope | undefined } | undefined
   const mark = (name: ts.Identifier, as: string) => {
     const symbol = checker.getSymbolAtLocation(name)
     if (scope && symbol) scope.names.set(symbol, as)
@@ -585,6 +589,17 @@ export function lowerScript(
       link = { call, scope }
       return
     }
+    if (isOnBackground(call, context)) {
+      if (background)
+        throw refuse(
+          context,
+          statement,
+          'unsupported-background',
+          'A component calls onBackgroundRefresh once',
+        )
+      background = { call, scope }
+      return
+    }
     if (readsSlots(call)) throw refuse(context, statement, 'unsupported-slot', SLOTS)
     const called = ts.isCallExpression(call) ? importedFromVue(call.expression, checker) : undefined
     const calls = called === 'watch' ? watchers : called === 'watchEffect' ? effects : undefined
@@ -615,9 +630,15 @@ export function lowerScript(
         isComponent(statement) ||
         importsNatives(statement, context) ||
         (ts.isStringLiteral(statement.moduleSpecifier) &&
-          [STORAGE_MODULE, HTTP_MODULE, LINKS_MODULE, I18N_MODULE, 'pinia', 'vue-router'].includes(
-            statement.moduleSpecifier.text,
-          ))
+          [
+            STORAGE_MODULE,
+            HTTP_MODULE,
+            LINKS_MODULE,
+            BACKGROUND_MODULE,
+            I18N_MODULE,
+            'pinia',
+            'vue-router',
+          ].includes(statement.moduleSpecifier.text))
       if (isKnown || importsTypes(statement, checker)) return
       throw refuse(context, statement, 'unsupported-import', IMPORTS)
     }
@@ -722,6 +743,11 @@ export function lowerScript(
     }
   }
 
+  const refreshed =
+    background &&
+    recover(context.diagnostics, () =>
+      inScope(background!.scope, () => lowerBackground(background!.call, context)),
+    )
   return {
     props,
     events,
@@ -748,7 +774,11 @@ export function lowerScript(
           },
         ]) ?? [],
     ),
-    functions: functions.map((pending) => inScope(pending.scope, () => declared(pending))),
+    functions: [
+      ...functions.map((pending) => inScope(pending.scope, () => declared(pending))),
+      ...(refreshed ? [refreshed.declaration] : []),
+    ],
+    ...(refreshed && { background: { minutes: refreshed.minutes } }),
     watchers: watchers.flatMap(
       ({ call, scope }) =>
         recover(context.diagnostics, () => [

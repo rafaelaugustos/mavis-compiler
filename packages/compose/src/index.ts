@@ -263,6 +263,8 @@ function component(
       const inside = { ...ctx, builders: listBuilders(f.body) }
       const later = awaitable.has(f.name)
       out.line()
+      if (!f.parameters.length && OBJECT_METHODS.has(f.name))
+        out.line(`@JvmName("mv${f.name[0]!.toUpperCase()}${f.name.slice(1)}")`)
       out.block(
         `${later ? 'suspend ' : ''}fun ${name(f.name)}(${args.join(', ')})${f.result ? ': ' + type(f.result, ctx) : ''} {`,
         () => {
@@ -389,6 +391,19 @@ function component(
     )
   })
   out.line('}')
+  if (c.background) {
+    const made = [
+      'this',
+      ...(stored.length ? ['mvAppStore()'] : []),
+      ...params.map((p) => `mutableStateOf(${p.fallback.replace(/^ = /, '')})`),
+    ]
+    out.line()
+    out.block(`suspend fun ${c.name}Background() {`, () =>
+      out.block('kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {', () =>
+        out.line(`${stateName}(${made.join(', ')}).${name(ir.BACKGROUND)}()`),
+      ),
+    )
+  }
   return out.toString()
 }
 
@@ -664,7 +679,7 @@ export const compose: ir.Backend = {
         awaitable: awaitableFunctions(c),
       }
       const names = [...c.props, ...c.functions, ...c.computed, ...c.state, ...c.models]
-      if (names.some((n) => n.name.startsWith('__mv')))
+      if (names.some((n) => n.name.startsWith('__mv') && n.name !== ir.BACKGROUND))
         reject(
           ctx,
           'reserved-name',
@@ -922,6 +937,13 @@ export const compose: ir.Backend = {
           message: 'The root of an app must take no required props',
           span: root.span,
         })
+      for (const each of components.values())
+        if (each !== root && each.background)
+          diagnostics.push({
+            code: 'unsupported-background',
+            message: `onBackgroundRefresh is called in ${root.name}, the component the app opens on`,
+            span: each.span,
+          })
       if (
         platform === 'mobile' &&
         !/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/.test(app.identifier)
@@ -948,6 +970,7 @@ export const compose: ir.Backend = {
               translations && files.some(({ path }) => path === 'util/Translations.kt')
                 ? [...translations.languages.keys()]
                 : [],
+              components.get(app.root)?.background,
             )
           : [...files, ...[...resources.values()].map((f) => ({ ...f, path: 'mavis/' + f.path }))],
       diagnostics: diagnostics.sort(ir.byPosition),
@@ -956,6 +979,9 @@ export const compose: ir.Backend = {
 }
 
 /** The async functions of a component that are awaited, or give a result. */
+/** What every object of the JVM has, which a function of a component would clash with. */
+const OBJECT_METHODS = new Set(['notify', 'notifyAll', 'wait', 'getClass', 'finalize', 'clone'])
+
 function awaitableFunctions(c: ir.Component): Set<string> {
   const awaited = ir.awaitedFunctions(c)
   return new Set(

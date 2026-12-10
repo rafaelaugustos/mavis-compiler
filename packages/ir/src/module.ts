@@ -52,6 +52,11 @@ export interface Component {
   captures?: { name: string; value: Expression }[]
   /** What it does with a link that opens the app, given the whole URL: in the root alone. */
   links?: Handler
+  /**
+   * What the app does when the system wakes it in the background, every `minutes` at the
+   * earliest: the function of the component called `BACKGROUND`, which reads and changes stores.
+   */
+  background?: { minutes: number }
   view: View
   span: Span
 }
@@ -260,6 +265,9 @@ export const asksForNotifications = (natives: readonly Native[] | undefined): bo
       native.builtIn &&
       (native.name === SCHEDULE_NOTIFICATION || native.name === CANCEL_NOTIFICATION),
   ) ?? false
+
+/** The async function of the root component that the app runs in the background. */
+export const BACKGROUND = '__mvBackground'
 
 /** Whether a module shows notifications, pushed or scheduled, whose links open in the app. */
 export const notifies = (natives: readonly Native[] | undefined): boolean =>

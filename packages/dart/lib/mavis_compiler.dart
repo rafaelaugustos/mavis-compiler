@@ -574,6 +574,16 @@ external void watchAll(
 });
 external void watchEffect(void Function() effect);
 
+/// What the app does with a link that opens it, a URL of its own scheme or of one of its domains,
+/// as `mavis.json` names them. It is registered in `observe` of the component the app opens on.
+external void onLink(void Function(String url) open);
+
+/// What the app does when the system wakes it in the background, every [minutes] at the
+/// earliest: a background refresh on iOS, and periodic work of WorkManager on Android, every
+/// 15 minutes at the most often. It is registered in `observe` of the component the app opens on,
+/// with an async method that reads no state of the component.
+external void onBackgroundRefresh(int minutes, Future<void> Function() run);
+
 external List<R> mapIndexed<T, R>(
   List<T> list,
   R Function(T item, int index) transform,

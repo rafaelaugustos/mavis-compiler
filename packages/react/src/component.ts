@@ -16,6 +16,9 @@ import {
   storedInitial,
   HTTP_MODULE,
   LINKS_MODULE,
+  BACKGROUND_MODULE,
+  isOnBackground,
+  lowerBackground,
   I18N_MODULE,
   STORAGE_MODULE,
   isOnLink,
@@ -109,6 +112,7 @@ function componentFunction(
         from === STORAGE_MODULE ||
         from === HTTP_MODULE ||
         from === LINKS_MODULE ||
+        from === BACKGROUND_MODULE ||
         from === I18N_MODULE ||
         ROUTER_MODULES.has(from) ||
         c?.isTypeOnly ||
@@ -354,6 +358,7 @@ export function lowerComponent(
   }[] = []
   const effects: { call: ts.CallExpression; scope?: HookScope }[] = []
   let link: { call: ts.CallExpression; scope?: HookScope } | undefined
+  let background: { call: ts.CallExpression; scope?: HookScope } | undefined
 
   function signature(id: ts.Identifier, f: FunctionNode, written: ts.Node) {
     if (!f.body || f.typeParameters || f.asteriskToken)
@@ -503,6 +508,12 @@ export function lowerComponent(
       if (isOnLink(s.expression, c)) {
         if (link) throw refuse(c, s, 'unsupported-link', 'A component calls onLink once')
         link = { call: s.expression, scope }
+        continue
+      }
+      if (isOnBackground(s.expression, c)) {
+        if (background)
+          throw refuse(c, s, 'unsupported-background', 'A component calls onBackgroundRefresh once')
+        background = { call: s.expression, scope }
         continue
       }
     }
@@ -762,6 +773,12 @@ export function lowerComponent(
   if (link) {
     const { call, scope: within } = link
     out.links = inScope(within, () => lowerLink(call, c))
+  }
+  if (background) {
+    const { call, scope: within } = background
+    const refreshed = inScope(within, () => lowerBackground(call, c))
+    out.functions.push(refreshed.declaration)
+    out.background = { minutes: refreshed.minutes }
   }
   const root = render(returned, imports, bindings, c)
   return { declared: out, root }

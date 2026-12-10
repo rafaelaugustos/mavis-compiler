@@ -1,5 +1,5 @@
 import type { Expression, MakeDate, Place } from './expression.js'
-import type { Component, Field, Module, Store } from './module.js'
+import { BACKGROUND, type Component, type Field, type Module, type Store } from './module.js'
 import type { Span } from './span.js'
 import type { CountedLoop, Statement } from './statement.js'
 import type { Type } from './type.js'
@@ -89,7 +89,7 @@ export function mayFail(body: Statement[]): boolean {
 
 /** The functions of a component that are awaited somewhere, by name. */
 export function awaitedFunctions(component: Component): Set<string> {
-  const awaited = new Set<string>()
+  const awaited = new Set<string>(component.background ? [BACKGROUND] : [])
   visit(component, {
     expression(node) {
       if (node.kind === 'invoke' && node.awaited && !node.native) awaited.add(node.function)
