@@ -3,6 +3,7 @@ import { useRoute } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import DocMotion from './DocMotion.vue'
 import { useMotion } from './motion'
+import OrbitSignature from './OrbitSignature.vue'
 
 const route = useRoute()
 
@@ -20,5 +21,6 @@ useMotion((motion) => {
 <template>
   <DefaultTheme.Layout>
     <template #doc-before><DocMotion :key="route.path" /></template>
+    <template #layout-bottom><OrbitSignature /></template>
   </DefaultTheme.Layout>
 </template>
