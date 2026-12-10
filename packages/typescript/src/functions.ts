@@ -227,11 +227,19 @@ export function importsFunction(name: ts.Identifier, context: Pick<Context, 'sha
 /** The function that a name stands for: one of the component, or one of a `.ts` file. */
 export function namedFunction(
   node: ts.Node,
-  context: Pick<Context, 'bindings' | 'shared'>,
+  context: Pick<Context, 'bindings' | 'shared' | 'span'>,
 ): (Signature & { shared?: true }) | undefined {
   const own = context.bindings.function(node)
   if (own) return own
   const found = context.shared?.of(node)
+  if (found === null) {
+    throw refuse(
+      context,
+      node,
+      'refused-function',
+      `${node.getText()} cannot be called: its declaration is refused`,
+    )
+  }
   return found ? { ...found, shared: true } : undefined
 }
 

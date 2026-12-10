@@ -145,8 +145,11 @@ describe('a project', () => {
     const made = project(choices({ platforms }), '0.2.0')
     const manifest = JSON.parse(file(made, 'package.json'))
     expect(platforms).toEqual(['android', 'compose-desktop'])
-    expect(manifest.scripts.android).toContain(
-      '--target compose && cd android/MyApp && ./gradlew installDebug',
+    expect(manifest.scripts.android).toBe(
+      'mavis-compiler build src/App.vue --out android --app MyApp --target compose --run',
+    )
+    expect(manifest.scripts['dev:android']).toBe(
+      'mavis-compiler build src/App.vue --out android --app MyApp --target compose --watch --run',
     )
     expect(manifest.scripts.desktop).toContain(
       '--target compose --platform desktop && cd desktop/MyApp && ./gradlew run',
@@ -161,10 +164,12 @@ describe('a project', () => {
     const mobile = project(choices(), '1.2.3')
     expect(JSON.parse(file(mobile, 'package.json')).scripts).toEqual({
       build: `${build} ios --app MyApp`,
-      dev: `${build} ios --app MyApp --watch`,
-      ios: `${build} ios --app MyApp && open ios/MyApp.swiftpm`,
+      dev: `${build} ios --app MyApp --watch --run`,
+      ios: `${build} ios --app MyApp --run`,
     })
     expect(file(mobile, 'README.md')).toContain('keep `pnpm dev` running')
+    expect(file(mobile, 'README.md')).toContain('opens it again on the simulator or device')
+    expect(file(mobile, 'README.md')).toContain('`pnpm ios --device "iPhone 17"`')
     expect(file(mobile, 'README.md')).not.toContain('dev:')
     expect(file(mobile, '.gitignore').split('\n')).toContain('ios/')
     expect(file(mobile, '.gitignore')).not.toContain('macos/')
@@ -174,10 +179,10 @@ describe('a project', () => {
     const desktop = `${build} macos --app MyApp --platform desktop`
     expect(JSON.parse(file(both, 'package.json')).scripts).toEqual({
       build: `${build} ios --app MyApp && ${desktop}`,
-      dev: `${build} ios --app MyApp --watch`,
-      'dev:ios': `${build} ios --app MyApp --watch`,
+      dev: `${build} ios --app MyApp --watch --run`,
+      'dev:ios': `${build} ios --app MyApp --watch --run`,
       'dev:mac': `${desktop} --watch`,
-      ios: `${build} ios --app MyApp && open ios/MyApp.swiftpm`,
+      ios: `${build} ios --app MyApp --run`,
       mac: `${desktop} && swift run --package-path macos/MyApp`,
     })
     expect(file(both, '.gitignore').split('\n')).toEqual(expect.arrayContaining(['ios/', 'macos/']))

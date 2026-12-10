@@ -45,18 +45,22 @@ function build({ name, framework }: Choices, platform: Platform): string {
   return `mavis-compiler build ${FRAMEWORKS[framework].entry} --out ${out} --app ${appName(name)}${flags}`
 }
 
-/** What starts the app of a platform once it is built: Xcode for an iPhone, the app itself on a Mac. */
-function start(name: string, platform: Platform): string {
-  const app = appName(name)
-  if (platform === 'android')
-    return `cd android/${app} && ./gradlew installDebug && adb shell am start -n com.example.${app.toLowerCase()}/.MainActivity`
-  if (platform === 'compose-desktop') return `cd desktop/${app} && ./gradlew run`
-  return platform === 'mobile' ? `open ios/${app}.swiftpm` : `swift run --package-path macos/${app}`
+/** Whether the compiler opens the app of a platform itself, on a simulator or a device. */
+const isRun = (platform: Platform): boolean => platform === 'mobile' || platform === 'android'
+
+/** What starts the app of a platform: the compiler on a simulator or a device, else the app itself. */
+function start(choices: Choices, platform: Platform): string {
+  const app = appName(choices.name)
+  if (isRun(platform)) return `${build(choices, platform)} --run`
+  if (platform === 'compose-desktop')
+    return `${build(choices, platform)} && cd desktop/${app} && ./gradlew run`
+  return `${build(choices, platform)} && swift run --package-path macos/${app}`
 }
 
 function manifest(choices: Choices, version: string): string {
   const { name, platforms, framework } = choices
-  const watch = (platform: Platform) => `${build(choices, platform)} --watch`
+  const watch = (platform: Platform) =>
+    `${build(choices, platform)} --watch${isRun(platform) ? ' --run' : ''}`
   const scripts = {
     build: platforms.map((platform) => build(choices, platform)).join(' && '),
     dev: watch(platforms[0]!),
@@ -65,10 +69,7 @@ function manifest(choices: Choices, version: string): string {
         platforms.map((platform) => [`dev:${BUILDS[platform].script}`, watch(platform)]),
       )),
     ...Object.fromEntries(
-      platforms.map((platform) => [
-        BUILDS[platform].script,
-        `${build(choices, platform)} && ${start(name, platform)}`,
-      ]),
+      platforms.map((platform) => [BUILDS[platform].script, start(choices, platform)]),
     ),
   }
   const devDependencies = {
@@ -80,7 +81,7 @@ function manifest(choices: Choices, version: string): string {
 }
 
 const RUNS: Record<Platform, string> = {
-  mobile: 'writes the app into `ios/` and opens it in Xcode: choose a simulator and run',
+  mobile: 'writes the app into `ios/`, builds it and opens it on an iPhone simulator',
   desktop: 'writes the app into `macos/` and runs it on this Mac',
   android: 'builds and opens the app on a connected Android device or emulator',
   'compose-desktop': 'builds and runs the desktop app using Gradle',
@@ -116,7 +117,7 @@ ${manager} install
 ${framework === 'dart' ? 'dart pub get\n' : ''}${runs.join('\n')}
 \`\`\`
 
-It starts at \`${FRAMEWORKS[framework].entry}\`. While you work, keep \`${run(manager, 'dev')}\` running: it writes \`${BUILDS[first!].out}/\` again each time a source file is saved, and only the files that changed${watches.length ? `. ${watches.slice(0, -1).join(', ')} and ${watches.at(-1)} do the same for each destination` : ''}.
+It starts at \`${FRAMEWORKS[framework].entry}\`. While you work, keep \`${run(manager, 'dev')}\` running: it writes \`${BUILDS[first!].out}/\` again each time a source file is saved, and only the files that changed${isRun(first!) ? ', then builds the app and opens it again on the simulator or device' : ''}${watches.length ? `. ${watches.slice(0, -1).join(', ')} and ${watches.at(-1)} do the same for each destination` : ''}.${platforms.includes('mobile') ? `\n\nTo work in Xcode, open \`ios/${appName(name)}.swiftpm\`. Choose the simulator, or an Android serial or emulator, with \`${manager === 'npm' ? 'npm run ios -- ' : `${manager} ios `}--device "iPhone 17"\`.` : ''}
 
 ${written} ${platforms.length > 1 ? 'are' : 'is'} written again by every build, so what is changed there by hand is lost: change the source.
 

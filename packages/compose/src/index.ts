@@ -490,6 +490,8 @@ function holderName(component: string, taken: Set<string>): string {
   return chosen
 }
 
+export { kotlinPackage }
+
 export const compose: ir.Backend = {
   name: 'compose',
   emit(module, { app, platform = 'mobile', assets, natives } = {}) {
