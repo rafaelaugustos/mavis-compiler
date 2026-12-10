@@ -50,6 +50,14 @@ struct ExpenseDetail: View {
     }
 }
 
+#if DEBUG
+struct ExpenseDetail_Previews: PreviewProvider {
+    static var previews: some View {
+        ExpenseDetail(expenseId: 1, expenses: [Expense(id: 1, title: "Title", amount: 1.0, isPaid: false)])
+    }
+}
+#endif
+
 private extension Double {
     /// The number as JavaScript writes it: no `.0` on a whole one, and an exponent only from
     /// 1e21 up and below 1e-6.

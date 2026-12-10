@@ -173,6 +173,15 @@ export function expression(node: ir.Expression, site: Site): string {
     }
     case 'dateText':
       return dateText(node, site)
+    case 'translate': {
+      const values = node.values.length
+        ? `, [${node.values.map(({ name, value }) => `"${escaped(name)}": ${expression(value, site)}`).join(', ')}]`
+        : ''
+      const count = node.count
+        ? `, count: ${node.count.type.kind === 'integer' ? expression(node.count, site) : `Int(${expression(node.count, site)})`}`
+        : ''
+      return `MvI18n.t("${escaped(node.key)}"${values}${count})`
+    }
     case 'dateWith':
       return `${primary(node.of, site)}.with(.${node.part}, ${double(node.value, site)}${node.utc ? ', utc: true' : ''})`
     case 'record':
@@ -571,6 +580,7 @@ function isPrimary(node: ir.Expression): boolean {
     case 'datePart':
     case 'dateText':
     case 'dateWith':
+    case 'translate':
     case 'record':
     case 'lookup':
     case 'hasKey':
@@ -649,6 +659,7 @@ export function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, site: Site): stri
     : 'nil'
   const query = node.query ? expression(node.query, site) : 'nil'
   const headers = node.headers ? `, headers: ${primary(node.headers, site)}.entries` : ''
+  const files = node.files ? `, files: ${primary(node.files, site)}.entries` : ''
   const offline = node.offline ? ', offline: true' : ''
-  return `method: "${node.method}", url: ${expression(node.url, site)}, query: ${query}, body: ${body}${headers}${offline}`
+  return `method: "${node.method}", url: ${expression(node.url, site)}, query: ${query}, body: ${body}${headers}${files}${offline}`
 }

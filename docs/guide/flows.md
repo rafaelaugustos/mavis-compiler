@@ -51,7 +51,7 @@ A mistake in a flow is said where it is written before anything is built.
 
 ## How it plays
 
-On iOS, Mavis Compiler writes a small Xcode project into `<out>/.build/driver`, whose UI test drives any installed app by its bundle identifier. `xcodebuild test-without-building` runs it once for each flow, and gives it the app and the steps through `TEST_RUNNER_MAVIS_APP` and `TEST_RUNNER_MAVIS_FLOW`. A link that opens the app asks first, as iOS does, and the driver confirms.
+On iOS, Mavis Compiler writes a small Xcode project into `<out>/.build/driver`, whose UI test drives any installed app by its bundle identifier. `xcodebuild test-without-building` runs it once for each flow, and gives it the app and the steps through `TEST_RUNNER_MAVIS_APP` and `TEST_RUNNER_MAVIS_FLOW`. With an `ios.storekit` in `mavis.json`, it opens a StoreKit test session for the app, which [sells the products of that file](/guide/purchases#testing-on-a-simulator). A link that opens the app asks first, as iOS does, and the driver confirms.
 
 On Android, each flow clears the app's data and opens it, reads the screen with `uiautomator dump`, taps with `input tap`, types with `input text` and goes back with the back key. Text is typed as the keyboard of the device would, in ASCII.
 

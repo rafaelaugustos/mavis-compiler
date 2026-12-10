@@ -15,6 +15,32 @@ extension Expressions on Lower {
     if (n is DoubleLiteral && n.value.isFinite)
       return literal(n.value, decimal);
     if (n is SimpleIdentifier) return reference(n);
+    if (n is NullLiteral) return nothing(n);
+    if (n is PostfixExpression && n.operator.lexeme == '!') {
+      final value = expr(n.operand);
+      if (value['type']['kind'] != 'optional') return value;
+      return {'kind': 'unwrap', 'value': value, 'type': value['type']['of']};
+    }
+    if (n is BinaryExpression && n.operator.lexeme == '??')
+      return {
+        'kind': 'coalesce',
+        'value': expr(n.leftOperand),
+        'fallback': expr(n.rightOperand),
+        'type': t(),
+      };
+    if (n is BinaryExpression &&
+        {'==', '!='}.contains(n.operator.lexeme) &&
+        (n.leftOperand is NullLiteral || n.rightOperand is NullLiteral)) {
+      final value = expr(
+        n.leftOperand is NullLiteral ? n.rightOperand : n.leftOperand,
+      );
+      if (value['type']['kind'] != 'optional')
+        fail(n, 'Only a value that may be null is compared with null.');
+      final present = {'kind': 'present', 'value': value, 'type': boolean};
+      return n.operator.lexeme == '!='
+          ? present
+          : {'kind': 'not', 'operand': present, 'type': boolean};
+    }
     if (n is PrefixedIdentifier) return member(n.prefix, n.identifier);
     if (n is PropertyAccess && n.target != null && n.operator.lexeme == '.')
       return member(n.target!, n.propertyName);
@@ -143,8 +169,7 @@ extension Expressions on Lower {
     if (n is AwaitExpression)
       return nativeCall(awaitedCall(n), awaited: true, value: true);
     if (n is MethodInvocation &&
-        (natives.function(n.methodName.element) != null ||
-            isPermissionRequest(n)))
+        (natives.function(n.methodName.element) != null || isBuiltIn(n)))
       return nativeCall(n, awaited: false, value: true);
     if (n is MethodInvocation) return invocation(n);
     return fail(
@@ -184,6 +209,37 @@ extension Expressions on Lower {
         (parent is AssignmentExpression ? parent.writeElement : null);
   }
 
+  /// `null`, as the type of where it is written: a variable, an assignment, an argument or what
+  /// a function gives back.
+  Json nothing(NullLiteral n) {
+    final parent = n.parent;
+    DartType? wanted;
+    if (parent is VariableDeclaration)
+      wanted = parent.declaredFragment?.element.type;
+    else if (parent is AssignmentExpression && parent.rightHandSide == n)
+      wanted = parent.writeType;
+    else if (parent is ArgumentList || parent is NamedExpression)
+      wanted = n.correspondingParameter?.type;
+    else if (parent is ReturnStatement || parent is ExpressionFunctionBody) {
+      final function = n.thisOrAncestorOfType<FunctionBody>()?.parent;
+      final returned = function is MethodDeclaration
+          ? function.declaredFragment?.element.returnType
+          : function is FunctionExpression
+          ? function.declaredFragment?.element.returnType
+          : null;
+      wanted = returned is InterfaceType && returned.isDartAsyncFuture
+          ? returned.typeArguments.single
+          : returned;
+    }
+    final written = wanted == null ? null : type(wanted, n);
+    if (written == null || written['kind'] != 'optional')
+      fail(
+        n,
+        'null is written where a value may be missing, as String? name = null.',
+      );
+    return {'kind': 'nothing', 'type': written};
+  }
+
   Json reference(SimpleIdentifier n) {
     final elem = identifierElement(n), name = n.name;
     final kind = elem is LocalVariableElement || elem is FormalParameterElement
@@ -193,17 +249,17 @@ extension Expressions on Lower {
         : methods[name]?.isGetter == true
         ? 'computed'
         : fail(n, 'Unknown native value $name.');
-    return {
-      'kind': kind,
-      'name': name,
-      'type': type(
-        n.staticType ??
-            (elem is VariableElement
-                ? elem.type
-                : fields(owner)[name]?.declaredFragment?.element.type),
-        n,
-      ),
-    };
+    final declared = elem is VariableElement
+        ? elem.type
+        : fields(owner)[name]?.declaredFragment?.element.type;
+    final written = type(declared ?? n.staticType, n);
+    final value = {'kind': kind, 'name': name, 'type': written};
+    final promoted = n.staticType;
+    if (written['kind'] == 'optional' &&
+        promoted != null &&
+        promoted.nullabilitySuffix == NullabilitySuffix.none)
+      return {'kind': 'unwrap', 'value': value, 'type': written['of']};
+    return value;
   }
 
   Json member(Expression target, SimpleIdentifier name) {
@@ -240,7 +296,7 @@ extension Expressions on Lower {
     final native = call is MethodInvocation
         ? natives.function(call.methodName.element)
         : null;
-    if (!isPermissionRequest(call) &&
+    if (!isBuiltIn(call) &&
         (native == null ||
             !native.$2.declaredFragment!.element.returnType.isDartAsyncFuture))
       fail(
@@ -260,28 +316,73 @@ extension Expressions on Lower {
     bool value = false,
   }) {
     final name = n.methodName.name;
-    if (isPermissionRequest(n)) {
-      if (!awaited)
+    if (isBuiltIn(n)) {
+      final later = !settledBuiltIns.contains(name);
+      if (!awaited && later)
         fail(
           n,
           '$name finishes later: await it in an async method.',
           'unsupported-expression',
         );
-      final arguments = [literal(askedPermission(unit, n, natives), string)];
+      natives.builtIns.putIfAbsent(name, () => span(n));
+      if (name == 'takePhoto') askedCamera(unit, n, natives);
+      if (name == 'requestPushToken') askedPush(unit, n, natives);
+      if (name == 'scheduleNotification' || name == 'cancelNotification')
+        askedNotifications(unit, n, natives);
+      if (const {
+        'authenticate',
+        'signInWithApple',
+        'signInWithGoogle',
+      }.contains(name))
+        askedSignIn(unit, n, natives);
+      if (const {
+        'productPrice',
+        'purchase',
+        'isPurchased',
+        'restorePurchases',
+      }.contains(name))
+        askedPurchases(unit, n, natives);
+      final arguments = switch (name) {
+        'requestPermission' => [
+          literal(askedPermission(unit, n, natives), string),
+        ],
+        'scheduleNotification' => [
+          for (final (i, argument) in n.argumentList.arguments.indexed)
+            switch (expr(argument)) {
+              final given when i == 3 && given['type']['kind'] == 'integer' =>
+                asDouble(given),
+              final given => given,
+            },
+        ],
+        'takePhoto' ||
+        'cancelNotification' ||
+        'reportError' ||
+        'productPrice' ||
+        'purchase' ||
+        'isPurchased' ||
+        'authenticate' ||
+        'signInWithGoogle' => [
+          for (final argument in n.argumentList.arguments) expr(argument),
+        ],
+        _ => <Json>[],
+      };
       return value
           ? {
               'kind': 'invoke',
               'function': name,
               'native': true,
-              'awaited': true,
+              if (later) 'awaited': true,
               'arguments': arguments,
-              'type': boolean,
+              'type': switch (name) {
+                'requestPermission' || 'scheduleNotification' => boolean,
+                _ => {'kind': 'optional', 'of': string},
+              },
             }
           : {
               'kind': 'call',
               'function': name,
               'native': true,
-              'awaited': true,
+              if (later) 'awaited': true,
               'arguments': arguments,
               'span': span(n),
             };
@@ -328,6 +429,47 @@ extension Expressions on Lower {
     };
   }
 
+  Json translation(MethodInvocation n) {
+    const use =
+        "t takes the key of a translation as a string, and its values in a map, as t('cart.items', {'count': items.length})";
+    final args = n.argumentList.arguments;
+    final key = args.first;
+    if (key is! SimpleStringLiteral || args.length > 2) fail(n, use);
+    final given = args.length > 1 ? args[1] : null;
+    if (given != null && given is! SetOrMapLiteral) fail(given, use);
+    final values = <Json>[];
+    Json? count;
+    for (final element in (given as SetOrMapLiteral?)?.elements ?? []) {
+      if (element is! MapLiteralEntry || element.key is! SimpleStringLiteral)
+        fail(element, use);
+      final name = (element.key as SimpleStringLiteral).value;
+      final value = expr(element.value);
+      final kind = value['type']['kind'];
+      if (!{'string', 'integer', 'double', 'boolean'}.contains(kind))
+        fail(
+          element.value,
+          'A value of a translation is text, a number or a boolean.',
+        );
+      if (name == 'count') {
+        if (kind != 'integer' && kind != 'double')
+          fail(element.value, 'count is the number a plural counts.');
+        count = value;
+      }
+      values.add({
+        'name': name,
+        'value': interpolation([value]),
+      });
+    }
+    return {
+      'kind': 'translate',
+      'key': key.value,
+      'values': values,
+      if (count != null) 'count': count,
+      'span': span(n),
+      'type': string,
+    };
+  }
+
   Json invocation(MethodInvocation n) {
     final name = n.methodName.name,
         args = n.argumentList.arguments,
@@ -335,6 +477,7 @@ extension Expressions on Lower {
     final elem = n.methodName.element;
     if (n.isCascaded || n.operator?.lexeme == '?.')
       fail(n, 'Null-aware and cascade calls are unsupported.');
+    if (fromVocabulary(elem) && name == 't') return translation(n);
     if (fromVocabulary(elem)) {
       final a = expr(args.first);
       switch (name) {

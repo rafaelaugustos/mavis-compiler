@@ -48,6 +48,10 @@ export interface Site {
   within: Holder | undefined
   /** The component whose file is being written, which a `slot` is a slot of. */
   component?: string
+  /** Whether each view comes with a preview for Xcode's canvas, as the views of an app do. */
+  previews?: boolean
+  /** The languages the app is translated to, which the settings of the app offer. */
+  languages?: string[]
 }
 
 /** What every file of a module is written against. */
@@ -62,6 +66,8 @@ export type Whole = Pick<
   | 'storedModels'
   | 'writtenFields'
   | 'assets'
+  | 'previews'
+  | 'languages'
 >
 
 /** Where a file starts, with nothing bound yet. */

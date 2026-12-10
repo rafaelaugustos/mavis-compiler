@@ -30,3 +30,18 @@ it('rejects Android identifiers before writing an incomplete project', () => {
   expect(output.files).toEqual([])
   expect(output.diagnostics.map((d) => d.code)).toContain('unsupported-app')
 })
+
+it('gives a function that every JVM object has a name of its own on the JVM', () => {
+  const fixture = fixtures.find((f) => f.name === 'counter')!
+  const module = JSON.parse(readFileSync(fixture.ir, 'utf8')) as Module
+  const counter = module.components.find((c) => c.name === 'Counter')!
+  counter.functions.push({
+    name: 'notify',
+    parameters: [],
+    result: undefined,
+    body: [],
+    span: counter.span,
+  })
+  const source = compose.emit(module).files.find((file) => file.path === 'ui/Counter.kt')!.contents
+  expect(source).toContain('    @JvmName("mvNotify")\n    fun notify() {')
+})

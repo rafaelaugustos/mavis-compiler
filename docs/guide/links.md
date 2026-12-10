@@ -64,7 +64,27 @@ export default function Shop() {
 }
 ```
 
+```dart [Dart]
+import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Shop extends Component {
+  String opened = '';
+
+  @override
+  void observe() {
+    onLink((url) {
+      opened = url;
+    });
+  }
+
+  @override
+  View build() => Column(children: [Text(opened)]);
+}
+```
+
 :::
+
+In Dart, `onLink` is registered in `observe`, as watchers are.
 
 A [push notification](/guide/push) whose data has a `link` opens it the same way.
 

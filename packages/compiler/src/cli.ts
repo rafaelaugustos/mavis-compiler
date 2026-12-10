@@ -1,17 +1,19 @@
 #!/usr/bin/env node
+import type { TranslationsConfig } from './translations.js'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { describeApp, type CompileOptions, type Target } from './compile.js'
 import { formatDiagnostic } from './report.js'
 import { readConfig } from './config.js'
 import { readFlow, type Flow } from './flows.js'
-import { release, runner } from './run.js'
+import { deviceList, release, runner } from './run.js'
 import { schedule, watchSources } from './watch.js'
 import { build, RECORDS, type Written } from './write.js'
 
 const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ... --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
                       [--app <Name>] [--id <identifier>] [--watch] [--run] [--device <name>] [--flow <flow.json>]...
                       [--release]
+       mavis-compiler devices
 
   --out       where generated source files or an app are written
   --target    swiftui (default) or compose (Android and Compose Desktop)
@@ -20,9 +22,12 @@ const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ...
   --id        app identifier for local storage, also used as the mobile bundle or application ID
   --watch     build again whenever a source file changes, until Ctrl+C
   --run       build the app with Xcode or Gradle, install it and open it on an iOS simulator or an
-              Android device or emulator; with --watch, again on every change
-  --device    the simulator, device or emulator to run on, by name or serial; by default the one
-              already open, or else the first one, which is started
+              Android device or emulator; with --watch, again on every change, showing what the
+              app logs
+  --device    the simulator, iPhone, Android device or emulator to run on, by name, a part of its
+              name or its serial, as --device "16 pro"; by default the simulator or emulator already
+              open, or else the first one, which is started. An iPhone runs an app signed by the
+              team of mavis.json. mavis-compiler devices lists what it can name
   --flow      after --run, play a flow of steps on the app, installed afresh for each one: on an
               iOS simulator through XCUITest, on Android through adb. Give it once for each flow
   --release   build what a store takes: an .ipa for App Store Connect or an .aab for Google Play
@@ -71,6 +76,15 @@ if (values.help) {
   process.exit(0)
 }
 const [command, ...files] = positionals
+if (command === 'devices' && files.length === 0) {
+  const lines = await deviceList()
+  console.log(
+    lines.length
+      ? `${lines.join('\n')}\n\nGive one to --run with --device, as in --device "${lines[1]?.trim().replace(/ \(.*$/, '') ?? ''}"`
+      : 'No simulator, device or emulator is set up',
+  )
+  process.exit(0)
+}
 const target = values.target ?? 'swiftui'
 if (target !== 'swiftui' && target !== 'compose') fail('--target must be swiftui or compose')
 const platform = values.platform ?? 'mobile'
@@ -114,14 +128,22 @@ const options: CompileOptions = {
 }
 const watching = values.watch === true
 let isOpened = false
+let theme: string | undefined
+let translations: TranslationsConfig | undefined
+let following: (() => void) | undefined
+const keeping = watching && values.run === true
+const session = (): string => Date.now().toString(36)
+let kept = session()
 
 /** The app as it is asked for, and as mavis.json describes it, which is read again each build. */
 function described(): CompileOptions['app'] | false {
-  if (values.app === undefined) return undefined
   const { config, diagnostics } = readConfig(root)
   for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
   if (diagnostics.length) return false
-  const { identifier, ...store } = config ?? {}
+  const { identifier, theme: styled, translations: translated, ...store } = config ?? {}
+  theme = styled
+  translations = translated
+  if (values.app === undefined) return undefined
   try {
     return { ...describeApp(values.app, values.id ?? identifier), ...store }
   } catch (error) {
@@ -147,7 +169,16 @@ async function run(): Promise<boolean> {
     console.error(`${stamp()}Failed: mavis.json or the app's name is not right`)
     return false
   }
-  const { diagnostics, written } = build({ ...options, app }, out)
+  const { diagnostics, written } = build(
+    {
+      ...options,
+      app,
+      ...(theme && { theme }),
+      ...(translations && { translations }),
+      ...(keeping && app && { keepState: kept }),
+    },
+    out,
+  )
   const took = `${Math.round(performance.now() - started)} ms`
   for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
   if (!written) {
@@ -168,12 +199,23 @@ async function run(): Promise<boolean> {
   if (isOpened && !isChanged) return true
   const opener = runner({
     out: resolve(root, out),
-    app,
+    app: {
+      ...app,
+      team: app.apple?.team,
+      ...(app.apple?.storekit && { storekit: resolve(root, app.apple.storekit) }),
+    },
     target: built,
     device: values.device,
     say,
   })
+  following?.()
+  following = undefined
   isOpened = await opener.run()
+  if (isOpened && watching) {
+    following = await opener.follow((line) => console.log(line))
+    if (following) say(`Showing what ${app.name} logs, until Ctrl+C`)
+    if (process.stdin.isTTY) say('Press r to open it again from its initial state')
+  }
   if (!isOpened || !flows.length) return isOpened
   return opener.play(flows)
 }
@@ -186,18 +228,35 @@ if (!watching) {
       `${stamp()}${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
     )
   })
-  const watcher = watchSources(root, [out], () => builds.request())
+  const watcher = watchSources(
+    root,
+    [out],
+    () => builds.request(),
+    () => (translations ? [translations.folder] : []),
+  )
   watcher.on('error', (error) => {
     console.error(`Stopped watching: ${error.message}`)
     process.exit(1)
   })
   const stop = (): void => {
+    following?.()
     watcher.close()
     builds.close()
     process.exit(0)
   }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
+  if (keeping && process.stdin.isTTY) {
+    process.stdin.setRawMode(true)
+    process.stdin.resume()
+    process.stdin.on('data', (key: Buffer) => {
+      const pressed = key.toString()
+      if (pressed === '\u0003') stop()
+      if (pressed.toLowerCase() !== 'r') return
+      kept = session()
+      builds.request()
+    })
+  }
   await builds.now()
   console.log('Watching for changes. Press Ctrl+C to stop.')
 }

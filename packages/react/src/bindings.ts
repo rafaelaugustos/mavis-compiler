@@ -11,6 +11,7 @@ import {
   type Signature,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
+import type { Routes } from '@rafaelaugusto/mavis-compiler-frontend'
 import type { Member, Provided } from './context.js'
 
 export const UI = '@rafaelaugusto/mavis-compiler-react/ui'
@@ -51,11 +52,59 @@ export class ReactBindings implements Bindings {
   /** What `const cart = useCart()` reads, by what the component calls it. */
   readonly provided = new Map<ts.Symbol, Provided>()
   propsObject?: ts.Symbol
+  /** The routes that `<RouterProvider>` shows, beside the component that shows it. */
+  routes?: Routes
+  /** What `const navigate = useNavigate()` calls `navigate`. */
+  readonly navigates = new Set<ts.Symbol>()
   private readonly pending = new Map<ts.Symbol, ir.StateReference>()
   /** What one call of a hook declared, by the table it belongs to, while that call is read. */
   private call: Tables | undefined
 
   constructor(readonly checker: ts.TypeChecker) {}
+
+  /** `navigate('/profile/7')`, `navigate(path, { replace: true })` and `navigate(-1)`. */
+  updates(node: ts.Expression, context: Context): ir.Statement[] | undefined {
+    if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return undefined
+    const symbol = this.checker.getSymbolAtLocation(node.expression)
+    if (!symbol || !this.navigates.has(symbol)) return undefined
+    const [to, options] = node.arguments
+    const isBack =
+      to !== undefined &&
+      ts.isPrefixUnaryExpression(to) &&
+      to.operator === ts.SyntaxKind.MinusToken &&
+      ts.isNumericLiteral(to.operand) &&
+      to.operand.text === '1'
+    const replaces =
+      options !== undefined &&
+      ts.isObjectLiteralExpression(options) &&
+      options.properties.some(
+        (property) =>
+          ts.isPropertyAssignment(property) &&
+          property.name.getText() === 'replace' &&
+          property.initializer.kind === ts.SyntaxKind.TrueKeyword,
+      )
+    const isPath = to !== undefined && !isBack && (options === undefined || replaces)
+    if (!isBack && !isPath)
+      throw refuse(
+        context,
+        node,
+        'unsupported-router',
+        "navigate takes a path, as navigate('/profile/7') or navigate(path, { replace: true }), or -1 to go back",
+      )
+    const span = context.span(node)
+    const signature = context.shared?.router(isBack ? 'back' : replaces ? 'replace' : 'push', span)
+    if (!signature) return undefined
+    const text: ir.Type = { kind: 'string' }
+    return [
+      {
+        kind: 'call',
+        function: signature.name,
+        shared: true,
+        arguments: isBack ? [] : [conform(lowerExpression(to!, context, text), text, to!, context)],
+        span,
+      },
+    ]
+  }
 
   symbol(node: ts.Node): ts.Symbol | undefined {
     if (ts.isIdentifier(node) && ts.isShorthandPropertyAssignment(node.parent))

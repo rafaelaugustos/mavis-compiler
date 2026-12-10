@@ -1,3 +1,4 @@
+import type { Translations } from './translations.js'
 import type { Diagnostic } from './diagnostic.js'
 import type { Picture } from './view.js'
 import type { Module } from './module.js'
@@ -6,6 +7,17 @@ export interface FrontendInput {
   /** Spans name files relative to this directory. */
   root: string
   files: string[]
+  /** The custom properties that every stylesheet of the app reads, from its theme. */
+  theme?: ThemeVariables
+}
+
+/**
+ * The custom properties of `:root`, as `--accent: #2563a8`, and those that
+ * `@media (prefers-color-scheme: dark)` gives another value.
+ */
+export interface ThemeVariables {
+  light: ReadonlyMap<string, string>
+  dark: ReadonlyMap<string, string>
 }
 
 export interface FrontendResult {
@@ -48,11 +60,18 @@ export interface App {
   /** What shows while the app starts: an image on a color, as in `#0B1F33`. */
   splash?: { image?: AppImage; background?: string }
   /** What Apple signs the app with: the team, and the entitlements of an Xcode project. */
-  apple?: { team?: string; entitlements?: Readonly<Record<string, PlistValue>> }
+  apple?: {
+    team?: string
+    entitlements?: Readonly<Record<string, PlistValue>>
+    /** The StoreKit configuration that flows on a simulator buy the products of, from the root. */
+    storekit?: string
+  }
   /** The links that open it: URLs of its own scheme, and https URLs of domains it owns. */
   links?: { scheme?: string; domains?: string[] }
   /** Push notifications, when the app asks for a token: Android registers with this Firebase project. */
   push?: { firebase?: FirebaseProject }
+  /** Where crashes and reported errors are sent: the DSN of a Sentry project, and its environment. */
+  sentry?: { dsn: string; environment?: string }
 }
 
 /** What google-services.json says of a Firebase project, and of each Android app in it. */
@@ -102,6 +121,8 @@ export interface EmitOptions {
   platform?: Platform
   /** With an app, the files are a project of the target, which opens on the app's component. */
   app?: App
+  /** The texts that `t(…)` reads, by language. */
+  translations?: Translations
 }
 
 export interface Backend {

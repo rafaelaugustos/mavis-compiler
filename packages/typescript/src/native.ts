@@ -17,6 +17,31 @@ const REQUEST_PERMISSION = 'requestPermission'
  */
 export const FIREBASE_MESSAGING = 'com.google.firebase:firebase-messaging:25.0.2'
 
+/** The built-ins that give their result at once, and are not awaited. */
+const SETTLED = new Set([
+  ir.CANCEL_NOTIFICATION,
+  ir.REPORT_ERROR,
+  ir.WINDOW_WIDTH,
+  ir.ROUTE_MATCHES,
+  ir.ROUTE_PARAM,
+])
+
+/** What sells in an Android app: Google Play Billing. */
+export const PLAY_BILLING = 'com.android.billingclient:billing:8.3.0'
+
+/** What opens the page of a sign in on Android: a Custom Tab of the browser. */
+export const CUSTOM_TABS = 'androidx.browser:browser:1.8.0'
+
+/** What signs in with Google on Android: Credential Manager and its Google ID option. */
+export const GOOGLE_SIGN_IN = [
+  'androidx.credentials:credentials:1.5.0',
+  'androidx.credentials:credentials-play-services-auth:1.5.0',
+  'com.google.android.libraries.identity.googleid:googleid:1.1.1',
+]
+
+/** What schedules the notifications of scheduleNotification on Android, and keeps them past a restart. */
+export const WORK_MANAGER = 'androidx.work:work-runtime-ktx:2.10.2'
+
 /** What the compiler writes for every target, by name, as each is declared. */
 const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 'result'>>> = {
   [REQUEST_PERMISSION]: {
@@ -24,6 +49,76 @@ const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 
     result: { kind: 'boolean' },
   },
   [ir.PUSH_TOKEN]: { parameters: [], result: ir.optional({ kind: 'string' }) },
+  [ir.PICK_PHOTO]: { parameters: [], result: ir.optional({ kind: 'string' }) },
+  [ir.TAKE_PHOTO]: {
+    parameters: [{ name: 'reason', type: { kind: 'string' } }],
+    result: ir.optional({ kind: 'string' }),
+  },
+  [ir.WINDOW_WIDTH]: { parameters: [], result: { kind: 'double' } },
+  [ir.ROUTE_MATCHES]: {
+    parameters: [
+      { name: 'route', type: { kind: 'string' } },
+      { name: 'pattern', type: { kind: 'string' } },
+    ],
+    result: { kind: 'boolean' },
+  },
+  [ir.ROUTE_PARAM]: {
+    parameters: [
+      { name: 'route', type: { kind: 'string' } },
+      { name: 'pattern', type: { kind: 'string' } },
+      { name: 'name', type: { kind: 'string' } },
+    ],
+    result: { kind: 'string' },
+  },
+  [ir.PRODUCT_PRICE]: {
+    parameters: [{ name: 'productId', type: { kind: 'string' } }],
+    result: ir.optional({ kind: 'string' }),
+  },
+  [ir.PURCHASE]: {
+    parameters: [
+      { name: 'productId', type: { kind: 'string' } },
+      { name: 'consume', type: { kind: 'boolean' } },
+    ],
+    result: { kind: 'boolean' },
+  },
+  [ir.IS_PURCHASED]: {
+    parameters: [{ name: 'productId', type: { kind: 'string' } }],
+    result: { kind: 'boolean' },
+  },
+  [ir.RESTORE_PURCHASES]: { parameters: [], result: { kind: 'boolean' } },
+  [ir.REPORT_ERROR]: {
+    parameters: [{ name: 'message', type: { kind: 'string' } }],
+    result: undefined,
+  },
+  [ir.AUTHENTICATE]: {
+    parameters: [
+      { name: 'url', type: { kind: 'string' } },
+      { name: 'callbackScheme', type: { kind: 'string' } },
+    ],
+    result: ir.optional({ kind: 'string' }),
+  },
+  [ir.SIGN_IN_WITH_APPLE]: { parameters: [], result: ir.optional({ kind: 'string' }) },
+  [ir.SIGN_IN_WITH_GOOGLE]: {
+    parameters: [
+      { name: 'iosClientId', type: { kind: 'string' } },
+      { name: 'webClientId', type: { kind: 'string' } },
+    ],
+    result: ir.optional({ kind: 'string' }),
+  },
+  [ir.SCHEDULE_NOTIFICATION]: {
+    parameters: [
+      { name: 'id', type: { kind: 'string' } },
+      { name: 'title', type: { kind: 'string' } },
+      { name: 'body', type: { kind: 'string' } },
+      { name: 'seconds', type: { kind: 'double' } },
+      { name: 'link', type: { kind: 'string' } },
+    ],
+    result: { kind: 'boolean' },
+  },
+  [ir.CANCEL_NOTIFICATION]: {
+    parameters: [{ name: 'id', type: { kind: 'string' } }],
+    result: undefined,
+  },
 }
 
 const MAKERS: Readonly<Record<string, ir.Native['kind']>> = {
@@ -117,17 +212,52 @@ export class Natives {
    * on Android, and shows notifications there from Android 13 once the person allows it.
    */
   private builtIn(name: string, node: ts.Node): ir.Native {
+    return this.ensure(name, this.typing(node.getSourceFile()).span(node))
+  }
+
+  /** A built-in that the compiler calls on its own, as vue-router's matching of paths. */
+  ensure(name: string, span: ir.Span): ir.Native {
     const known = this.named.get(name)
     if (known) return known
     const native: ir.NativeFunction = {
       kind: 'function',
       name,
       builtIn: true,
-      async: true,
+      ...(!SETTLED.has(name) && { async: true as const }),
       ...BUILT_INS[name]!,
-      span: this.typing(node.getSourceFile()).span(node),
+      span,
     }
     this.named.set(name, native)
+    if ([ir.PRODUCT_PRICE, ir.PURCHASE, ir.IS_PURCHASED, ir.RESTORE_PURCHASES].includes(name))
+      this.asked.push({
+        permissions: [],
+        swiftPackages: [],
+        dependencies: { android: [PLAY_BILLING], desktop: [] },
+        repositories: [],
+        androidPermissions: [],
+        androidMetadata: [],
+        span: native.span,
+      })
+    if (name === ir.SIGN_IN_WITH_GOOGLE)
+      this.asked.push({
+        permissions: [],
+        swiftPackages: [],
+        dependencies: { android: GOOGLE_SIGN_IN, desktop: [] },
+        repositories: [],
+        androidPermissions: [],
+        androidMetadata: [],
+        span: native.span,
+      })
+    if (name === ir.SCHEDULE_NOTIFICATION || name === ir.CANCEL_NOTIFICATION)
+      this.asked.push({
+        permissions: [],
+        swiftPackages: [],
+        dependencies: { android: [WORK_MANAGER], desktop: [] },
+        repositories: [],
+        androidPermissions: ['android.permission.POST_NOTIFICATIONS'],
+        androidMetadata: [],
+        span: native.span,
+      })
     if (name === ir.PUSH_TOKEN)
       this.asked.push({
         permissions: [],
@@ -139,6 +269,57 @@ export class Natives {
         span: native.span,
       })
     return native
+  }
+
+  /** The scheme that a sign in comes back to, which Android opens the app on. */
+  callback(call: ts.CallExpression, context: Pick<Context, 'span'>): void {
+    const scheme = call.arguments[1]
+    const given =
+      scheme && (ts.isStringLiteral(scheme) || ts.isNoSubstitutionTemplateLiteral(scheme))
+        ? scheme.text
+        : ''
+    if (!/^[a-z][a-z0-9+.-]*$/.test(given))
+      throw refuse(
+        context,
+        scheme ?? call,
+        'invalid-requirement',
+        "Give authenticate the scheme of the link it comes back to, as a literal in lowercase: authenticate(url, 'myapp')",
+      )
+    this.asked.push({
+      permissions: [],
+      swiftPackages: [],
+      dependencies: { android: [CUSTOM_TABS], desktop: [] },
+      repositories: [],
+      androidPermissions: [],
+      androidMetadata: [],
+      androidSchemes: [given],
+      span: context.span(call),
+    })
+  }
+
+  /** The camera that takePhoto asks iOS for, with the reason it gives as a literal. */
+  camera(call: ts.CallExpression, context: Pick<Context, 'span'>): void {
+    const [reason, ...more] = call.arguments
+    const why =
+      reason && (ts.isStringLiteral(reason) || ts.isNoSubstitutionTemplateLiteral(reason))
+        ? reason.text.trim()
+        : ''
+    if (!why || more.length)
+      throw refuse(
+        context,
+        call,
+        'invalid-requirement',
+        "Give takePhoto the reason iOS shows when it asks for the camera, as a literal: takePhoto('Takes the photo of your profile')",
+      )
+    this.asked.push({
+      permissions: [{ name: 'camera', reason: why }],
+      swiftPackages: [],
+      dependencies: { android: [], desktop: [] },
+      repositories: [],
+      androidPermissions: [],
+      androidMetadata: [],
+      span: context.span(call),
+    })
   }
 
   /** The permission a call to requestPermission asks for, with the reason that it gives. */
@@ -378,6 +559,8 @@ export function nativeAwaited(
   }
   if (native.builtIn && native.name === REQUEST_PERMISSION)
     return { call, native, permission: context.natives!.permission(call, context) }
+  if (native.builtIn && native.name === ir.TAKE_PHOTO) context.natives!.camera(call, context)
+  if (native.builtIn && native.name === ir.AUTHENTICATE) context.natives!.callback(call, context)
   return { call, native }
 }
 

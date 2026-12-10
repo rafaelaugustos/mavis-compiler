@@ -45,7 +45,7 @@ From the directory containing `src`, generate an iOS app with the published comp
 pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --out ios --run
 ```
 
-`--run` builds the app with Xcode and opens it on an iPhone simulator. To work in Xcode instead, leave it out, `open ios/Hello.swiftpm`, choose a simulator and press **Run**. Add `--watch` to build again on every save. To build for Android from the same screen:
+`--run` builds the app with Xcode and opens it on an iPhone simulator. To work in Xcode instead, leave it out, `open ios/Hello.swiftpm`, choose a simulator and press **Run**. Add `--watch` to build again on every save: the app opens again [as it was](/guide/previews#reloads-that-keep-state), and the terminal shows [what it logs](/guide/logs). To build for Android from the same screen:
 
 ```sh
 pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --target compose --out android

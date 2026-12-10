@@ -102,6 +102,7 @@ export function serializationPlan(module: Module) {
       },
       view(n) {
         if (n.kind !== 'screen') return
+        if (n.sockets?.length) http = true
         for (const r of n.requests ?? []) {
           http = true
           include(r.response && controlRead(r.response).type)
@@ -125,4 +126,63 @@ export function httpSlots(component: Component): Set<string> {
     },
   })
   return sites
+}
+
+/** Whether a value of the type can be written down: its models never hold themselves. */
+function isFinite(
+  type: Type,
+  models: ReadonlyMap<string, Model>,
+  ancestors = new Set<string>(),
+): boolean {
+  if (type.kind === 'array') return isFinite(type.element, models, ancestors)
+  if (type.kind === 'map') return isFinite(type.value, models, ancestors)
+  if (type.kind === 'optional') return isFinite(type.of, models, ancestors)
+  if (type.kind !== 'object') return true
+  const model = models.get(type.name)
+  if (!model || ancestors.has(model.name)) return false
+  const next = new Set(ancestors).add(model.name)
+  return model.fields.every((field) => isFinite(field.type, models, next))
+}
+
+/** An initial value as a short text that changes when it does, and not when only its place does. */
+function seed(initial: unknown): string {
+  const text = JSON.stringify(initial ?? null, (key, value: unknown) =>
+    key === 'span' ? undefined : value,
+  )
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+/**
+ * The module with the state of the component the app opens on, and of its stores, kept between
+ * the builds of one session, as stored state is between launches: a build that opens the app
+ * again finds it as the one before left it. A new session starts from the initial values, and so
+ * does a value whose initial value the source changed, stored or kept, so that what is written
+ * shows.
+ */
+export function keptState(module: Module, root: string, session: string): Module {
+  const shared = new Map(module.models.map((m) => [m.name, m]))
+  const kept = <T extends { name: string; models?: Model[]; state: Component['state'] }>(
+    owner: T,
+    keeps: boolean,
+  ): T => ({
+    ...owner,
+    state: owner.state.map((state) => {
+      const models = new Map([...shared, ...(owner.models ?? []).map((m) => [m.name, m] as const)])
+      const seeded = seed(state.initial)
+      if (state.storageKey !== undefined)
+        return { ...state, storageKey: `${state.storageKey}~${seeded}` }
+      if (!keeps || !isFinite(state.type, models)) return state
+      return { ...state, storageKey: `__mvDev.${session}.${owner.name}.${state.name}~${seeded}` }
+    }),
+  })
+  return {
+    ...module,
+    components: module.components.map((c) => kept(c, c.name === root)),
+    ...(module.stores && { stores: module.stores.map((s) => kept(s, true)) }),
+  }
 }

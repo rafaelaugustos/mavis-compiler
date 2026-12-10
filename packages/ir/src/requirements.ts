@@ -63,6 +63,8 @@ export interface NativeRequirements {
   androidPermissions: string[]
   /** What the Android manifest gives the app, as an API key that an SDK reads. */
   androidMetadata: { name: string; value: string }[]
+  /** The schemes of the links that come back to an Android app, as the redirect of a sign in. */
+  androidSchemes?: string[]
   span: Span
 }
 
@@ -135,6 +137,10 @@ export function mergeRequirements(
       }
     }
     if (platform !== 'android') continue
+    for (const scheme of each.androidSchemes ?? []) {
+      merged.androidSchemes ??= []
+      if (!merged.androidSchemes.includes(scheme)) merged.androidSchemes.push(scheme)
+    }
     for (const permission of each.androidPermissions) {
       if (!merged.androidPermissions.includes(permission))
         merged.androidPermissions.push(permission)

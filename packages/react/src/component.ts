@@ -16,10 +16,15 @@ import {
   storedInitial,
   HTTP_MODULE,
   LINKS_MODULE,
+  BACKGROUND_MODULE,
+  isOnBackground,
+  lowerBackground,
+  I18N_MODULE,
   STORAGE_MODULE,
   isOnLink,
   lowerLink,
   type Context,
+  type Held,
   type PendingModel,
   type Signature,
   isAsyncFunction,
@@ -30,6 +35,8 @@ import ts from 'typescript'
 import { ReactBindings, imported, UI, type Tables } from './bindings.js'
 import { render } from './jsx.js'
 import { importsContext, provided, type Provided } from './context.js'
+import { SELECTED, zustandHook, zustandRead } from './zustand.js'
+import { ROUTER_MODULES } from './router.js'
 
 type FunctionNode = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression
 
@@ -105,6 +112,9 @@ function componentFunction(
         from === STORAGE_MODULE ||
         from === HTTP_MODULE ||
         from === LINKS_MODULE ||
+        from === BACKGROUND_MODULE ||
+        from === I18N_MODULE ||
+        ROUTER_MODULES.has(from) ||
         c?.isTypeOnly ||
         (!c && sheets.has(from)) ||
         (c?.name && imports.has(c.name.text))
@@ -122,7 +132,9 @@ function componentFunction(
             context.natives?.of(e.name) !== undefined ||
             context.shared?.of(e.name) !== undefined ||
             context.shared?.composable(e.name) !== undefined ||
-            importsContext(e.name, context.checker)
+            importsContext(e.name, context.checker) ||
+            makesRouter(e.name, context.checker) ||
+            zustandHook(e.name, context.checker) !== undefined
           )
         })
       )
@@ -346,6 +358,7 @@ export function lowerComponent(
   }[] = []
   const effects: { call: ts.CallExpression; scope?: HookScope }[] = []
   let link: { call: ts.CallExpression; scope?: HookScope } | undefined
+  let background: { call: ts.CallExpression; scope?: HookScope } | undefined
 
   function signature(id: ts.Identifier, f: FunctionNode, written: ts.Node) {
     if (!f.body || f.typeParameters || f.asteriskToken)
@@ -497,6 +510,12 @@ export function lowerComponent(
         link = { call: s.expression, scope }
         continue
       }
+      if (isOnBackground(s.expression, c)) {
+        if (background)
+          throw refuse(c, s, 'unsupported-background', 'A component calls onBackgroundRefresh once')
+        background = { call: s.expression, scope }
+        continue
+      }
     }
     if (!(ts.isVariableStatement(s) && s.declarationList.flags & ts.NodeFlags.Const))
       throw refuse(
@@ -517,7 +536,36 @@ export function lowerComponent(
         continue
       if (ts.isCallExpression(init) && c.shared?.composable(init.expression))
         throw refuse(c, d, 'unsupported-hook', DESTRUCTURE_HOOK)
-      const reading = ts.isCallExpression(init) ? provided(init, c) : undefined
+      const routing = ts.isCallExpression(init) ? imported(init.expression, c.checker) : undefined
+      if (routing && ROUTER_MODULES.has(routing.from)) {
+        if (routing.name === 'useNavigate' && ts.isIdentifier(d.name)) {
+          const symbol = bindings.symbol(d.name)
+          if (symbol) bindings.navigates.add(symbol)
+          continue
+        }
+        if (routing.name === 'useParams' && ts.isObjectBindingPattern(d.name)) {
+          for (const element of d.name.elements) {
+            const written = element.propertyName ?? element.name
+            if (!ts.isIdentifier(element.name) || !ts.isIdentifier(written) || element.initializer)
+              throw refuse(c, element, 'unsupported-router', 'Take the params apart by name')
+            const prop: Held = { kind: 'prop', name: written.text, type: { kind: 'string' } }
+            bindings.props.set(written.text, prop)
+            const symbol = bindings.symbol(element.name)
+            if (symbol) bindings.held.set(symbol, prop)
+            out.props.push({ name: written.text, type: { kind: 'string' }, span: c.span(element) })
+          }
+          continue
+        }
+        throw refuse(
+          c,
+          init,
+          'unsupported-router',
+          `${routing.name} is not supported yet: a screen takes its params apart with useParams, and goes elsewhere with useNavigate`,
+        )
+      }
+      const reading = ts.isCallExpression(init)
+        ? (provided(init, c) ?? zustandRead(init, c))
+        : undefined
       if (reading === null) {
         throw refuse(
           c,
@@ -726,6 +774,12 @@ export function lowerComponent(
     const { call, scope: within } = link
     out.links = inScope(within, () => lowerLink(call, c))
   }
+  if (background) {
+    const { call, scope: within } = background
+    const refreshed = inScope(within, () => lowerBackground(call, c))
+    out.functions.push(refreshed.declaration)
+    out.background = { minutes: refreshed.minutes }
+  }
   const root = render(returned, imports, bindings, c)
   return { declared: out, root }
 }
@@ -745,6 +799,15 @@ function readContext(
   bindings: ReactBindings,
   c: Context,
 ): void {
+  const picked = members.get(SELECTED)
+  if (picked && ts.isIdentifier(name)) {
+    const symbol = bindings.symbol(name)
+    if (!symbol) return
+    if (picked.kind === 'held') bindings.held.set(symbol, picked.held)
+    else if (picked.kind === 'setter') bindings.setters.set(symbol, picked.held)
+    else bindings.functions.set(symbol, picked.signature)
+    return
+  }
   if (ts.isIdentifier(name)) {
     const symbol = bindings.symbol(name)
     if (symbol) bindings.provided.set(symbol, members)
@@ -778,4 +841,13 @@ function readContext(
     else if (member.kind === 'setter') bindings.setters.set(symbol, member.held)
     else bindings.functions.set(symbol, member.signature)
   }
+}
+
+/** `router` of `export const router = createBrowserRouter([...])`, which RouterProvider shows. */
+function makesRouter(name: ts.Identifier, checker: ts.TypeChecker): boolean {
+  const symbol = checker.getSymbolAtLocation(name)
+  const declaration = symbol && checker.getAliasedSymbol(symbol).valueDeclaration
+  const made = declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
+  const origin = made && ts.isCallExpression(made) ? imported(made.expression, checker) : undefined
+  return !!origin && ROUTER_MODULES.has(origin.from) && /^create\w*Router$/.test(origin.name)
 }

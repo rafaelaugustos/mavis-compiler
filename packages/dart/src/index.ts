@@ -19,6 +19,25 @@ interface DartOutput {
   diagnostics: ir.Diagnostic[]
 }
 
+/**
+ * A draft with each `print` the frontend read as a log of its values, written as `console.log`
+ * writes them, under the name of its component.
+ */
+function logged<T>(value: T, models: readonly ir.Model[], category: string): T {
+  if (Array.isArray(value)) return value.map((item: unknown) => logged(item, models, category)) as T
+  if (!value || typeof value !== 'object') return value
+  const node = Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, logged(item, models, category)]),
+  ) as Record<string, unknown>
+  if (node.kind !== 'log' || !Array.isArray(node.parts)) return node as T
+  const { parts, ...log } = node
+  return {
+    ...log,
+    category,
+    message: ir.logText(parts as ir.Expression[], (name) => models.find((m) => m.name === name)),
+  } as T
+}
+
 const worker = fileURLToPath(new URL('../bin/frontend.dart', import.meta.url))
 
 function packageConfig(directory: string): string | undefined {
@@ -30,7 +49,7 @@ function packageConfig(directory: string): string | undefined {
 
 export const dartFrontend: ir.Frontend = {
   name: 'dart',
-  lower({ root, files }) {
+  lower({ root, files, theme }) {
     const empty: ir.Module = { version: ir.IR_VERSION, models: [], components: [] }
     if (!files.length) return { module: empty, diagnostics: [] }
     const file = relative(root, resolve(root, files[0]!))
@@ -54,11 +73,12 @@ export const dartFrontend: ir.Frontend = {
           ? 'Install the Dart SDK and put dart on PATH.'
           : result.stderr.trim() || result.error?.message || 'The Dart analyzer could not start.',
       )
-    const { models, natives, requirements, diagnostics, drafts } = JSON.parse(
-      result.stdout,
-    ) as DartOutput
+    const read = JSON.parse(result.stdout) as DartOutput
+    const { models, natives, requirements, diagnostics } = read
+    const drafts = read.drafts.map((draft) => logged(draft, models, draft.declared.name))
     if (diagnostics.length) return { module: empty, diagnostics: diagnostics.sort(ir.byPosition) }
     const layout: LayoutDraft[] = drafts.map(({ declared, root: node, styles }) => {
+      let variables = theme
       const rules = styles.flatMap(({ path, span }) => {
         let contents: string
         try {
@@ -67,13 +87,21 @@ export const dartFrontend: ir.Frontend = {
           diagnostics.push({ code: 'unsupported-style', message: `Cannot read ${path}`, span })
           return []
         }
-        return readSheet(
+        const read = readSheet(
           [{ text: contents, offset: 0 }],
           new AuthoredFile(path, contents),
           diagnostics,
-        ).rules
+          theme,
+        )
+        variables = read.variables ?? variables
+        return read.rules
       })
-      return { declared, root: node, sheet: { rules }, diagnostics }
+      return {
+        declared,
+        root: node,
+        sheet: variables ? { rules, variables } : { rules },
+        diagnostics,
+      }
     })
     const components = [...placeComponents(layout, natives).values()]
     diagnostics.push(...sharedArrays(components), ...components.flatMap((c) => changingReads(c)))

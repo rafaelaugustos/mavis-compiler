@@ -82,7 +82,9 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
-    implementation("androidx.compose.foundation:foundation:1.9.1")${extra}
+    implementation("androidx.compose.foundation:foundation:1.9.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.9.1")${extra}
+    debugImplementation("androidx.compose.ui:ui-tooling:1.9.1")
 }
 `
 
@@ -133,6 +135,31 @@ const CONFIGURATION_CHANGES = [
   'uiMode',
 ].join('|')
 
+/**
+ * A debug build may reach a server on the computer over plain HTTP: as localhost, as 127.0.0.1
+ * through \`adb reverse\`, and as 10.0.2.2 from the emulator. A release build reaches HTTPS only.
+ */
+const DEBUG_MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/mavis_debug_network" />
+</manifest>
+`
+
+const DEBUG_NETWORK = `<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
+`
+
+/** What lets the camera app write the photo that takePhoto gives into the app's cache. */
+const PHOTO_PROVIDER = `
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="\${applicationId}.mavis.photos" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/mavis_photo_paths" />
+        </provider>`
+
 /** What Android calls each permission that a native may ask the person for. */
 const ANDROID_PERMISSIONS: Readonly<Record<Permission, (string | [string, number])[]>> = {
   camera: ['android.permission.CAMERA'],
@@ -174,10 +201,14 @@ export function packaged(
   assets: OutputFile[] = [],
   needsInternet = false,
   needed: Omit<NativeRequirements, 'span'> = mergeRequirements([], [], 'android'),
+  languages: string[] = [],
+  background?: { minutes: number },
 ): OutputFile[] {
   const android = platform === 'mobile'
   const extra: string[] = []
+  const refreshes = android && background !== undefined
   const has = (path: string) => files.some((file) => file.path === path)
+  const photographs = has('platform/MavisPhotos.kt')
   const presentations = has('designsystem/Presentations.kt')
   const material3 = [
     'designsystem/Fields.kt',
@@ -197,8 +228,10 @@ export function packaged(
   if (has('util/Lists.kt'))
     extra.push('"org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0"')
   if (has('data/Json.kt')) extra.push('"org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"')
-  for (const coordinate of needed.dependencies[android ? 'android' : 'desktop'])
-    extra.push(JSON.stringify(coordinate))
+  const coordinates = needed.dependencies[android ? 'android' : 'desktop']
+  for (const coordinate of coordinates) extra.push(JSON.stringify(coordinate))
+  if (refreshes && !coordinates.some((each) => each.startsWith('androidx.work:work-runtime')))
+    extra.push(JSON.stringify(WORK_MANAGER))
   const dependencies = extra.map((dependency) => `\n    implementation(${dependency})`).join('')
   const oldest = new Map<string, number | undefined>()
   const permit = (entry: string | [string, number]) => {
@@ -227,8 +260,23 @@ export function packaged(
   const opens = has('designsystem/Links.kt')
   const pushes = android && has('platform/MavisPush.kt')
   const firebase = pushes && app.push?.firebase && firebaseValues(app.push.firebase, app.identifier)
+  const notifies = pushes || (android && has('platform/MavisNotifications.kt'))
+  const auths = android && has('platform/MavisAuth.kt')
+  const measures = has('platform/MavisWindow.kt')
+  const shown = (root: string) => (measures ? `MvMeasured { ${root}() }` : `${root}()`)
+  const schemes = (needed.androidSchemes ?? [])
+    .map(
+      (scheme) => `
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${scheme}" />
+            </intent-filter>`,
+    )
+    .join('')
   const opened = (intent: string) =>
-    `MvLinks.open(${intent}.data?.toString()${pushes ? ` ?: ${intent}.getStringExtra("link")` : ''})`
+    `MvLinks.open(${intent}.data?.toString()${notifies ? ` ?: ${intent}.getStringExtra("link")` : ''})`
   const messaging = pushes
     ? `
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="${PUSH_CHANNEL}" />
@@ -242,7 +290,7 @@ export function packaged(
     ...(keeps ? [`import ${base}.data.MvFiles`] : []),
     ...(caches ? [`import ${base}.data.MvOffline`, `import ${base}.data.mvUserCache`] : []),
   ]
-  const root = `import ${base}.ui.${name(app.root)}${asks ? `\nimport ${base}.platform.MvPermissions` : ''}`
+  const root = `import ${base}.ui.${name(app.root)}${asks ? `\nimport ${base}.platform.MvPermissions` : ''}${refreshes ? `\nimport ${base}.platform.MvBackground` : ''}`
   const hosts: OutputFile[] = android
     ? [
         {
@@ -252,13 +300,13 @@ export function packaged(
         {
           path: 'src/main/AndroidManifest.xml',
           contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${declared}
-    <application android:label="${app.name}"${app.icon ? ' android:icon="@mipmap/ic_launcher"' : ''} android:theme="${app.splash ? '@style/MavisTheme' : '@android:style/Theme.Material.Light.NoActionBar'}">${metadata}
-        <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''}${opens ? ' android:launchMode="singleTask"' : ''} android:exported="true">
+    <application android:label="${app.name}"${app.icon ? ' android:icon="@mipmap/ic_launcher"' : ''}${languages.length > 1 ? ' android:localeConfig="@xml/locales_config"' : ''} android:theme="${app.splash ? '@style/MavisTheme' : '@android:style/Theme.Material.Light.NoActionBar'}">${metadata}
+        <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''}${opens || auths ? ' android:launchMode="singleTask"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>${opens ? linkFilters(app) : ''}
-        </activity>${messaging}
+            </intent-filter>${opens ? linkFilters(app) : ''}${auths ? schemes : ''}
+        </activity>${messaging}${photographs ? PHOTO_PROVIDER : ''}
     </application>
 </manifest>
 `,
@@ -269,32 +317,64 @@ export function packaged(
         },
         ...storeResources(app),
         ...(firebase ? [{ path: 'src/main/res/values/firebase.xml', contents: firebase }] : []),
+        ...(needsInternet || needed.androidPermissions.includes('android.permission.INTERNET')
+          ? [
+              { path: 'src/debug/AndroidManifest.xml', contents: DEBUG_MANIFEST },
+              { path: 'src/debug/res/xml/mavis_debug_network.xml', contents: DEBUG_NETWORK },
+            ]
+          : []),
+        ...(photographs
+          ? [
+              {
+                path: 'src/main/res/xml/mavis_photo_paths.xml',
+                contents:
+                  '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="mavis-photos" path="mavis-photos/" />\n</paths>\n',
+              },
+            ]
+          : []),
+        ...(languages.length > 1
+          ? [
+              {
+                path: 'src/main/res/xml/locales_config.xml',
+                contents: `<?xml version="1.0" encoding="utf-8"?>\n<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n${languages.map((language) => `    <locale android:name="${language}" />\n`).join('')}</locale-config>\n`,
+              },
+            ]
+          : []),
         {
           path: src + 'MainActivity.kt',
           contents: `package ${base}
 
-${opens ? 'import android.content.Intent\n' : ''}import android.os.Bundle
+${opens || auths ? 'import android.content.Intent\n' : ''}import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
-${root}${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${places
+${root}\nimport ${base}.designsystem.MvTheme${measures ? `\nimport ${base}.platform.MvMeasured` : ''}${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${auths ? `\nimport ${base}.platform.MvAuth` : ''}${places
             .filter((line) => !line.endsWith('mvUserCache'))
             .map((line) => '\n' + line)
             .join('')}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null) ${opened('intent?')}` : ''}
-        setContent { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
+        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${refreshes ? `\n        MvBackground.schedule(this, ${background!.minutes})` : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null${auths ? ' && !MvAuth.received(intent)' : ''}) ${opened('intent?')}` : ''}
+        setContent {
+            val dark = isSystemInDarkTheme()
+            DisposableEffect(dark) {
+                enableEdgeToEdge()
+                onDispose {}
+            }
+            MvTheme { Box(Modifier.safeDrawingPadding()) { ${shown(name(app.root))} } }
+        }
     }${
-      opens
+      opens || auths
         ? `
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        ${opened('intent')}
+        super.onNewIntent(intent)${auths ? '\n        if (MvAuth.received(intent)) return' : ''}${opens ? `\n        ${opened('intent')}` : ''}
     }`
         : ''
     }${
@@ -318,21 +398,27 @@ class MainActivity : ComponentActivity() {
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-${root}${places
+${root}\nimport ${base}.designsystem.MvTheme${measures ? `\nimport ${base}.platform.MvMeasured` : ''}${places
             .filter((line) => !line.endsWith('MvFiles'))
             .map((line) => '\n' + line)
             .join('')}
 
 ${
-  caches
-    ? `fun main() {
-    MvOffline.directory = mvUserCache(${quote(app.identifier)})
+  caches || app.sentry
+    ? `fun main() {${
+        app.sentry
+          ? `
+    io.sentry.Sentry.init { options ->
+        options.dsn = ${quote(app.sentry.dsn)}${app.sentry.environment ? `\n        options.environment = ${quote(app.sentry.environment)}` : ''}
+    }`
+          : ''
+      }${caches ? `\n    MvOffline.directory = mvUserCache(${quote(app.identifier)})` : ''}
     application {
-        Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
+        Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${shown(name(app.root))} } }
     }
 }`
     : `fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
+    Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${shown(name(app.root))} } }
 }`
 }
 `,
@@ -358,6 +444,14 @@ rootProject.name = ${quote(app.name)}
     },
     ...gradleWrapper(),
     ...hosts,
+    ...(refreshes
+      ? [
+          {
+            path: `${src}platform/MavisBackground.kt`,
+            contents: backgroundWorker(base, name(app.root), keeps, asks),
+          },
+        ]
+      : []),
     ...assets.map((f) => ({
       ...f,
       path: `src/main/${android ? 'assets' : 'resources'}/mavis/${f.path}`,
@@ -478,4 +572,48 @@ function linkFilters(app: App): string {
         ]
       : []),
   ].join('')
+}
+
+const WORK_MANAGER = 'androidx.work:work-runtime-ktx:2.10.2'
+
+/**
+ * The periodic work that WorkManager runs when Android lets it, every so many minutes at the
+ * earliest, which calls what the root component does in the background.
+ */
+function backgroundWorker(base: string, root: string, keeps: boolean, asks: boolean): string {
+  return `package ${base}.platform
+
+import android.content.Context
+import android.util.Log
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
+import ${base}.ui.${root}Background${keeps ? `\nimport ${base}.data.MvFiles` : ''}
+
+class MvBackgroundWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {${asks ? '\n        MvPermissions.context = applicationContext' : ''}${keeps ? '\n        if (MvFiles.directory == null) MvFiles.directory = applicationContext.filesDir' : ''}
+        try {
+            ${root}Background()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("Mavis", "The background refresh failed: " + error.stackTraceToString())
+        }
+        return Result.success()
+    }
+}
+
+object MvBackground {
+    fun schedule(context: Context, minutes: Long) {
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "mavis-background",
+            ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<MvBackgroundWorker>(minutes, TimeUnit.MINUTES).build(),
+        )
+    }
+}
+`
 }

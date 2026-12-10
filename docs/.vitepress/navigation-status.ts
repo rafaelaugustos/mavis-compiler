@@ -38,6 +38,66 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.4.0',
     what: 'UI flows played on a simulator and an emulator',
   },
+  logs: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'console.log in the platform log, and crashes in the terminal',
+  },
+  previews: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Previews of each view, and reloads that keep state',
+  },
+  themes: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Custom properties, a theme, and colors for dark mode',
+  },
+  translations: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Texts in the language of the person, with values and plurals',
+  },
+  photos: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Choose and take photos, and upload them as multipart',
+  },
+  'adaptive-layouts': {
+    status: 'new',
+    release: '0.5.0',
+    what: 'windowWidth for iPad, tablet and desktop layouts',
+  },
+  purchases: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'StoreKit 2 and Google Play Billing',
+  },
+  sentry: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Crashes and reportError sent to a Sentry project',
+  },
+  'sign-in': {
+    status: 'new',
+    release: '0.5.0',
+    what: 'OAuth pages, Sign in with Apple and Google, giving the token a server checks',
+  },
+  background: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Work the system runs in the background, with no screen',
+  },
+  notifications: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Notifications scheduled on the device, whose links open in the app',
+  },
+  sockets: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'A WebSocket that a screen keeps open, with its messages as events',
+  },
   release: {
     status: 'new',
     release: '0.4.0',

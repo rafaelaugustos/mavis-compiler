@@ -153,8 +153,17 @@ extension Statements on Lower {
     }
     if (n is AwaitExpression) return nativeCall(awaitedCall(n), awaited: true);
     if (n is MethodInvocation &&
-        (natives.function(n.methodName.element) != null ||
-            isPermissionRequest(n)))
+        n.target == null &&
+        n.methodName.name == 'print' &&
+        n.methodName.element?.library?.uri.toString() == 'dart:core')
+      return {
+        'kind': 'log',
+        'level': 'log',
+        'parts': [for (final a in n.argumentList.arguments) expr(a)],
+        'span': span(n),
+      };
+    if (n is MethodInvocation &&
+        (natives.function(n.methodName.element) != null || isBuiltIn(n)))
       return nativeCall(n, awaited: false);
     if (n is MethodInvocation && !n.isCascaded && n.operator?.lexeme != '?.') {
       final name = n.methodName.name,
@@ -261,6 +270,54 @@ extension Statements on Lower {
     };
   }
 
+  /// `onBackgroundRefresh(30, refresh)`: an async method of the component that the app runs
+  /// when the system wakes it in the background, every so many minutes at the earliest.
+  void background(MethodInvocation call, Json app) {
+    const shape =
+        'onBackgroundRefresh takes how often, in minutes, and a method of the component: onBackgroundRefresh(30, refresh)';
+    if (app.containsKey('background'))
+      fail(
+        call,
+        'A component calls onBackgroundRefresh once',
+        'unsupported-background',
+      );
+    final args = call.argumentList.arguments;
+    if (args.length != 2) fail(call, shape, 'unsupported-background');
+    final every = args.first, run = args.last;
+    if (every is! IntegerLiteral || run is! SimpleIdentifier)
+      fail(call, shape, 'unsupported-background');
+    if (every.value! < 15)
+      fail(
+        every,
+        'Android runs work in the background every 15 minutes at the most often',
+        'unsupported-background',
+      );
+    final method = members(owner)
+        .whereType<MethodDeclaration>()
+        .where((m) => m.name.lexeme == run.name)
+        .firstOrNull;
+    if (method == null ||
+        !callable(run.name) ||
+        (method.parameters?.parameters.isNotEmpty ?? true))
+      fail(run, shape, 'unsupported-background');
+    app['background'] = {'minutes': every.value};
+    app['refresh'] = {
+      'name': '__mvBackground',
+      'async': true,
+      'parameters': <Json>[],
+      'body': [
+        {
+          'kind': 'call',
+          'function': run.name,
+          'arguments': <Json>[],
+          if (method.body.isAsynchronous) 'awaited': true,
+          'span': span(run),
+        },
+      ],
+      'span': span(call),
+    };
+  }
+
   /// Lower an explicit closure or a bound method/event with the arguments the caller supplies.
   Json handler(Expression e, List<Json> expected) {
     if (e is FunctionExpression) {
@@ -298,6 +355,7 @@ extension Statements on Lower {
     MethodDeclaration m,
     List<Json> watchers,
     List<Json> effects,
+    Json app,
   ) {
     final block = m.body;
     if (block is! BlockFunctionBody)
@@ -307,11 +365,29 @@ extension Statements on Lower {
       );
     for (final s in block.block.statements) {
       if (s is! ExpressionStatement || s.expression is! MethodInvocation)
-        fail(s, 'observe only registers watchers or effects.');
+        fail(
+          s,
+          'observe only registers watchers, effects, onLink and onBackgroundRefresh.',
+        );
       final call = s.expression as MethodInvocation;
       final name = call.methodName.name, args = call.argumentList.arguments;
       if (!fromVocabulary(call.methodName.element))
         fail(call, 'Use a Mavis Compiler watch function in observe.');
+      if (name == 'onLink') {
+        if (app.containsKey('links'))
+          fail(call, 'A component calls onLink once', 'unsupported-link');
+        app['links'] = {
+          'event': 'link',
+          ...handler(args.single, [
+            {'kind': 'string'},
+          ]),
+        };
+        continue;
+      }
+      if (name == 'onBackgroundRefresh') {
+        background(call, app);
+        continue;
+      }
       if (name == 'watchEffect') {
         effects.add({
           'body': handler(args.single, [])['body'],

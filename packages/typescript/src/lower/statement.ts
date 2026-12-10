@@ -50,7 +50,8 @@ export function lowerBody(body: ts.ConciseBody, context: Context): ir.Statement[
     return [...lowered, missing]
   }
   const only = () => (context.result ? giveBack(body, body, context) : lowerEffect(body, context))
-  return recover(context.diagnostics, () => [only()]) ?? []
+  const many = context.result ? undefined : context.bindings.updates?.(body, context)
+  return many ?? recover(context.diagnostics, () => [only()]) ?? []
 }
 
 /** Whether every way through the statement ends in a return, so that its end is never reached. */
@@ -79,7 +80,12 @@ function lowerStatements(statements: readonly ts.Statement[], context: Context):
 
 function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
   if (ts.isVariableStatement(node)) return lowerVariables(node, context)
-  if (ts.isExpressionStatement(node)) return [lowerEffect(node.expression, context)]
+  if (ts.isExpressionStatement(node))
+    return (
+      context.bindings.updates?.(node.expression, context) ?? [
+        lowerEffect(node.expression, context),
+      ]
+    )
   if (ts.isForStatement(node)) return [countedLoop(node, context)]
   if (ts.isForOfStatement(node)) return [iteration(node, context)]
   if (ts.isForInStatement(node)) return [keysLoop(node, context)]
@@ -979,8 +985,64 @@ function lowerIf(node: ts.IfStatement, context: Context): ir.If {
   }
 }
 
+const LOG_LEVELS: Readonly<Record<string, ir.LogLevel>> = {
+  log: 'log',
+  info: 'info',
+  debug: 'debug',
+  warn: 'warn',
+  error: 'error',
+}
+
+/** `console`, as the standard library or Node's types declare it, and not a name of the app. */
+function isConsole(node: ts.Expression, context: Context): node is ts.Identifier {
+  if (!ts.isIdentifier(node) || node.text !== 'console') return false
+  const declarations = context.checker.getSymbolAtLocation(node)?.declarations ?? []
+  return (
+    isGlobal(node, context) ||
+    (declarations.length > 0 &&
+      declarations.every((declaration) => {
+        const file = declaration.getSourceFile()
+        return file.isDeclarationFile && /[\\/]node_modules[\\/]/.test(file.fileName)
+      }))
+  )
+}
+
+/** `console.log(…)` and its levels, which the platform's log keeps under the file's name. */
+function lowerLog(node: ts.Expression, context: Context): ir.Log | undefined {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression))
+    return undefined
+  const { expression: owner, name } = node.expression
+  if (!isConsole(owner, context)) return undefined
+  const level = LOG_LEVELS[name.text]
+  if (!level)
+    throw refuse(
+      context,
+      name,
+      'unsupported-call',
+      `console.${name.text} is not supported: write with console.log, info, debug, warn or error`,
+    )
+  const spread = node.arguments.find(ts.isSpreadElement)
+  if (spread)
+    throw refuse(context, spread, 'unsupported-call', 'Give console.log each value on its own')
+  const file = context.span(node).file
+  return {
+    kind: 'log',
+    level,
+    category: file
+      .slice(Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')) + 1)
+      .replace(/\.[^.]+$/, ''),
+    message: ir.logText(
+      node.arguments.map((argument) => lowerExpression(argument, context)),
+      (name) => context.models.named(name),
+    ),
+    span: context.span(node),
+  }
+}
+
 function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
   if (ts.isParenthesizedExpression(node)) return lowerEffect(node.expression, context)
+  const log = lowerLog(node, context)
+  if (log) return log
   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
     const operator = steps.get(node.operator)
     if (operator && ts.isElementAccessExpression(node.operand))
@@ -1042,7 +1104,10 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     if (update) return update
     const set = lowerDateSetter(node, (date) => lowerPlace(date, context), context)
     if (set) return set
-    const changed = lowerInPlace(node, context)
+    const routed =
+      ts.isPropertyAccessExpression(node.expression) &&
+      context.stores?.isRouter(node.expression.expression) === true
+    const changed = routed ? undefined : lowerInPlace(node, context)
     if (changed) return changed
     const raised = context.bindings.emission(node)
     if (raised) return lowerEmission(raised, node, context)

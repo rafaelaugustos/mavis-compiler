@@ -67,6 +67,15 @@ export type RequestAttributes<T> = {
   | (Write & (Control<'value', T> | Free<'value'>))
 )
 
+export type SocketAttributes = {
+  url: string
+  headers?: Record<string, string>
+  onOpen?: () => void
+  onMessage?: (text: string) => void
+  onClose?: () => void
+  onError?: (message: string) => void
+} & ({ send: string; trigger: number } | { send?: never; trigger?: never })
+
 /**
  * The attributes of every Mavis Compiler element, in the names all frontends share. Each frontend adds
  * what its language has: React its children and class name, Vue `v-model` for a control's value.
@@ -90,6 +99,7 @@ export interface Elements {
   }
   Sheet: Control<'open', boolean>
   Request: RequestAttributes<unknown>
+  Socket: SocketAttributes
   Column: Layout & Spacing
   Row: Layout & Spacing
   Stack: Layout & Axis & Spacing

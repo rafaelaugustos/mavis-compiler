@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -103,6 +104,39 @@ describe('mavis.json', () => {
     })
   })
 
+  it('reads the Sentry project and the StoreKit configuration, and says what is wrong', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mavis-sentry-config-'))
+    try {
+      writeFileSync(
+        join(dir, 'mavis.json'),
+        JSON.stringify({ sentry: { dsn: 'https://key@o1.ingest.sentry.io/2', environment: 'qa' } }),
+      )
+      expect(readConfig(dir).config?.sentry).toEqual({
+        dsn: 'https://key@o1.ingest.sentry.io/2',
+        environment: 'qa',
+      })
+      writeFileSync(join(dir, 'Products.storekit'), '{}')
+      writeFileSync(
+        join(dir, 'mavis.json'),
+        JSON.stringify({ ios: { storekit: 'Products.storekit' } }),
+      )
+      expect(readConfig(dir).config?.apple).toEqual({ storekit: 'Products.storekit' })
+      writeFileSync(
+        join(dir, 'mavis.json'),
+        JSON.stringify({ ios: { storekit: 'Missing.storekit' } }),
+      )
+      expect(readConfig(dir).diagnostics.map(({ message }) => message)).toEqual([
+        'Missing.storekit cannot be read',
+      ])
+      writeFileSync(join(dir, 'mavis.json'), JSON.stringify({ sentry: { dsn: 'o1.sentry.io' } }))
+      expect(readConfig(dir).diagnostics.map(({ message }) => message)).toEqual([
+        'dsn is the DSN of the Sentry project, as in https://key@o1.ingest.sentry.io/2',
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('says each mistake where its setting is written', () => {
     const { config, diagnostics } = configured(
       { 'assets/small.png': png(512, 512), 'assets/clear.png': png(1024, 1024, true) },
@@ -117,7 +151,7 @@ describe('mavis.json', () => {
     )
     expect(config).toBeUndefined()
     expect(diagnostics.map(({ span, message }) => `${span.start.line}: ${message}`)).toEqual([
-      '11: name is not a setting of mavis.json: it takes identifier, version, build, icon, splash, ios, links, push',
+      '11: name is not a setting of mavis.json: it takes identifier, version, build, icon, splash, ios, links, push, theme, translations, sentry',
       '2: version is one to three numbers with dots between them, as in "1.2.0"',
       '3: build is a whole number from 1, which grows with each upload',
       '4: The icon is a PNG of 1024 by 1024 pixels, and assets/small.png is 512 by 512',
@@ -276,6 +310,8 @@ describe('--release', () => {
         return { code: 0, output: '' }
       },
       start: () => {},
+      follow: () => () => {},
+      read: () => undefined,
       sleep: async () => {},
       exists: (path) => existing.includes(path),
       write: (path, contents) => written.set(path, contents),

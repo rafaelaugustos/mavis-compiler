@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative, sep } from 'node:path'
 import ts from 'typescript'
+import { readReactRoutes } from './router.js'
 import { componentFrontend, type Source } from '@rafaelaugusto/mavis-compiler-frontend'
 import {
   AuthoredFile,
@@ -22,7 +23,7 @@ export const reactFrontend = componentFrontend({
     allowImportingTsExtensions: true,
     noUncheckedSideEffectImports: false,
   },
-  read(file, path, diagnostics, paths) {
+  read(file, path, diagnostics, paths, theme) {
     const syntax = ts.createSourceFile(
       path,
       file.text,
@@ -31,7 +32,7 @@ export const reactFrontend = componentFrontend({
       ts.ScriptKind.TSX,
     )
     const imports: Source['imports'] = []
-    const sheet: Sheet = { rules: [] }
+    const sheet: Sheet = theme ? { rules: [], variables: theme } : { rules: [] }
     const sheets = new Set<string>()
     for (const statement of syntax.statements) {
       if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
@@ -55,7 +56,9 @@ export const reactFrontend = componentFrontend({
             .join('/'),
           readFileSync(absolute, 'utf8'),
         )
-        sheet.rules.push(...readSheet([{ text: css.text, offset: 0 }], css, diagnostics).rules)
+        const read = readSheet([{ text: css.text, offset: 0 }], css, diagnostics, theme)
+        sheet.rules.push(...read.rules)
+        if (read.variables) sheet.variables = read.variables
         sheets.add(specifier)
         continue
       }
@@ -79,6 +82,10 @@ export const reactFrontend = componentFrontend({
         })
       }
     }
+    const routes = file.text.includes('RouterProvider') ? readReactRoutes(path) : undefined
+    if (routes && 'routes' in routes)
+      for (const { component, file: shown } of routes.routes)
+        imports.push({ name: component, from: shown, span: file.span(0, 0) })
     return {
       text: file.text,
       imports,
@@ -89,6 +96,7 @@ export const reactFrontend = componentFrontend({
         diagnostics.push(...errors)
         if (errors.length) return undefined
         const bindings = new ReactBindings(project.checker)
+        bindings.routes = routes
         const context: Context = {
           ...project,
           bindings,

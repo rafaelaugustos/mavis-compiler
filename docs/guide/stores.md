@@ -1,6 +1,6 @@
 # Values shared between screens
 
-State that several components read, such as a cart, the signed in user or the settings, lives once for the whole app. In Vue it is a `.ts` file that declares refs and computed values. In React it is a context with its provider. Both become one store: an `@Observable` class in Swift and an object of Compose states in Kotlin.
+State that several components read, such as a cart, the signed in user or the settings, lives once for the whole app. In Vue it is a `.ts` file that declares refs and computed values. In React it is a context with its provider. A [Pinia](#a-pinia-store) setup store and a [Zustand](#a-zustand-store) store are ones too. They all become one store: an `@Observable` class in Swift and an object of Compose states in Kotlin.
 
 ## A store in Vue
 
@@ -52,6 +52,49 @@ const label = computed(() => 'Total: ' + total.value + ' for ' + items.value.len
 ```
 
 A component reads `items.value` in its script and `items` in its template, as it would a ref of its own, and can set it or bind it with `v-model`. When one screen adds an item, every screen that shows the cart changes.
+
+## A Pinia store
+
+A setup store of [Pinia](https://pinia.vuejs.org) is the same store. Its function declares refs, computed values and functions, and returns what components read. Install `pinia` in the project, so that its types are there:
+
+```ts [stores/cart.ts]
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import type { Item } from '../item'
+
+export const useCartStore = defineStore('cart', () => {
+  const items = ref<Item[]>([])
+  const total = computed(() => items.value.reduce((sum, item) => sum + item.price, 0))
+
+  function add(item: Item) {
+    items.value.push(item)
+  }
+
+  function clear() {
+    items.value = []
+  }
+
+  return { items, total, add, clear }
+})
+```
+
+```vue [App.vue]
+<script setup lang="ts">
+import { useCartStore } from './stores/cart'
+
+const cart = useCartStore()
+</script>
+
+<template>
+  <Column>
+    <Text :text="'Items: ' + cart.items.length" />
+    <Button text="Add" @click="cart.add({ name: 'Tea', price: 4 })" />
+    <Button text="Clear" @click="cart.clear" />
+  </Column>
+</template>
+```
+
+A component reads `cart.items` and calls `cart.add` as Pinia gives them, or takes the refs apart with `const { items, total } = storeToRefs(cart)` and reads `items.value`. The store is named after its id, `'cart'` giving `CartStore`. An options store, with `state`, `getters` and `actions`, is refused: write it as a setup store. `$patch`, `$reset` and `$subscribe` are refused, and so is a plugin.
 
 ## A context in React
 
@@ -123,6 +166,49 @@ export default function Summary() {
 ```
 
 A component reads the context with `useContext(CartContext)` or with a hook such as `useCart()`, and takes it apart by name or reads `cart.items`. `<CartProvider>` shows what it wraps: the store already holds the state for the whole app. A value derived in the provider can be written as is or through `useMemo`, and its setters can be given as well.
+
+## A Zustand store
+
+A store of [Zustand](https://zustand.docs.pmnd.rs) is one too. Its values are the states of the store, and its functions change them with `set`. Install `zustand` in the project, so that its types are there:
+
+```ts [cart.ts]
+import { create } from 'zustand'
+import type { Item } from './item'
+
+interface Cart {
+  items: Item[]
+  total: number
+  add: (item: Item) => void
+  clear: () => void
+}
+
+export const useCartStore = create<Cart>()((set) => ({
+  items: [],
+  total: 0,
+  add: (item) =>
+    set((state) => ({ items: [...state.items, item], total: state.total + item.price })),
+  clear: () => set({ items: [], total: 0 }),
+}))
+```
+
+```tsx [Shop.tsx]
+import { Button, Column, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+import { useCartStore } from './cart'
+
+export default function Shop() {
+  const items = useCartStore((state) => state.items)
+  const { add, clear } = useCartStore()
+  return (
+    <Column>
+      <Text>{'Items: ' + items.length}</Text>
+      <Button onClick={() => add({ name: 'Tea', price: 4 })}>Add</Button>
+      <Button onClick={clear}>Clear</Button>
+    </Column>
+  )
+}
+```
+
+A component reads the store whole, takes it apart by name, or picks one member with a selector, `(state) => state.items`. `set` takes what it changes, or a function of the state that returns it, and `get()` reads the store. The store is named after its hook, `useCartStore` giving `CartStore`. Middleware, as `persist`, a selector that computes and `useShallow` are not supported yet: a value that outlives the app is [stored](/guide/storage).
 
 ## What it becomes
 

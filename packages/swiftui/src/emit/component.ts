@@ -122,8 +122,32 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
     out.line()
     for (const line of extension) out.line(line)
   }
+  preview(node, site, out)
   support(site.needs, out)
   return out.toString()
+}
+
+/**
+ * A preview of the view for Xcode's canvas, in debug builds only, with a sample of each prop that
+ * has no default value.
+ */
+function preview(node: ir.Component, site: Site, out: Writer): void {
+  if (!site.previews || !ir.previewable(node)) return
+  const own = new Set(node.models.map(({ name }) => name))
+  const needed = node.props.filter((prop) => !prop.default)
+  if (needed.some((prop) => own.has(ir.modelOf(prop.type) ?? ''))) return
+  const model = (name: string) => site.models.get(name)
+  const name = viewName(node.name, site)
+  const given = needed.map((prop) => {
+    const value = expression(ir.sample(prop.type, prop.name, model), at(site, prop.span))
+    return `${member(prop.name, site)}: ${prop.bound ? `.constant(${value})` : value}`
+  })
+  out.line()
+  out.line('#if DEBUG')
+  out.block(`struct ${name}_Previews: PreviewProvider {`, () =>
+    out.block('static var previews: some View {', () => out.line(`${name}(${given.join(', ')})`)),
+  )
+  out.line('#endif')
 }
 
 /** A key that is the same as long as what a computed value reads directly is the same one. */
@@ -179,7 +203,8 @@ function declared(node: ir.FunctionDeclaration, out: Writer, site: Site): void {
   )
   const later = site.awaitable?.has(node.name)
   const effects = later ? ' async throws' : ''
-  const head = `private func ${member(node.name, site)}(${parameters.join(', ')})${effects}${result} {`
+  const access = node.name === ir.BACKGROUND ? '' : 'private '
+  const head = `${access}func ${member(node.name, site)}(${parameters.join(', ')})${effects}${result} {`
   out.block(head, () => {
     if (!node.async || later) return statements(node.body, out, inside)
     const fails = ir.mayFail(node.body)
@@ -237,7 +262,7 @@ function body(
         if (url) out.line(`let ${local(url, site)} = __mvURL.absoluteString`)
         statements(action, out, binding(site, parameters))
       })
-      if (site.natives && ir.asksForPush([...site.natives.values()]))
+      if (site.natives && ir.notifies([...site.natives.values()]))
         out.block('.onAppear {', () =>
           out.block('MvPush.opens { __mvLink in', () => {
             if (url) out.line(`let ${local(url, site)} = __mvLink`)

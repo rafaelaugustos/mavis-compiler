@@ -28,6 +28,35 @@ export function scriptSymbol(node: ts.Node, checker: ts.TypeChecker): ts.Symbol 
   return symbol
 }
 
+/**
+ * What a name is declared as in the script: a template reads a constant of the script under the
+ * same name, as `cart` for `const cart = useCartStore()`.
+ */
+export function scriptDeclaration(
+  node: ts.Node,
+  checker: ts.TypeChecker,
+): ts.Declaration | undefined {
+  const declared = declaredSymbol(node, checker)?.valueDeclaration
+  if (!declared || !ts.isBindingElement(declared) || !ts.isIdentifier(declared.name))
+    return declared
+  const holder = declared.parent.parent
+  const isScope =
+    ts.isVariableDeclaration(holder) &&
+    holder.initializer !== undefined &&
+    ts.isIdentifier(holder.initializer) &&
+    holder.initializer.text === TEMPLATE_SCOPE
+  if (!isScope) return declared
+  const name = declared.name.text
+  for (const statement of declared.getSourceFile().statements) {
+    if (!ts.isVariableStatement(statement)) continue
+    const found = statement.declarationList.declarations.find(
+      (each) => ts.isIdentifier(each.name) && each.name.text === name,
+    )
+    if (found) return found
+  }
+  return declared
+}
+
 /** The symbol of what a name stands for where it is declared, through imports. */
 export function declaredSymbol(node: ts.Node, checker: ts.TypeChecker): ts.Symbol | undefined {
   const symbol = scriptSymbol(node, checker)

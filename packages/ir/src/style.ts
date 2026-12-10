@@ -44,7 +44,13 @@ export interface Edges {
 }
 
 /** In sRGB. The channels go from 0 to 255 and `alpha` from 0, which is clear, to 1. */
-export interface Color {
+export interface Color extends Shade {
+  /** The color when the system is dark, where it is another one. */
+  dark?: Shade
+}
+
+/** A color in sRGB: channels from 0 to 255, and how opaque it is from 0 to 1. */
+export interface Shade {
   red: number
   green: number
   blue: number

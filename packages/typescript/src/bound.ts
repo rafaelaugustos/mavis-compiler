@@ -160,11 +160,15 @@ export function staleReads(component: ir.Component): ir.Diagnostic[] {
         case 'throw':
           reads(node.message)
           return undefined
+        case 'log':
+          reads(node.message)
+          break
         case 'send':
           reads(node.url)
           if (node.query) reads(node.query)
           if (node.body) reads(node.body)
           if (node.headers) reads(node.headers)
+          if (node.files) reads(node.files)
           break
         case 'while':
           for (let pass = 0; pass < 2; pass++) {

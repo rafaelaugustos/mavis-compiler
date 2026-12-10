@@ -230,6 +230,14 @@ struct Expenses: View {
     }
 }
 
+#if DEBUG
+struct Expenses_Previews: PreviewProvider {
+    static var previews: some View {
+        Expenses()
+    }
+}
+#endif
+
 private extension Array {
     /// JavaScript's `splice(start, count)`: a start below zero counts from the end, and
     /// what falls outside the array is left out.

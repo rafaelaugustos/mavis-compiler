@@ -276,7 +276,11 @@ function padding(edges: ir.Edges | undefined): string[] {
   ]
 }
 
-export function color({ red, green, blue, alpha }: ir.Color): string {
+export function color(given: ir.Color): string {
+  return given.dark ? `Color(light: ${shade(given)}, dark: ${shade(given.dark)})` : shade(given)
+}
+
+function shade({ red, green, blue, alpha }: ir.Shade): string {
   if (alpha === 0) return '.clear'
   const channels = [red, green, blue]
   const channel = (value: number) => (value % 255 === 0 ? String(value / 255) : `${value} / 255`)

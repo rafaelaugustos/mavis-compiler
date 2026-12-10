@@ -10,8 +10,19 @@ import {
   type Diagnostic,
   type OutputFile,
   mergeRequirements,
-  asksForPush,
+  asksForNotifications,
+  notifies,
+  signsIn,
+  reportsErrors,
+  sells,
+  measuresWindow,
+  routes,
+  asksForPhotos,
+  flatTexts,
+  Writer,
+  type Translations,
 } from '@rafaelaugusto/mavis-compiler-ir'
+import { escaped } from './swift.js'
 import { nativeFiles } from './emit/native.js'
 import { storageSource } from './emit/storage.js'
 import { packaged } from './emit/app.js'
@@ -26,7 +37,7 @@ import type { Whole } from './site.js'
 
 export const swiftui: Backend = {
   name: 'swiftui',
-  emit(module, { platform = 'mobile', app, assets, natives } = {}) {
+  emit(module, { platform = 'mobile', app, assets, natives, translations } = {}) {
     const storage = serializationPlan(module)
     const diagnostics: Diagnostic[] = [...storage.diagnostics]
     if (storage.enabled) {
@@ -53,6 +64,7 @@ export const swiftui: Backend = {
       storedModels: storage.models,
       writtenFields: app ? writtenModelFields(module) : undefined,
       assets,
+      previews: app !== undefined,
     }
     const pushed = destinationComponents(module)
     const sources: OutputFile[] = [
@@ -82,6 +94,25 @@ export const swiftui: Backend = {
     if (storage.models.size) native.add('MvJSONField')
     if (sources.some((source) => /\bMvMap\b/.test(source.contents))) native.add('MvMap')
     if (sources.some((source) => /\bMvDate\b/.test(source.contents))) native.add('MvDate')
+    if (sources.some((source) => /\bMvLog\b/.test(source.contents))) native.add('MvLog')
+    if (sources.some((source) => /\bColor\(light: /.test(source.contents))) native.add('MvColor')
+    if (asksForPhotos(module.natives)) native.add('MvPhotos')
+    if (asksForNotifications(module.natives)) native.add('MvNotifications')
+    if (signsIn(module.natives).size) native.add('MvSignIn')
+    if (reportsErrors(module.natives)) native.add('MvSentry')
+    if (sells(module.natives)) native.add('MvPurchases')
+    if (measuresWindow(module.natives)) native.add('MvWindow')
+    if (routes(module.natives)) native.add('MvRouter')
+    if (platform === 'mobile' && module.components.some((c) => c.background))
+      native.add('MvBackground')
+    if (sources.some((source) => /\bMvSocket\(/.test(source.contents))) native.add('MvSocket')
+    if (sources.some((source) => /\bMvI18n\b/.test(source.contents))) {
+      native.add('MvI18n')
+      sources.push({
+        path: 'Support/MvTranslations.swift',
+        contents: translationTable(translations),
+      })
+    }
     if (storage.http) native.add('MvRequest')
     for (const c of module.components)
       visitViews([c.view], {
@@ -146,7 +177,7 @@ export const swiftui: Backend = {
         path: 'Support/MavisPermissions.swift',
         contents: permissionsSource(whole.requirements?.permissions ?? []),
       })
-    if (asksForPush(module.natives))
+    if (notifies(module.natives))
       sources.push({ path: 'Support/MavisPush.swift', contents: pushSource() })
     if (storage.enabled)
       sources.push({
@@ -155,7 +186,39 @@ export const swiftui: Backend = {
       })
     const root = app && whole.components.get(app.root)
     if (app && !root) throw new Error(`${app.root} is not a component of the module`)
-    const files = root ? packaged(app, root, sources, whole) : sources
+    const languages = native.has('MvI18n') ? [...(translations?.languages.keys() ?? [])] : []
+    const files = root
+      ? packaged(app, root, sources, languages.length > 1 ? { ...whole, languages } : whole)
+      : sources
     return { files: diagnostics.length > 0 ? [] : files, diagnostics: diagnostics.sort(byPosition) }
   },
+}
+
+/** The texts of every language, which `MvI18n` chooses from. */
+function translationTable(translations: Translations | undefined): string {
+  const out = new Writer()
+  out.line('extension MvI18n {')
+  out.indent(() => {
+    out.line(`static let fallback = "${escaped(translations?.fallback ?? 'en')}"`)
+    if (!translations?.languages.size)
+      return out.line('static let languages: [String: [String: String]] = [:]')
+    out.line('static let languages: [String: [String: String]] = [')
+    out.indent(() => {
+      for (const [language, texts] of translations.languages) {
+        const flat = flatTexts(texts)
+        if (!flat.length) {
+          out.line(`"${escaped(language)}": [:],`)
+          continue
+        }
+        out.line(`"${escaped(language)}": [`)
+        out.indent(() => {
+          for (const [key, text] of flat) out.line(`"${escaped(key)}": "${escaped(text)}",`)
+        })
+        out.line('],')
+      }
+    })
+    out.line(']')
+  })
+  out.line('}')
+  return out.toString()
 }

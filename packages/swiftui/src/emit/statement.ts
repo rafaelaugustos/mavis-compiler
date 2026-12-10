@@ -1,7 +1,7 @@
 import { http } from './http.js'
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { at, before, binding, refuse, type Site } from '../site.js'
-import { handlerName, local, owned, typeName } from '../swift.js'
+import { escaped, handlerName, local, owned, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { branches } from './branch.js'
 import { comparing, expression, fetched, invocation, nativeCall, primary } from './expression.js'
@@ -100,6 +100,11 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
     }
     case 'try':
       attempt(node, out, site)
+      break
+    case 'log':
+      out.line(
+        `MvLog.${node.level}("${escaped(node.category)}", ${expression(node.message, site)})`,
+      )
       break
     case 'throw':
       site.needs.add('error')

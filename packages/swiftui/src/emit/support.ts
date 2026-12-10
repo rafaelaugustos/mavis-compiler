@@ -85,7 +85,9 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
     out.block('private func mvLaunch(_ work: @escaping @MainActor () async throws -> Void) {', () =>
       out.block('Task {', () => {
         out.line('do { try await work() }')
-        out.line('catch { print("Unhandled error: \\(error.localizedDescription)") }')
+        out.line(
+          'catch { MvLog.error("Mavis", "Unhandled error: \\(error.localizedDescription)") }',
+        )
       }),
     )
   }

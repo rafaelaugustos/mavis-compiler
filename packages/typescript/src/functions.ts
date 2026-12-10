@@ -11,6 +11,13 @@ import { lowerBody } from './lower/statement.js'
 import { lowerType } from './lower/type.js'
 import { isAsyncFunction, type Natives } from './native.js'
 
+/** What vue-router's `router.push`, `router.replace` and `router.back` are in the app. */
+const ROUTED: Record<string, string> = {
+  push: 'routerPush',
+  replace: 'routerReplace',
+  back: 'routerBack',
+}
+
 /** A function of a `.ts` file, as it is read once for every component that calls it. */
 interface Read {
   signature: Signature
@@ -46,6 +53,8 @@ export class SharedFunctions {
    * the function is refused, or undefined when it names something else.
    */
   of(node: ts.Node): Signature | null | undefined {
+    if (ts.isPropertyAccessExpression(node) && this.stores?.isRouter(node.expression))
+      return this.routed(node)
     const declaration = this.declarationOf(node)
     if (!declaration || isComposable(declaration)) return undefined
     if (!this.read.has(declaration)) this.lower(declaration)
@@ -85,6 +94,60 @@ export class SharedFunctions {
     return { functions, clashes: [...clashes] }
   }
 
+  /** `router.push(path)`, `router.replace(path)` and `router.back()` of vue-router. */
+  private routed(node: ts.PropertyAccessExpression): Signature | undefined {
+    const kind = node.name.text
+    if (kind !== 'push' && kind !== 'replace' && kind !== 'back') return undefined
+    return this.router(kind, this.context(node.getSourceFile()).span(node))
+  }
+
+  /** What a router does to the path of the app: opens a screen, replaces it, or goes back. */
+  router(kind: 'push' | 'replace' | 'back', span: ir.Span): Signature | undefined {
+    const name = ROUTED[kind]
+    if (!name || !this.stores) return undefined
+    const known = this.adopted.get(name)
+    if (known) return known
+    const path = this.stores.routing(span)
+    const to: ir.Parameter = { name: 'to', type: { kind: 'string' } }
+    const list = path.type as ir.ArrayType
+    const pushed: ir.Statement = {
+      kind: 'assign',
+      target: path,
+      operator: '=',
+      value: {
+        kind: 'concat',
+        parts: [
+          path,
+          { kind: 'array', elements: [{ kind: 'local', name: 'to', type: to.type }], type: list },
+        ],
+        type: list,
+      },
+      span,
+    }
+    const popped: ir.Statement = {
+      kind: 'assign',
+      target: path,
+      operator: '=',
+      value: {
+        kind: 'slice',
+        of: path,
+        start: { kind: 'literal', value: 0, type: { kind: 'integer' } },
+        end: { kind: 'literal', value: -1, type: { kind: 'integer' } },
+        type: list,
+      },
+      span,
+    }
+    const declaration: ir.FunctionDeclaration = {
+      name,
+      parameters: kind === 'back' ? [] : [to],
+      result: undefined,
+      body: kind === 'push' ? [pushed] : kind === 'back' ? [popped] : [popped, pushed],
+      span,
+    }
+    this.adopted.set(name, declaration)
+    return declaration
+  }
+
   /** A function that a React context gives, which every component that reads it gets a copy of. */
   adopt(declaration: ir.FunctionDeclaration): ir.Diagnostic | undefined {
     if (this.named.has(declaration.name) || this.adopted.has(declaration.name)) {
@@ -109,7 +172,8 @@ export class SharedFunctions {
 
   /** A function declared in a `.ts` file of the app, which is not a component or a native. */
   private declarationOf(node: ts.Node): ts.FunctionDeclaration | undefined {
-    const declaration = declaredSymbol(node, this.checker)?.valueDeclaration
+    const member = ts.isPropertyAccessExpression(node) ? this.stores?.member(node) : undefined
+    const declaration = member ?? declaredSymbol(node, this.checker)?.valueDeclaration
     if (!declaration || !ts.isFunctionDeclaration(declaration) || !declaration.name)
       return undefined
     const source = declaration.getSourceFile()

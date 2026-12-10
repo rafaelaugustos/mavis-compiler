@@ -52,6 +52,11 @@ export interface Component {
   captures?: { name: string; value: Expression }[]
   /** What it does with a link that opens the app, given the whole URL: in the root alone. */
   links?: Handler
+  /**
+   * What the app does when the system wakes it in the background, every `minutes` at the
+   * earliest: the function of the component called `BACKGROUND`, which reads and changes stores.
+   */
+  background?: { minutes: number }
   view: View
   span: Span
 }
@@ -178,8 +183,96 @@ export interface NativeFunction {
 
 /** The built-in that asks for a token of push notifications, which the compiler writes. */
 export const PUSH_TOKEN = 'requestPushToken'
+export const PICK_PHOTO = 'pickPhoto'
+export const TAKE_PHOTO = 'takePhoto'
+
+/** Whether a module chooses or takes photos, which each target writes the pickers of. */
+export function asksForPhotos(natives: readonly Native[] | undefined): boolean {
+  return (natives ?? []).some(
+    (native) =>
+      native.kind === 'function' &&
+      native.builtIn &&
+      (native.name === PICK_PHOTO || native.name === TAKE_PHOTO),
+  )
+}
 
 /** Whether a module asks for a token of push notifications. */
+export const ROUTE_MATCHES = 'routeMatches'
+export const ROUTE_PARAM = 'routeParam'
+/** The store of the path of vue-router, which its `<RouterView>` shows the screens of. */
+export const ROUTER_STORE = 'RouterStore'
+
+/** Whether a module shows the routes of vue-router, which each target matches paths against. */
+export const routes = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) => native.kind === 'function' && native.builtIn && native.name === ROUTE_MATCHES,
+  ) ?? false
+
+export const WINDOW_WIDTH = 'windowWidth'
+
+/** Whether a module reads the width of the window, which the root of the app then measures. */
+export const measuresWindow = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) => native.kind === 'function' && native.builtIn && native.name === WINDOW_WIDTH,
+  ) ?? false
+
+export const PRODUCT_PRICE = 'productPrice'
+export const PURCHASE = 'purchase'
+export const IS_PURCHASED = 'isPurchased'
+export const RESTORE_PURCHASES = 'restorePurchases'
+
+/** Whether a module sells in the app, which each target writes the store of. */
+export const sells = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) =>
+      native.kind === 'function' &&
+      native.builtIn &&
+      [PRODUCT_PRICE, PURCHASE, IS_PURCHASED, RESTORE_PURCHASES].includes(native.name),
+  ) ?? false
+
+/** The built-in that sends an error to the Sentry project of the app. */
+export const REPORT_ERROR = 'reportError'
+
+export const reportsErrors = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) => native.kind === 'function' && native.builtIn && native.name === REPORT_ERROR,
+  ) ?? false
+
+export const AUTHENTICATE = 'authenticate'
+export const SIGN_IN_WITH_APPLE = 'signInWithApple'
+export const SIGN_IN_WITH_GOOGLE = 'signInWithGoogle'
+
+/** The built-ins that sign in, which each target writes the sessions of. */
+export const signsIn = (natives: readonly Native[] | undefined): Set<string> =>
+  new Set(
+    (natives ?? []).flatMap((native) =>
+      native.kind === 'function' &&
+      native.builtIn &&
+      [AUTHENTICATE, SIGN_IN_WITH_APPLE, SIGN_IN_WITH_GOOGLE].includes(native.name)
+        ? [native.name]
+        : [],
+    ),
+  )
+
+export const SCHEDULE_NOTIFICATION = 'scheduleNotification'
+export const CANCEL_NOTIFICATION = 'cancelNotification'
+
+/** Whether a module schedules notifications on the device, which each target writes the scheduler of. */
+export const asksForNotifications = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) =>
+      native.kind === 'function' &&
+      native.builtIn &&
+      (native.name === SCHEDULE_NOTIFICATION || native.name === CANCEL_NOTIFICATION),
+  ) ?? false
+
+/** The async function of the root component that the app runs in the background. */
+export const BACKGROUND = '__mvBackground'
+
+/** Whether a module shows notifications, pushed or scheduled, whose links open in the app. */
+export const notifies = (natives: readonly Native[] | undefined): boolean =>
+  asksForPush(natives) || asksForNotifications(natives)
+
 export const asksForPush = (natives: readonly Native[] | undefined): boolean =>
   natives?.some(
     (native) => native.kind === 'function' && native.builtIn && native.name === PUSH_TOKEN,

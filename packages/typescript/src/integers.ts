@@ -461,6 +461,19 @@ class Narrowing {
           })),
         })),
       }),
+      ...(node.sockets && {
+        sockets: node.sockets.map((s) => ({
+          ...s,
+          url: this.retype(s.url),
+          headers: s.headers && this.retype(s.headers),
+          send: s.send && this.retype(s.send),
+          trigger: s.trigger && this.retype(s.trigger),
+          handlers: s.handlers.map((h) => ({
+            ...h,
+            body: this.within(h.parameters.map((p) => bind(p, false))).statements(h.body),
+          })),
+        })),
+      }),
       ...(node.search && {
         search: { text: this.control(node.search.text), hint: this.retype(node.search.hint) },
       }),
@@ -730,6 +743,8 @@ class Narrowing {
       }
       case 'throw':
         return { ...node, message: this.retype(node.message) }
+      case 'log':
+        return { ...node, message: this.retype(node.message) }
       case 'put':
         return {
           ...node,
@@ -748,6 +763,7 @@ class Narrowing {
           ...(node.query && { query: this.retype(node.query) }),
           ...(node.body && { body: this.retype(node.body) }),
           ...(node.headers && { headers: this.retype(node.headers) }),
+          ...(node.files && { files: this.retype(node.files) }),
         }
       case 'loop': {
         const counted = this.isNonNegative(node.variable.value) && counts(node)
@@ -797,6 +813,7 @@ class Narrowing {
       case 'datePart':
       case 'dateText':
       case 'dateWith':
+      case 'translate':
         return false
       case 'literal':
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
@@ -950,6 +967,7 @@ class Narrowing {
           ...(node.query && { query: this.retype(node.query) }),
           ...(node.body && { body: this.retype(node.body) }),
           ...(node.headers && { headers: this.retype(node.headers) }),
+          ...(node.files && { files: this.retype(node.files) }),
         }
       case 'coalesce':
         return { ...node, value: this.retype(node.value), fallback: this.widen(node.fallback) }
@@ -1056,6 +1074,12 @@ class Narrowing {
       case 'datePart':
       case 'dateText':
         return { ...node, of: this.retype(node.of) }
+      case 'translate':
+        return {
+          ...node,
+          values: node.values.map(({ name, value }) => ({ name, value: this.retype(value) })),
+          ...(node.count && { count: this.retype(node.count) }),
+        }
       case 'dateWith':
         return { ...node, of: this.retype(node.of), value: this.widen(node.value) }
       case 'at': {
@@ -1090,6 +1114,7 @@ class Narrowing {
       case 'datePart':
       case 'dateText':
       case 'dateWith':
+      case 'translate':
         return node
       case 'literal':
       case 'state':

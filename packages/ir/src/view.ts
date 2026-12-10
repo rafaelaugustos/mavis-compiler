@@ -59,6 +59,20 @@ export interface HttpRequest {
   span: Span
 }
 
+/**
+ * A WebSocket that a screen keeps open while it shows, and opens again after it closes. It sends
+ * `send` each time `trigger` changes, and its handlers are `open`, `message` with the text that
+ * came, `close`, and `error` with what went wrong.
+ */
+export interface Socket {
+  url: Expression
+  headers?: Expression
+  send?: Expression
+  trigger?: Expression
+  handlers: Handler[]
+  span: Span
+}
+
 export type Axis = 'vertical' | 'horizontal'
 
 /**
@@ -274,6 +288,7 @@ export interface Screen {
   kind: 'screen'
   backButtonHidden?: true
   requests?: HttpRequest[]
+  sockets?: Socket[]
   search?: { text: ControlValue; hint: Expression }
   presentations?: Presentation[]
   /** Absent when it is shown with no bar. */

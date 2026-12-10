@@ -1,3 +1,4 @@
+import type { Span } from './span.js'
 import type { ArrayType, MapType, ObjectType, OptionalType, Type } from './type.js'
 
 export type Expression =
@@ -55,6 +56,7 @@ export type Expression =
   | MakeDate
   | DatePart
   | DateText
+  | Translation
   | DateWith
 
 /**
@@ -112,6 +114,20 @@ export interface DateText {
         timeStyle?: DateStyle
         timeZone?: string
       }
+  type: { kind: 'string' }
+}
+
+/**
+ * The text of a key in the language of the person, from the translations of the app: `t(key,
+ * values)`. Each `{name}` in it is the value of that name, and `count` chooses between the plural
+ * forms of a key that has them, as the language counts.
+ */
+export interface Translation {
+  kind: 'translate'
+  key: string
+  values: { name: string; value: Expression }[]
+  count?: Expression
+  span: Span
   type: { kind: 'string' }
 }
 
@@ -640,6 +656,11 @@ export interface Fetch {
   body?: Expression
   /** A record of texts, as `{ Authorization: \`Bearer ${token}\` }`. */
   headers?: Expression
+  /**
+   * The files to send, a record of their `file:` URLs by the name of their field: the request is
+   * multipart, and each field of the body is a field of its own.
+   */
+  files?: Expression
   /** Answers with the last answer kept for the request when the network fails. */
   offline?: true
   type: Type

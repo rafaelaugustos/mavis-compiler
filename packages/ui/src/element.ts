@@ -69,6 +69,15 @@ export function requestParameters(event: string): string[] {
   return []
 }
 
+/** The elements whose events give texts: a request's error, and a socket's message. */
+export const SENDING = new Set(['Request', 'Socket'])
+
+/** The texts the event of a Request or a Socket gives, in their order. */
+export function eventParameters(tag: string, event: string): string[] {
+  if (tag === 'Socket') return event === 'message' ? ['text'] : event === 'error' ? ['message'] : []
+  return requestParameters(event)
+}
+
 /** Elements whose children may form a single interpolated label. */
 export function acceptsTextChildren(tag: string): boolean {
   return tag === 'Text' || tag === 'Button'

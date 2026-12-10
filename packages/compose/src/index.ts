@@ -51,6 +51,33 @@ function uiImports(component: ir.Component): string {
   ].join('\n')
 }
 
+const PREVIEW_IMPORT = 'import androidx.compose.ui.tooling.preview.Preview'
+
+/**
+ * A preview of the composable for Android Studio, with a sample of each prop that has no default
+ * value, which a release build leaves out as nothing calls it.
+ */
+function preview(c: ir.Component, module: ir.Module, ctx: Context): string {
+  if (!ir.previewable(c)) return ''
+  const models = [...module.models, ...c.models]
+  const model = (wanted: string) => models.find((m) => m.name === wanted)
+  const given = c.props
+    .filter((p) => !p.default)
+    .flatMap((p) => {
+      const value = expr(ir.sample(p.type, p.name, model), { ...ctx, span: p.span })
+      const passed = `${name(p.name)} = ${value}`
+      return p.bound ? [passed, `${name(changeName(p.name))} = {}`] : [passed]
+    })
+  const out = new ir.Writer()
+  out.line()
+  out.line('@Preview(showBackground = true)')
+  out.line('@Composable')
+  out.block(`private fun ${c.name}Preview() {`, () =>
+    out.line(`${name(c.name)}(${given.join(', ')})`),
+  )
+  return out.toString()
+}
+
 /** The start of a file in one of the layers of an app, which sees the layers that it uses. */
 function header(base: string, layer: Layer, uses: Layer[], imports: string): string {
   const own = uses.filter((used) => used !== layer).map((used) => `import ${base}.${used}.*`)
@@ -236,6 +263,8 @@ function component(
       const inside = { ...ctx, builders: listBuilders(f.body) }
       const later = awaitable.has(f.name)
       out.line()
+      if (!f.parameters.length && OBJECT_METHODS.has(f.name))
+        out.line(`@JvmName("mv${f.name[0]!.toUpperCase()}${f.name.slice(1)}")`)
       out.block(
         `${later ? 'suspend ' : ''}fun ${name(f.name)}(${args.join(', ')})${f.result ? ': ' + type(f.result, ctx) : ''} {`,
         () => {
@@ -256,7 +285,12 @@ function component(
           out.line('} catch (__mvError: kotlin.coroutines.cancellation.CancellationException) {')
           out.indent(() => out.line('throw __mvError'))
           out.line('} catch (__mvError: Exception) {')
-          out.indent(() => out.line('__mvError.printStackTrace()'))
+          out.indent(() =>
+            out.line(
+              `MvLog.error(${quote(c.name)}, "Unhandled error: " + __mvError.stackTraceToString())`,
+            ),
+          )
+          ctx.helpers.add('log')
           out.line('}')
         }),
       )
@@ -357,6 +391,19 @@ function component(
     )
   })
   out.line('}')
+  if (c.background) {
+    const made = [
+      'this',
+      ...(stored.length ? ['mvAppStore()'] : []),
+      ...params.map((p) => `mutableStateOf(${p.fallback.replace(/^ = /, '')})`),
+    ]
+    out.line()
+    out.block(`suspend fun ${c.name}Background() {`, () =>
+      out.block('kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {', () =>
+        out.line(`${stateName}(${made.join(', ')}).${name(ir.BACKGROUND)}()`),
+      ),
+    )
+  }
   return out.toString()
 }
 
@@ -495,6 +542,9 @@ const libraryTypes = new Set([
   'MvActive',
   'MvAccent',
   'MvTextStyle',
+  'MvBackground',
+  'MvGlass',
+  'MvTheme',
 ])
 
 /** A file of Mavis Compiler's own, in the layer that it belongs to and in the package of the app. */
@@ -535,7 +585,7 @@ export { kotlinPackage }
 
 export const compose: ir.Backend = {
   name: 'compose',
-  emit(module, { app, platform = 'mobile', assets, natives } = {}) {
+  emit(module, { app, platform = 'mobile', assets, natives, translations } = {}) {
     const storage = ir.serializationPlan(module)
     const writtenFields = app ? ir.writtenModelFields(module) : undefined
     const diagnostics: ir.Diagnostic[] = [...storage.diagnostics]
@@ -595,7 +645,8 @@ export const compose: ir.Backend = {
     if (pictures)
       for (const n of ['MvPicture', 'MvPictureCache', 'MvDecodedPicture']) reserved.add(n)
     if (forms) for (const n of ['MvForm', 'MvSection', 'MvProgress', 'MvFormInput']) reserved.add(n)
-    if (storage.http) for (const n of ['MvRequest', 'MvRequestOwner', 'MvRefresh']) reserved.add(n)
+    if (storage.http)
+      for (const n of ['MvRequest', 'MvRequestOwner', 'MvRefresh', 'MvSocket']) reserved.add(n)
     if (storage.http || storage.enabled) for (const n of ['MvCodec', 'MvCodecs']) reserved.add(n)
     if (storage.enabled) for (const n of ['MvStore', 'MvPersist']) reserved.add(n)
     if (presentations) for (const n of ['MvPicker', 'MvSheet', 'MvAlert']) reserved.add(n)
@@ -614,7 +665,7 @@ export const compose: ir.Backend = {
       ...module.components.flatMap((c) => c.models.map((m) => m.name)),
     ])
     const handWritten = new Map((module.natives ?? []).map((native) => [native.name, native]))
-    const written: { c: ir.Component; body: string }[] = []
+    const written: { c: ir.Component; body: string; previewed: boolean }[] = []
     for (const c of module.components) {
       const ctx: Context = {
         assets,
@@ -628,7 +679,7 @@ export const compose: ir.Backend = {
         awaitable: awaitableFunctions(c),
       }
       const names = [...c.props, ...c.functions, ...c.computed, ...c.state, ...c.models]
-      if (names.some((n) => n.name.startsWith('__mv')))
+      if (names.some((n) => n.name.startsWith('__mv') && n.name !== ir.BACKGROUND))
         reject(
           ctx,
           'reserved-name',
@@ -643,8 +694,10 @@ export const compose: ir.Backend = {
         holderName(c.name, taken),
         writtenFields,
       )
+      const shown = app && platform === 'mobile' ? preview(c, module, ctx) : ''
       const made = [...ctx.constants!].map(([code, named]) => `private val ${named} = ${code}`)
-      written.push({ c, body: made.length ? `${body}\n${made.join('\n')}\n` : body })
+      const ended = made.length ? `${body}\n${made.join('\n')}\n` : body
+      written.push({ c, body: ended + shown, previewed: shown !== '' })
     }
     const stores = (module.stores ?? []).map((s) => {
       const out = new ir.Writer()
@@ -678,15 +731,77 @@ export const compose: ir.Backend = {
         path: 'platform/MavisPermissions.kt',
         contents: permissionsSource(base, needed.permissions, platform === 'mobile'),
       })
+    if (ir.asksForPhotos(module.natives))
+      files.push({
+        path: 'platform/MavisPhotos.kt',
+        contents: template(
+          platform === 'mobile' ? 'MavisPhotosAndroid.kt' : 'MavisPhotosDesktop.kt',
+        ).replace(/^package mavis\.generated$/m, `package ${base}.platform`),
+      })
+    if (ir.routes(module.natives))
+      files.push({
+        path: 'platform/MavisRouter.kt',
+        contents: template('MavisRouter.kt').replace(
+          /^package mavis\.generated$/m,
+          `package ${base}.platform`,
+        ),
+      })
+    if (ir.measuresWindow(module.natives))
+      files.push({
+        path: 'platform/MavisWindow.kt',
+        contents: template('MavisWindow.kt').replace(
+          /^package mavis\.generated$/m,
+          `package ${base}.platform`,
+        ),
+      })
+    if (ir.sells(module.natives))
+      files.push({
+        path: 'platform/MavisPurchases.kt',
+        contents: template(
+          platform === 'mobile' ? 'MavisPurchasesAndroid.kt' : 'MavisPurchasesDesktop.kt',
+        ).replace(/^package mavis\.generated$/m, `package ${base}.platform`),
+      })
+    if (ir.reportsErrors(module.natives))
+      files.push({
+        path: 'platform/MavisSentry.kt',
+        contents: `// Generated by Mavis Compiler\npackage ${base}.platform\n\nimport io.sentry.Sentry\nimport io.sentry.SentryLevel\n\n/** Sends an error to the Sentry project of the app, with what the app did before it. */\nfun reportError(message: String) {\n    Sentry.captureMessage(message, SentryLevel.ERROR)\n}\n`,
+      })
+    const signing = ir.signsIn(module.natives)
+    const signIn = (file: string) =>
+      template(file).replace(/^package mavis\.generated$/m, `package ${base}.platform`)
+    if (platform === 'mobile' && signing.has(ir.AUTHENTICATE))
+      files.push({ path: 'platform/MavisAuth.kt', contents: signIn('MavisAuthAndroid.kt') })
+    if (platform === 'mobile' && signing.has(ir.SIGN_IN_WITH_GOOGLE))
+      files.push({ path: 'platform/MavisGoogle.kt', contents: signIn('MavisGoogleAndroid.kt') })
+    const without = [...signing].filter(
+      (name) => platform !== 'mobile' || name === ir.SIGN_IN_WITH_APPLE,
+    )
+    if (without.length)
+      files.push({
+        path: 'platform/MavisSignIn.kt',
+        contents: `// Generated by Mavis Compiler\npackage ${base}.platform\n${without
+          .map(
+            (name) =>
+              `\n/** ${platform === 'mobile' ? 'Apple has no sign in for Android' : 'A desktop app made with Compose signs in with none'}: it gives null. */\n@Suppress("RedundantSuspendModifier", "UNUSED_PARAMETER")\nsuspend fun ${name}(${name === ir.AUTHENTICATE ? 'url: String, callbackScheme: String' : name === ir.SIGN_IN_WITH_GOOGLE ? 'iosClientId: String, webClientId: String' : ''}): String? = null\n`,
+          )
+          .join('')}`,
+      })
+    if (ir.asksForNotifications(module.natives))
+      files.push({
+        path: 'platform/MavisNotifications.kt',
+        contents: template(
+          platform === 'mobile' ? 'MavisNotificationsAndroid.kt' : 'MavisNotificationsDesktop.kt',
+        ).replace(/^package mavis\.generated$/m, `package ${base}.platform`),
+      })
     if (ir.asksForPush(module.natives))
       files.push({
         path: 'platform/MavisPush.kt',
         contents: pushSource(base, platform === 'mobile'),
       })
-    for (const { c, body } of written)
+    for (const { c, body, previewed } of written)
       files.push({
         path: `ui/${c.name}.kt`,
-        contents: `// Generated by Mavis Compiler from ${c.span.file.replace(/[\r\n]/g, ' ')}\n${header(base, 'ui', uses, uiImports(c))}\n${body}`,
+        contents: `// Generated by Mavis Compiler from ${c.span.file.replace(/[\r\n]/g, ' ')}\n${header(base, 'ui', uses, uiImports(c) + (previewed ? `\n${PREVIEW_IMPORT}` : ''))}\n${body}`,
       })
     for (const { s, body } of stores) {
       const imports = body.includes('kotlinx.coroutines.coroutineScope {')
@@ -770,6 +885,8 @@ export const compose: ir.Backend = {
     if (forms) own('designsystem', 'Forms.kt', template('MavisForms.kt'))
     if (data) own('data', 'Json.kt', template('MavisJSON.kt'))
     if (storage.http) own('data', 'Http.kt', template('MavisHTTP.kt'))
+    if (files.some(({ contents }) => /\bMvSocket\(/.test(contents)))
+      own('data', 'Socket.kt', template('MavisSocket.kt'))
     if (storage.enabled) {
       own('data', 'Storage.kt', template('MavisStorage.kt'))
       own(
@@ -800,6 +917,16 @@ export const compose: ir.Backend = {
     if (helpers.delete('collections'))
       own('util', 'Collections.kt', template('MavisCollections.kt'))
     if (helpers.delete('lists')) own('util', 'Lists.kt', template('MavisLists.kt'))
+    if (helpers.delete('log'))
+      own(
+        'util',
+        'Log.kt',
+        template(platform === 'mobile' ? 'MavisLogAndroid.kt' : 'MavisLogDesktop.kt'),
+      )
+    if (helpers.delete('i18n')) {
+      own('util', 'I18n.kt', template('MavisI18n.kt'))
+      own('util', 'Translations.kt', translationTable(`${base}.util`, translations, platform))
+    }
     if (helpers.size) own('util', 'Numbers.kt', template('MavisNumbers.kt'))
     if (app) {
       const root = components.get(app.root)
@@ -810,6 +937,13 @@ export const compose: ir.Backend = {
           message: 'The root of an app must take no required props',
           span: root.span,
         })
+      for (const each of components.values())
+        if (each !== root && each.background)
+          diagnostics.push({
+            code: 'unsupported-background',
+            message: `onBackgroundRefresh is called in ${root.name}, the component the app opens on`,
+            span: each.span,
+          })
       if (
         platform === 'mobile' &&
         !/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/.test(app.identifier)
@@ -833,6 +967,10 @@ export const compose: ir.Backend = {
               [...resources.values()],
               networkImages || storage.http,
               needed,
+              translations && files.some(({ path }) => path === 'util/Translations.kt')
+                ? [...translations.languages.keys()]
+                : [],
+              components.get(app.root)?.background,
             )
           : [...files, ...[...resources.values()].map((f) => ({ ...f, path: 'mavis/' + f.path }))],
       diagnostics: diagnostics.sort(ir.byPosition),
@@ -841,6 +979,9 @@ export const compose: ir.Backend = {
 }
 
 /** The async functions of a component that are awaited, or give a result. */
+/** What every object of the JVM has, which a function of a component would clash with. */
+const OBJECT_METHODS = new Set(['notify', 'notifyAll', 'wait', 'getClass', 'finalize', 'clone'])
+
 function awaitableFunctions(c: ir.Component): Set<string> {
   const awaited = ir.awaitedFunctions(c)
   return new Set(
@@ -871,4 +1012,39 @@ function store(s: ir.Store, out: ir.Writer, ctx: Context): void {
       out.line(`val ${name(computed.name)}: ${type(computed.type, ctx)} get() = ${value}`)
     }
   })
+}
+
+/** The texts of every language, which `MvI18n` reads the language of the person from. */
+function translationTable(
+  pkg: string,
+  translations: ir.Translations | undefined,
+  platform: ir.Platform,
+): string {
+  const languages = [...(translations?.languages ?? [])]
+  const preferred =
+    platform === 'mobile'
+      ? `if (android.os.Build.VERSION.SDK_INT >= 24) {
+        val list = android.os.LocaleList.getDefault()
+        (0 until list.size()).map { list[it].toLanguageTag() }
+    } else {
+        listOf(java.util.Locale.getDefault().toLanguageTag())
+    }`
+      : 'listOf(java.util.Locale.getDefault().toLanguageTag())'
+  const tables = languages.map(([, texts], index) => {
+    const flat = ir.flatTexts(texts)
+    return flat.length
+      ? `private fun mvTexts${index}(): Map<String, String> = hashMapOf(\n${flat.map(([key, text]) => `    ${quote(key)} to ${quote(text)},`).join('\n')}\n)`
+      : `private fun mvTexts${index}(): Map<String, String> = emptyMap()`
+  })
+  return `package ${pkg}
+
+internal const val mvFallback = ${quote(translations?.fallback ?? 'en')}
+
+internal fun mvPreferredLanguages(): List<String> =
+    ${preferred}
+
+internal val mvLanguages: Map<String, () -> Map<String, String>> = mapOf(
+${languages.map(([language], index) => `    ${quote(language)} to ::mvTexts${index},`).join('\n')}
+)
+${tables.map((table) => `\n${table}\n`).join('')}`
 }

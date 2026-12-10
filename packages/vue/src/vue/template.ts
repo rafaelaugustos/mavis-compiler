@@ -16,7 +16,7 @@ import {
   namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
-import { requestParameters } from '@rafaelaugusto/mavis-compiler-ui'
+import { eventParameters, SENDING } from '@rafaelaugusto/mavis-compiler-ui'
 import type {
   Attribute,
   Each,
@@ -30,6 +30,7 @@ import type {
 } from '@rafaelaugusto/mavis-compiler-ui'
 import type { Loop, TemplateScope } from './scope.js'
 import type { Source } from './source.js'
+import { routerNavigation } from '@rafaelaugusto/mavis-compiler-frontend'
 import type {
   TemplateBranch,
   TemplateContent,
@@ -48,7 +49,7 @@ export type Shown = Pick<ir.Component, 'name' | 'props' | 'events' | 'slots'>
 export type Imported = ReadonlyMap<string, Shown | undefined>
 
 export function lowerTemplate(
-  { template, module, outline }: Source,
+  { template, module, outline, router }: Source,
   scope: TemplateScope,
   context: Context,
   imported: Imported,
@@ -81,7 +82,10 @@ export function lowerTemplate(
     const [only] = block.statements
     if (only && block.statements.length === 1 && ts.isExpressionStatement(only)) {
       const written = only.expression
-      const named = ts.isIdentifier(written) && namedFunction(written, context)
+      const isName =
+        ts.isIdentifier(written) ||
+        (ts.isPropertyAccessExpression(written) && context.stores?.member(written) !== undefined)
+      const named = isName && namedFunction(written, context)
       if (named) return [byName(named, only)]
       if (ts.isArrowFunction(written) || ts.isFunctionExpression(written)) return inline(written)
     }
@@ -372,8 +376,28 @@ export function lowerTemplate(
     span: node.span,
   })
 
+  /**
+   * `<RouterView>`: a Navigation bound to the path of vue-router, which starts with the screen of
+   * `/` and shows, for each path pushed, the screen of the route it matches, given its params.
+   */
+  const routed = (node: TemplateElement): Node[] => {
+    const { span } = node
+    const read = router?.read
+    if (!read || 'problem' in read) {
+      context.diagnostics.push({
+        code: 'unsupported-router',
+        message:
+          read && 'problem' in read ? read.problem : 'RouterView shows the routes of vue-router',
+        span,
+      })
+      return []
+    }
+    return routerNavigation(read.routes, (name) => imported.get(name), context, span)
+  }
+
   /** A tag that the script imported a component under is that component, and no element. */
   const tagged = (node: TemplateElement): Node[] => {
+    if (node.tag === 'RouterView' || node.tag === 'router-view') return routed(node)
     const name = componentNamed(node.tag, outline)
     if (name === undefined || !imported.has(name)) return [element(node)]
     const shown = imported.get(name)
@@ -422,8 +446,8 @@ export function lowerTemplate(
           }
           model.place = lowerPlace(expression(prop.written, span), context)
         } else {
-          if (node.tag === 'Request') {
-            const parameters = requestParameters(name).map((name) => ({
+          if (SENDING.has(node.tag)) {
+            const parameters = eventParameters(node.tag, name).map((name) => ({
               name,
               type: { kind: 'string' } as const,
             }))

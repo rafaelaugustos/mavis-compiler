@@ -21,11 +21,27 @@ const SKIPPED = new Set(['node_modules', '.git', 'build', '.gradle', '.build', '
 const parts = (path: string): string[] =>
   path.split(/[\\/]/).filter((part) => part !== '' && part !== '.')
 
-/** Whether a path under the root, as `fs.watch` names it, is a file that a build can read. */
-export function isSource(path: string, skipped: readonly string[] = []): boolean {
+/**
+ * Whether a path under the root, as `fs.watch` names it, is a file that a build can read. The JSON
+ * files a build reads are mavis.json, and those of the folders in `data`, as the translations.
+ */
+export function isSource(
+  path: string,
+  skipped: readonly string[] = [],
+  data: readonly string[] = [],
+): boolean {
   const names = parts(path)
   if (names.length === 1 && names[0] === 'mavis.json') return true
   if (names.some((name) => SKIPPED.has(name))) return false
+  if (extname(path).toLowerCase() === '.json')
+    return data
+      .map(parts)
+      .some(
+        (folder) =>
+          folder.length > 0 &&
+          names.length === folder.length + 1 &&
+          folder.every((name, index) => names[index] === name),
+      )
   for (const directory of skipped.map(parts)) {
     if (directory.length > 0 && directory.every((name, index) => names[index] === name)) {
       return false
@@ -42,13 +58,14 @@ export function watchSources(
   root: string,
   skipped: readonly string[],
   changed: (path: string | undefined) => void,
+  data: () => readonly string[] = () => [],
 ): FSWatcher {
   const inner = skipped
     .map((directory) => relative(root, resolve(root, directory)))
     .filter((path) => path !== '' && parts(path)[0] !== '..' && !isAbsolute(path))
   return watch(root, { recursive: true }, (_event, filename) => {
     if (filename === null) changed(undefined)
-    else if (isSource(filename, inner)) changed(filename)
+    else if (isSource(filename, inner, data())) changed(filename)
   })
 }
 

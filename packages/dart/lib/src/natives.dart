@@ -20,8 +20,11 @@ class NativeTable {
   final requirements = <Unit, TopLevelVariableDeclaration>{};
   final used = <String>{};
 
-  /// The permissions that requestPermission asks for, each as a requirement of its own.
+  /// The permissions that requestPermission and takePhoto ask for, each as a requirement of its own.
   final asked = <Json>[];
+
+  /// The natives the compiler writes for every target that are called, with where each is first.
+  final builtIns = <String, Json>{};
 
   bool has(String name) =>
       views.containsKey(name) || functions.containsKey(name);
@@ -35,18 +38,65 @@ class NativeTable {
   }
 
   List<Json> lower(Map<String, ClassDeclaration> classes) {
+    final photo = {'kind': 'optional', 'of': string};
     final natives = <Json>[
-      if (asked.isNotEmpty)
+      for (final MapEntry(key: name, value: span) in builtIns.entries)
         {
           'kind': 'function',
-          'name': 'requestPermission',
+          'name': name,
           'builtIn': true,
-          'async': true,
-          'parameters': [
-            {'name': 'permission', 'type': string},
-          ],
-          'result': boolean,
-          'span': asked.first['span'],
+          if (!settledBuiltIns.contains(name)) 'async': true,
+          'parameters': switch (name) {
+            'requestPermission' => [
+              {'name': 'permission', 'type': string},
+            ],
+            'takePhoto' => [
+              {'name': 'reason', 'type': string},
+            ],
+            'scheduleNotification' => [
+              {'name': 'id', 'type': string},
+              {'name': 'title', 'type': string},
+              {'name': 'body', 'type': string},
+              {
+                'name': 'seconds',
+                'type': {'kind': 'double'},
+              },
+              {'name': 'link', 'type': string},
+            ],
+            'cancelNotification' => [
+              {'name': 'id', 'type': string},
+            ],
+            'reportError' => [
+              {'name': 'message', 'type': string},
+            ],
+            'productPrice' || 'isPurchased' => [
+              {'name': 'productId', 'type': string},
+            ],
+            'purchase' => [
+              {'name': 'productId', 'type': string},
+              {'name': 'consume', 'type': boolean},
+            ],
+            'authenticate' => [
+              {'name': 'url', 'type': string},
+              {'name': 'callbackScheme', 'type': string},
+            ],
+            'signInWithGoogle' => [
+              {'name': 'iosClientId', 'type': string},
+              {'name': 'webClientId', 'type': string},
+            ],
+            _ => <Json>[],
+          },
+          if (name != 'cancelNotification' && name != 'reportError')
+            'result': switch (name) {
+              'windowWidth' => {'kind': 'double'},
+              'requestPermission' ||
+              'scheduleNotification' ||
+              'purchase' ||
+              'isPurchased' ||
+              'restorePurchases' => boolean,
+              _ => photo,
+            },
+          'span': span,
         },
     ];
     for (final name in used) {
@@ -341,6 +391,143 @@ bool isPermissionRequest(Expression n) =>
     n is MethodInvocation &&
     fromVocabulary(n.methodName.element) &&
     n.methodName.name == 'requestPermission';
+
+/// Whether a call is to a native the compiler writes for every target.
+bool isBuiltIn(Expression n) =>
+    n is MethodInvocation &&
+    fromVocabulary(n.methodName.element) &&
+    const {
+      'requestPermission',
+      'pickPhoto',
+      'takePhoto',
+      'scheduleNotification',
+      'cancelNotification',
+      'authenticate',
+      'signInWithApple',
+      'signInWithGoogle',
+      'reportError',
+      'productPrice',
+      'purchase',
+      'isPurchased',
+      'restorePurchases',
+      'windowWidth',
+      'requestPushToken',
+    }.contains(n.methodName.name);
+
+/// What a push token asks of Android: Firebase Cloud Messaging, and showing
+/// notifications from Android 13.
+void askedPush(Unit unit, MethodInvocation n, NativeTable natives) {
+  natives.asked.add({
+    'permissions': <Json>[],
+    'swiftPackages': <Json>[],
+    'dependencies': {
+      'android': ['com.google.firebase:firebase-messaging:25.0.2'],
+      'desktop': <String>[],
+    },
+    'repositories': <String>[],
+    'androidPermissions': ['android.permission.POST_NOTIFICATIONS'],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+}
+
+/// The built-ins that give their result at once, and are not awaited.
+const settledBuiltIns = {'cancelNotification', 'reportError', 'windowWidth'};
+
+/// What selling in the app asks of Android: Google Play Billing.
+void askedPurchases(Unit unit, MethodInvocation n, NativeTable natives) {
+  natives.asked.add({
+    'permissions': <Json>[],
+    'swiftPackages': <Json>[],
+    'dependencies': {
+      'android': ['com.android.billingclient:billing:8.3.0'],
+      'desktop': <String>[],
+    },
+    'repositories': <String>[],
+    'androidPermissions': <String>[],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+}
+
+/// What signing in asks of Android: the browser's Custom Tabs and the scheme
+/// the page comes back to, or Credential Manager for Google.
+void askedSignIn(Unit unit, MethodInvocation n, NativeTable natives) {
+  final name = n.methodName.name;
+  String? scheme;
+  if (name == 'authenticate') {
+    final arguments = n.argumentList.arguments;
+    final given = arguments.length > 1 ? arguments[1] : null;
+    if (given is! SimpleStringLiteral ||
+        !RegExp(r'^[a-z][a-z0-9+.-]*$').hasMatch(given.value))
+      unit.refuse(
+        given ?? n,
+        "Give authenticate the scheme of the link it comes back to, as a literal in lowercase: authenticate(url, 'myapp')",
+        'invalid-requirement',
+      );
+    scheme = given.value;
+  }
+  natives.asked.add({
+    'permissions': <Json>[],
+    'swiftPackages': <Json>[],
+    'dependencies': {
+      'android': switch (name) {
+        'authenticate' => ['androidx.browser:browser:1.8.0'],
+        'signInWithGoogle' => [
+          'androidx.credentials:credentials:1.5.0',
+          'androidx.credentials:credentials-play-services-auth:1.5.0',
+          'com.google.android.libraries.identity.googleid:googleid:1.1.1',
+        ],
+        _ => <String>[],
+      },
+      'desktop': <String>[],
+    },
+    'repositories': <String>[],
+    'androidPermissions': <String>[],
+    'androidMetadata': <Json>[],
+    if (scheme != null) 'androidSchemes': [scheme],
+    'span': unit.span(n),
+  });
+}
+
+/// What scheduling notifications asks of Android: WorkManager, and leave to show them.
+void askedNotifications(Unit unit, MethodInvocation n, NativeTable natives) {
+  natives.asked.add({
+    'permissions': <Json>[],
+    'swiftPackages': <Json>[],
+    'dependencies': {
+      'android': ['androidx.work:work-runtime-ktx:2.10.2'],
+      'desktop': <String>[],
+    },
+    'repositories': <String>[],
+    'androidPermissions': ['android.permission.POST_NOTIFICATIONS'],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+}
+
+/// The camera a call to takePhoto asks iOS for, kept with the reason it gives.
+void askedCamera(Unit unit, MethodInvocation n, NativeTable natives) {
+  final arguments = n.argumentList.arguments;
+  final reason = arguments.isEmpty ? null : arguments.first;
+  if (reason is! SimpleStringLiteral || reason.value.trim().isEmpty)
+    unit.refuse(
+      n,
+      "Give takePhoto the reason iOS shows when it asks for the camera, as a literal: takePhoto('Takes the photo of your profile').",
+      'invalid-requirement',
+    );
+  natives.asked.add({
+    'permissions': [
+      {'name': 'camera', 'reason': reason.value.trim()},
+    ],
+    'swiftPackages': <Json>[],
+    'dependencies': {'android': <String>[], 'desktop': <String>[]},
+    'repositories': <String>[],
+    'androidPermissions': <String>[],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+}
 
 /// The permission a call to requestPermission asks for, kept with the reason it gives.
 String askedPermission(Unit unit, MethodInvocation n, NativeTable natives) {

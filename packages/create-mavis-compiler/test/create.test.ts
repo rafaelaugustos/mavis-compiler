@@ -166,10 +166,12 @@ describe('a project', () => {
       build: `${build} ios --app MyApp`,
       dev: `${build} ios --app MyApp --watch --run`,
       ios: `${build} ios --app MyApp --run`,
+      devices: 'mavis-compiler devices',
     })
     expect(file(mobile, 'README.md')).toContain('keep `pnpm dev` running')
     expect(file(mobile, 'README.md')).toContain('opens it again on the simulator or device')
-    expect(file(mobile, 'README.md')).toContain('`pnpm ios --device "iPhone 17"`')
+    expect(file(mobile, 'README.md')).toContain('`pnpm dev --device "17 pro"`')
+    expect(file(mobile, 'README.md')).toContain('`pnpm devices` lists them')
     expect(file(mobile, 'README.md')).not.toContain('dev:')
     expect(file(mobile, '.gitignore').split('\n')).toContain('ios/')
     expect(file(mobile, '.gitignore')).not.toContain('macos/')
@@ -184,6 +186,7 @@ describe('a project', () => {
       'dev:mac': `${desktop} --watch`,
       ios: `${build} ios --app MyApp --run`,
       mac: `${desktop} && swift run --package-path macos/MyApp`,
+      devices: 'mavis-compiler devices',
     })
     expect(file(both, '.gitignore').split('\n')).toEqual(expect.arrayContaining(['ios/', 'macos/']))
     expect(file(both, 'README.md')).toContain('pnpm ios')
@@ -231,6 +234,7 @@ describe('the creator', () => {
       'build',
       'dev',
       'ios',
+      'devices',
     ])
     expect(said.out).toEqual(['notes is ready', 'cd notes', 'pnpm install', 'pnpm ios'])
     expect(said.installs).toEqual([])
@@ -400,6 +404,7 @@ describe('the creator', () => {
       'dev:mac',
       'ios',
       'mac',
+      'devices',
     ])
   })
 

@@ -50,5 +50,7 @@ kotlin { jvmToolchain(17) }
 dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.foundation:foundation:1.9.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.9.1")
     implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0")
+    debugImplementation("androidx.compose.ui:ui-tooling:1.9.1")
 }

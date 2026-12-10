@@ -1,0 +1,127 @@
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { Context } from '@rafaelaugusto/mavis-compiler-typescript'
+import type { Node } from '@rafaelaugusto/mavis-compiler-ui'
+
+/** A route of a router: the path it is opened at, and the component it shows. */
+export interface Route {
+  path: string
+  /** The name the component of the route is known by among those the app shows. */
+  component: string
+  file: string
+  /** Whether the parameters of its path are given to the component as props. */
+  props: boolean
+}
+
+export type Routes = { routes: Route[] } | { problem: string }
+
+/**
+ * The view of a router: a Navigation bound to the path of `RouterStore`, which starts with the
+ * screen of `/` and shows, for each path pushed, the screen of the route it matches, given the
+ * params of its path as props of text.
+ */
+export function routerNavigation(
+  routes: readonly Route[],
+  shownOf: (component: string) => Pick<ir.Component, 'name' | 'props'> | undefined,
+  context: Context,
+  span: ir.Span,
+): Node[] {
+  const natives = context.natives
+  const path = context.stores?.routing(span)
+  if (!natives || !path) return []
+  natives.ensure(ir.ROUTE_MATCHES, span)
+  const entry: ir.Expression = { kind: 'local', name: 'route', type: { kind: 'string' } }
+  const show = (route: Route): Node[] => {
+    const shown = shownOf(route.component)
+    if (!shown) return []
+    const params = route.props
+      ? route.path
+          .split('/')
+          .filter((part) => part.startsWith(':'))
+          .map((part) => part.slice(1))
+      : []
+    const props: ir.Argument[] = []
+    for (const name of params) {
+      const prop = shown.props.find((each) => each.name === name)
+      if (!prop) continue
+      if (prop.type.kind !== 'string') {
+        context.diagnostics.push({
+          code: 'unsupported-router',
+          message: `${name} is a param of ${route.path}, which is text: declare it as a string in ${shown.name}`,
+          span,
+        })
+        continue
+      }
+      natives.ensure(ir.ROUTE_PARAM, span)
+      props.push({
+        name,
+        value: {
+          kind: 'invoke',
+          function: ir.ROUTE_PARAM,
+          native: true,
+          arguments: [entry, ir.text(route.path), ir.text(name)],
+          type: { kind: 'string' },
+        },
+      })
+    }
+    const missing = shown.props.filter(
+      (prop) => !prop.default && !prop.optional && !props.some(({ name }) => name === prop.name),
+    )
+    if (missing.length > 0)
+      context.diagnostics.push({
+        code: 'missing-prop',
+        message: `${shown.name} needs ${missing.map(({ name }) => name).join(', ')}: the route of ${route.path} gives it only the params of its path`,
+        span,
+      })
+    const shows: ir.Instance = {
+      kind: 'instance',
+      component: shown.name,
+      props,
+      handlers: [],
+      span,
+    }
+    return [{ kind: 'instance', shown: shows, attributes: [], span }]
+  }
+  const start = routes.find((route) => route.path === '/')!
+  const destination = routes
+    .filter((route) => route !== start)
+    .reduceRight<Node[]>(
+      (otherwise, route) => [
+        {
+          kind: 'when',
+          condition: {
+            kind: 'invoke',
+            function: ir.ROUTE_MATCHES,
+            native: true,
+            arguments: [entry, ir.text(route.path)],
+            type: { kind: 'boolean' },
+          },
+          then: show(route),
+          else: otherwise,
+          span,
+        },
+      ],
+      show(start),
+    )
+  return [
+    {
+      kind: 'element',
+      tag: 'Navigation',
+      attributes: [],
+      events: [],
+      model: { place: path, span },
+      children: [
+        ...show(start),
+        {
+          kind: 'each',
+          items: path,
+          item: 'route',
+          index: undefined,
+          key: undefined,
+          children: destination,
+          span,
+        },
+      ],
+      span,
+    },
+  ]
+}

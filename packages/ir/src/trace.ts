@@ -210,11 +210,15 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
         case 'throw':
           reads(node.message)
           break
+        case 'log':
+          reads(node.message)
+          break
         case 'send':
           reads(node.url)
           if (node.query) reads(node.query)
           if (node.body) reads(node.body)
           if (node.headers) reads(node.headers)
+          if (node.files) reads(node.files)
           break
         case 'loop': {
           reads(node.variable.value)

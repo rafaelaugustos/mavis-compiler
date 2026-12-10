@@ -32,6 +32,7 @@ export const Picker = primitive('Picker')
 export function Request<T>(props: RequestAttributes<T>) {
   return createElement<RequestAttributes<T>>('Request', props)
 }
+export const Socket = primitive<'Socket', Elements['Socket']>('Socket')
 export const Form = primitive('Form')
 export const Section = primitive('Section')
 export const Progress = primitive('Progress')

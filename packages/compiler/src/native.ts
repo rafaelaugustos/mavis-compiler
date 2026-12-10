@@ -90,6 +90,118 @@ export function requestPushToken(): Promise<string | null> {
   return Promise.resolve(null)
 }
 
+/**
+ * Lets the person choose a photo from their library, and gives the \`file:\` URL of a copy of it in
+ * the app's cache, which an Image shows and fetchJson uploads, or null when they choose none.
+ */
+export function pickPhoto(): Promise<string | null> {
+  return Promise.resolve(null)
+}
+
+/**
+ * Lets the person take a photo with the camera, and gives the \`file:\` URL of it in the app's
+ * cache, or null when they take none or there is no camera, as on a simulator and a computer.
+ * The reason is the one iOS shows when it asks for the camera.
+ */
+export function takePhoto(reason: string): Promise<string | null> {
+  void reason
+  return Promise.resolve(null)
+}
+
+/**
+ * The width of the window the app shows, in points on iOS and macOS and in dp on Android. A view
+ * that reads it shows again as it changes, as when an iPad turns or shares its screen.
+ */
+export function windowWidth(): number {
+  return 390
+}
+
+/**
+ * The price of a product of the App Store or Google Play, as the person's store writes it, as in
+ * `R$ 9,90`, or null when the store has no such product for the app.
+ */
+export function productPrice(productId: string): Promise<string | null> {
+  void productId
+  return Promise.resolve(null)
+}
+
+/**
+ * Buys a product of the store: the store shows what it costs and asks the person, and this
+ * resolves whether it was bought. A product that is bought again and again, as coins, is consumed.
+ */
+export function purchase(productId: string, consume?: boolean): Promise<boolean> {
+  void [productId, consume]
+  return Promise.resolve(false)
+}
+
+/** Whether the person owns a product, or a subscription of it is active, on this store account. */
+export function isPurchased(productId: string): Promise<boolean> {
+  void productId
+  return Promise.resolve(false)
+}
+
+/** Brings back what the person bought on another device: it resolves whether the store answered. */
+export function restorePurchases(): Promise<boolean> {
+  return Promise.resolve(false)
+}
+
+/**
+ * Sends an error to the Sentry project that `mavis.json` names, with what the app did before it.
+ * Crashes are sent without it, the next time the app opens.
+ */
+export function reportError(message: string): void {
+  void message
+}
+
+/**
+ * Opens `url` in a browser session of the app, as the page of an OAuth provider, and gives the
+ * link that the page sends back to `callbackScheme`, with its code or token, or null when the
+ * person closes it. The scheme is written as a literal, which Android opens the app on.
+ */
+export function authenticate(url: string, callbackScheme: string): Promise<string | null> {
+  void [url, callbackScheme]
+  return Promise.resolve(null)
+}
+
+/**
+ * Signs in with Apple on iOS and macOS, and gives the identity token, a JWT that a server checks
+ * with Apple, or null. Android and the desktop with Compose give null.
+ */
+export function signInWithApple(): Promise<string | null> {
+  return Promise.resolve(null)
+}
+
+/**
+ * Signs in with Google, and gives the ID token, a JWT that a server checks with Google, or null.
+ * iOS and macOS sign in with the iOS client, and Android with Credential Manager for the web
+ * client, which the token is for there.
+ */
+export function signInWithGoogle(iosClientId: string, webClientId: string): Promise<string | null> {
+  void [iosClientId, webClientId]
+  return Promise.resolve(null)
+}
+
+/**
+ * Shows a notification on the device `seconds` from now, even when the app is closed, after asking
+ * the person to allow notifications. One scheduled with the same id is replaced. Opening it opens
+ * the app, and `link`, when given, as `onLink` is given links. Resolves whether it was scheduled.
+ */
+export function scheduleNotification(
+  id: string,
+  title: string,
+  body: string,
+  seconds: number,
+  link?: string,
+): Promise<boolean> {
+  void [id, title, body, seconds, link]
+  return Promise.resolve(false)
+}
+
+/** Takes back the notification scheduled with this id, if it has not shown yet. */
+export function cancelNotification(id: string): void {
+  void id
+}
+
 /** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */
 export function requirements(needed: Requirements): void {
   void needed

@@ -59,6 +59,7 @@ class MvMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val shown = message.notification ?: return
         val opened = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        opened.action = "\${packageName}.NOTIFICATION"
         message.data["link"]?.let { opened.putExtra("link", it) }
         val id = (message.messageId ?: shown.hashCode().toString()).hashCode()
         val pending = PendingIntent.getActivity(this, id, opened, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

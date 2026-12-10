@@ -24,6 +24,20 @@ export type Statement =
   | Put
   | Delete
   | Together
+  | Log
+
+/** `console.log` and its levels, which the platform's log keeps. */
+export interface Log {
+  kind: 'log'
+  level: LogLevel
+  /** What it is logged as part of: the file it is written in, as `Shop` for `src/Shop.vue`. */
+  category: string
+  /** The text, as JavaScript's console writes the values it is given: see `logText`. */
+  message: Expression
+  span: Span
+}
+
+export type LogLevel = 'debug' | 'info' | 'log' | 'warn' | 'error'
 
 /** Gives a key of a record a value, adding the key at the end when it is new: `record[key] = value`. */
 export interface Put {
@@ -91,6 +105,7 @@ export interface Send {
   query?: Expression
   body?: Expression
   headers?: Expression
+  files?: Expression
   offline?: true
   span: Span
 }

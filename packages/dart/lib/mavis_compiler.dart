@@ -442,6 +442,20 @@ class Request<T> extends View {
   });
 }
 
+/// A WebSocket that a screen keeps open while it shows, and opens again after
+/// it closes. It sends [send] each time [trigger] changes.
+class Socket extends View {
+  const Socket({
+    required String url,
+    String? send,
+    num? trigger,
+    void Function()? onOpen,
+    void Function(String text)? onMessage,
+    void Function()? onClose,
+    void Function(String message)? onError,
+  });
+}
+
 class Form extends View {
   const Form({
     required List<View> children,
@@ -538,6 +552,11 @@ external List<int> range(int count);
 external double parseNumber(String text);
 external String fixed(num value, int digits);
 external String numberText(num value);
+
+/// The text of [key] in the language of the person, from the translations
+/// that mavis.json names: `{name}` writes a value, and `count` chooses between
+/// the forms of a plural.
+external String t(String key, [Map<String, Object> values]);
 external double roundNumber(num value);
 external double floorNumber(num value);
 external double ceilNumber(num value);
@@ -554,6 +573,16 @@ external void watchAll(
   bool immediate = false,
 });
 external void watchEffect(void Function() effect);
+
+/// What the app does with a link that opens it, a URL of its own scheme or of one of its domains,
+/// as `mavis.json` names them. It is registered in `observe` of the component the app opens on.
+external void onLink(void Function(String url) open);
+
+/// What the app does when the system wakes it in the background, every [minutes] at the
+/// earliest: a background refresh on iOS, and periodic work of WorkManager on Android, every
+/// 15 minutes at the most often. It is registered in `observe` of the component the app opens on,
+/// with an async method that reads no state of the component.
+external void onBackgroundRefresh(int minutes, Future<void> Function() run);
 
 external List<R> mapIndexed<T, R>(
   List<T> list,
@@ -654,3 +683,68 @@ enum Permission {
 /// Asks the person for a permission, once, and gives whether it is granted. The reason is the one
 /// iOS and macOS show, written into the app as `Requirements` would write it.
 external Future<bool> requestPermission(Permission permission, String reason);
+
+/// Lets the person choose a photo from their library, and gives the `file:`
+/// URL of a copy of it in the app's cache, or null when they choose none.
+external Future<String?> pickPhoto();
+
+/// Lets the person take a photo with the camera, and gives the `file:` URL of
+/// it, or null. The reason is the one iOS shows when it asks for the camera.
+external Future<String?> takePhoto(String reason);
+
+/// Shows a notification [seconds] from now, even when the app is closed, after
+/// asking the person to allow notifications. One scheduled with the same [id]
+/// is replaced. Opening it opens the app, and [link] as `onLink` is given
+/// links. Gives whether it was scheduled.
+external Future<bool> scheduleNotification(
+  String id,
+  String title,
+  String body,
+  num seconds, [
+  String? link,
+]);
+
+/// Asks to show notifications, and gives the token that a server sends push
+/// notifications to, or null when the person does not allow them.
+external Future<String?> requestPushToken();
+
+/// The width of the window the app shows, in points on iOS and macOS and in dp
+/// on Android. A view that reads it shows again as it changes.
+external double windowWidth();
+
+/// The price of a product of the App Store or Google Play, as the person's
+/// store writes it, or null when the store has no such product for the app.
+external Future<String?> productPrice(String productId);
+
+/// Buys a product of the store, and gives whether it was bought. A product
+/// bought again and again, as coins, is consumed.
+external Future<bool> purchase(String productId, [bool consume = false]);
+
+/// Whether the person owns a product, or a subscription of it is active.
+external Future<bool> isPurchased(String productId);
+
+/// Brings back what the person bought on another device, and gives whether
+/// the store answered.
+external Future<bool> restorePurchases();
+
+/// Sends an error to the Sentry project that `mavis.json` names. Crashes are
+/// sent without it, the next time the app opens.
+external void reportError(String message);
+
+/// Opens [url] in a browser session of the app, as the page of an OAuth
+/// provider, and gives the link the page sends back to [callbackScheme], or
+/// null. The scheme is a literal, which Android opens the app on.
+external Future<String?> authenticate(String url, String callbackScheme);
+
+/// Signs in with Apple on iOS and macOS, and gives the identity token, or null.
+external Future<String?> signInWithApple();
+
+/// Signs in with Google, and gives the ID token, or null: through the iOS
+/// client on iOS and macOS, and Credential Manager for the web client on Android.
+external Future<String?> signInWithGoogle(
+  String iosClientId,
+  String webClientId,
+);
+
+/// Takes back the notification scheduled with this [id], if it has not shown yet.
+external void cancelNotification(String id);

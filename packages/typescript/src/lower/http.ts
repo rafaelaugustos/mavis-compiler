@@ -43,19 +43,23 @@ export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | unde
       !ts.isIdentifier(p.name)
     )
       return fail(p, 'Write each option by name')
-    if (!['method', 'query', 'body', 'headers', 'offline'].includes(p.name.text))
-      return fail(p, 'fetchJson takes method, query, body, headers and offline')
+    if (!['method', 'query', 'body', 'headers', 'files', 'offline'].includes(p.name.text))
+      return fail(p, 'fetchJson takes method, query, body, headers, files and offline')
     values.set(p.name.text, ts.isShorthandPropertyAssignment(p) ? p.name : p.initializer)
   }
   const method = values.get('method')
   const verb = !method ? 'GET' : ts.isStringLiteral(method) ? method.text : ''
   if (verb !== 'GET' && verb !== 'PATCH' && verb !== 'POST' && verb !== 'DELETE')
     return fail(method ?? call, 'Write GET, POST, PATCH or DELETE as a literal method')
+  const sends = verb === 'POST' || verb === 'PATCH'
   if (
-    values.has('body') !== (verb === 'POST' || verb === 'PATCH') ||
+    (values.has('body') && !sends) ||
+    (sends && !values.has('body') && !values.has('files')) ||
     (verb !== 'GET' && values.has('query'))
   )
     return fail(call, 'Only GET takes query, and POST and PATCH need body')
+  if (values.has('files') && !sends)
+    return fail(values.get('files')!, 'Only POST and PATCH send files')
   const offline = values.get('offline')
   if (
     offline &&
@@ -74,13 +78,15 @@ export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | unde
       : lowerType(returned, call, c)
   const query = values.get('query'),
     body = values.get('body'),
-    headers = values.get('headers')
+    headers = values.get('headers'),
+    files = values.get('files')
   return {
     method: verb,
     url: conform(lowerExpression(url, c), { kind: 'string' }, url, c),
     ...(query && { query: conform(lowerExpression(query, c), { kind: 'string' }, query, c) }),
     ...(body && { body: lowerExpression(body, c) }),
     ...(headers && { headers: lowerHeaders(headers, c) }),
+    ...(files && { files: lowerFiles(files, c) }),
     ...(kept && { offline: true as const }),
     type: answer,
   }
@@ -97,6 +103,19 @@ function lowerHeaders(node: ts.Expression, c: Context): ir.Expression {
       node,
       'invalid-request',
       'headers is a record of texts, as { Authorization: `Bearer ${token}` }',
+    )
+  return value
+}
+
+/** The files of a request, a record of their URLs, as `{ photo }` with photo from pickPhoto. */
+function lowerFiles(node: ts.Expression, c: Context): ir.Expression {
+  const value = lowerExpression(node, c)
+  if (!ir.sameType(value.type, HEADERS))
+    throw refuse(
+      c,
+      node,
+      'invalid-request',
+      'files is a record of the file: URLs to send by the name of their field, as { photo }',
     )
   return value
 }

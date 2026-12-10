@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   androidDevices,
+  androidModels,
+  appleDevices,
   failure,
   pickAndroid,
   pickSimulator,
@@ -38,6 +40,8 @@ function machine(answers: Record<string, Ran | Ran[]>, overrides: Partial<Machin
       return answer ?? { code: 0, output: '' }
     },
     start: (command, args) => started.push([command.split('/').at(-1), ...args].join(' ')),
+    follow: () => () => {},
+    read: () => undefined,
     sleep: async () => {},
     exists: (path) => !path.endsWith('.xcodeproj'),
     write: () => {},
@@ -66,6 +70,45 @@ describe('choosing a simulator', () => {
     expect(pickSimulator(found, 'NEW')).toMatchObject({ name: 'iPhone 17' })
   })
 
+  it('takes the only one whose name holds the words asked, and says which could be meant', () => {
+    const found = simulators(listed)
+    expect(pickSimulator(found, '17')).toMatchObject({ udid: 'NEW' })
+    expect(pickSimulator(found, 'ipad')).toMatchObject({ udid: 'PAD' })
+    expect(pickSimulator(found, 'iphone')).toBe(
+      'iphone could be iPhone 17 or iPhone 15: give more of its name',
+    )
+  })
+
+  it('takes an iPhone paired with the Mac by its name, with any apostrophe', () => {
+    const paired = appleDevices(
+      'warning: ignored\n' +
+        JSON.stringify({
+          result: {
+            devices: [
+              {
+                hardwareProperties: { udid: 'PHONE', platform: 'iOS', reality: 'physical' },
+                deviceProperties: { name: 'Ana\u2019s iPhone' },
+                connectionProperties: { pairingState: 'paired', tunnelState: 'connected' },
+              },
+              {
+                hardwareProperties: { udid: 'SIM', platform: 'iOS', reality: 'simulated' },
+                deviceProperties: { name: 'iPhone 17' },
+                connectionProperties: { pairingState: 'paired', tunnelState: 'connected' },
+              },
+            ],
+          },
+        }),
+    )
+    expect(paired).toEqual([{ name: 'Ana\u2019s iPhone', udid: 'PHONE', connected: true }])
+    expect(pickSimulator(simulators(listed), "ana's iphone", paired)).toMatchObject({
+      udid: 'PHONE',
+    })
+    expect(pickSimulator(simulators(listed), 'ana', paired)).toMatchObject({ udid: 'PHONE' })
+    expect(pickSimulator(simulators(listed), 'Pixel', paired)).toBe(
+      'There is no iOS simulator or device called Pixel: try iPad Air, iPhone 17, iPhone 15, Ana\u2019s iPhone',
+    )
+  })
+
   it('says which simulators there are when the one asked for is not one', () => {
     expect(pickSimulator(simulators(listed), 'Pixel')).toBe(
       'There is no iOS simulator called Pixel: try iPad Air, iPhone 17, iPhone 15',
@@ -80,11 +123,91 @@ describe('choosing an Android device', () => {
     expect(androidDevices(devices)).toEqual(['emulator-5554'])
   })
 
+  it('reads the model of each device', () => {
+    expect(
+      androidModels(
+        'List of devices attached\nR58M  device usb:1-1 product:a model:Galaxy_S24 device:b\n',
+      ),
+    ).toEqual(new Map([['R58M', 'Galaxy S24']]))
+  })
+
+  it('takes a device by the emulator it is or its model, and an emulator by part of its name', () => {
+    const known = new Map([
+      ['emulator-5554', ['Pixel_8', 'sdk gphone64 arm64']],
+      ['R58M', ['Galaxy S24']],
+    ])
+    const serials = ['emulator-5554', 'R58M']
+    const avds = ['Pixel_8', 'Tablet_API_35']
+    expect(pickAndroid(serials, avds, 'pixel 8', known)).toEqual({ serial: 'emulator-5554' })
+    expect(pickAndroid(serials, avds, 'galaxy', known)).toEqual({ serial: 'R58M' })
+    expect(pickAndroid(serials, avds, 'tablet', known)).toEqual({ emulator: 'Tablet_API_35' })
+    expect(pickAndroid(serials, avds, 'a', known)).toBe(
+      'a could be Pixel_8, Galaxy S24 or Tablet_API_35: give more of its name',
+    )
+  })
+
   it('takes a device, else starts an emulator, and takes what is asked for', () => {
     expect(pickAndroid(['emulator-5554'], ['Pixel'])).toEqual({ serial: 'emulator-5554' })
     expect(pickAndroid([], ['Pixel', 'Tablet'])).toEqual({ emulator: 'Pixel' })
     expect(pickAndroid(['emulator-5554'], ['Pixel'], 'Pixel')).toEqual({ emulator: 'Pixel' })
     expect(pickAndroid([], [])).toMatch(/^No Android device is connected/)
+  })
+})
+
+describe('opening the app on an iPhone', () => {
+  const phone = JSON.stringify({
+    result: {
+      devices: [
+        {
+          hardwareProperties: { udid: 'PHONE', platform: 'iOS', reality: 'physical' },
+          deviceProperties: { name: 'Work iPhone' },
+          connectionProperties: { pairingState: 'paired', tunnelState: 'connected' },
+        },
+      ],
+    },
+  })
+
+  it('builds the app signed by its team, installs it and opens it', async () => {
+    const { fake, ran } = machine({
+      'xcrun simctl list': { code: 0, output: listed },
+      'xcrun devicectl list': { code: 0, output: phone },
+    })
+    const said: string[] = []
+    const shop = runner(
+      {
+        out: '/work/ios',
+        app: { ...app, team: 'ABCDE12345' },
+        target: 'swiftui',
+        device: 'work',
+        say: (line) => said.push(line),
+      },
+      fake,
+    )
+    expect(await shop.run()).toBe(true)
+    expect(ran.slice(2)).toEqual([
+      'xcodebuild -scheme Shop -destination id=PHONE -derivedDataPath /work/ios/.build/xcode -allowProvisioningUpdates DEVELOPMENT_TEAM=ABCDE12345 -quiet build',
+      'xcrun devicectl device install app --device PHONE /work/ios/.build/xcode/Build/Products/Debug-iphoneos/Shop.app',
+      'xcrun devicectl device process launch --device PHONE --terminate-existing com.example.shop',
+    ])
+    expect(said.at(-1)).toMatch(/^Opened Shop on Work iPhone in /)
+    expect(await shop.play([])).toBe(false)
+    expect(said.at(-1)).toBe('Flows play on an iOS simulator: give --device the name of one')
+  })
+
+  it('asks for the team that signs it', async () => {
+    const { fake } = machine({
+      'xcrun simctl list': { code: 0, output: listed },
+      'xcrun devicectl list': { code: 0, output: phone },
+    })
+    const said: string[] = []
+    const opened = await runner(
+      { out: '/work/ios', app, target: 'swiftui', device: 'work', say: (l) => said.push(l) },
+      fake,
+    ).run()
+    expect(opened).toBe(false)
+    expect(said.at(-1)).toBe(
+      'Work iPhone runs an app signed by a team: give "ios": { "team": "…" } in mavis.json',
+    )
   })
 })
 
@@ -155,9 +278,10 @@ describe('opening the app on Android', () => {
     expect(opened).toBe(true)
     expect(started).toEqual([])
     expect(ran).toEqual([
-      'adb devices',
+      'adb devices -l',
       'emulator -list-avds',
       'gradlew installDebug -q @R58M',
+      'adb -s R58M shell date +%s',
       'adb -s R58M shell am start -S -W -n com.example.shop/com.example.shop.MainActivity',
     ])
   })

@@ -1,0 +1,262 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, it } from 'vitest'
+import { hasSwift, typecheck } from '../../../test/support/swift.js'
+import { compile, type Target } from '../src/compile.js'
+
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+const made: string[] = []
+
+function project(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(root, '.mavis-router-'))
+  made.push(dir)
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }
+  return dir
+}
+
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+function build(dir: string, entry: string, target: Target): ReturnType<typeof compile> {
+  return compile({
+    root: dir,
+    files: [join(dir, entry)],
+    target,
+    app: { name: 'Routes', identifier: 'com.example.routes' },
+  })
+}
+
+const file = (result: ReturnType<typeof build>, name: string) =>
+  result.files.find(({ path }) => path.endsWith(`/${name}`))?.contents ?? ''
+
+const router = `import { createRouter, createWebHistory } from 'vue-router'
+import HomeView from '../views/HomeView.vue'
+import ProfileView from '../views/ProfileView.vue'
+
+export default createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', name: 'home', component: HomeView },
+    { path: '/profile/:id', component: ProfileView, props: true },
+    { path: '/about', component: () => import('../views/AboutView.vue') },
+  ],
+})
+`
+
+const app: Record<string, string> = {
+  'router/index.ts': router,
+  'App.vue': `<script setup lang="ts">
+import { RouterView } from 'vue-router'
+</script>
+
+<template>
+  <RouterView />
+</template>
+`,
+  'views/HomeView.vue': `<script setup lang="ts">
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+</script>
+
+<template>
+  <Screen>
+    <Toolbar title="Home" />
+    <Column>
+      <Button text="Open Ana" @click="router.push('/profile/7')" />
+      <Button text="About" @click="router.replace('/about')" />
+    </Column>
+  </Screen>
+</template>
+`,
+  'views/ProfileView.vue': `<script setup lang="ts">
+import { useRouter } from 'vue-router'
+
+const props = defineProps<{ id: string }>()
+const router = useRouter()
+</script>
+
+<template>
+  <Screen>
+    <Toolbar title="Profile" />
+    <Column>
+      <Text :text="'Profile ' + props.id" />
+      <Button text="Go back" @click="router.back()" />
+    </Column>
+  </Screen>
+</template>
+`,
+  'views/AboutView.vue': `<template>
+  <Screen>
+    <Text text="About" />
+  </Screen>
+</template>
+`,
+}
+
+describe('vue-router', () => {
+  it('shows the screen of each route in a NavigationStack in Swift', () => {
+    const result = build(project(app), 'App.vue', 'swiftui')
+    expect(result.diagnostics).toEqual([])
+    const shown = file(result, 'App.swift')
+    expect(shown).toContain('NavigationStack(path: Bindable(RouterStore.shared).path) {')
+    expect(shown).toContain(
+      'ProfileView(id: routeParam(route: route, pattern: "/profile/:id", name: "id"))',
+    )
+    expect(shown).toContain('} else if routeMatches(route: route, pattern: "/about") {')
+    expect(file(result, 'RouterStore.swift')).toContain('var path: [String] = []')
+    const home = file(result, 'HomeView.swift')
+    expect(home).toContain('routerPush("/profile/7")')
+    expect(home).toContain('routerReplace("/about")')
+    expect(file(result, 'ProfileView.swift')).toContain('routerBack()')
+    expect(file(result, 'MvRouter.swift')).toContain(
+      'func routeMatches(route: String, pattern: String) -> Bool',
+    )
+  })
+
+  it('shows the screen of each route in Compose', () => {
+    const result = build(project(app), 'App.vue', 'compose')
+    expect(result.diagnostics).toEqual([])
+    const kotlin = result.files.map(({ contents }) => contents).join('\n')
+    expect(kotlin).toContain('routeMatches(route, "/profile/:id")')
+    expect(kotlin).toContain('object RouterStore {')
+    expect(file(result, 'MavisRouter.kt')).toContain(
+      'fun routeParam(route: String, pattern: String, name: String): String',
+    )
+  })
+
+  it.skipIf(!hasSwift)('type-checks in Swift', { timeout: 120_000 }, () => {
+    const dir = project(app)
+    const result = build(dir, 'App.vue', 'swiftui')
+    const out = join(dir, 'out')
+    const paths = result.files
+      .filter(({ path }) => path.endsWith('.swift') && path.includes('/Sources/'))
+      .map(({ path, contents }) => {
+        const written = join(out, path)
+        mkdirSync(dirname(written), { recursive: true })
+        writeFileSync(written, contents)
+        return written
+      })
+    expect(typecheck(paths).stderr).toBe('')
+  })
+
+  it('reads params as props, and says what it cannot take', () => {
+    const result = build(
+      project({
+        ...app,
+        'views/ProfileView.vue': `<script setup lang="ts">
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+</script>
+
+<template>
+  <Screen>
+    <Text text="Profile" />
+  </Screen>
+</template>
+`,
+      }),
+      'App.vue',
+      'swiftui',
+    )
+    expect(result.diagnostics.map(({ message }) => message)).toContain(
+      'A screen of vue-router reads the params of its path as props: give its route props: true',
+    )
+    const missing = build(project({ 'App.vue': app['App.vue']! }), 'App.vue', 'swiftui')
+    expect(missing.diagnostics.map(({ message }) => message)).toEqual([
+      'RouterView shows the routes of createRouter in router.ts or router/index.ts beside this component',
+    ])
+  })
+})
+
+const react: Record<string, string> = {
+  'router.tsx': `import { createBrowserRouter } from 'react-router'
+import Home from './screens/Home'
+import Profile from './screens/Profile'
+
+export const router = createBrowserRouter([
+  { path: '/', element: <Home /> },
+  { path: '/profile/:id', Component: Profile },
+])
+`,
+  'App.tsx': `import { RouterProvider } from 'react-router'
+import { router } from './router'
+
+export default function App() {
+  return <RouterProvider router={router} />
+}
+`,
+  'screens/Home.tsx': `import { useNavigate } from 'react-router'
+import { Button, Screen } from '@rafaelaugusto/mavis-compiler-react/ui'
+
+export default function Home() {
+  const navigate = useNavigate()
+  return (
+    <Screen>
+      <Button onClick={() => navigate('/profile/7', { replace: true })}>Open Ana</Button>
+    </Screen>
+  )
+}
+`,
+  'screens/Profile.tsx': `import { useNavigate, useParams } from 'react-router'
+import { Button, Column, Screen, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+
+export default function Profile() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  return (
+    <Screen>
+      <Column>
+        <Text>{'Profile ' + id}</Text>
+        <Button onClick={() => navigate(-1)}>Go back</Button>
+      </Column>
+    </Screen>
+  )
+}
+`,
+}
+
+describe('React Router', () => {
+  it('shows the screen of each route, given the params that it takes apart', () => {
+    const result = build(project(react), 'App.tsx', 'swiftui')
+    expect(result.diagnostics).toEqual([])
+    expect(file(result, 'App.swift')).toContain(
+      'id: routeParam(route: route, pattern: "/profile/:id", name: "id"))',
+    )
+    expect(file(result, 'Home.swift')).toContain('routerReplace("/profile/7")')
+    expect(file(result, 'Profile.swift')).toContain('routerBack()')
+    const kotlin = build(project(react), 'App.tsx', 'compose')
+    expect(kotlin.diagnostics).toEqual([])
+  })
+
+  it('says which hooks of the router it cannot take', () => {
+    const result = build(
+      project({
+        ...react,
+        'screens/Home.tsx': `import { useLocation } from 'react-router'
+import { Screen, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+
+export default function Home() {
+  const location = useLocation()
+  return (
+    <Screen>
+      <Text>{location.pathname}</Text>
+    </Screen>
+  )
+}
+`,
+      }),
+      'App.tsx',
+      'swiftui',
+    )
+    expect(result.diagnostics.map(({ message }) => message)).toContain(
+      'useLocation is not supported yet: a screen takes its params apart with useParams, and goes elsewhere with useNavigate',
+    )
+  })
+})

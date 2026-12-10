@@ -31,8 +31,12 @@ An app goes to TestFlight and to the internal testing of Google Play from the sa
 | `splash`           | An `image`, a PNG of any size, shown in the middle, and a `background` as `#RRGGBB`                              |
 | `links`            | The [links that open the app](/guide/links): its own `scheme`, and the `domains` whose https links it opens      |
 | `push.firebase`    | The `google-services.json` of the Firebase project that Android registers [push notifications](/guide/push) with |
+| `theme`            | A CSS file whose [custom properties](/guide/themes) every stylesheet of the app reads                            |
+| `translations`     | The folder of the [JSON file of each language](/guide/translations), or `{ "folder", "fallback" }`               |
+| `sentry`           | The `dsn` of a [Sentry project](/guide/sentry) that crashes and `reportError` go to, and its `environment`       |
 | `ios.team`         | The ten letters and digits of the Apple developer team that signs the app                                        |
 | `ios.entitlements` | More entitlements of the app, such as Sign in with Apple, written as in a `.entitlements` file                   |
+| `ios.storekit`     | The StoreKit configuration that [flows on a simulator buy from](/guide/purchases#testing-on-a-simulator)         |
 
 Every setting can be left out. A build reads `mavis.json` again each time, and `--watch` builds again when it changes. A mistake is said where its setting is written:
 

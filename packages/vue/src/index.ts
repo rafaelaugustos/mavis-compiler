@@ -7,12 +7,21 @@ export const vueFrontend = componentFrontend({
   name: 'vue',
   modulePath: virtualPath,
   unreadable: UNREADABLE,
-  read(file, path, diagnostics) {
-    const source = readSource(file, path, diagnostics)
+  read(file, path, diagnostics, _paths, theme) {
+    const source = readSource(file, path, diagnostics, theme)
     if (!source) return undefined
     return {
       text: source.module.text,
-      imports: source.outline.components,
+      imports: [
+        ...source.outline.components,
+        ...(source.router && 'routes' in source.router.read
+          ? source.router.read.routes.map(({ component, file }) => ({
+              name: component,
+              from: file,
+              span: source.router!.span,
+            }))
+          : []),
+      ],
       sheet: source.sheet,
       draft(name, project, models, imported, diagnostics) {
         const lowered = lowerSource(source, project, models, imported, diagnostics)

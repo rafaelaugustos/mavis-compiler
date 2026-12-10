@@ -130,7 +130,7 @@ fun Expenses(
                         }
                     }
                     if (__mvState.isAdding) {
-                        Box(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().clip(mvShape0).background(Color.White.copy(alpha = 0.90f)).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 10.dp).height(IntrinsicSize.Min), contentAlignment = Alignment.Center) {
+                        Box(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().clip(mvShape0).background(MvGlass.copy(alpha = 0.90f)).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 10.dp).height(IntrinsicSize.Min), contentAlignment = Alignment.Center) {
                             Column(Modifier.fillMaxWidth().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
                                 MvInput(__mvState.title, { __mvState.title = it }, "What was it for?", Modifier.fillMaxWidth().padding(start = 0.dp, top = 10.dp, end = 0.dp, bottom = 10.dp), MvTextStyle.current)
                                 MvInput(__mvState.amount, { __mvState.amount = it }, "How much?", Modifier.fillMaxWidth().padding(start = 0.dp, top = 10.dp, end = 0.dp, bottom = 10.dp), MvTextStyle.current)
@@ -141,7 +141,7 @@ fun Expenses(
                         }
                     }
                     else {
-                        Row(Modifier.align(Alignment.BottomCenter).padding(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 12.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.90f)).padding(start = 22.dp, top = 14.dp, end = 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                        Row(Modifier.align(Alignment.BottomCenter).padding(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 12.dp).clip(CircleShape).background(MvGlass.copy(alpha = 0.90f)).padding(start = 22.dp, top = 14.dp, end = 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                             BasicText((mvFixed(__mvState.total, 2) + " in all"), modifier = Modifier, style = MvTextStyle.current.merge(mvTextStyle3), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             BasicText((mvFixed(__mvState.open, 2) + " to pay"), modifier = Modifier.padding(start = 16.dp, top = 0.dp, end = 0.dp, bottom = 0.dp), style = MvTextStyle.current.merge(mvTextStyle4), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

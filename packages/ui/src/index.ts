@@ -1,6 +1,6 @@
 export type * from './element.js'
 export type * from './vocabulary.js'
-export { acceptsTextChildren, requestParameters } from './element.js'
+export { acceptsTextChildren, eventParameters, requestParameters, SENDING } from './element.js'
 export { resolveView, type Placing } from './elements/index.js'
 export { SCREEN, sameRoom, type Room } from './elements/room.js'
-export { readSheet, type Sheet, type StyleBlock } from './style/sheet.js'
+export { readSheet, readTheme, type Sheet, type StyleBlock } from './style/sheet.js'

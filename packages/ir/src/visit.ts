@@ -1,5 +1,5 @@
 import type { Expression, MakeDate, Place } from './expression.js'
-import type { Component, Field, Module, Store } from './module.js'
+import { BACKGROUND, type Component, type Field, type Module, type Store } from './module.js'
 import type { Span } from './span.js'
 import type { CountedLoop, Statement } from './statement.js'
 import type { Type } from './type.js'
@@ -42,6 +42,8 @@ export function mayFail(body: Statement[]): boolean {
       case 'throw':
       case 'send':
         return true
+      case 'log':
+        return reads(node.message)
       case 'call':
         return Boolean(node.awaited && !node.native) || reads(...node.arguments)
       case 'emit':
@@ -87,7 +89,7 @@ export function mayFail(body: Statement[]): boolean {
 
 /** The functions of a component that are awaited somewhere, by name. */
 export function awaitedFunctions(component: Component): Set<string> {
-  const awaited = new Set<string>()
+  const awaited = new Set<string>(component.background ? [BACKGROUND] : [])
   visit(component, {
     expression(node) {
       if (node.kind === 'invoke' && node.awaited && !node.native) awaited.add(node.function)
@@ -194,6 +196,7 @@ export function operands(node: Expression): Expression[] {
         ...(node.query ? [node.query] : []),
         ...(node.body ? [node.body] : []),
         ...(node.headers ? [node.headers] : []),
+        ...(node.files ? [node.files] : []),
       ]
     case 'interpolation':
       return node.parts
@@ -236,6 +239,8 @@ export function operands(node: Expression): Expression[] {
     case 'datePart':
     case 'dateText':
       return [node.of]
+    case 'translate':
+      return [...node.values.map(({ value }) => value), ...(node.count ? [node.count] : [])]
     case 'dateWith':
       return [node.of, node.value]
   }
@@ -348,6 +353,7 @@ export function bodies(component: Component): Statement[][] {
             record(request.response)
             found.push(...request.handlers.map((h) => h.body))
           }
+          for (const socket of node.sockets ?? []) found.push(...socket.handlers.map((h) => h.body))
           record(node.search?.text)
           break
       }
@@ -421,11 +427,15 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
       case 'throw':
         read(node.message)
         break
+      case 'log':
+        read(node.message)
+        break
       case 'send':
         read(node.url)
         if (node.query) read(node.query)
         if (node.body) read(node.body)
         if (node.headers) read(node.headers)
+        if (node.files) read(node.files)
         break
       case 'sort':
         read(node.target)
@@ -542,6 +552,13 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
           if (r.body) read(r.body)
           if (r.response) binding(r.response)
           for (const h of r.handlers) visitStatements(h.body, visitor)
+        }
+        for (const s of node.sockets ?? []) {
+          read(s.url)
+          if (s.headers) read(s.headers)
+          if (s.send) read(s.send)
+          if (s.trigger) read(s.trigger)
+          for (const h of s.handlers) visitStatements(h.body, visitor)
         }
         if (node.search) {
           binding(node.search.text)
