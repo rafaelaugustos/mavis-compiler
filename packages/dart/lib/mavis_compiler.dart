@@ -442,6 +442,20 @@ class Request<T> extends View {
   });
 }
 
+/// A WebSocket that a screen keeps open while it shows, and opens again after
+/// it closes. It sends [send] each time [trigger] changes.
+class Socket extends View {
+  const Socket({
+    required String url,
+    String? send,
+    num? trigger,
+    void Function()? onOpen,
+    void Function(String text)? onMessage,
+    void Function()? onClose,
+    void Function(String message)? onError,
+  });
+}
+
 class Form extends View {
   const Form({
     required List<View> children,

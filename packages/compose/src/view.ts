@@ -1,5 +1,6 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { http } from './http.js'
+import { socket } from './socket.js'
 import {
   assigned,
   changeName,
@@ -379,6 +380,7 @@ export function view(
     }
     case 'screen': {
       for (const r of node.requests ?? []) http(r, out, ctx)
+      for (const s of node.sockets ?? []) socket(s, out, ctx)
       const background = node.background ? color(node.background) : 'MvBackground'
       out.block(`Column(${base}.fillMaxSize().background(${background})) {`, () => {
         const bar = node.bar

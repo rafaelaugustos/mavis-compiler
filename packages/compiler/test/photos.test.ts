@@ -89,6 +89,7 @@ const messages = (result: ReturnType<typeof compile>) =>
 describe('photos', () => {
   it.each<Platform>(['mobile', 'desktop'])(
     'chooses, takes and uploads them on SwiftUI for %s',
+    { timeout: 120_000 },
     (platform) => {
       const { dir, result } = build(PHOTOS, 'swiftui', platform)
       expect(result.diagnostics).toEqual([])

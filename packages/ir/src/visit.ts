@@ -353,6 +353,7 @@ export function bodies(component: Component): Statement[][] {
             record(request.response)
             found.push(...request.handlers.map((h) => h.body))
           }
+          for (const socket of node.sockets ?? []) found.push(...socket.handlers.map((h) => h.body))
           record(node.search?.text)
           break
       }
@@ -551,6 +552,13 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
           if (r.body) read(r.body)
           if (r.response) binding(r.response)
           for (const h of r.handlers) visitStatements(h.body, visitor)
+        }
+        for (const s of node.sockets ?? []) {
+          read(s.url)
+          if (s.headers) read(s.headers)
+          if (s.send) read(s.send)
+          if (s.trigger) read(s.trigger)
+          for (const h of s.handlers) visitStatements(h.body, visitor)
         }
         if (node.search) {
           binding(node.search.text)

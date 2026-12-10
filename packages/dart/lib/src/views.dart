@@ -131,9 +131,12 @@ extension Views on Lower {
         'onSuccess',
         'onError',
         'onFieldError',
+        'onOpen',
+        'onMessage',
+        'onClose',
       }.contains(k)) {
         final callback = handler(v, [
-          if (k == 'onError' || k == 'onFieldError') string,
+          if (k == 'onError' || k == 'onFieldError' || k == 'onMessage') string,
           if (k == 'onFieldError') string,
         ]);
         events.add({

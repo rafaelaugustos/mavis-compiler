@@ -630,7 +630,8 @@ export const compose: ir.Backend = {
     if (pictures)
       for (const n of ['MvPicture', 'MvPictureCache', 'MvDecodedPicture']) reserved.add(n)
     if (forms) for (const n of ['MvForm', 'MvSection', 'MvProgress', 'MvFormInput']) reserved.add(n)
-    if (storage.http) for (const n of ['MvRequest', 'MvRequestOwner', 'MvRefresh']) reserved.add(n)
+    if (storage.http)
+      for (const n of ['MvRequest', 'MvRequestOwner', 'MvRefresh', 'MvSocket']) reserved.add(n)
     if (storage.http || storage.enabled) for (const n of ['MvCodec', 'MvCodecs']) reserved.add(n)
     if (storage.enabled) for (const n of ['MvStore', 'MvPersist']) reserved.add(n)
     if (presentations) for (const n of ['MvPicker', 'MvSheet', 'MvAlert']) reserved.add(n)
@@ -814,6 +815,8 @@ export const compose: ir.Backend = {
     if (forms) own('designsystem', 'Forms.kt', template('MavisForms.kt'))
     if (data) own('data', 'Json.kt', template('MavisJSON.kt'))
     if (storage.http) own('data', 'Http.kt', template('MavisHTTP.kt'))
+    if (files.some(({ contents }) => /\bMvSocket\(/.test(contents)))
+      own('data', 'Socket.kt', template('MavisSocket.kt'))
     if (storage.enabled) {
       own('data', 'Storage.kt', template('MavisStorage.kt'))
       own(

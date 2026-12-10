@@ -5,7 +5,7 @@ import {
   type Range,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
-import { requestParameters } from '@rafaelaugusto/mavis-compiler-ui'
+import { eventParameters, SENDING } from '@rafaelaugusto/mavis-compiler-ui'
 import { installedVue } from './imports.js'
 import type { Outline } from './outline.js'
 import type { TemplateElement, TemplateNode } from './template-tree.js'
@@ -136,8 +136,8 @@ export function buildVirtualModule(
       const component = componentNamed(node.tag, outline)
       if (component === undefined) {
         for (const prop of node.props) {
-          if (prop.kind === 'event' && node.tag === 'Request') {
-            const args = requestParameters(camelize(prop.name))
+          if (prop.kind === 'event' && SENDING.has(node.tag)) {
+            const args = eventParameters(node.tag, camelize(prop.name))
               .map(() => 'string')
               .join(', ')
             const values = `<[${args}]>`

@@ -59,12 +59,13 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/mavis-com
 
 ## Network and forms
 
-| Element    | Use it to                                                          | SwiftUI                    | Compose                             |
-| ---------- | ------------------------------------------------------------------ | -------------------------- | ----------------------------------- |
-| `Request`  | Load or write typed JSON, retry and pull to refresh from a screen. | URLSession and refreshable | OkHttp and Material pull to refresh |
-| `Progress` | Show indeterminate progress with an optional label.                | ProgressView               | CircularProgressIndicator           |
-| `Form`     | Group editable controls in a scrolling form.                       | Form                       | Scrollable column                   |
-| `Section`  | Give related form fields a heading.                                | Section                    | Column with heading semantics       |
+| Element    | Use it to                                                                                  | SwiftUI                    | Compose                             |
+| ---------- | ------------------------------------------------------------------------------------------ | -------------------------- | ----------------------------------- |
+| `Request`  | Load or write typed JSON, retry and pull to refresh from a screen.                         | URLSession and refreshable | OkHttp and Material pull to refresh |
+| `Socket`   | Keep a [WebSocket](/guide/sockets) open while a screen shows, with its messages as events. | URLSessionWebSocketTask    | OkHttp WebSocket                    |
+| `Progress` | Show indeterminate progress with an optional label.                                        | ProgressView               | CircularProgressIndicator           |
+| `Form`     | Group editable controls in a scrolling form.                                               | Form                       | Scrollable column                   |
+| `Section`  | Give related form fields a heading.                                                        | Section                    | Column with heading semantics       |
 
 [HTTP, request lifecycle and errors](/guide/http) · [Form controls and validation](/guide/forms)
 

@@ -16,7 +16,7 @@ import {
   namedFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
-import { requestParameters } from '@rafaelaugusto/mavis-compiler-ui'
+import { eventParameters, SENDING } from '@rafaelaugusto/mavis-compiler-ui'
 import type {
   Attribute,
   Each,
@@ -422,8 +422,8 @@ export function lowerTemplate(
           }
           model.place = lowerPlace(expression(prop.written, span), context)
         } else {
-          if (node.tag === 'Request') {
-            const parameters = requestParameters(name).map((name) => ({
+          if (SENDING.has(node.tag)) {
+            const parameters = eventParameters(node.tag, name).map((name) => ({
               name,
               type: { kind: 'string' } as const,
             }))

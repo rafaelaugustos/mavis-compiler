@@ -140,4 +140,40 @@ class Note extends Component {
     expect(view).toContain('shown = note!')
     expect(view).toContain('note = nil')
   })
+
+  it('keeps a socket open as Vue and React do', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'chat.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Chat extends Component {
+  String last = '';
+  String outgoing = '';
+  int sends = 0;
+
+  void received(String text) {
+    last = text;
+  }
+
+  @override
+  View build() => Screen(
+    children: [
+      Socket(
+        url: 'wss://chat.example.com/room',
+        send: outgoing,
+        trigger: sends,
+        onMessage: received,
+      ),
+      Text(last),
+    ],
+  );
+}
+`,
+    )
+    const result = compile({ root, files: ['chat.dart'], target: 'compose' })
+    expect(result.diagnostics).toEqual([])
+    const view = result.files.find(({ path }) => path.endsWith('ui/Chat.kt'))!.contents
+    expect(view).toContain('MvSocket(')
+    expect(view).toContain('message = mvEvent@{ mvArgument0 ->')
+  })
 })

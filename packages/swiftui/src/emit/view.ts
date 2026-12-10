@@ -1,4 +1,5 @@
 import { http } from './http.js'
+import { socket } from './socket.js'
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { escaped, handlerName, identifier, local, owned, typeName } from '../swift.js'
@@ -479,6 +480,7 @@ function screen(node: ir.Screen, out: Writer, site: Site, barVisibility = '.hidd
   const decorate = () => {
     lines()
     for (const request of node.requests ?? []) http(request, out, site)
+    for (const each of node.sockets ?? []) socket(each, out, site)
     if (node.search)
       out.line(
         `.searchable(text: ${control(node.search.text, site)}, prompt: ${text(node.search.hint, site)})`,

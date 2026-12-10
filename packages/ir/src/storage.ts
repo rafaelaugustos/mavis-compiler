@@ -102,6 +102,7 @@ export function serializationPlan(module: Module) {
       },
       view(n) {
         if (n.kind !== 'screen') return
+        if (n.sockets?.length) http = true
         for (const r of n.requests ?? []) {
           http = true
           include(r.response && controlRead(r.response).type)

@@ -461,6 +461,19 @@ class Narrowing {
           })),
         })),
       }),
+      ...(node.sockets && {
+        sockets: node.sockets.map((s) => ({
+          ...s,
+          url: this.retype(s.url),
+          headers: s.headers && this.retype(s.headers),
+          send: s.send && this.retype(s.send),
+          trigger: s.trigger && this.retype(s.trigger),
+          handlers: s.handlers.map((h) => ({
+            ...h,
+            body: this.within(h.parameters.map((p) => bind(p, false))).statements(h.body),
+          })),
+        })),
+      }),
       ...(node.search && {
         search: { text: this.control(node.search.text), hint: this.retype(node.search.hint) },
       }),

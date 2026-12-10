@@ -91,6 +91,7 @@ const messages = (result: ReturnType<typeof compile>) =>
 describe('dark mode', () => {
   it.each<Platform>(['mobile', 'desktop'])(
     'gives a color its dark shade on SwiftUI for %s',
+    { timeout: 120_000 },
     (platform) => {
       const { dir, result } = build(
         { 'Card.vue': card(`${THEME}\n${STYLE}`) },

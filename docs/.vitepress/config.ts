@@ -103,6 +103,7 @@ export default defineConfig({
           { text: 'Themes and dark mode', link: '/guide/themes' },
           { text: 'Translations', link: '/guide/translations' },
           { text: 'Photos and uploads', link: '/guide/photos' },
+          { text: 'WebSockets', link: '/guide/sockets' },
           { text: 'Screens and bars', link: '/guide/screens' },
           { text: 'Liquid Glass', link: '/guide/glass' },
         ],

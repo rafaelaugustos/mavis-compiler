@@ -115,6 +115,12 @@ function shown(node: ir.View): ir.Expression[] {
           ...(r.body ? [r.body] : []),
           ...(r.response ? [ir.controlRead(r.response)] : []),
         ]),
+        ...(node.sockets ?? []).flatMap((s) => [
+          s.url,
+          ...(s.headers ? [s.headers] : []),
+          ...(s.send ? [s.send] : []),
+          ...(s.trigger ? [s.trigger] : []),
+        ]),
         ...(node.search ? [node.search.hint, ir.controlRead(node.search.text)] : []),
         ...(node.bar ? [node.bar.title] : []),
         ...(node.presentations ?? []).flatMap((p) => [

@@ -91,6 +91,7 @@ export const swiftui: Backend = {
     if (sources.some((source) => /\bMvLog\b/.test(source.contents))) native.add('MvLog')
     if (sources.some((source) => /\bColor\(light: /.test(source.contents))) native.add('MvColor')
     if (asksForPhotos(module.natives)) native.add('MvPhotos')
+    if (sources.some((source) => /\bMvSocket\(/.test(source.contents))) native.add('MvSocket')
     if (sources.some((source) => /\bMvI18n\b/.test(source.contents))) {
       native.add('MvI18n')
       sources.push({

@@ -14,7 +14,7 @@ import {
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import {
   acceptsTextChildren,
-  requestParameters,
+  eventParameters,
   type Attribute,
   type Element,
   type Given,
@@ -291,12 +291,15 @@ export function render(
           'onSuccess',
           'onError',
           'onFieldError',
+          'onOpen',
+          'onMessage',
+          'onClose',
         ].includes(key)
       ) {
         const v = attrValue(p)
         if (!v) return fail(p, key + ' needs a function')
         const event = key[2]!.toLowerCase() + key.slice(3)
-        const params = requestParameters(event).map((name) => ({
+        const params = eventParameters(name, event).map((name) => ({
           name,
           type: { kind: 'string' } as const,
         }))

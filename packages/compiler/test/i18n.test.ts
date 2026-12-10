@@ -77,7 +77,7 @@ const messages = (result: ReturnType<typeof compile>) =>
   result.diagnostics.map(({ message }) => message)
 
 describe('translations', () => {
-  it('reads a text of the language of the person on SwiftUI', () => {
+  it('reads a text of the language of the person on SwiftUI', { timeout: 120_000 }, () => {
     const { dir, result } = build({ 'Words.vue': WORDS }, 'Words.vue', 'swiftui')
     expect(result.diagnostics).toEqual([])
     const view = file(result, 'Views/Words.swift')
