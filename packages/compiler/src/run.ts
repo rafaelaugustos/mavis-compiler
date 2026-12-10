@@ -1,12 +1,14 @@
 import { execFile, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { createInterface } from 'node:readline'
 import { dirname, join, resolve } from 'node:path'
 import { kotlinPackage } from '@rafaelaugusto/mavis-compiler-compose'
 import type { Target } from './compile.js'
 import { iosFailure, playOnAndroid } from './drive.js'
 import { DRIVER, DRIVER_FILES } from './driver.js'
 import { describeStep, type Flow } from './flows.js'
+import { androidReader, appleLine, origins, traced } from './logs.js'
 
 export interface Ran {
   code: number
@@ -22,6 +24,10 @@ export interface Machine {
   ): Promise<Ran>
   /** Starts a program that outlives the run, as an emulator does. */
   start(command: string, args: readonly string[]): void
+  /** Starts a program and hands each line it writes, until what it gives back stops it. */
+  follow(command: string, args: readonly string[], line: (text: string) => void): () => void
+  /** What a file holds, or undefined when there is no file there. */
+  read(path: string): string | undefined
   sleep(ms: number): Promise<void>
   exists(path: string): boolean
   write(path: string, contents: string): void
@@ -51,6 +57,25 @@ export const MACHINE: Machine = {
   start(command, args) {
     spawn(command, [...args], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
   },
+  follow(command, args, line) {
+    const child = spawn(command, [...args], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    })
+    child.on('error', () => {})
+    for (const stream of [child.stdout, child.stderr])
+      createInterface({ input: stream }).on('line', line)
+    return () => {
+      child.kill()
+    }
+  },
+  read(path) {
+    try {
+      return readFileSync(path, 'utf8')
+    } catch {
+      return undefined
+    }
+  },
   sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
   exists: existsSync,
   write(path, contents) {
@@ -78,6 +103,11 @@ export interface Runner {
   run(): Promise<boolean>
   /** Plays each flow on the app that run opened, installed afresh: whether every one passed. */
   play(flows: Flow[]): Promise<boolean>
+  /**
+   * Hands what the app that run opened logs, and its crashes, each place in a generated file
+   * followed by its source, until what it gives back stops it.
+   */
+  follow(write: (line: string) => void): Promise<(() => void) | undefined>
 }
 
 /** Says how a flow went, and where the step that failed is written. */
@@ -222,6 +252,32 @@ function onSimulator({ out, app, device, say }: RunOptions, machine: Machine): R
   const xcrun = (...args: string[]) => machine.exec('xcrun', args)
   let playing: string | undefined
   return {
+    async follow(write) {
+      if (!playing) return undefined
+      const from = origins(out, machine)
+      const process = JSON.stringify(app.name)
+      const predicate = `subsystem == ${JSON.stringify(app.identifier)} OR (process == ${process} AND (messageType == fault OR eventMessage CONTAINS "Fatal error"))`
+      return machine.follow(
+        'xcrun',
+        [
+          'simctl',
+          'spawn',
+          playing,
+          'log',
+          'stream',
+          '--style',
+          'compact',
+          '--level',
+          'debug',
+          '--predicate',
+          predicate,
+        ],
+        (line) => {
+          const shown = appleLine(line)
+          if (shown !== undefined) write(traced(shown, from))
+        },
+      )
+    },
     async play(flows) {
       if (!playing) return false
       const driver = resolve(out, '.build', 'driver')
@@ -369,6 +425,8 @@ function onAndroid({ out, app, device, say }: RunOptions, machine: Machine): Run
   const env = { ...machine.env, ...(home && { ANDROID_HOME: home }) }
   const activity = `${app.identifier}/${kotlinPackage(app.identifier)}.MainActivity`
   let playing: string | undefined
+  let openedAt = ''
+  const logcat = tool('platform-tools', 'adb')
 
   /** Starts an emulator and waits until Android has started on it. */
   async function boot(emulator: string): Promise<string | undefined> {
@@ -388,6 +446,16 @@ function onAndroid({ out, app, device, say }: RunOptions, machine: Machine): Run
   }
 
   return {
+    async follow(write) {
+      const serial = playing
+      if (!serial) return undefined
+      const since = openedAt ? ['-T', openedAt] : ['-T', '1']
+      return machine.follow(
+        logcat,
+        ['-s', serial, 'logcat', ...since, '-v', 'tag', 'Mavis:V', 'AndroidRuntime:E', '*:S'],
+        androidReader(app.identifier, origins(out, machine), write),
+      )
+    },
     async play(flows) {
       const serial = playing
       if (!serial) return false
@@ -445,6 +513,8 @@ function onAndroid({ out, app, device, say }: RunOptions, machine: Machine): Run
         say(`Gradle could not build ${app.name}:\n${failure(installed.output)}`)
         return false
       }
+      const clock = (await adb('-s', serial, 'shell', 'date', '+%s')).output.trim()
+      openedAt = /^\d+$/.test(clock) ? `${clock}.000` : ''
       const opened = await adb('-s', serial, 'shell', 'am', 'start', '-S', '-W', '-n', activity)
       if (opened.code !== 0 || /Error:/.test(opened.output)) {
         say(`${app.name} could not be opened on ${serial}:\n${failure(opened.output)}`)

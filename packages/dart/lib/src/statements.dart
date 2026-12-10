@@ -153,6 +153,16 @@ extension Statements on Lower {
     }
     if (n is AwaitExpression) return nativeCall(awaitedCall(n), awaited: true);
     if (n is MethodInvocation &&
+        n.target == null &&
+        n.methodName.name == 'print' &&
+        n.methodName.element?.library?.uri.toString() == 'dart:core')
+      return {
+        'kind': 'log',
+        'level': 'log',
+        'parts': [for (final a in n.argumentList.arguments) expr(a)],
+        'span': span(n),
+      };
+    if (n is MethodInvocation &&
         (natives.function(n.methodName.element) != null ||
             isPermissionRequest(n)))
       return nativeCall(n, awaited: false);

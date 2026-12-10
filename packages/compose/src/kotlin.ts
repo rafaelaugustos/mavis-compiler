@@ -32,6 +32,7 @@ export type Helper =
   | 'lists'
   | 'strings'
   | 'dates'
+  | 'log'
 
 export function reject(ctx: Context, code: string, message: string): void {
   ctx.diagnostics.push({ code, message, span: ctx.span })
@@ -588,6 +589,15 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
           out.indent(() => statements(always, out, here, label))
         }
         out.line('}')
+        break
+      case 'log':
+        out.line(
+          needed(
+            here,
+            'log',
+            `MvLog.${node.level}(${quote(node.category)}, ${read(node.message)})`,
+          ),
+        )
         break
       case 'throw':
         out.line(`throw Exception(${read(node.message)})`)

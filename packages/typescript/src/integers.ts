@@ -730,6 +730,8 @@ class Narrowing {
       }
       case 'throw':
         return { ...node, message: this.retype(node.message) }
+      case 'log':
+        return { ...node, message: this.retype(node.message) }
       case 'put':
         return {
           ...node,

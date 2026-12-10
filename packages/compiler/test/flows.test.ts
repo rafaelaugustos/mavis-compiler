@@ -184,6 +184,8 @@ describe('the iOS driver', () => {
         return { code: 0, output: '' }
       },
       start: () => {},
+      follow: () => () => {},
+      read: () => undefined,
       sleep: async () => {},
       exists: (path) => !path.endsWith('.xcodeproj'),
       write: (path) => files.push(path),

@@ -979,8 +979,64 @@ function lowerIf(node: ts.IfStatement, context: Context): ir.If {
   }
 }
 
+const LOG_LEVELS: Readonly<Record<string, ir.LogLevel>> = {
+  log: 'log',
+  info: 'info',
+  debug: 'debug',
+  warn: 'warn',
+  error: 'error',
+}
+
+/** `console`, as the standard library or Node's types declare it, and not a name of the app. */
+function isConsole(node: ts.Expression, context: Context): node is ts.Identifier {
+  if (!ts.isIdentifier(node) || node.text !== 'console') return false
+  const declarations = context.checker.getSymbolAtLocation(node)?.declarations ?? []
+  return (
+    isGlobal(node, context) ||
+    (declarations.length > 0 &&
+      declarations.every((declaration) => {
+        const file = declaration.getSourceFile()
+        return file.isDeclarationFile && /[\\/]node_modules[\\/]/.test(file.fileName)
+      }))
+  )
+}
+
+/** `console.log(…)` and its levels, which the platform's log keeps under the file's name. */
+function lowerLog(node: ts.Expression, context: Context): ir.Log | undefined {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression))
+    return undefined
+  const { expression: owner, name } = node.expression
+  if (!isConsole(owner, context)) return undefined
+  const level = LOG_LEVELS[name.text]
+  if (!level)
+    throw refuse(
+      context,
+      name,
+      'unsupported-call',
+      `console.${name.text} is not supported: write with console.log, info, debug, warn or error`,
+    )
+  const spread = node.arguments.find(ts.isSpreadElement)
+  if (spread)
+    throw refuse(context, spread, 'unsupported-call', 'Give console.log each value on its own')
+  const file = context.span(node).file
+  return {
+    kind: 'log',
+    level,
+    category: file
+      .slice(Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')) + 1)
+      .replace(/\.[^.]+$/, ''),
+    message: ir.logText(
+      node.arguments.map((argument) => lowerExpression(argument, context)),
+      (name) => context.models.named(name),
+    ),
+    span: context.span(node),
+  }
+}
+
 function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
   if (ts.isParenthesizedExpression(node)) return lowerEffect(node.expression, context)
+  const log = lowerLog(node, context)
+  if (log) return log
   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
     const operator = steps.get(node.operator)
     if (operator && ts.isElementAccessExpression(node.operand))

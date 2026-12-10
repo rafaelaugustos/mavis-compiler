@@ -38,6 +38,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.4.0',
     what: 'UI flows played on a simulator and an emulator',
   },
+  logs: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'console.log in the platform log, and crashes in the terminal',
+  },
   release: {
     status: 'new',
     release: '0.4.0',

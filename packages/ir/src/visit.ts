@@ -42,6 +42,8 @@ export function mayFail(body: Statement[]): boolean {
       case 'throw':
       case 'send':
         return true
+      case 'log':
+        return reads(node.message)
       case 'call':
         return Boolean(node.awaited && !node.native) || reads(...node.arguments)
       case 'emit':
@@ -419,6 +421,9 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         visitStatements(node.always ?? [], visitor)
         break
       case 'throw':
+        read(node.message)
+        break
+      case 'log':
         read(node.message)
         break
       case 'send':

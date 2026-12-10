@@ -256,7 +256,12 @@ function component(
           out.line('} catch (__mvError: kotlin.coroutines.cancellation.CancellationException) {')
           out.indent(() => out.line('throw __mvError'))
           out.line('} catch (__mvError: Exception) {')
-          out.indent(() => out.line('__mvError.printStackTrace()'))
+          out.indent(() =>
+            out.line(
+              `MvLog.error(${quote(c.name)}, "Unhandled error: " + __mvError.stackTraceToString())`,
+            ),
+          )
+          ctx.helpers.add('log')
           out.line('}')
         }),
       )
@@ -800,6 +805,12 @@ export const compose: ir.Backend = {
     if (helpers.delete('collections'))
       own('util', 'Collections.kt', template('MavisCollections.kt'))
     if (helpers.delete('lists')) own('util', 'Lists.kt', template('MavisLists.kt'))
+    if (helpers.delete('log'))
+      own(
+        'util',
+        'Log.kt',
+        template(platform === 'mobile' ? 'MavisLogAndroid.kt' : 'MavisLogDesktop.kt'),
+      )
     if (helpers.size) own('util', 'Numbers.kt', template('MavisNumbers.kt'))
     if (app) {
       const root = components.get(app.root)

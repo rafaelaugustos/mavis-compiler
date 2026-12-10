@@ -38,6 +38,8 @@ function machine(answers: Record<string, Ran | Ran[]>, overrides: Partial<Machin
       return answer ?? { code: 0, output: '' }
     },
     start: (command, args) => started.push([command.split('/').at(-1), ...args].join(' ')),
+    follow: () => () => {},
+    read: () => undefined,
     sleep: async () => {},
     exists: (path) => !path.endsWith('.xcodeproj'),
     write: () => {},
@@ -158,6 +160,7 @@ describe('opening the app on Android', () => {
       'adb devices',
       'emulator -list-avds',
       'gradlew installDebug -q @R58M',
+      'adb -s R58M shell date +%s',
       'adb -s R58M shell am start -S -W -n com.example.shop/com.example.shop.MainActivity',
     ])
   })

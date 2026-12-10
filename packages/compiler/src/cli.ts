@@ -20,7 +20,8 @@ const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ...
   --id        app identifier for local storage, also used as the mobile bundle or application ID
   --watch     build again whenever a source file changes, until Ctrl+C
   --run       build the app with Xcode or Gradle, install it and open it on an iOS simulator or an
-              Android device or emulator; with --watch, again on every change
+              Android device or emulator; with --watch, again on every change, showing what the
+              app logs
   --device    the simulator, device or emulator to run on, by name or serial; by default the one
               already open, or else the first one, which is started
   --flow      after --run, play a flow of steps on the app, installed afresh for each one: on an
@@ -114,6 +115,7 @@ const options: CompileOptions = {
 }
 const watching = values.watch === true
 let isOpened = false
+let following: (() => void) | undefined
 
 /** The app as it is asked for, and as mavis.json describes it, which is read again each build. */
 function described(): CompileOptions['app'] | false {
@@ -173,7 +175,13 @@ async function run(): Promise<boolean> {
     device: values.device,
     say,
   })
+  following?.()
+  following = undefined
   isOpened = await opener.run()
+  if (isOpened && watching) {
+    following = await opener.follow((line) => console.log(line))
+    if (following) say(`Showing what ${app.name} logs, until Ctrl+C`)
+  }
   if (!isOpened || !flows.length) return isOpened
   return opener.play(flows)
 }
@@ -192,6 +200,7 @@ if (!watching) {
     process.exit(1)
   })
   const stop = (): void => {
+    following?.()
     watcher.close()
     builds.close()
     process.exit(0)

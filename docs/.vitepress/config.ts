@@ -50,6 +50,7 @@ export default defineConfig({
           { text: 'Editor support', link: '/guide/editor' },
           { text: 'Native app projects', link: '/guide/app' },
           { text: 'UI flows', link: '/guide/flows' },
+          { text: 'Logs and crashes', link: '/guide/logs' },
           { text: 'Releasing to the stores', link: '/guide/release' },
           { text: 'Project layout', link: '/guide/project-layout' },
           { text: 'Jetpack Compose and Desktop', link: '/guide/compose' },

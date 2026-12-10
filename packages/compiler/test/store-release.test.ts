@@ -276,6 +276,8 @@ describe('--release', () => {
         return { code: 0, output: '' }
       },
       start: () => {},
+      follow: () => () => {},
+      read: () => undefined,
       sleep: async () => {},
       exists: (path) => existing.includes(path),
       write: (path, contents) => written.set(path, contents),
