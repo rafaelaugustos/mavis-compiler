@@ -192,6 +192,22 @@ export function asksForPhotos(natives: readonly Native[] | undefined): boolean {
 }
 
 /** Whether a module asks for a token of push notifications. */
+export const AUTHENTICATE = 'authenticate'
+export const SIGN_IN_WITH_APPLE = 'signInWithApple'
+export const SIGN_IN_WITH_GOOGLE = 'signInWithGoogle'
+
+/** The built-ins that sign in, which each target writes the sessions of. */
+export const signsIn = (natives: readonly Native[] | undefined): Set<string> =>
+  new Set(
+    (natives ?? []).flatMap((native) =>
+      native.kind === 'function' &&
+      native.builtIn &&
+      [AUTHENTICATE, SIGN_IN_WITH_APPLE, SIGN_IN_WITH_GOOGLE].includes(native.name)
+        ? [native.name]
+        : [],
+    ),
+  )
+
 export const SCHEDULE_NOTIFICATION = 'scheduleNotification'
 export const CANCEL_NOTIFICATION = 'cancelNotification'
 

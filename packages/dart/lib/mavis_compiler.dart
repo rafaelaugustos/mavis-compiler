@@ -694,5 +694,20 @@ external Future<bool> scheduleNotification(
   String? link,
 ]);
 
+/// Opens [url] in a browser session of the app, as the page of an OAuth
+/// provider, and gives the link the page sends back to [callbackScheme], or
+/// null. The scheme is a literal, which Android opens the app on.
+external Future<String?> authenticate(String url, String callbackScheme);
+
+/// Signs in with Apple on iOS and macOS, and gives the identity token, or null.
+external Future<String?> signInWithApple();
+
+/// Signs in with Google, and gives the ID token, or null: through the iOS
+/// client on iOS and macOS, and Credential Manager for the web client on Android.
+external Future<String?> signInWithGoogle(
+  String iosClientId,
+  String webClientId,
+);
+
 /// Takes back the notification scheduled with this [id], if it has not shown yet.
 external void cancelNotification(String id);

@@ -63,6 +63,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'Choose and take photos, and upload them as multipart',
   },
+  'sign-in': {
+    status: 'new',
+    release: '0.5.0',
+    what: 'OAuth pages, Sign in with Apple and Google, giving the token a server checks',
+  },
   notifications: {
     status: 'new',
     release: '0.5.0',

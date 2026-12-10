@@ -17,6 +17,16 @@ const REQUEST_PERMISSION = 'requestPermission'
  */
 export const FIREBASE_MESSAGING = 'com.google.firebase:firebase-messaging:25.0.2'
 
+/** What opens the page of a sign in on Android: a Custom Tab of the browser. */
+export const CUSTOM_TABS = 'androidx.browser:browser:1.8.0'
+
+/** What signs in with Google on Android: Credential Manager and its Google ID option. */
+export const GOOGLE_SIGN_IN = [
+  'androidx.credentials:credentials:1.5.0',
+  'androidx.credentials:credentials-play-services-auth:1.5.0',
+  'com.google.android.libraries.identity.googleid:googleid:1.1.1',
+]
+
 /** What schedules the notifications of scheduleNotification on Android, and keeps them past a restart. */
 export const WORK_MANAGER = 'androidx.work:work-runtime-ktx:2.10.2'
 
@@ -30,6 +40,21 @@ const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 
   [ir.PICK_PHOTO]: { parameters: [], result: ir.optional({ kind: 'string' }) },
   [ir.TAKE_PHOTO]: {
     parameters: [{ name: 'reason', type: { kind: 'string' } }],
+    result: ir.optional({ kind: 'string' }),
+  },
+  [ir.AUTHENTICATE]: {
+    parameters: [
+      { name: 'url', type: { kind: 'string' } },
+      { name: 'callbackScheme', type: { kind: 'string' } },
+    ],
+    result: ir.optional({ kind: 'string' }),
+  },
+  [ir.SIGN_IN_WITH_APPLE]: { parameters: [], result: ir.optional({ kind: 'string' }) },
+  [ir.SIGN_IN_WITH_GOOGLE]: {
+    parameters: [
+      { name: 'iosClientId', type: { kind: 'string' } },
+      { name: 'webClientId', type: { kind: 'string' } },
+    ],
     result: ir.optional({ kind: 'string' }),
   },
   [ir.SCHEDULE_NOTIFICATION]: {
@@ -150,6 +175,16 @@ export class Natives {
       span: this.typing(node.getSourceFile()).span(node),
     }
     this.named.set(name, native)
+    if (name === ir.SIGN_IN_WITH_GOOGLE)
+      this.asked.push({
+        permissions: [],
+        swiftPackages: [],
+        dependencies: { android: GOOGLE_SIGN_IN, desktop: [] },
+        repositories: [],
+        androidPermissions: [],
+        androidMetadata: [],
+        span: native.span,
+      })
     if (name === ir.SCHEDULE_NOTIFICATION || name === ir.CANCEL_NOTIFICATION)
       this.asked.push({
         permissions: [],
@@ -171,6 +206,32 @@ export class Natives {
         span: native.span,
       })
     return native
+  }
+
+  /** The scheme that a sign in comes back to, which Android opens the app on. */
+  callback(call: ts.CallExpression, context: Pick<Context, 'span'>): void {
+    const scheme = call.arguments[1]
+    const given =
+      scheme && (ts.isStringLiteral(scheme) || ts.isNoSubstitutionTemplateLiteral(scheme))
+        ? scheme.text
+        : ''
+    if (!/^[a-z][a-z0-9+.-]*$/.test(given))
+      throw refuse(
+        context,
+        scheme ?? call,
+        'invalid-requirement',
+        "Give authenticate the scheme of the link it comes back to, as a literal in lowercase: authenticate(url, 'myapp')",
+      )
+    this.asked.push({
+      permissions: [],
+      swiftPackages: [],
+      dependencies: { android: [CUSTOM_TABS], desktop: [] },
+      repositories: [],
+      androidPermissions: [],
+      androidMetadata: [],
+      androidSchemes: [given],
+      span: context.span(call),
+    })
   }
 
   /** The camera that takePhoto asks iOS for, with the reason it gives as a literal. */
@@ -436,6 +497,7 @@ export function nativeAwaited(
   if (native.builtIn && native.name === REQUEST_PERMISSION)
     return { call, native, permission: context.natives!.permission(call, context) }
   if (native.builtIn && native.name === ir.TAKE_PHOTO) context.natives!.camera(call, context)
+  if (native.builtIn && native.name === ir.AUTHENTICATE) context.natives!.callback(call, context)
   return { call, native }
 }
 

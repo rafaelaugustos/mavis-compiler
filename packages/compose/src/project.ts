@@ -257,6 +257,18 @@ export function packaged(
   const pushes = android && has('platform/MavisPush.kt')
   const firebase = pushes && app.push?.firebase && firebaseValues(app.push.firebase, app.identifier)
   const notifies = pushes || (android && has('platform/MavisNotifications.kt'))
+  const auths = android && has('platform/MavisAuth.kt')
+  const schemes = (needed.androidSchemes ?? [])
+    .map(
+      (scheme) => `
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${scheme}" />
+            </intent-filter>`,
+    )
+    .join('')
   const opened = (intent: string) =>
     `MvLinks.open(${intent}.data?.toString()${notifies ? ` ?: ${intent}.getStringExtra("link")` : ''})`
   const messaging = pushes
@@ -283,11 +295,11 @@ export function packaged(
           path: 'src/main/AndroidManifest.xml',
           contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${declared}
     <application android:label="${app.name}"${app.icon ? ' android:icon="@mipmap/ic_launcher"' : ''}${languages.length > 1 ? ' android:localeConfig="@xml/locales_config"' : ''} android:theme="${app.splash ? '@style/MavisTheme' : '@android:style/Theme.Material.Light.NoActionBar'}">${metadata}
-        <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''}${opens ? ' android:launchMode="singleTask"' : ''} android:exported="true">
+        <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''}${opens || auths ? ' android:launchMode="singleTask"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>${opens ? linkFilters(app) : ''}
+            </intent-filter>${opens ? linkFilters(app) : ''}${auths ? schemes : ''}
         </activity>${messaging}${photographs ? PHOTO_PROVIDER : ''}
     </application>
 </manifest>
@@ -326,7 +338,7 @@ export function packaged(
           path: src + 'MainActivity.kt',
           contents: `package ${base}
 
-${opens ? 'import android.content.Intent\n' : ''}import android.os.Bundle
+${opens || auths ? 'import android.content.Intent\n' : ''}import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -335,14 +347,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
-${root}\nimport ${base}.designsystem.MvTheme${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${places
+${root}\nimport ${base}.designsystem.MvTheme${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${auths ? `\nimport ${base}.platform.MvAuth` : ''}${places
             .filter((line) => !line.endsWith('mvUserCache'))
             .map((line) => '\n' + line)
             .join('')}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null) ${opened('intent?')}` : ''}
+        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null${auths ? ' && !MvAuth.received(intent)' : ''}) ${opened('intent?')}` : ''}
         setContent {
             val dark = isSystemInDarkTheme()
             DisposableEffect(dark) {
@@ -352,12 +364,11 @@ class MainActivity : ComponentActivity() {
             MvTheme { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
         }
     }${
-      opens
+      opens || auths
         ? `
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        ${opened('intent')}
+        super.onNewIntent(intent)${auths ? '\n        if (MvAuth.received(intent)) return' : ''}${opens ? `\n        ${opened('intent')}` : ''}
     }`
         : ''
     }${

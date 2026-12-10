@@ -328,6 +328,12 @@ extension Expressions on Lower {
       if (name == 'takePhoto') askedCamera(unit, n, natives);
       if (name == 'scheduleNotification' || name == 'cancelNotification')
         askedNotifications(unit, n, natives);
+      if (const {
+        'authenticate',
+        'signInWithApple',
+        'signInWithGoogle',
+      }.contains(name))
+        askedSignIn(unit, n, natives);
       final arguments = switch (name) {
         'requestPermission' => [
           literal(askedPermission(unit, n, natives), string),
@@ -340,7 +346,10 @@ extension Expressions on Lower {
               final given => given,
             },
         ],
-        'takePhoto' || 'cancelNotification' => [
+        'takePhoto' ||
+        'cancelNotification' ||
+        'authenticate' ||
+        'signInWithGoogle' => [
           for (final argument in n.argumentList.arguments) expr(argument),
         ],
         _ => <Json>[],

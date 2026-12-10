@@ -66,6 +66,14 @@ class NativeTable {
             'cancelNotification' => [
               {'name': 'id', 'type': string},
             ],
+            'authenticate' => [
+              {'name': 'url', 'type': string},
+              {'name': 'callbackScheme', 'type': string},
+            ],
+            'signInWithGoogle' => [
+              {'name': 'iosClientId', 'type': string},
+              {'name': 'webClientId', 'type': string},
+            ],
             _ => <Json>[],
           },
           if (name != 'cancelNotification')
@@ -379,7 +387,50 @@ bool isBuiltIn(Expression n) =>
       'takePhoto',
       'scheduleNotification',
       'cancelNotification',
+      'authenticate',
+      'signInWithApple',
+      'signInWithGoogle',
     }.contains(n.methodName.name);
+
+/// What signing in asks of Android: the browser's Custom Tabs and the scheme
+/// the page comes back to, or Credential Manager for Google.
+void askedSignIn(Unit unit, MethodInvocation n, NativeTable natives) {
+  final name = n.methodName.name;
+  String? scheme;
+  if (name == 'authenticate') {
+    final arguments = n.argumentList.arguments;
+    final given = arguments.length > 1 ? arguments[1] : null;
+    if (given is! SimpleStringLiteral ||
+        !RegExp(r'^[a-z][a-z0-9+.-]*$').hasMatch(given.value))
+      unit.refuse(
+        given ?? n,
+        "Give authenticate the scheme of the link it comes back to, as a literal in lowercase: authenticate(url, 'myapp')",
+        'invalid-requirement',
+      );
+    scheme = given.value;
+  }
+  natives.asked.add({
+    'permissions': <Json>[],
+    'swiftPackages': <Json>[],
+    'dependencies': {
+      'android': switch (name) {
+        'authenticate' => ['androidx.browser:browser:1.8.0'],
+        'signInWithGoogle' => [
+          'androidx.credentials:credentials:1.5.0',
+          'androidx.credentials:credentials-play-services-auth:1.5.0',
+          'com.google.android.libraries.identity.googleid:googleid:1.1.1',
+        ],
+        _ => <String>[],
+      },
+      'desktop': <String>[],
+    },
+    'repositories': <String>[],
+    'androidPermissions': <String>[],
+    'androidMetadata': <Json>[],
+    if (scheme != null) 'androidSchemes': [scheme],
+    'span': unit.span(n),
+  });
+}
 
 /// What scheduling notifications asks of Android: WorkManager, and leave to show them.
 void askedNotifications(Unit unit, MethodInvocation n, NativeTable natives) {

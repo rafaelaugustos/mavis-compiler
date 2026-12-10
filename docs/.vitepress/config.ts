@@ -105,6 +105,7 @@ export default defineConfig({
           { text: 'Photos and uploads', link: '/guide/photos' },
           { text: 'WebSockets', link: '/guide/sockets' },
           { text: 'Local notifications', link: '/guide/notifications' },
+          { text: 'Sign in', link: '/guide/sign-in' },
           { text: 'Screens and bars', link: '/guide/screens' },
           { text: 'Liquid Glass', link: '/guide/glass' },
         ],

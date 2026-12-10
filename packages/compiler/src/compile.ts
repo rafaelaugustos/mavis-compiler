@@ -18,7 +18,13 @@ import type {
   ThemeVariables,
 } from '@rafaelaugusto/mavis-compiler-ir'
 import { readTheme } from '@rafaelaugusto/mavis-compiler-ui'
-import { asksForPush, keptState, PUSH_TOKEN } from '@rafaelaugusto/mavis-compiler-ir'
+import {
+  asksForPush,
+  keptState,
+  PUSH_TOKEN,
+  SIGN_IN_WITH_APPLE,
+  signsIn,
+} from '@rafaelaugusto/mavis-compiler-ir'
 import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
 import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
 import { dartFrontend } from '@rafaelaugusto/mavis-compiler-dart'
@@ -121,8 +127,21 @@ export function compile({
     ...(target === 'compose' && platform !== 'desktop' ? pushDiagnostics(lowered.module, app) : []),
   ]
   if (misplaced.length) return { files: [], diagnostics: misplaced }
-  const { push, ...rest } = app
+  const { push, ...given } = app
   const notified = asksForPush(lowered.module.natives) ? { push: push ?? {} } : {}
+  const apple =
+    platform !== 'desktop' && signsIn(lowered.module.natives).has(SIGN_IN_WITH_APPLE)
+      ? {
+          apple: {
+            ...given.apple,
+            entitlements: {
+              ...given.apple?.entitlements,
+              'com.apple.developer.applesignin': ['Default'],
+            },
+          },
+        }
+      : {}
+  const rest = { ...given, ...apple }
   const module = keepState ? keptState(lowered.module, opened.name, keepState) : lowered.module
   return backend.emit(module, {
     ...options,

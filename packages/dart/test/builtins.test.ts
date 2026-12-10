@@ -183,6 +183,44 @@ class Remind extends Component {
     ).toContain('class MvNotificationWorker')
   })
 
+  it('signs in as Vue and React do', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'auth.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Auth extends Component {
+  String result = '';
+
+  Future<void> signIn() async {
+    final back = await authenticate('https://id.example.com/authorize', 'myapp');
+    result = back ?? 'Cancelled';
+  }
+
+  Future<void> apple() async {
+    result = await signInWithApple() ?? 'None';
+  }
+
+  @override
+  View build() => Column(
+    children: [
+      Text(result),
+      Button('Sign in', onClick: signIn),
+      Button('Apple', onClick: apple),
+    ],
+  );
+}
+`,
+    )
+    const result = compile({ root, files: ['auth.dart'], target: 'compose' })
+    expect(result.diagnostics).toEqual([])
+    const view = result.files.find(({ path }) => path.endsWith('ui/Auth.kt'))!.contents
+    expect(view).toContain('authenticate("https://id.example.com/authorize", "myapp")')
+    expect(view).toContain('signInWithApple()')
+    expect(
+      result.files.find(({ path }) => path.endsWith('platform/MavisAuth.kt'))!.contents,
+    ).toContain('object MvAuth')
+  })
+
   it('keeps a socket open as Vue and React do', { timeout: 120_000 }, () => {
     writeFileSync(
       join(root, 'chat.dart'),

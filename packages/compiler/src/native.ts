@@ -108,7 +108,34 @@ export function takePhoto(reason: string): Promise<string | null> {
   return Promise.resolve(null)
 }
 
-/** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */
+/**
+ * Opens `url` in a browser session of the app, as the page of an OAuth provider, and gives the
+ * link that the page sends back to `callbackScheme`, with its code or token, or null when the
+ * person closes it. The scheme is written as a literal, which Android opens the app on.
+ */
+export function authenticate(url: string, callbackScheme: string): Promise<string | null> {
+  void [url, callbackScheme]
+  return Promise.resolve(null)
+}
+
+/**
+ * Signs in with Apple on iOS and macOS, and gives the identity token, a JWT that a server checks
+ * with Apple, or null. Android and the desktop with Compose give null.
+ */
+export function signInWithApple(): Promise<string | null> {
+  return Promise.resolve(null)
+}
+
+/**
+ * Signs in with Google, and gives the ID token, a JWT that a server checks with Google, or null.
+ * iOS and macOS sign in with the iOS client, and Android with Credential Manager for the web
+ * client, which the token is for there.
+ */
+export function signInWithGoogle(iosClientId: string, webClientId: string): Promise<string | null> {
+  void [iosClientId, webClientId]
+  return Promise.resolve(null)
+}
+
 /**
  * Shows a notification on the device `seconds` from now, even when the app is closed, after asking
  * the person to allow notifications. One scheduled with the same id is replaced. Opening it opens
@@ -130,6 +157,7 @@ export function cancelNotification(id: string): void {
   void id
 }
 
+/** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */
 export function requirements(needed: Requirements): void {
   void needed
 }
