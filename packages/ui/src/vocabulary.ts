@@ -1,4 +1,4 @@
-import type { StandardAction, SymbolName } from '@rafaelaugusto/typewing-ir'
+import type { StandardAction, SymbolName } from '@rafaelaugusto/mavis-compiler-ir'
 
 export type Size = string | number
 
@@ -68,7 +68,7 @@ export type RequestAttributes<T> = {
 )
 
 /**
- * The attributes of every Typewing element, in the names all frontends share. Each frontend adds
+ * The attributes of every Mavis Compiler element, in the names all frontends share. Each frontend adds
  * what its language has: React its children and class name, Vue `v-model` for a control's value.
  */
 export interface Elements {

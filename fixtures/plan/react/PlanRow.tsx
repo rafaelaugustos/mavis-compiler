@@ -1,4 +1,4 @@
-import { Grid, Text } from '@rafaelaugusto/typewing-react/ui'
+import { Grid, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
 import './PlanRow.css'
 
 export default function PlanRow({ label, value }: { label: string; value: string }) {

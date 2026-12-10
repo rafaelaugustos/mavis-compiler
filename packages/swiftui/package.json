@@ -1,7 +1,7 @@
 {
-  "name": "@rafaelaugusto/typewing-swiftui",
+  "name": "@rafaelaugusto/mavis-compiler-swiftui",
   "version": "0.3.0",
-  "description": "The SwiftUI backend of Typewing: its IR to Swift views and apps.",
+  "description": "The SwiftUI backend of Mavis Compiler: its IR to Swift views and apps.",
   "type": "module",
   "exports": {
     ".": {
@@ -20,11 +20,11 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.3.0"
+    "@rafaelaugusto/mavis-compiler-ir": "0.3.0"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
     "directory": "packages/swiftui"
   },
   "homepage": "https://typewing.rafaelaugusto.dev",

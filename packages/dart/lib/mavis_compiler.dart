@@ -1,0 +1,567 @@
+/// Native view declarations read by the Mavis Compiler compiler.
+library;
+
+abstract class View {
+  const View({
+    String? className,
+    int? row,
+    int? col,
+    int? rowSpan,
+    int? colSpan,
+    Style? style,
+    Object? key,
+  });
+}
+
+abstract class Component extends View {
+  const Component({
+    super.key,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+  });
+  View build();
+  void observe() {}
+}
+
+class Stylesheet {
+  final String path;
+  const Stylesheet(this.path);
+}
+
+class Style {
+  const Style({
+    String? maxWidth,
+    Object? width,
+    Object? height,
+    Object? margin,
+    Object? marginTop,
+    Object? marginRight,
+    Object? marginBottom,
+    Object? marginLeft,
+    Object? padding,
+    Object? paddingTop,
+    Object? paddingRight,
+    Object? paddingBottom,
+    Object? paddingLeft,
+    Object? fontSize,
+    Object? fontWeight,
+    Object? borderRadius,
+    Object? opacity,
+    String? horizontalAlignment,
+    String? verticalAlignment,
+    String? backgroundColor,
+    String? color,
+    String? tintColor,
+    String? textAlignment,
+    bool? textWrap,
+  });
+}
+
+class Navigation<T> extends View {
+  const Navigation({
+    List<T>? path,
+    void Function(List<T>)? onChange,
+    List<View>? children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Screen extends View {
+  const Screen({
+    List<View>? children,
+    bool? toolbarHidden,
+    bool? backButtonHidden,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Toolbar extends View {
+  const Toolbar({
+    List<View>? children,
+    String? title,
+    bool? largeTitle,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Action extends View {
+  const Action({
+    String? text,
+    String? action,
+    String? icon,
+    String? placement,
+    bool? disabled,
+    void Function()? onClick,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+/// A lazy list. The Dart name keeps the core List<T> collection available.
+class ListView extends View {
+  const ListView({
+    String? initialAnchor,
+    bool? followEnd,
+    Object? scrollTo,
+    String? scrollAlign,
+    num? scrollTrigger,
+    required List<View> children,
+    super.className,
+    super.style,
+    super.row,
+    super.col,
+    super.key,
+  });
+}
+
+class Picker extends View {
+  const Picker({
+    required String label,
+    required List<String> options,
+    required String value,
+    required void Function(String) onChange,
+    super.className,
+    super.style,
+    super.row,
+    super.col,
+    super.key,
+  });
+}
+
+class Alert extends View {
+  const Alert({
+    required bool open,
+    required void Function(bool) onChange,
+    required String title,
+    String? message,
+    String? confirmText,
+    String? cancelText,
+    void Function()? onConfirm,
+  });
+}
+
+class Sheet extends View {
+  const Sheet({
+    required bool open,
+    required void Function(bool) onChange,
+    required List<View> children,
+  });
+}
+
+class Column extends View {
+  const Column({
+    num? spacing,
+    List<View>? children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Row extends View {
+  const Row({
+    num? spacing,
+    List<View>? children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Stack extends View {
+  const Stack({
+    num? spacing,
+    List<View>? children,
+    String? axis,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Box extends View {
+  const Box({
+    List<View>? children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Grid extends View {
+  const Grid({
+    List<View>? children,
+    String? columns,
+    String? rows,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Scroll extends View {
+  const Scroll({
+    List<View>? children,
+    String? axis,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Glass extends View {
+  const Glass({
+    List<View>? children,
+    String? columns,
+    String? rows,
+    num? radius,
+    String? variant,
+    bool? interactive,
+    String? fallback,
+    String? tint,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class GlassGroup extends View {
+  const GlassGroup({
+    List<View>? children,
+    String? columns,
+    String? rows,
+    num? spacing,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Text extends View {
+  const Text(
+    String text, {
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Pressable extends View {
+  const Pressable({
+    required String accessibilityLabel,
+    required List<View> children,
+    bool? disabled,
+    void Function()? onClick,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Button extends View {
+  const Button(
+    String text, {
+    bool? disabled,
+    void Function()? onClick,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class TextArea extends View {
+  const TextArea({
+    bool? focused,
+    void Function()? onFocus,
+    void Function()? onBlur,
+    int? minLines,
+    int? maxLines,
+    required String value,
+    required void Function(String) onChange,
+    String? placeholder,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Tabs extends View {
+  const Tabs({
+    String? value,
+    void Function(String)? onChange,
+    required List<View> children,
+  });
+}
+
+class Tab extends View {
+  const Tab({
+    required String id,
+    required String title,
+    String? icon,
+    required List<View> children,
+  });
+}
+
+class Search extends View {
+  const Search({
+    required String value,
+    required void Function(String) onChange,
+    String? placeholder,
+  });
+}
+
+class DatePicker extends View {
+  const DatePicker({
+    required String value,
+    required void Function(String) onChange,
+    required String label,
+    super.key,
+    super.style,
+    super.row,
+    super.col,
+    super.className,
+  });
+}
+
+class Image extends View {
+  const Image({
+    required String src,
+    List<String>? assets,
+    String? alt,
+    String? fit,
+    super.key,
+    super.style,
+    super.row,
+    super.col,
+    super.className,
+  });
+}
+
+/// Start a typed HTTP exchange when this method or event runs.
+void request<T>(
+  String url, {
+  String method = 'GET',
+  String? query,
+  Object? body,
+  void Function(T)? onData,
+  void Function()? onStart,
+  void Function()? onSuccess,
+  void Function(String)? onError,
+  void Function(String, String)? onFieldError,
+}) => throw UnsupportedError(
+  'request() runs in the generated native application',
+);
+
+class Request<T> extends View {
+  const Request({
+    required String url,
+    String? query,
+    String? method,
+    num? trigger,
+    Object? body,
+    T? value,
+    void Function(T)? onChange,
+    bool? refreshable,
+    void Function()? onStart,
+    void Function()? onSuccess,
+    void Function(String message)? onError,
+    void Function(String field, String message)? onFieldError,
+  });
+}
+
+class Form extends View {
+  const Form({
+    required List<View> children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Section extends View {
+  const Section({
+    required String title,
+    required List<View> children,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Progress extends View {
+  const Progress({
+    String? label,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Input extends View {
+  const Input({
+    bool? focused,
+    void Function()? onFocus,
+    void Function()? onBlur,
+    required String value,
+    required void Function(String) onChange,
+    String? placeholder,
+    bool? secure,
+    String? keyboard,
+    String? submitLabel,
+    void Function()? onSubmit,
+    String? error,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Toggle extends View {
+  const Toggle({
+    required bool checked,
+    required void Function(bool) onChange,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+class Icon extends View {
+  const Icon({
+    required String name,
+    super.className,
+    super.row,
+    super.col,
+    super.rowSpan,
+    super.colSpan,
+    super.style,
+    super.key,
+  });
+}
+
+/// Portable operations with the same meaning across Mavis Compiler frontends.
+external T stored<T>(String key, T initial);
+external List<int> range(int count);
+external double parseNumber(String text);
+external String fixed(num value, int digits);
+external String numberText(num value);
+external double roundNumber(num value);
+external double floorNumber(num value);
+external double ceilNumber(num value);
+external double truncNumber(num value);
+external void removeItems<T>(List<T> items, int start, int count);
+external void watch<T>(
+  T Function() read,
+  void Function(T value, T previous) changed, {
+  bool immediate = false,
+});
+external void watchAll(
+  List<Object Function()> reads,
+  void Function() changed, {
+  bool immediate = false,
+});
+external void watchEffect(void Function() effect);
+
+external List<R> mapIndexed<T, R>(
+  List<T> list,
+  R Function(T item, int index) transform,
+);
+external void watchPair<A, B>(
+  A Function() first,
+  B Function() second,
+  void Function(A first, B second) changed, {
+  bool immediate = false,
+});

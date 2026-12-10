@@ -284,7 +284,7 @@ In Compose, each slot is a composable lambda. The default one comes last, so tha
 @Composable
 fun Panel(
     title: String,
-    __twModifier: Modifier = Modifier,
+    __mvModifier: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 )

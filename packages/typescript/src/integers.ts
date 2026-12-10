@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
 const INTEGER = { kind: 'integer' } as const
 

@@ -7,7 +7,7 @@
 export type Layer = 'ui' | 'model' | 'designsystem' | 'data' | 'util'
 
 /** The package of views written without an app, which the project they are copied into keeps. */
-export const VIEWS_PACKAGE = 'typewing.generated'
+export const VIEWS_PACKAGE = 'mavis.generated'
 
 const KEYWORDS = new Set(
   [

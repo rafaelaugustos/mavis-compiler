@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { App, OutputFile, Platform } from '@rafaelaugusto/typewing-ir'
+import type { App, OutputFile, Platform } from '@rafaelaugusto/mavis-compiler-ir'
 import { name, quote } from './kotlin.js'
 import { folder } from './layout.js'
 
@@ -209,7 +209,7 @@ rootProject.name = ${quote(app.name)}
     ...hosts,
     ...assets.map((f) => ({
       ...f,
-      path: `src/main/${android ? 'assets' : 'resources'}/typewing/${f.path}`,
+      path: `src/main/${android ? 'assets' : 'resources'}/mavis/${f.path}`,
     })),
     ...files.map((f) => ({ ...f, path: src + f.path })),
   ].map((f) => ({ ...f, path: app.name + '/' + f.path }))

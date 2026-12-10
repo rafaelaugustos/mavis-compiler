@@ -1,5 +1,5 @@
 .VPNavBarTitle .title {
-  font-family: var(--tw-display);
+  font-family: var(--mv-display);
   font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -8,12 +8,12 @@
   height: 30px;
 }
 .vp-doc h1 {
-  font-family: var(--tw-display);
+  font-family: var(--mv-display);
   font-weight: 700;
   letter-spacing: -0.03em;
 }
 .vp-doc h2 {
-  font-family: var(--tw-display);
+  font-family: var(--mv-display);
   letter-spacing: -0.02em;
   border-top-color: var(--vp-c-divider);
 }
@@ -58,6 +58,6 @@
 .reading-line {
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, var(--tw-teal), var(--tw-green), var(--tw-amber));
+  background: linear-gradient(90deg, var(--mv-violet), var(--mv-rose), var(--mv-gold));
   transform-origin: left;
 }

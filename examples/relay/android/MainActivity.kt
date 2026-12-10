@@ -1,4 +1,4 @@
-package dev.typewing.relay
+package dev.mavis.relay
 
 import android.app.AlertDialog
 import android.os.Build
@@ -14,7 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import dev.typewing.relay.ui.Relay
+import dev.mavis.relay.ui.Relay
 import java.util.Locale
 import kotlin.math.ceil
 

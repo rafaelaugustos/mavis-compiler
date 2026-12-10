@@ -17,9 +17,9 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url))
 const vueTsc = createRequire(import.meta.url).resolve('vue-tsc/bin/vue-tsc.js')
-const TYPES = '@rafaelaugusto/typewing/vue'
+const TYPES = '@rafaelaugusto/mavis-compiler/vue'
 
-const workplace = mkdtempSync(join(tmpdir(), 'typewing-editor-'))
+const workplace = mkdtempSync(join(tmpdir(), 'mavis-editor-'))
 symlinkSync(join(repository, 'node_modules'), join(workplace, 'node_modules'))
 afterAll(() => rmSync(workplace, { recursive: true }))
 
@@ -52,7 +52,7 @@ describe('the Vue typings', () => {
       'examples/messenger/vue',
       'examples/catalog/vue',
       'examples/relay',
-      'packages/create-typewing/templates/vue/src',
+      'packages/create-mavis-compiler/templates/vue/src',
     ]
     const { status, output } = check(
       'examples',

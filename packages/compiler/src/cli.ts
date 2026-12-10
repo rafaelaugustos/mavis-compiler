@@ -6,7 +6,7 @@ import { formatDiagnostic } from './report.js'
 import { schedule, watchSources } from './watch.js'
 import { build, RECORDS, type Written } from './write.js'
 
-const USAGE = `Usage: typewing build <file.vue | file.tsx | file.dart> ... --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
+const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ... --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
                       [--app <Name>] [--id <identifier>] [--watch]
 
   --out       where generated source files or an app are written
@@ -20,13 +20,13 @@ A build writes only the files whose contents changed. It removes the files its l
 it no longer generates, as recorded in <out>/${RECORDS}. A build with errors writes nothing.
 
 Build an existing native screen:
-  pnpm dlx @rafaelaugusto/typewing build src/App.vue --app MyApp --out ios
+  pnpm dlx @rafaelaugusto/mavis-compiler build src/App.vue --app MyApp --out ios
 
 Build it again on every change:
-  pnpm dlx @rafaelaugusto/typewing build src/App.vue --app MyApp --out ios --watch
+  pnpm dlx @rafaelaugusto/mavis-compiler build src/App.vue --app MyApp --out ios --watch
 
 Create a new Vue project:
-  pnpm create @rafaelaugusto/typewing my-app --framework vue`
+  pnpm create @rafaelaugusto/mavis-compiler my-app --framework vue`
 
 function fail(message: string): never {
   console.error(message)

@@ -1,5 +1,5 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
-import type { AuthoredFile, Range } from '@rafaelaugusto/typewing-typescript'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { AuthoredFile, Range } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import { isVueModule } from './imports.js'
 import { macros, type Macro } from './macros.js'

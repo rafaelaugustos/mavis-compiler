@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { http } from './http.js'
 import {
   assigned,
@@ -17,8 +17,8 @@ export type Parent = 'box' | 'column' | 'row' | undefined
 function control(value: ir.ControlValue, ctx: Context): string {
   if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${assigned(value, 'it', ctx)} }`
   const body = new ir.Writer()
-  body.indent(() => statements(value.body, body, ctx, 'twEdit'))
-  return `${expr(value.value, ctx)}, twEdit@{ ${name(value.parameter)} ->\n${body.toString()}}`
+  body.indent(() => statements(value.body, body, ctx, 'mvEdit'))
+  return `${expr(value.value, ctx)}, mvEdit@{ ${name(value.parameter)} ->\n${body.toString()}}`
 }
 const horizontal = { start: 'Start', center: 'CenterHorizontally', end: 'End' }
 const vertical = { start: 'Top', center: 'CenterVertically', end: 'Bottom' }
@@ -63,7 +63,7 @@ function constant(ctx: Context, kind: string, code: string): string {
   if (!made) return code
   let named = made.get(code)
   if (!named) {
-    named = `tw${kind}${[...made.values()].filter((n) => n.startsWith(`tw${kind}`)).length}`
+    named = `mv${kind}${[...made.values()].filter((n) => n.startsWith(`mv${kind}`)).length}`
     made.set(code, named)
   }
   return named
@@ -87,7 +87,7 @@ function modifier(
 ): string {
   let m = base + inParent(s, parent)
   if (s.margin) m += pad(s.margin)
-  if (s.maxWidth !== undefined) m += `.twMaxWidth(${s.maxWidth}f)`
+  if (s.maxWidth !== undefined) m += `.mvMaxWidth(${s.maxWidth}f)`
   if (s.width === 'fill') m += '.fillMaxWidth()'
   else if (typeof s.width === 'number') m += `.width(${dp(s.width)})`
   if (s.height === 'fill' && stretches) m += '.fillMaxHeight()'
@@ -122,8 +122,8 @@ function textStyle(s: ir.Style, ctx: Context, alignment?: ir.Placement): string 
       `textAlign = TextAlign.${{ start: 'Start', center: 'Center', end: 'End' }[alignment]}`,
     )
   return props.length
-    ? `TwTextStyle.current.merge(${constant(ctx, 'TextStyle', `TextStyle(${props.join(', ')})`)})`
-    : 'TwTextStyle.current'
+    ? `MvTextStyle.current.merge(${constant(ctx, 'TextStyle', `TextStyle(${props.join(', ')})`)})`
+    : 'MvTextStyle.current'
 }
 
 interface Scope extends Context {
@@ -205,22 +205,22 @@ export function view(
       : base
   switch (node.kind) {
     case 'progress':
-      out.line(`TwProgress(${read(node.label)}, ${m})`)
+      out.line(`MvProgress(${read(node.label)}, ${m})`)
       break
     case 'form':
     case 'section': {
       const open =
-        node.kind === 'form' ? `TwForm(${m}) {` : `TwSection(${read(node.title)}, ${m}) {`
+        node.kind === 'form' ? `MvForm(${m}) {` : `MvSection(${read(node.title)}, ${m}) {`
       out.block(open, () => children(node.children, 'column'))
       break
     }
     case 'tabs': {
       const tabs = node.items.map(
-        (t) => `TwTab(${quote(t.id)}, ${read(t.title)}, ${t.icon ? quote(t.icon) : 'null'})`,
+        (t) => `MvTab(${quote(t.id)}, ${read(t.title)}, ${t.icon ? quote(t.icon) : 'null'})`,
       )
       const selection = node.selection ? control(node.selection, ctx) : 'null, null'
-      out.block(`TwTabs(listOf(${tabs.join(', ')}), ${selection}, ${base}) { __twTab ->`, () => {
-        out.block('when (__twTab) {', () => {
+      out.block(`MvTabs(listOf(${tabs.join(', ')}), ${selection}, ${base}) { __mvTab ->`, () => {
+        out.block('when (__mvTab) {', () => {
           for (const tab of node.items)
             out.block(`${quote(tab.id)} -> {`, () => view(tab.content, out, ctx))
           out.line('else -> Unit')
@@ -245,20 +245,20 @@ export function view(
             ? `when (${read(node.source.value)}) { ${node.source.choices.map((c) => `${quote(c.path)} -> ${quote(ctx.assets?.get(c)?.path ?? '')}`).join('; ')}; else -> "" }`
             : read(node.source.value)
       out.line(
-        `TwPicture(${src}, ${node.source.kind !== 'uri'}, ${read(node.alt)}, ${node.fit === 'cover'}, ${m})`,
+        `MvPicture(${src}, ${node.source.kind !== 'uri'}, ${read(node.alt)}, ${node.fit === 'cover'}, ${m})`,
       )
       break
     }
     case 'datePicker':
-      out.line(`TwDatePicker(${control(node.value, ctx)}, ${read(node.label)}, ${m})`)
+      out.line(`MvDatePicker(${control(node.value, ctx)}, ${read(node.label)}, ${m})`)
       break
     case 'navigation': {
       const route = node.destination
       if (!route) view(node.root, out, ctx, parent, base)
       else {
-        out.line(`TwNavigation(${control(route.path, ctx)}, ${base}, root = {`)
+        out.line(`MvNavigation(${control(route.path, ctx)}, ${base}, root = {`)
         out.indent(() => view(node.root, out, ctx))
-        const backName = route.item === '__twBack' ? '__twGoBack' : '__twBack'
+        const backName = route.item === '__mvBack' ? '__mvGoBack' : '__mvBack'
         out.block(`}) { ${name(route.item)}, ${backName} ->`, () =>
           view(route.screen, out, ctx, undefined, 'Modifier', { name: backName }),
         )
@@ -277,14 +277,14 @@ export function view(
               if (back && !node.backButtonHidden)
                 out.line(
                   back.optional
-                    ? `${back.name}?.let { TwAction("Back", null, it) }`
-                    : `TwAction("Back", null, ${back.name})`,
+                    ? `${back.name}?.let { MvAction("Back", null, it) }`
+                    : `MvAction("Back", null, ${back.name})`,
                 )
               if (!bar) return
               barItems(bar.items, 'leading', out, ctx)
               if (!bar.isLarge)
                 out.line(
-                  `BasicText(${read(bar.title)}, Modifier.weight(1f), style = TwTextStyle.current.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))`,
+                  `BasicText(${read(bar.title)}, Modifier.weight(1f), style = MvTextStyle.current.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))`,
                 )
               else out.line('Spacer(Modifier.weight(1f))')
               barItems(bar.items, 'trailing', out, ctx)
@@ -292,27 +292,27 @@ export function view(
           )
           if (bar?.isLarge)
             out.line(
-              `BasicText(${read(bar.title)}, Modifier.padding(16.dp), style = TwTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))`,
+              `BasicText(${read(bar.title)}, Modifier.padding(16.dp), style = MvTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))`,
             )
         }
         if (node.search)
-          out.line(`TwSearch(${control(node.search.text, ctx)}, ${read(node.search.hint)})`)
+          out.line(`MvSearch(${control(node.search.text, ctx)}, ${read(node.search.hint)})`)
         const content = () =>
           out.block('Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {', () =>
             view(node.content, out, ctx, 'box'),
           )
         if (node.requests?.some((r) => r.refreshable))
-          out.block('TwRefresh(__twRefresh) {', content)
+          out.block('MvRefresh(__mvRefresh) {', content)
         else content()
       })
       for (const modal of node.presentations ?? []) {
         const open = control(modal.open, ctx)
         if (modal.kind === 'sheet')
-          out.block(`TwSheet(${open}) {`, () => view(modal.content, out, ctx))
+          out.block(`MvSheet(${open}) {`, () => view(modal.content, out, ctx))
         else
           out.block(
-            `TwAlert(${open}, ${read(modal.title)}, ${read(modal.message)}, ${read(modal.confirmText)}, ${read(modal.cancelText)}) twConfirm@{`,
-            () => statements(modal.confirm, out, ctx, 'twConfirm'),
+            `MvAlert(${open}, ${read(modal.title)}, ${read(modal.message)}, ${read(modal.confirmText)}, ${read(modal.cancelText)}) mvConfirm@{`,
+            () => statements(modal.confirm, out, ctx, 'mvConfirm'),
           )
       }
       break
@@ -330,9 +330,9 @@ export function view(
               : `(${target}).toDouble()`
         }
         out.block(
-          `TwAnchoredList(${read(rows.items)}, { ${item} -> ${read(key)} }, ${m}, ${node.initialAnchor === 'end'}, ${!!node.followEnd}, ${target}, ${quote(node.scrollAlign ?? 'start')}, ${node.scrollTrigger ? `(${read(node.scrollTrigger)}).toDouble()` : '0.0'}) { ${rows.index ? '__twIndex' : '_'}, ${item} ->`,
+          `MvAnchoredList(${read(rows.items)}, { ${item} -> ${read(key)} }, ${m}, ${node.initialAnchor === 'end'}, ${!!node.followEnd}, ${target}, ${quote(node.scrollAlign ?? 'start')}, ${node.scrollTrigger ? `(${read(node.scrollTrigger)}).toDouble()` : '0.0'}) { ${rows.index ? '__mvIndex' : '_'}, ${item} ->`,
           () => {
-            if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+            if (rows.index) out.line(`val ${name(rows.index)} = __mvIndex.toLong()`)
             children(rows.children, undefined)
           },
         )
@@ -340,15 +340,15 @@ export function view(
       }
       out.block(`androidx.compose.foundation.lazy.LazyColumn(${m}) {`, () => {
         const items = read(rows.items)
-        out.line(`val __twRows = ${items}`)
-        out.block(`items(count = __twRows.size, key = { __twIndex ->`, () => {
-          out.line(`val ${item} = __twRows[__twIndex]`)
-          if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+        out.line(`val __mvRows = ${items}`)
+        out.block(`items(count = __mvRows.size, key = { __mvIndex ->`, () => {
+          out.line(`val ${item} = __mvRows[__mvIndex]`)
+          if (rows.index) out.line(`val ${name(rows.index)} = __mvIndex.toLong()`)
           out.line(read(rows.key!))
         })
-        out.block(') { __twIndex ->', () => {
-          out.line(`val ${item} = __twRows[__twIndex]`)
-          if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+        out.block(') { __mvIndex ->', () => {
+          out.line(`val ${item} = __mvRows[__mvIndex]`)
+          if (rows.index) out.line(`val ${name(rows.index)} = __mvIndex.toLong()`)
           children(rows.children, undefined)
         })
       })
@@ -356,7 +356,7 @@ export function view(
     }
     case 'picker':
       out.line(
-        `TwPicker(${control(node.selection, ctx)}, ${read(node.options)}, ${read(node.label)}, ${m})`,
+        `MvPicker(${control(node.selection, ctx)}, ${read(node.options)}, ${read(node.label)}, ${m})`,
       )
       break
     case 'layers':
@@ -387,7 +387,7 @@ export function view(
       }
       if (node.style.color || node.style.fontWeight || node.style.fontSize)
         out.block(
-          `CompositionLocalProvider(TwTextStyle provides ${textStyle(node.style, ctx)}) {`,
+          `CompositionLocalProvider(MvTextStyle provides ${textStyle(node.style, ctx)}) {`,
           body,
         )
       else body()
@@ -400,22 +400,22 @@ export function view(
       break
     case 'image':
       out.line(
-        `TwIcon(${quote(node.source.name)}, ${m}, ${node.tint ? color(node.tint) : 'TwAccent'}, ${quote(node.source.name)})`,
+        `MvIcon(${quote(node.source.name)}, ${m}, ${node.tint ? color(node.tint) : 'MvAccent'}, ${quote(node.source.name)})`,
       )
       break
     case 'pressable': {
       const { padding, ...style } = node.style
       out.line(
-        `TwPressable(${modifier(style, parent, base, ctx, parent !== 'row' || shows(node))}, ${read(node.label)}, ${node.disabled ? `!(${read(node.disabled)})` : 'true'}, Modifier${padding ? pad(padding) : ''}, twClick@{`,
+        `MvPressable(${modifier(style, parent, base, ctx, parent !== 'row' || shows(node))}, ${read(node.label)}, ${node.disabled ? `!(${read(node.disabled)})` : 'true'}, Modifier${padding ? pad(padding) : ''}, mvClick@{`,
       )
-      out.indent(() => statements(node.action, out, ctx, 'twClick'))
+      out.indent(() => statements(node.action, out, ctx, 'mvClick'))
       out.block('}) {', () => children(node.children, 'column'))
       break
     }
     case 'button':
       out.block(
-        `TwButton(${read(node.label)}, ${m}, ${textStyle(node.style, ctx)}${node.disabled ? `, enabled = !(${read(node.disabled)})` : ''}) twClick@{`,
-        () => statements(node.action, out, ctx, 'twClick'),
+        `MvButton(${read(node.label)}, ${m}, ${textStyle(node.style, ctx)}${node.disabled ? `, enabled = !(${read(node.disabled)})` : ''}) mvClick@{`,
+        () => statements(node.action, out, ctx, 'mvClick'),
       )
       break
     case 'input': {
@@ -426,30 +426,30 @@ export function view(
           statements(body, w, ctx, label)
           return `${label}@{\n${w.toString()}}`
         }
-        fieldModifier += `.twFocus(${node.focused ? read(node.focused) : 'null'}, ${callback(node.focus ?? [], 'twFocus')}, ${callback(node.blur ?? [], 'twBlur')})`
+        fieldModifier += `.mvFocus(${node.focused ? read(node.focused) : 'null'}, ${callback(node.focus ?? [], 'mvFocus')}, ${callback(node.blur ?? [], 'mvBlur')})`
       }
       if (node.secure || node.keyboard || node.submit || node.submitLabel || node.error) {
         const keyboard = { text: 'Text', email: 'Email', number: 'Number', decimal: 'Decimal' }[
           node.keyboard ?? 'text'
         ]
         const ime = node.submitLabel ?? 'done'
-        const submit = node.submit ? 'twSubmit@{' : 'null)'
+        const submit = node.submit ? 'mvSubmit@{' : 'null)'
         out.line(
-          `TwFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style, ctx)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
+          `MvFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style, ctx)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
         )
         if (node.submit) {
-          out.indent(() => statements(node.submit!, out, ctx, 'twSubmit'))
+          out.indent(() => statements(node.submit!, out, ctx, 'mvSubmit'))
           out.line('})')
         }
         break
       }
       out.line(
-        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style, ctx)}${node.multiline ? ', multiline = true' : ''}${node.minLines || node.maxLines ? `, minLines = ${node.minLines ?? 1}, maxLines = ${node.maxLines ?? 'Int.MAX_VALUE'}` : ''})`,
+        `MvInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style, ctx)}${node.multiline ? ', multiline = true' : ''}${node.minLines || node.maxLines ? `, minLines = ${node.minLines ?? 1}, maxLines = ${node.maxLines ?? 'Int.MAX_VALUE'}` : ''})`,
       )
       break
     }
     case 'toggle':
-      out.line(`TwToggle(${control(node.on, ctx)}, ${m})`)
+      out.line(`MvToggle(${control(node.on, ctx)}, ${m})`)
       break
     case 'slot': {
       const slot = slotParameter(node.name)
@@ -468,10 +468,10 @@ export function view(
     case 'each': {
       const indexed = node.index !== undefined
       const lambda = indexed
-        ? `forEachIndexed { __twIndex, ${name(node.item)} ->`
+        ? `forEachIndexed { __mvIndex, ${name(node.item)} ->`
         : `forEach { ${name(node.item)} ->`
       out.block(`${read(node.items)}.${lambda}`, () => {
-        if (indexed) out.line(`val ${name(node.index!)} = __twIndex.toLong()`)
+        if (indexed) out.line(`val ${name(node.index!)} = __mvIndex.toLong()`)
         if (node.key) out.block(`key(${read(node.key)}) {`, () => children(node.children, parent))
         else children(node.children, parent)
       })
@@ -485,8 +485,8 @@ export function view(
         children(filled.children, slotParent(scope.components, node.component, filled.slot, ctx))
       out.line(`${name(node.component)}(`)
       out.indent(() => {
-        out.line(`__twModifier = ${parentModifier},`)
-        if (back) out.line(`__twBack = ${back.name},`)
+        out.line(`__mvModifier = ${parentModifier},`)
+        if (back) out.line(`__mvBack = ${back.name},`)
         for (const arg of node.props) out.line(`${name(arg.name)} = ${read(arg.value)},`)
         for (const arg of node.bound ?? []) {
           out.line(`${name(arg.name)} = ${read(arg.place)},`)
@@ -498,9 +498,9 @@ export function view(
             handler.parameters[i] ? name(handler.parameters[i]!) : '_',
           )
           out.line(
-            `${name(eventName(handler.event))} = twHandler@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`,
+            `${name(eventName(handler.event))} = mvHandler@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`,
           )
-          out.indent(() => statements(handler.body, out, ctx, 'twHandler'))
+          out.indent(() => statements(handler.body, out, ctx, 'mvHandler'))
           out.line('},')
         }
         for (const filled of node.slots ?? []) {
@@ -536,8 +536,8 @@ function barItems(
       ? expr(item.label, ctx)
       : quote(icon ? icon[0]!.toUpperCase() + icon.slice(1) : '')
     out.block(
-      `TwAction(${label}, ${icon ? quote(icon) : 'null'}${item.disabled ? `, enabled = !(${expr(item.disabled, ctx)})` : ''}) twClick@{`,
-      () => statements(item.action, out, ctx, 'twClick'),
+      `MvAction(${label}, ${icon ? quote(icon) : 'null'}${item.disabled ? `, enabled = !(${expr(item.disabled, ctx)})` : ''}) mvClick@{`,
+      () => statements(item.action, out, ctx, 'mvClick'),
     )
   }
 }

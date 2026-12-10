@@ -1,11 +1,11 @@
 ---
 title: 'Project layout'
-description: 'Where Typewing writes each generated file: Apple’s folders for a SwiftUI app package, and Google’s app architecture layers for Compose.'
+description: 'Where Mavis Compiler writes each generated file: Apple’s folders for a SwiftUI app package, and Google’s app architecture layers for Compose.'
 ---
 
 # Project layout
 
-Typewing writes generated code in each platform’s usual folders. A SwiftUI project follows Apple’s structure for an app package. A Compose project follows the layers of Google’s guide to app architecture. Xcode and Android Studio show the groups those developers expect, and hand-written files can sit next to the generated ones.
+Mavis Compiler writes generated code in each platform’s usual folders. A SwiftUI project follows Apple’s structure for an app package. A Compose project follows the layers of Google’s guide to app architecture. Xcode and Android Studio show the groups those developers expect, and hand-written files can sit next to the generated ones.
 
 The examples below come from `--app Expenses`. The [Expenses example](/guide/example) is checked in with all four projects.
 
@@ -20,13 +20,13 @@ Expenses.swiftpm/              iOS; on macOS the folder is Expenses/
     Views/ExpenseRow.swift
     Models/Expense.swift       @Observable model classes and route types
     Models/ExpenseRoute.swift
-    Support/TwComputed.swift   Typewing’s runtime helpers (Tw…) and TypewingStorage.swift
+    Support/MvComputed.swift   Mavis Compiler’s runtime helpers (Mv…) and MavisStorage.swift
     Resources/                 bundled images
 ```
 
-These are the groups of Apple’s SwiftUI sample apps: the app’s entry, its views, its models and what supports them. `Sources/` is one Swift target. The folders only group files, so every view and model can use every other one without an import. `Support/` holds only the helpers that the app uses, such as `TwComputed` for [cached computed values](/guide/reactivity#cached-computed-values), `TwPicture` for [images](/guide/images) or `TypewingStorage` for [stored values](/guide/storage).
+These are the groups of Apple’s SwiftUI sample apps: the app’s entry, its views, its models and what supports them. `Sources/` is one Swift target. The folders only group files, so every view and model can use every other one without an import. `Support/` holds only the helpers that the app uses, such as `MvComputed` for [cached computed values](/guide/reactivity#cached-computed-values), `MvPicture` for [images](/guide/images) or `MavisStorage` for [stored values](/guide/storage).
 
-Without `--app`, Typewing writes `Views/`, `Models/`, `Support/` and `Resources/` directly under `--out`. Add them to an existing target.
+Without `--app`, Mavis Compiler writes `Views/`, `Models/`, `Support/` and `Resources/` directly under `--out`. Add them to an existing target.
 
 ## Compose
 
@@ -60,7 +60,7 @@ The packages are the layers of Google’s guide to app architecture: a UI layer 
 | `data`         | The data layer: JSON codecs, HTTP and storage.                                                                                                                                                                 |
 | `util`         | Helpers that give JavaScript’s answers for numbers, text and arrays.                                                                                                                                           |
 
-Without `--app`, the base package is `typewing.generated`, and Typewing writes `ui/`, `model/`, `designsystem/`, `data/` and `util/` directly under `--out`, with only the files the components use. Copy them into a source set under `typewing/generated/`, and add the libraries that the copied files import:
+Without `--app`, the base package is `mavis.generated`, and Mavis Compiler writes `ui/`, `model/`, `designsystem/`, `data/` and `util/` directly under `--out`, with only the files the components use. Copy them into a source set under `mavis/generated/`, and add the libraries that the copied files import:
 
 | File                                               | Library                                               |
 | -------------------------------------------------- | ----------------------------------------------------- |
@@ -82,4 +82,4 @@ Release builds run R8 with code and resource shrinking (`isMinifyEnabled`, `isSh
 
 ## Regenerating
 
-The CLI writes only the files that changed and removes the ones its last build generated and this one does not. A project that Typewing 0.2 generated in one flat folder is moved over on its first build: the old `Sources/Expenses.swift` would declare the same type as the new `Sources/Views/Expenses.swift`, so the CLI removes the flat files that Typewing wrote, and keeps any other file. [Building again](/guide/app#building-again)
+The CLI writes only the files that changed and removes the ones its last build generated and this one does not. A project that version 0.2, published as Typewing, generated in one flat folder is moved over on its first build: the old `Sources/Expenses.swift` would declare the same type as the new `Sources/Views/Expenses.swift`, so the CLI removes the flat files that Typewing wrote, and keeps any other file. [Building again](/guide/app#building-again)

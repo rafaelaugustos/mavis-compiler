@@ -1,7 +1,7 @@
 {
-  "name": "@rafaelaugusto/typewing-react",
+  "name": "@rafaelaugusto/mavis-compiler-react",
   "version": "0.3.0",
-  "description": "Compile React function components and JSX into the Typewing IR.",
+  "description": "Compile React function components and JSX into the Mavis Compiler IR.",
   "type": "module",
   "exports": {
     ".": {
@@ -23,16 +23,16 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.3.0",
-    "@rafaelaugusto/typewing-typescript": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-ir": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-typescript": "0.3.0",
     "typescript": "~6.0.3",
-    "@rafaelaugusto/typewing-ui": "0.3.0",
-    "@rafaelaugusto/typewing-frontend": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-ui": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-frontend": "0.3.0",
     "entities": "^7.0.1"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
     "directory": "packages/react"
   },
   "homepage": "https://typewing.rafaelaugusto.dev",

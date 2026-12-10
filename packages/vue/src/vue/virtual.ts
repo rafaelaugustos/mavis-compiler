@@ -3,19 +3,19 @@ import {
   type AuthoredFile,
   type Origin,
   type Range,
-} from '@rafaelaugusto/typewing-typescript'
+} from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
-import { requestParameters } from '@rafaelaugusto/typewing-ui'
+import { requestParameters } from '@rafaelaugusto/mavis-compiler-ui'
 import { installedVue } from './imports.js'
 import type { Outline } from './outline.js'
 import type { TemplateElement, TemplateNode } from './template-tree.js'
 
-const CONTEXT = '__typewing'
-const GIVEN = '__typewingProps'
-const EACH = '__typewingEach'
-const GIVE = '__typewingGive'
-const ON = '__typewingOn'
-const DO = '__typewingDo'
+const CONTEXT = '__mavis'
+const GIVEN = '__mavisProps'
+const EACH = '__mavisEach'
+const GIVE = '__mavisGive'
+const ON = '__mavisOn'
+const DO = '__mavisDo'
 
 /**
  * `any` where a name is not one the component declares, so that it is refused as unknown and
@@ -25,18 +25,18 @@ const PRELUDE = `
 declare function ${EACH}<T>(source: readonly T[]): [T, number][]
 declare function ${EACH}(source: number): [number, number][]
 declare function ${EACH}(source: unknown): [unknown, number][]
-type __TypewingProp<C, K> = C extends { props: infer P }
+type __MavisProp<C, K> = C extends { props: infer P }
   ? [Extract<keyof P, K>] extends [never] ? any : P[Extract<keyof P, K>]
   : any
-type __TypewingEvent<C, K> = C extends { events: infer E }
+type __MavisEvent<C, K> = C extends { events: infer E }
   ? [Extract<keyof E, K>] extends [never] ? any[]
     : E[Extract<keyof E, K>] extends infer V extends unknown[] ? V : any[]
   : any[]
-type __TypewingFirst<T> = T extends [infer F, ...unknown[]] ? F : T extends [] ? undefined : any
-type __TypewingDefaulted<P, D extends PropertyKey> = Omit<P, D> & Required<Pick<P, Extract<keyof P, D>>>
+type __MavisFirst<T> = T extends [infer F, ...unknown[]] ? F : T extends [] ? undefined : any
+type __MavisDefaulted<P, D extends PropertyKey> = Omit<P, D> & Required<Pick<P, Extract<keyof P, D>>>
 declare function ${GIVE}<T>(value: T): void
 declare function ${ON}<T extends unknown[]>(handler: (...values: T) => unknown): void
-declare function ${DO}<T>(handler: ($event: __TypewingFirst<T>) => unknown): void
+declare function ${DO}<T>(handler: ($event: __MavisFirst<T>) => unknown): void
 `
 
 /** What a component that could not be read stands for, so that those that show it still type. */
@@ -71,28 +71,28 @@ export function buildVirtualModule(
   const unwrapped = vue ? `import('${vue}').ShallowUnwrapRef<${exposed}>` : exposed
   text.add(`\ndeclare const ${CONTEXT}: ${unwrapped}`)
   text.add(PRELUDE)
-  text.add('type __TypewingProps = ')
+  text.add('type __MavisProps = ')
   if (props) text.copy(props.type)
   else text.add('{}')
-  text.add('\ntype __TypewingEvents = ')
+  text.add('\ntype __MavisEvents = ')
   if (events) text.copy(events.type)
   else text.add('{}')
-  text.add('\ntype __TypewingModels = {')
+  text.add('\ntype __MavisModels = {')
   for (const model of models) {
     text.add(` ${JSON.stringify(model.name)}: `)
     text.copy(model.type)
     text.add(';')
   }
-  text.add(' }\ntype __TypewingUpdates = {')
+  text.add(' }\ntype __MavisUpdates = {')
   for (const model of models)
     text.add(
-      ` ${JSON.stringify(`update:${model.name}`)}: [value: __TypewingModels[${JSON.stringify(model.name)}]];`,
+      ` ${JSON.stringify(`update:${model.name}`)}: [value: __MavisModels[${JSON.stringify(model.name)}]];`,
     )
   const defaulted = outline.defaults.map((name) => JSON.stringify(name)).join(' | ') || 'never'
-  text.add(` }\ntype __TypewingGiven = __TypewingDefaulted<__TypewingProps, ${defaulted}>`)
-  text.add(`\ndeclare const ${GIVEN}: Readonly<__TypewingGiven>\n`)
+  text.add(` }\ntype __MavisGiven = __MavisDefaulted<__MavisProps, ${defaulted}>`)
+  text.add(`\ndeclare const ${GIVEN}: Readonly<__MavisGiven>\n`)
   text.add(
-    'export default null! as { props: __TypewingGiven & __TypewingModels; events: __TypewingEvents & __TypewingUpdates }\n',
+    'export default null! as { props: __MavisGiven & __MavisModels; events: __MavisEvents & __MavisUpdates }\n',
   )
   text.add(`;(() => {\nlet { ${names.join(', ')} } = ${CONTEXT}\n`)
   text.add(`const { ${props?.names.join(', ') ?? ''} } = ${GIVEN}\n`)
@@ -112,15 +112,11 @@ export function buildVirtualModule(
         .map((name) => JSON.stringify(name))
         .join(' | ')
       if (prop.kind === 'bound') {
-        embed(`;${GIVE}<__TypewingProp<typeof ${component}, ${named}>>(`, prop.written, '\n)\n')
+        embed(`;${GIVE}<__MavisProp<typeof ${component}, ${named}>>(`, prop.written, '\n)\n')
       } else if (prop.kind === 'model') {
-        embed(
-          ';[',
-          prop.written,
-          `\n] = [null! as __TypewingProp<typeof ${component}, ${named}>]\n`,
-        )
+        embed(';[', prop.written, `\n] = [null! as __MavisProp<typeof ${component}, ${named}>]\n`)
       } else {
-        const values = `<__TypewingEvent<typeof ${component}, ${named}>>`
+        const values = `<__MavisEvent<typeof ${component}, ${named}>>`
         if (isFunction(file.text.slice(prop.written.start, prop.written.end))) {
           embed(`;${ON}${values}(`, prop.written, '\n)\n')
         } else {

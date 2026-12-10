@@ -1,8 +1,8 @@
 import { http } from './http.js'
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { at, before, binding, refuse, type Site } from '../site.js'
 import { handlerName, local, owned, typeName } from '../swift.js'
-import type { Writer } from '@rafaelaugusto/typewing-ir'
+import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { branches } from './branch.js'
 import { comparing, expression, invocation, primary } from './expression.js'
 
@@ -48,7 +48,7 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
     }
     case 'sort':
       site.needs.add('sort')
-      out.line(`${expression(node.target, site)}.${comparing('twSort', node.compare, site)}`)
+      out.line(`${expression(node.target, site)}.${comparing('mvSort', node.compare, site)}`)
       break
     case 'iterate': {
       const item = local(node.item, site)

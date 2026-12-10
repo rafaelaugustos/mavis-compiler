@@ -268,7 +268,7 @@ extension Statements on Lower {
         fail(e, 'Use a component method, event, or inline callback.');
       final args = [
         for (final (i, t) in expected.indexed)
-          {'kind': 'local', 'name': 'twArgument$i', 'type': t},
+          {'kind': 'local', 'name': 'mvArgument$i', 'type': t},
       ];
       return {
         'parameters': [for (final arg in args) arg['name']],
@@ -302,7 +302,7 @@ extension Statements on Lower {
       final call = s.expression as MethodInvocation;
       final name = call.methodName.name, args = call.argumentList.arguments;
       if (!fromVocabulary(call.methodName.element))
-        fail(call, 'Use a Typewing watch function in observe.');
+        fail(call, 'Use a Mavis Compiler watch function in observe.');
       if (name == 'watchEffect') {
         effects.add({
           'body': handler(args.single, [])['body'],

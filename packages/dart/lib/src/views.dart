@@ -34,7 +34,7 @@ extension Views on Lower {
         'span': span(n),
       };
     if (n is! InstanceCreationExpression || n.constructorName.name != null)
-      fail(n, 'Construct a Typewing view or a component in build.');
+      fail(n, 'Construct a Mavis Compiler view or a component in build.');
     final name = n.constructorName.type.name.lexeme;
     final props = <Json>[],
         handlers = <Json>[],
@@ -46,7 +46,7 @@ extension Views on Lower {
     if (child == owner)
       fail(n, 'A component cannot show itself.', 'unsupported-import');
     if (!native && (child == null || !isComponent(child)))
-      fail(n, '$name is not a Typewing component.');
+      fail(n, '$name is not a Mavis Compiler component.');
     final args = <String, Expression>{};
     for (final a in n.argumentList.arguments) {
       if (a is NamedExpression) {
@@ -134,7 +134,7 @@ extension Views on Lower {
         if (v is! InstanceCreationExpression ||
             !fromVocabulary(v.constructorName.element) ||
             v.constructorName.type.name.lexeme != 'Style')
-          fail(v, 'Use a Typewing Style or @Stylesheet.');
+          fail(v, 'Use a Mavis Compiler Style or @Stylesheet.');
         for (final s in named(v.argumentList).entries) {
           attributes.add(attribute(s.key, s.value));
         }

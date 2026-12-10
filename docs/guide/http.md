@@ -1,6 +1,6 @@
 # HTTP and typed JSON
 
-Declare a `Request` directly inside a `Screen`. Bind the state that will receive the result. A Vue `ref<Book[]>`, a React `useState<Book[]>` and a Dart `List<Book>` all describe an array of book records. Typewing generates the matching Swift and Kotlin decoders, including nested models and arrays. This feature is available in the repository build.
+Declare a `Request` directly inside a `Screen`. Bind the state that will receive the result. A Vue `ref<Book[]>`, a React `useState<Book[]>` and a Dart `List<Book>` all describe an array of book records. Mavis Compiler generates the matching Swift and Kotlin decoders, including nested models and arrays. This feature is available in the repository build.
 
 ::: code-group
 
@@ -41,7 +41,7 @@ Request<List<Book>>(value: books, onChange: (value) => books = value,
 
 ## Calling a request from a function
 
-Use `request()` when an event or component method owns the operation. The call sends immediately and takes the URL, query and body from that invocation. A button, toolbar action or submit handler can call the method directly. Import `request` from `@rafaelaugusto/typewing/http` in Vue and React. Dart exports it from `package:typewing/typewing.dart`.
+Use `request()` when an event or component method owns the operation. The call sends immediately and takes the URL, query and body from that invocation. A button, toolbar action or submit handler can call the method directly. Import `request` from `@rafaelaugusto/mavis-compiler/http` in Vue and React. Dart exports it from `package:mavis_compiler/mavis_compiler.dart`.
 
 ::: code-group
 
@@ -97,7 +97,7 @@ function saveTitle(id: string, draft: Draft) {
 }
 ```
 
-Calling the same source location twice in one component instance supersedes the earlier response. Separate call sites and component instances run independently. Superseding a write cannot undo work the server already accepted. The declarative `Request` remains convenient for automatic loads, reactive search and native pull to refresh. The Catalog uses it for browsing and calls `request()` from its create form. [Catalog sources](https://github.com/rafaelaugustos/typewing/tree/main/examples/catalog)
+Calling the same source location twice in one component instance supersedes the earlier response. Separate call sites and component instances run independently. Superseding a write cannot undo work the server already accepted. The declarative `Request` remains convenient for automatic loads, reactive search and native pull to refresh. The Catalog uses it for browsing and calls `request()` from its create form. [Catalog sources](https://github.com/rafaelaugustos/mavis-compiler/tree/main/examples/catalog)
 
 ## Methods and responses
 
@@ -153,21 +153,21 @@ A server can respond with status `422` and `{"message":"Check the title","errors
 The Catalog example includes a local API. From the repository root run `node examples/catalog/server.mjs`. In another terminal after `npm ci` and `npm run build`, generate and run the desktop app:
 
 ```sh
-node packages/compiler/dist/cli.js build examples/catalog/vue/Catalog.vue --target compose --platform desktop --app Catalog --out /tmp/typewing-catalog
-cd /tmp/typewing-catalog/Catalog
+node packages/compiler/dist/cli.js build examples/catalog/vue/Catalog.vue --target compose --platform desktop --app Catalog --out /tmp/mavis-catalog
+cd /tmp/mavis-catalog/Catalog
 ./gradlew run
 ```
 
 The API listens on the host loopback interface and keeps changes in memory for the life of the process. For an Android emulator or USB-connected Android device, forward the local API port and include the example's debug overlay. From the repository root, with the server running:
 
 ```sh
-node packages/compiler/dist/cli.js build examples/catalog/vue/Catalog.vue --target compose --app Catalog --out /tmp/typewing-catalog-android
-mkdir -p /tmp/typewing-catalog-android/Catalog/src/debug
-cp -R examples/catalog/android-debug/. /tmp/typewing-catalog-android/Catalog/src/debug/
+node packages/compiler/dist/cli.js build examples/catalog/vue/Catalog.vue --target compose --app Catalog --out /tmp/mavis-catalog-android
+mkdir -p /tmp/mavis-catalog-android/Catalog/src/debug
+cp -R examples/catalog/android-debug/. /tmp/mavis-catalog-android/Catalog/src/debug/
 adb reverse tcp:8787 tcp:8787
-cd /tmp/typewing-catalog-android/Catalog
+cd /tmp/mavis-catalog-android/Catalog
 ./gradlew installDebug
 adb shell am start -n com.example.catalog/.MainActivity
 ```
 
-The overlay permits HTTP to `localhost` in this example's debug variant. For a deployed app, use an HTTPS endpoint the device can reach. Generated Android projects declare the internet permission and use the platform's transport security defaults. [Vue example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/vue/Catalog.vue) · [React example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/react/Catalog.tsx) · [Dart example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/dart/catalog.dart)
+The overlay permits HTTP to `localhost` in this example's debug variant. For a deployed app, use an HTTPS endpoint the device can reach. Generated Android projects declare the internet permission and use the platform's transport security defaults. [Vue example](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/catalog/vue/Catalog.vue) · [React example](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/catalog/react/Catalog.tsx) · [Dart example](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/catalog/dart/catalog.dart)

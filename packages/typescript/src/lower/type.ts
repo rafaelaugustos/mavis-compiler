@@ -1,5 +1,5 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import { describeType } from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import { describeType } from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { refuse, type Context, type Typing } from './context.js'
 
@@ -63,4 +63,4 @@ export function conform(
   )
 }
 
-export { describeType } from '@rafaelaugusto/typewing-ir'
+export { describeType } from '@rafaelaugusto/mavis-compiler-ir'

@@ -25,10 +25,10 @@ const logic = `function sample():string {
 const sources = {
   'Arithmetic.vue':
     '<script setup lang="ts">' + logic + '</script><template><Text>{{sample()}}</Text></template>',
-  'Arithmetic.tsx': `import { Text } from '@rafaelaugusto/typewing-react/ui'
+  'Arithmetic.tsx': `import { Text } from '@rafaelaugusto/mavis-compiler-react/ui'
     export default function Arithmetic(){ ${logic}
  return <Text>{sample()}</Text> }`,
-  'arithmetic.dart': `import 'package:typewing/typewing.dart';
+  'arithmetic.dart': `import 'package:mavis_compiler/mavis_compiler.dart';
     class Arithmetic extends Component {
       String sample() {
         final names = ['Maya','Bea'];
@@ -51,7 +51,7 @@ for (const [filename, source] of Object.entries(sources)) {
     `preserves loop bounds, positions and remainder in ${filename}`,
     { timeout: 120_000 },
     () => {
-      const dir = mkdtempSync(join(root, '.typewing-loop-'))
+      const dir = mkdtempSync(join(root, '.mavis-loop-'))
       try {
         const entry = join(dir, filename)
         writeFileSync(entry, source)
@@ -63,7 +63,7 @@ for (const [filename, source] of Object.entries(sources)) {
           )!.contents
           expect(contents).toContain('while ')
           expect(contents).toContain(
-            dart ? 'twModulo' : target === 'swiftui' ? 'truncatingRemainder' : ' % ',
+            dart ? 'mvModulo' : target === 'swiftui' ? 'truncatingRemainder' : ' % ',
           )
           if (target === 'swiftui' && hasSwift) {
             const file = join(dir, 'main.swift')

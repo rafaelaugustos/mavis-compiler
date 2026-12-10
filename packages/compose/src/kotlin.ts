@@ -1,5 +1,5 @@
 import { http } from './http.js'
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
 export interface Context {
   assets?: ir.ImageAssets
@@ -123,13 +123,13 @@ export function expr(e: ir.Expression, ctx: Context): string {
         return needed(
           ctx,
           'collections',
-          `(${read(e.of)}.twAt(${double(e.index)}) ?: ${read(e.fallback)})`,
+          `(${read(e.of)}.mvAt(${double(e.index)}) ?: ${read(e.fallback)})`,
         )
       // Preserve out-of-bounds failures for Dart's 64-bit indices on every Android API.
       return `${read(e.of)}[(${read(e.index)}).coerceIn(-1L, Int.MAX_VALUE.toLong()).toInt()]`
     case 'arithmetic':
       if (e.operator === 'modulo')
-        return needed(ctx, 'collections', `twModulo(${read(e.left)}, ${read(e.right)})`)
+        return needed(ctx, 'collections', `mvModulo(${read(e.left)}, ${read(e.right)})`)
       return `(${read(e.left)} ${e.operator} ${read(e.right)})`
     case 'logical':
     case 'comparison': {
@@ -160,7 +160,7 @@ export function expr(e: ir.Expression, ctx: Context): string {
         if (p.type.kind === 'object' || p.type.kind === 'array')
           reject(ctx, 'unsupported-text', 'Only primitive values can be displayed as text')
         if (p.type.kind === 'string') return read(p)
-        if (p.type.kind === 'double') return needed(ctx, 'text', `twText(${read(p)})`)
+        if (p.type.kind === 'double') return needed(ctx, 'text', `mvText(${read(p)})`)
         return `${read(p)}.toString()`
       })
       return parts.length ? `(${parts.join(' + ')})` : '""'
@@ -183,7 +183,7 @@ export function expr(e: ir.Expression, ctx: Context): string {
       const indexed = e.index !== undefined
       const items = indexed ? `${read(e.of)}.withIndex()` : read(e.of)
       const params = indexed
-        ? `(__twIndex, ${name(e.item)}) -> val ${name(e.index!)} = __twIndex.toLong(); `
+        ? `(__mvIndex, ${name(e.item)}) -> val ${name(e.index!)} = __mvIndex.toLong(); `
         : `${name(e.item)} -> `
       const call = `${items}.${method} { ${params}${read(e.body)} }`
       return e.method === 'findIndex'
@@ -198,34 +198,34 @@ export function expr(e: ir.Expression, ctx: Context): string {
         return needed(
           ctx,
           'index',
-          `(${read(e.of)}.twIndexOf(${read(e.value)}) { a, b -> a == b || (a.isNaN() && b.isNaN()) } >= 0L)`,
+          `(${read(e.of)}.mvIndexOf(${read(e.value)}) { a, b -> a == b || (a.isNaN() && b.isNaN()) } >= 0L)`,
         )
       }
-      return needed(ctx, 'index', `${read(e.of)}.twIndexOf(${read(e.value)}) { a, b -> a == b }`)
+      return needed(ctx, 'index', `${read(e.of)}.mvIndexOf(${read(e.value)}) { a, b -> a == b }`)
     }
     case 'rewrite': {
-      if (e.method === 'trim') return needed(ctx, 'trim', `twTrim(${read(e.of)})`)
+      if (e.method === 'trim') return needed(ctx, 'trim', `mvTrim(${read(e.of)})`)
       return `${read(e.of)}.${e.method === 'toUpperCase' ? 'uppercase' : 'lowercase'}()`
     }
     case 'match':
       return `${read(e.of)}.${e.method === 'includes' ? 'contains' : e.method}(${read(e.value)})`
     case 'parse':
-      return needed(ctx, 'parse', `twNumber(${read(e.text)})`)
+      return needed(ctx, 'parse', `mvNumber(${read(e.text)})`)
     case 'fixed':
-      return needed(ctx, 'fixed', `twFixed(${double(e.value)}, ${e.digits})`)
+      return needed(ctx, 'fixed', `mvFixed(${double(e.value)}, ${e.digits})`)
     case 'isNaN':
       return `${double(e.operand)}.isNaN()`
     case 'abs':
       return `kotlin.math.abs(${read(e.operand)})`
     case 'round': {
       if (e.operand.type.kind === 'integer') return read(e.operand)
-      if (e.method === 'round') return needed(ctx, 'round', `twRound(${read(e.operand)})`)
+      if (e.method === 'round') return needed(ctx, 'round', `mvRound(${read(e.operand)})`)
       return `kotlin.math.${e.method === 'trunc' ? 'truncate' : e.method}(${read(e.operand)})`
     }
     case 'find': {
       const indexed = e.index !== undefined
       const params = indexed
-        ? `(__twIndex, ${name(e.item)}) -> val ${name(e.index!)} = __twIndex.toLong(); `
+        ? `(__mvIndex, ${name(e.item)}) -> val ${name(e.index!)} = __mvIndex.toLong(); `
         : `${name(e.item)} -> `
       const lambda = `{ ${params}${read(e.body)} }`
       const last = e.method === 'findLast'
@@ -236,7 +236,7 @@ export function expr(e: ir.Expression, ctx: Context): string {
     }
     case 'slice': {
       const positions = [e.start, ...(e.end ? [e.end] : [])].map(double)
-      return needed(ctx, 'collections', `${read(e.of)}.twSlice(${positions.join(', ')})`)
+      return needed(ctx, 'collections', `${read(e.of)}.mvSlice(${positions.join(', ')})`)
     }
     case 'split':
       if (e.separator === '')
@@ -245,13 +245,13 @@ export function expr(e: ir.Expression, ctx: Context): string {
     case 'extremum':
       return `kotlin.comparisons.${e.method}Of(${e.operands.map(read).join(', ')})`
     case 'sorted':
-      return needed(ctx, 'collections', `${read(e.of)}.twSorted ${comparator(e.compare, ctx)}`)
+      return needed(ctx, 'collections', `${read(e.of)}.mvSorted ${comparator(e.compare, ctx)}`)
   }
 }
 
 /** Whether the first of two elements goes after the second; strings by their UTF-16 code units. */
 function comparator(compare: ir.Comparator | undefined, ctx: Context): string {
-  if (!compare) return '{ __twFirst, __twSecond -> __twSecond < __twFirst }'
+  if (!compare) return '{ __mvFirst, __mvSecond -> __mvSecond < __mvFirst }'
   const zero = compare.body.type.kind === 'integer' ? '0L' : '0.0'
   const names = `${name(compare.first)}, ${name(compare.second)}`
   return `{ ${names} -> ${expr(compare.body, ctx)} > ${zero} }`
@@ -326,7 +326,7 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         out.line(
           ctx.builders?.has(node)
             ? `${read(node.target)}.add(${read(node.value)})`
-            : `${read(node.target)} = ${read(node.target)}.twAppend(${read(node.value)})`,
+            : `${read(node.target)} = ${read(node.target)}.mvAppend(${read(node.value)})`,
         )
         break
       case 'remove':
@@ -334,13 +334,13 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
           reject(here, 'unsupported-position', 'Array positions and counts must be whole numbers')
         ctx.helpers.add('splice')
         out.line(
-          `${read(node.target)} = ${read(node.target)}.twRemove(${read(node.start)}, ${read(node.count)})`,
+          `${read(node.target)} = ${read(node.target)}.mvRemove(${read(node.start)}, ${read(node.count)})`,
         )
         break
       case 'sort':
         ctx.helpers.add('collections')
         out.line(
-          `${read(node.target)} = ${read(node.target)}.twSorted ${comparator(node.compare, here)}`,
+          `${read(node.target)} = ${read(node.target)}.mvSorted ${comparator(node.compare, here)}`,
         )
         break
       case 'iterate': {
@@ -352,8 +352,8 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
           )
           break
         }
-        out.block(`for ((__twIndex, ${item}) in ${read(node.of)}.withIndex()) {`, () => {
-          out.line(`val ${name(index)} = __twIndex.toLong()`)
+        out.block(`for ((__mvIndex, ${item}) in ${read(node.of)}.withIndex()) {`, () => {
+          out.line(`val ${name(index)} = __mvIndex.toLong()`)
           statements(node.body, out, here, label)
         })
         break

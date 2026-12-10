@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { refuse, type Holder, type Site } from '../site.js'
 
 /** What is written after a view to size it, place it and draw it, one modifier to a line. */
@@ -60,7 +60,7 @@ export function modifiers(node: ir.Boxed, site: Site): Modifiers {
     ...(style.cornerRadius ? [`.clipShape(.rect(cornerRadius: ${style.cornerRadius}))`] : []),
   ]
   const outer = [
-    ...(style.maxWidth === undefined ? [] : [`.modifier(TwMaxWidth(fraction: ${style.maxWidth}))`]),
+    ...(style.maxWidth === undefined ? [] : [`.modifier(MvMaxWidth(fraction: ${style.maxWidth}))`]),
     ...(style.opacity === undefined ? [] : [`.opacity(${style.opacity})`]),
     ...padding(style.margin),
     ...frame(slots.map(infinite), only(style, slots)),

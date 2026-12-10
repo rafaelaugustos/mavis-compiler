@@ -5,8 +5,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.Assert.*
-import com.example.readinglist.data.TwCodecs
-import com.example.readinglist.data.TwStore
+import com.example.readinglist.data.MvCodecs
+import com.example.readinglist.data.MvStore
 import com.example.readinglist.model.Book
 import com.example.readinglist.ui.ReadingList
 
@@ -15,20 +15,20 @@ class ReadingListTest {
     @get:Rule val directory = TemporaryFolder()
 
     @Test fun corruptOrIncompatibleEntriesRestoreTheDefault() {
-        val store = TwStore(directory.root)
-        val codec = TwCodecs.list(Book.__twCodec)
+        val store = MvStore(directory.root)
+        val codec = MvCodecs.list(Book.__mvCodec)
         val key = "books/読み"
         for (invalid in listOf("{", "false", "[42]", "[{}]", """[{"title":"Dune","read":1}]""")) {
             assertTrue(store.write(key, invalid))
             assertEquals("Default", store.read(key, codec) { listOf(Book("Default", false)) }.single().title)
         }
         assertTrue(store.write(key, codec.encode(listOf(Book("Solaris", true))).toString()))
-        assertEquals("Solaris", TwStore(directory.root).read(key, codec) { emptyList() }.single().title)
+        assertEquals("Solaris", MvStore(directory.root).read(key, codec) { emptyList() }.single().title)
     }
 
     @Test fun savesRowsAndFilterAcrossReopen() = with(ui) {
-        val previous = System.getProperty("typewing.storage.dir")
-        System.setProperty("typewing.storage.dir", directory.root.path)
+        val previous = System.getProperty("mavis.storage.dir")
+        System.setProperty("mavis.storage.dir", directory.root.path)
         try {
             val generation = mutableStateOf(0)
             setContent { key(generation.value) { ReadingList() } }
@@ -68,8 +68,8 @@ class ReadingListTest {
             onNodeWithText("Dune").assertIsDisplayed()
             onNodeWithText("Mark unread").assertIsDisplayed()
         } finally {
-            if (previous == null) System.clearProperty("typewing.storage.dir")
-            else System.setProperty("typewing.storage.dir", previous)
+            if (previous == null) System.clearProperty("mavis.storage.dir")
+            else System.setProperty("mavis.storage.dir", previous)
         }
         Unit
     }

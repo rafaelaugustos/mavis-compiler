@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type { Given, Node } from '../element.js'
 import type { Sheet } from '../style/sheet.js'
 import { datePicker, nativeList, picker } from './collections.js'

@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { at, refuse, type Holder, type Site } from '../site.js'
 import { handlerName, identifier, typeName, viewName } from '../swift.js'
 
@@ -59,7 +59,7 @@ export function slotParameters(node: ir.Component, site: Site): SlotParameter[] 
         'reserved-name',
         `The ${slot.name} slot is ${name} in the view, which is already the name of something else`,
       )
-    } else if (types.has(type) || WRITTEN.has(type) || /^(Tw|Typewing)/.test(type)) {
+    } else if (types.has(type) || WRITTEN.has(type) || /^(Mv|Mavis)/.test(type)) {
       refuse(
         here,
         'reserved-name',

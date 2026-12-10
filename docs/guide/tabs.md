@@ -1,6 +1,6 @@
 # Tabs and tab navigation
 
-Use `Tabs` at the root of a component for top-level destinations. Give every `Tab` a unique literal `id`, a string `title` and optionally a Typewing `icon` such as `bookmark` or `edit`. Each tab holds one `Screen`, one `Navigation` or a component rooted in either. Declaration order sets the order in the tab bar.
+Use `Tabs` at the root of a component for top-level destinations. Give every `Tab` a unique literal `id`, a string `title` and optionally a Mavis Compiler `icon` such as `bookmark` or `edit`. Each tab holds one `Screen`, one `Navigation` or a component rooted in either. Declaration order sets the order in the tab bar.
 
 ::: code-group
 

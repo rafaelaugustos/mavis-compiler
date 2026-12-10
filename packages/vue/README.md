@@ -1,5 +1,5 @@
-# @rafaelaugusto/typewing-vue
+# @rafaelaugusto/mavis-compiler-vue
 
-The Vue frontend of [Typewing](https://typewing.rafaelaugusto.dev). It reads single-file components, checks them with TypeScript, and lowers them to the IR.
+The Vue frontend of [Mavis Compiler](https://typewing.rafaelaugusto.dev). It reads single-file components, checks them with TypeScript, and lowers them to the IR.
 
-It is a part of the compiler and is installed with it: see [`@rafaelaugusto/typewing`](https://www.npmjs.com/package/@rafaelaugusto/typewing).
+It is a part of the compiler and is installed with it: see [`@rafaelaugusto/mavis-compiler`](https://www.npmjs.com/package/@rafaelaugusto/mavis-compiler).

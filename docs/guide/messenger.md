@@ -11,11 +11,11 @@ node examples/messenger/server.mjs
 From a built repository checkout, generate a desktop app and run it.
 
 ```sh
-node packages/compiler/dist/cli.js build examples/messenger/vue/Messenger.vue --target compose --platform desktop --app Messenger --out /tmp/typewing-chat
-cd /tmp/typewing-chat/Messenger
+node packages/compiler/dist/cli.js build examples/messenger/vue/Messenger.vue --target compose --platform desktop --app Messenger --out /tmp/mavis-chat
+cd /tmp/mavis-chat/Messenger
 ./gradlew run
 ```
 
 Use `examples/messenger/react/Messenger.tsx` or `examples/messenger/dart/messenger.dart` in the same command to switch frontend. For Android local HTTP, use the Catalog example's debug overlay and forward `tcp:8788`. [Local Android API setup](/guide/http#run-the-catalog)
 
-[Vue source](https://github.com/rafaelaugustos/typewing/blob/main/examples/messenger/vue/Messenger.vue) · [React source](https://github.com/rafaelaugustos/typewing/blob/main/examples/messenger/react/Messenger.tsx) · [Dart source](https://github.com/rafaelaugustos/typewing/blob/main/examples/messenger/dart/messenger.dart)
+[Vue source](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/messenger/vue/Messenger.vue) · [React source](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/messenger/react/Messenger.tsx) · [Dart source](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/messenger/dart/messenger.dart)

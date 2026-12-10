@@ -1,4 +1,4 @@
-import 'package:typewing/typewing.dart';
+import 'package:mavis_compiler/mavis_compiler.dart';
 
 @Stylesheet('plan_row.css')
 class PlanRow extends Component {

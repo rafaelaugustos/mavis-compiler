@@ -44,12 +44,12 @@ var body: some View {
 
 ## Cached computed values
 
-A computed value that does more than compare, add or read a field, such as going through an array, calling a function or parsing a number, keeps its last value, as a Vue `computed` does. SwiftUI keeps it in a `TwComputed` box and works it out again only when a state, prop or computed value it reads changes, or a field of an object it read changes. An array counts as changed when it is replaced or edited, not when another view is drawn:
+A computed value that does more than compare, add or read a field, such as going through an array, calling a function or parsing a number, keeps its last value, as a Vue `computed` does. SwiftUI keeps it in a `MvComputed` box and works it out again only when a state, prop or computed value it reads changes, or a field of an object it read changes. An array counts as changed when it is replaced or edited, not when another view is drawn:
 
 ```swift
-@State private var totalCache = TwComputed<Double>()
+@State private var totalCache = MvComputed<Double>()
 private var total: Double {
-    totalCache.value(of: [TwSame(expenses)], observing: true) { expenses.reduce(0.0) { sum, expense in sum + expense.amount } }
+    totalCache.value(of: [MvSame(expenses)], observing: true) { expenses.reduce(0.0) { sum, expense in sum + expense.amount } }
 }
 ```
 

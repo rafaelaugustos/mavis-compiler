@@ -2,10 +2,10 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import * as ir from '@rafaelaugusto/typewing-ir'
-import { placeComponents, type LayoutDraft } from '@rafaelaugusto/typewing-frontend'
-import { AuthoredFile, changingReads, sharedArrays } from '@rafaelaugusto/typewing-typescript'
-import { readSheet, type Node } from '@rafaelaugusto/typewing-ui'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import { placeComponents, type LayoutDraft } from '@rafaelaugusto/mavis-compiler-frontend'
+import { AuthoredFile, changingReads, sharedArrays } from '@rafaelaugusto/mavis-compiler-typescript'
+import { readSheet, type Node } from '@rafaelaugusto/mavis-compiler-ui'
 
 interface DartOutput {
   drafts: {
@@ -40,7 +40,7 @@ export const dartFrontend: ir.Frontend = {
     })
     const config = packageConfig(dirname(resolve(root, file)))
     if (!config)
-      return fail('Run dart pub get in the Dart project with the typewing path dependency.')
+      return fail('Run dart pub get in the Dart project with the mavis-compiler path dependency.')
     const result = spawnSync('dart', [`--packages=${config}`, worker], {
       input: JSON.stringify({ root: resolve(root), files }),
       encoding: 'utf8',

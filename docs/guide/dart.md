@@ -1,9 +1,9 @@
 # Writing components in Dart
 
-Typewing compiles Dart classes into SwiftUI for iOS and macOS and Compose for Android and desktop. The Dart SDK runs the compiler on your development machine. The generated apps use their platform UI directly.
+Mavis Compiler compiles Dart classes into SwiftUI for iOS and macOS and Compose for Android and desktop. The Dart SDK runs the compiler on your development machine. The generated apps use their platform UI directly.
 
 ```dart
-import 'package:typewing/typewing.dart';
+import 'package:mavis_compiler/mavis_compiler.dart';
 
 class Counter extends Component {
   int count = 0;
@@ -21,14 +21,14 @@ class Counter extends Component {
 Install Node.js 22 or later, pnpm and a Dart SDK from 3.10 through the 3.x series.
 
 ```sh
-pnpm create @rafaelaugusto/typewing notes --framework dart --platforms mobile,android --yes
+pnpm create @rafaelaugusto/mavis-compiler notes --framework dart --platforms mobile,android --yes
 cd notes
 pnpm install
 dart pub get
 pnpm ios
 ```
 
-Edit `lib/app.dart`. Pub resolves `package:typewing` from `node_modules/@rafaelaugusto/typewing-dart`, so install the JavaScript packages before running Pub. The creator also accepts `--install` to run both steps. `pnpm build` generates all selected projects and `dart analyze lib` checks the authored app. [Quick start](/guide/quick-start) · [Expenses in Vue, React and Dart](/guide/example)
+Edit `lib/app.dart`. Pub resolves `package:mavis-compiler` from `node_modules/@rafaelaugusto/mavis-compiler-dart`, so install the JavaScript packages before running Pub. The creator also accepts `--install` to run both steps. `pnpm build` generates all selected projects and `dart analyze lib` checks the authored app. [Quick start](/guide/quick-start) · [Expenses in Vue, React and Dart](/guide/example)
 
 ## From Dart to native UI
 
@@ -44,7 +44,7 @@ Edit `lib/app.dart`. Pub resolves `package:typewing` from `node_modules/@rafaela
 
 A component file declares one concrete `Component` with a `build` method returning a view. Plain model classes can live alongside it or in an imported relative Dart file. Model constructors initialize required named fields. Component names come from the class declaration, so filenames can use Dart's `snake_case` convention.
 
-The value types are `bool`, `String`, `int`, `double`, lists and plain models. Collections support literals, spreads, `where`, `map`, `fold`, `any`, `every`, searches and append. Methods also support counted `for` loops, `list[index]` and Dart’s Euclidean `%`. Materialize derived lists with `toList()`. Use `range` for a one-based range and `mapIndexed` for an indexed mapping. Typewing's `parseNumber`, `fixed`, `numberText` and rounding helpers use the same numeric conventions as its other frontends.
+The value types are `bool`, `String`, `int`, `double`, lists and plain models. Collections support literals, spreads, `where`, `map`, `fold`, `any`, `every`, searches and append. Methods also support counted `for` loops, `list[index]` and Dart’s Euclidean `%`. Materialize derived lists with `toList()`. Use `range` for a one-based range and `mapIndexed` for an indexed mapping. Mavis Compiler's `parseNumber`, `fixed`, `numberText` and rounding helpers use the same numeric conventions as its other frontends.
 
 The compiler reports Dart static errors and unsupported constructs at the source location. Flutter widgets, async methods, arbitrary package imports, nullable state and custom constructor logic are outside the supported subset.
 

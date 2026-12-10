@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { compile, describeApp } from '../src/compile.js'
-import type { OutputFile } from '@rafaelaugusto/typewing-ir'
+import type { OutputFile } from '@rafaelaugusto/mavis-compiler-ir'
 import { hasDart } from '../../../test/support/dart.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -34,21 +34,21 @@ for (const entry of ['vue/Library.vue', 'react/Library.tsx', 'dart/library.dart'
             target === 'swiftui'
               ? '/Sources/Resources/'
               : platform === 'mobile'
-                ? '/src/main/assets/typewing/'
-                : '/src/main/resources/typewing/',
+                ? '/src/main/assets/mavis/'
+                : '/src/main/resources/mavis/',
           )
           expect(Buffer.from(images[0]!.contents, 'base64').equals(expected)).toBe(true)
           const source = (suffix: string) =>
             files.find((f) => f.path.endsWith('/' + suffix))!.contents
           if (target === 'compose') {
             const view = source('Library.kt')
-            expect(view.match(/TwNavigation\(/g)).toHaveLength(2)
+            expect(view.match(/MvNavigation\(/g)).toHaveLength(2)
             for (const call of [
-              'TwTabs(',
-              'TwSearch(',
+              'MvTabs(',
+              'MvSearch(',
               'multiline = true',
-              'TwDatePicker(',
-              'TwPicture(',
+              'MvDatePicker(',
+              'MvPicture(',
               'enabled = !',
             ])
               expect(view).toContain(call)
@@ -61,9 +61,9 @@ for (const entry of ['vue/Library.vue', 'react/Library.tsx', 'dart/library.dart'
             for (const call of [
               'SwiftUI.TabView(selection:',
               '.searchable(',
-              'TwTextArea(',
-              'TwCivilDatePicker(',
-              'TwPicture(',
+              'MvTextArea(',
+              'MvCivilDatePicker(',
+              'MvPicture(',
               '.disabled(',
             ])
               expect(view).toContain(call)
@@ -77,7 +77,7 @@ for (const entry of ['vue/Library.vue', 'react/Library.tsx', 'dart/library.dart'
 }
 
 function checkSwift(files: OutputFile[], platform: 'mobile' | 'desktop') {
-  const dir = mkdtempSync(join(tmpdir(), 'typewing-library-'))
+  const dir = mkdtempSync(join(tmpdir(), 'mavis-library-'))
   try {
     const sources = files
       .filter((f) => f.path.includes('/Sources/') && f.path.endsWith('.swift'))
@@ -103,7 +103,7 @@ it.skipIf(!hasSwift)(
   'keeps civil days independent of timezone in the SwiftUI picker',
   { timeout: 60_000 },
   () => {
-    const dir = mkdtempSync(join(tmpdir(), 'typewing-civil-day-'))
+    const dir = mkdtempSync(join(tmpdir(), 'mavis-civil-day-'))
     try {
       const main = join(dir, 'Day.swift')
       writeFileSync(
@@ -111,12 +111,12 @@ it.skipIf(!hasSwift)(
         `import Foundation
 @main struct Day {
     static func main() {
-        precondition(TwCivilDatePicker.parse("1970-01-01")?.timeIntervalSince1970 == 0)
-        precondition(TwCivilDatePicker.format(TwCivilDatePicker.parse("2028-02-29")!) == "2028-02-29")
-        precondition(TwCivilDatePicker.parse("2027-02-29") == nil)
-        precondition(TwCivilDatePicker.parse("2028-2-29") == nil)
-        precondition(TwCivilDatePicker.parse("10000-01-01") == nil)
-        precondition(TwCivilDatePicker.parse("0000-01-01") == nil)
+        precondition(MvCivilDatePicker.parse("1970-01-01")?.timeIntervalSince1970 == 0)
+        precondition(MvCivilDatePicker.format(MvCivilDatePicker.parse("2028-02-29")!) == "2028-02-29")
+        precondition(MvCivilDatePicker.parse("2027-02-29") == nil)
+        precondition(MvCivilDatePicker.parse("2028-2-29") == nil)
+        precondition(MvCivilDatePicker.parse("10000-01-01") == nil)
+        precondition(MvCivilDatePicker.parse("0000-01-01") == nil)
     }
 }`,
       )
@@ -128,7 +128,7 @@ it.skipIf(!hasSwift)(
           'macosx',
           'swiftc',
           '-parse-as-library',
-          join(root, 'packages/swiftui/templates/TwCivilDatePicker.swift'),
+          join(root, 'packages/swiftui/templates/MvCivilDatePicker.swift'),
           main,
           '-o',
           probe,
@@ -163,7 +163,7 @@ it.each([
   ['<Image src="./missing.png" />', 'invalid-image'],
   ['<Image src="./document.txt" />', 'invalid-image'],
 ])('reports %s with %s at the source', { timeout: 30_000 }, (template, code) => {
-  const dir = mkdtempSync(join(root, 'node_modules/.typewing-library-'))
+  const dir = mkdtempSync(join(root, 'node_modules/.mavis-library-'))
   try {
     const entry = join(dir, 'App.vue')
     writeFileSync(join(dir, 'document.txt'), 'This is text.')
@@ -185,7 +185,7 @@ it(
   'packages an asset relative to an imported tab with its own navigation',
   { timeout: 30_000 },
   () => {
-    const dir = mkdtempSync(join(root, 'node_modules/.typewing-library-'))
+    const dir = mkdtempSync(join(root, 'node_modules/.mavis-library-'))
     try {
       const entry = join(dir, 'App.vue')
       mkdirSync(join(dir, 'detail'))

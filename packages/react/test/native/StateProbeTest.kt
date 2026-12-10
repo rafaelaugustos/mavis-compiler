@@ -2,7 +2,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
-import typewing.generated.ui.StateProbe
+import mavis.generated.ui.StateProbe
 
 class StateProbeTest {
     @get:Rule val ui = createComposeRule()

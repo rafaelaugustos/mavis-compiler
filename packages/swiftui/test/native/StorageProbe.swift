@@ -11,20 +11,20 @@ struct StorageProbe {
         case "write":
             let book = Book(title: "Solaris", read: false)
             book.read = true
-            TypewingStorage.save([book], key: key)
-            TypewingStorage.save("Unread", key: "filter")
-            TypewingStorage.finish()
+            MavisStorage.save([book], key: key)
+            MavisStorage.save("Unread", key: "filter")
+            MavisStorage.finish()
         case "restore":
-            let books: [Book] = TypewingStorage.read(key, default: [])
+            let books: [Book] = MavisStorage.read(key, default: [])
             precondition(books.count == 1 && books[0].read && books[0].title == "Solaris")
-            precondition(TypewingStorage.read("filter", default: "All") == "Unread")
-            TypewingStorage.save(42, key: key)
-            TypewingStorage.finish()
+            precondition(MavisStorage.read("filter", default: "All") == "Unread")
+            MavisStorage.save(42, key: key)
+            MavisStorage.finish()
         case "fallback":
             defer { try? FileManager.default.removeItem(at: folder) }
-            let books = TypewingStorage.read(key, default: [Book(title: "Default", read: false)])
+            let books = MavisStorage.read(key, default: [Book(title: "Default", read: false)])
             precondition(books.count == 1 && books[0].title == "Default")
-            precondition(TypewingStorage.read("filter", default: "All") == "Unread")
+            precondition(MavisStorage.read("filter", default: "All") == "Unread")
         default:
             preconditionFailure("Unexpected storage test mode")
         }

@@ -17,10 +17,10 @@ The files follow each platform's own structure: `App/`, `Views/`, `Models/` and 
 
 A build writes only the files whose contents changed, so Xcode and Gradle recompile only what an edit touched. The command prints each file it created, changed or removed, then a summary line.
 
-Each build records the files it wrote in `<out>/.typewing/`, one record for each app, target and platform. Sources built without `--app` are recorded by their entry files. The next build removes the recorded files it no longer generates, such as the view of a deleted component, and the directories this leaves empty. Two apps built into the same `--out` keep separate records.
+Each build records the files it wrote in `<out>/.mavis/`, one record for each app, target and platform. Sources built without `--app` are recorded by their entry files. The next build removes the recorded files it no longer generates, such as the view of a deleted component, and the directories this leaves empty. Two apps built into the same `--out` keep separate records.
 
-A first build has no record. It removes only what a build of Typewing 0.2 wrote where this one now writes a folder: a Swift file of the same name right in `Sources`, and the Kotlin files of `typewing/generated`, when Typewing's own first line or helper name shows that Typewing wrote them.
+A first build has no record. It removes only what version 0.2, published as Typewing, wrote where this build now writes folders: the Swift files right in `Sources` and the Kotlin files of `typewing/generated`, when their first line or the name of a helper shows that Typewing wrote them.
 
-Typewing never removes a file it did not write. Your own files, `local.properties` and the build directories of Xcode and Gradle stay. A build with errors writes and removes nothing.
+Mavis Compiler never removes a file it did not write. Your own files, `local.properties` and the build directories of Xcode and Gradle stay. A build with errors writes and removes nothing.
 
 Add `--watch` to keep the command running. It builds again each time a source file under the current directory changes, and prints a status line for each build. After an error it keeps watching. Press Ctrl+C to stop.

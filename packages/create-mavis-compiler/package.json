@@ -1,0 +1,35 @@
+{
+  "name": "@rafaelaugusto/create-mavis-compiler",
+  "version": "0.3.0",
+  "description": "Start a Vue, React or Dart project for SwiftUI, Android Jetpack Compose or Compose Desktop.",
+  "type": "module",
+  "bin": {
+    "create-mavis-compiler": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  },
+  "devDependencies": {
+    "@rafaelaugusto/mavis-compiler": "0.3.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
+    "directory": "packages/create-mavis-compiler"
+  },
+  "homepage": "https://typewing.rafaelaugusto.dev",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
+}

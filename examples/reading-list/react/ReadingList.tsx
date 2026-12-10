@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { stored } from '@rafaelaugusto/typewing/storage'
+import { stored } from '@rafaelaugusto/mavis-compiler/storage'
 import {
   Navigation,
   Screen,
@@ -15,7 +15,7 @@ import {
   Picker,
   Alert,
   Sheet,
-} from '@rafaelaugusto/typewing-react/ui'
+} from '@rafaelaugusto/mavis-compiler-react/ui'
 import type { Book } from '../book'
 
 export default function ReadingList() {

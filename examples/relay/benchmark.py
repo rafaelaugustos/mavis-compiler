@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 APPS = {
-    "Typewing": "dev.typewing.relay",
+    "Mavis Compiler": "dev.mavis.relay",
     "NitroUI Vue": "com.getcortexlabs.papo",
     "NitroUI React": "com.getcortexlabs.relaynitro",
     "React Native": "com.getcortexlabs.relaynative",
@@ -125,7 +125,7 @@ class Phone:
         ).stdout.strip()
 
     def ui(self, pkg):
-        file = "/data/local/tmp/typewing-relay-window.xml"
+        file = "/data/local/tmp/mavis-relay-window.xml"
         self.shell("uiautomator", "dump", file)
         nodes = ET.fromstring(self.shell("cat", file)).iter("node")
         return [
@@ -153,7 +153,7 @@ class Phone:
         if "Status: ok" not in previous:
             raise RuntimeError("Could not launch the recording backdrop: " + previous)
         self.stop(pkg)
-        remote = "/data/local/tmp/typewing-relay-launch.mp4"
+        remote = "/data/local/tmp/mavis-relay-launch.mp4"
         rec = subprocess.Popen(
             self.adb
             + [

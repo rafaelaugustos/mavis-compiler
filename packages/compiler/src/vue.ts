@@ -4,7 +4,7 @@ import type {
   Elements,
   NavigationAttributes,
   RequestAttributes,
-} from '@rafaelaugusto/typewing-ui'
+} from '@rafaelaugusto/mavis-compiler-ui'
 import type { VNodeProps } from 'vue'
 
 /** A static attribute is text, so a number or a boolean can be written out: `min-lines="3"`. */
@@ -25,7 +25,7 @@ type Template = Pick<VNodeProps, 'key'> & { class?: string }
 
 type Generic = 'Navigation' | 'Request'
 
-type Typewing = {
+type Mavis = {
   [Name in Exclude<keyof Elements, Generic>]: (
     props: Attributes<Elements[Name]> & Template,
   ) => unknown
@@ -37,6 +37,6 @@ type Typewing = {
 }
 
 declare module 'vue' {
-  interface GlobalComponents extends Typewing {}
+  interface GlobalComponents extends Mavis {}
   interface ComponentCustomProps extends Cell {}
 }

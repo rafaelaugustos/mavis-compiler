@@ -1,4 +1,4 @@
-import type { Diagnostic, Span } from '@rafaelaugusto/typewing-ir'
+import type { Diagnostic, Span } from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import type { Range } from './origin.js'
 

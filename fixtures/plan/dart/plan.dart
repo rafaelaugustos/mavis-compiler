@@ -1,4 +1,4 @@
-import 'package:typewing/typewing.dart';
+import 'package:mavis_compiler/mavis_compiler.dart';
 import 'plan_row.dart';
 
 @Stylesheet('plan.css')

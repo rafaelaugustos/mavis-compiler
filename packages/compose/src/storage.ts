@@ -1,26 +1,26 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { name, quote, type, type Context } from './kotlin.js'
 
 export function codec(t: ir.Type, ctx: Context): string {
   switch (t.kind) {
     case 'boolean':
-      return 'TwCodecs.boolean'
+      return 'MvCodecs.boolean'
     case 'string':
-      return 'TwCodecs.string'
+      return 'MvCodecs.string'
     case 'integer':
-      return 'TwCodecs.integer'
+      return 'MvCodecs.integer'
     case 'double':
-      return 'TwCodecs.number'
+      return 'MvCodecs.number'
     case 'array':
-      return `TwCodecs.list(${codec(t.element, ctx)})`
+      return `MvCodecs.list(${codec(t.element, ctx)})`
     case 'object':
-      return `${type(t, ctx)}.__twCodec`
+      return `${type(t, ctx)}.__mvCodec`
   }
 }
 
 export function modelCodec(m: ir.Model, klass: string, ctx: Context, out: ir.Writer): void {
   out.block('companion object {', () => {
-    out.line(`internal val __twCodec = TwCodec<${klass}>(`)
+    out.line(`internal val __mvCodec = MvCodec<${klass}>(`)
     out.indent(() => {
       out.line('{ value, strict -> kotlinx.serialization.json.buildJsonObject {')
       out.indent(() =>

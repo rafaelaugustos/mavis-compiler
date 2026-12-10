@@ -172,7 +172,7 @@ describe('watchSources', () => {
     'reports the sources that change and nothing from the output or dependencies',
     { timeout: 90_000 },
     async () => {
-      const root = realpathSync(mkdtempSync(join(tmpdir(), 'typewing-watch-')))
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'mavis-watch-')))
       for (const directory of ['src', 'out/App.swiftpm', 'node_modules/dep', 'android/build']) {
         mkdirSync(join(root, directory), { recursive: true })
       }
@@ -207,12 +207,12 @@ describe('watchSources', () => {
   )
 })
 
-describe('typewing build --watch', () => {
+describe('mavis-compiler build --watch', () => {
   it(
     'builds again when a source changes and keeps watching after an error',
     { timeout: 180_000 },
     async () => {
-      const root = mkdtempSync(join(repository, 'node_modules/.typewing-watch-'))
+      const root = mkdtempSync(join(repository, 'node_modules/.mavis-watch-'))
       const source = join(root, 'src/Counter.vue')
       const view = join(root, 'out/Views/Counter.swift')
       const counter = readFileSync(join(repository, 'fixtures/counter/vue/Counter.vue'), 'utf8')

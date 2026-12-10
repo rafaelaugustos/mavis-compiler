@@ -8,7 +8,7 @@ from benchmark import LAST, TITLE, Phone
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("serial", help="ADB device serial")
 phone = Phone(parser.parse_args().serial)
-pkg = "dev.typewing.relay"
+pkg = "dev.mavis.relay"
 phone.activities[pkg] = phone.shell(
     "cmd", "package", "resolve-activity", "--brief", pkg
 ).splitlines()[-1]

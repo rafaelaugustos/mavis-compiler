@@ -13,7 +13,7 @@ import {
   Stack,
   Text,
   Toolbar,
-} from '@rafaelaugusto/typewing-react/ui'
+} from '@rafaelaugusto/mavis-compiler-react/ui'
 import './Journal.css'
 
 export default function Journal() {

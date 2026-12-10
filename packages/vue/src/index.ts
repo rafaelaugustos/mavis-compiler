@@ -1,4 +1,4 @@
-import { componentFrontend } from '@rafaelaugusto/typewing-frontend'
+import { componentFrontend } from '@rafaelaugusto/mavis-compiler-frontend'
 import { lowerSource, virtualPath } from './vue/component.js'
 import { readSource } from './vue/source.js'
 import { UNREADABLE } from './vue/virtual.js'

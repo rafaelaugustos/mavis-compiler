@@ -23,7 +23,7 @@ Give `List` one keyed repetition. Each row can be a layout or an app-defined com
 
 SwiftUI generates `List`, `Picker`, `.alert` and `.sheet`. Compose generates a keyed `LazyColumn`, a radio selection dialog and a Material `AlertDialog`. The sheet uses `ModalBottomSheet` on Android and a modal `Dialog` on desktop.
 
-The regular `typewing build` command recognizes these features in all three languages. With `--app` it includes the required Gradle dependencies. Pass a stable `--id` to keep the storage namespace when you rename a project. When integrating standalone sources, Swift uses the host bundle identifier, Android uses its private files directory, and JVM desktop accepts `-Dtypewing.app.id=com.example.library`. When adding generated Kotlin source files to an existing project yourself, include `kotlinx-serialization-json` for storage and the matching Compose Material library for presentations (Material 3 on Android, `compose.material` on desktop). [Libraries for each generated file](/guide/project-layout#compose)
+The regular `mavis-compiler build` command recognizes these features in all three languages. With `--app` it includes the required Gradle dependencies. Pass a stable `--id` to keep the storage namespace when you rename a project. When integrating standalone sources, Swift uses the host bundle identifier, Android uses its private files directory, and JVM desktop accepts `-Dmavis.app.id=com.example.library`. When adding generated Kotlin source files to an existing project yourself, include `kotlinx-serialization-json` for storage and the matching Compose Material library for presentations (Material 3 on Android, `compose.material` on desktop). [Libraries for each generated file](/guide/project-layout#compose)
 
 ## Complete example
 

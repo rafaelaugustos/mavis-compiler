@@ -11,7 +11,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
 @Composable
-internal fun <ID : Any> TwNavigation(
+internal fun <ID : Any> MvNavigation(
     path: List<ID>,
     onChange: (List<ID>) -> Unit,
     modifier: Modifier,
@@ -19,7 +19,7 @@ internal fun <ID : Any> TwNavigation(
     destination: @Composable (ID, () -> Unit) -> Unit,
 ) {
     val goBack = { if (path.isNotEmpty()) onChange(path.dropLast(1)) }
-    val active = TwActive.current
+    val active = MvActive.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(active, path) { if (active && path.isNotEmpty()) focus.requestFocus() }
     Layout(
@@ -31,11 +31,11 @@ internal fun <ID : Any> TwNavigation(
         }.focusRequester(focus).focusable(),
         content = {
             // Retain local state and scroll positions below the visible screen.
-            Box(if (path.isEmpty()) Modifier else Modifier.clearAndSetSemantics {}) { CompositionLocalProvider(TwActive provides (active && path.isEmpty())) { root() } }
+            Box(if (path.isEmpty()) Modifier else Modifier.clearAndSetSemantics {}) { CompositionLocalProvider(MvActive provides (active && path.isEmpty())) { root() } }
             path.forEachIndexed { index, id ->
                 key(path.take(index + 1)) {
                     Box(if (index == path.lastIndex) Modifier else Modifier.clearAndSetSemantics {}) {
-                        CompositionLocalProvider(TwActive provides (active && index == path.lastIndex)) { destination(id, goBack) }
+                        CompositionLocalProvider(MvActive provides (active && index == path.lastIndex)) { destination(id, goBack) }
                     }
                 }
             }

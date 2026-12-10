@@ -1,7 +1,7 @@
 {
-  "name": "@rafaelaugusto/typewing-dart",
+  "name": "@rafaelaugusto/mavis-compiler-dart",
   "version": "0.3.0",
-  "description": "Compile typed Dart components to the Typewing IR.",
+  "description": "Compile typed Dart components to the Mavis Compiler IR.",
   "type": "module",
   "exports": {
     ".": {
@@ -22,14 +22,14 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.3.0",
-    "@rafaelaugusto/typewing-typescript": "0.3.0",
-    "@rafaelaugusto/typewing-ui": "0.3.0",
-    "@rafaelaugusto/typewing-frontend": "0.3.0"
+    "@rafaelaugusto/mavis-compiler-ir": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-typescript": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-ui": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-frontend": "0.3.0"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
     "directory": "packages/dart"
   },
   "homepage": "https://typewing.rafaelaugusto.dev",

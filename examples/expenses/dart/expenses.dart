@@ -1,4 +1,4 @@
-import 'package:typewing/typewing.dart';
+import 'package:mavis_compiler/mavis_compiler.dart';
 import 'expense_row.dart';
 import 'expense_detail.dart';
 import 'expense_editor.dart';

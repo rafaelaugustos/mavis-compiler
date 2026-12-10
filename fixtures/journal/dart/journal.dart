@@ -1,4 +1,4 @@
-import 'package:typewing/typewing.dart';
+import 'package:mavis_compiler/mavis_compiler.dart';
 
 @Stylesheet('journal.css')
 class Journal extends Component {

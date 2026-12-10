@@ -14,7 +14,7 @@ part 'statements.dart';
 part 'views.dart';
 
 typedef Json = Map<String, dynamic>;
-const vocabulary = 'package:typewing/typewing.dart';
+const vocabulary = 'package:mavis_compiler/mavis_compiler.dart';
 const integer = {'kind': 'integer'},
     decimal = {'kind': 'double'},
     string = {'kind': 'string'},
@@ -107,7 +107,7 @@ Future<Json> lowerApp(String root, List<String> files) async {
       if (directive is! ImportDirective)
         unit.refuse(
           directive,
-          'Use imports for local Dart libraries and the Typewing vocabulary.',
+          'Use imports for local Dart libraries and the Mavis Compiler vocabulary.',
         );
       final uri = directive.uri.stringValue;
       if (directive.configurations.isNotEmpty ||

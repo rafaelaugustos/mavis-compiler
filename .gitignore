@@ -15,4 +15,4 @@ examples/expenses/desktop/**/build/
 local.properties
 .dart_tool/
 
-.typewing/
+.mavis/

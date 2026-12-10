@@ -1,5 +1,5 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
-import type { Bindings, Emission, Held, Signature } from '@rafaelaugusto/typewing-typescript'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { Bindings, Emission, Held, Signature } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import type { TemplateScope } from './scope.js'
 

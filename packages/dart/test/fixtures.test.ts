@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import type { Module } from '@rafaelaugusto/typewing-ir'
-import { compose } from '@rafaelaugusto/typewing-compose'
-import { swiftui } from '@rafaelaugusto/typewing-swiftui'
+import type { Module } from '@rafaelaugusto/mavis-compiler-ir'
+import { compose } from '@rafaelaugusto/mavis-compiler-compose'
+import { swiftui } from '@rafaelaugusto/mavis-compiler-swiftui'
 import { expect, it } from 'vitest'
 import { fixtures } from '../../../test/support/fixtures.js'
 import { layout } from '../../../test/support/layout.js'
@@ -44,7 +44,7 @@ it.skipIf(!hasDart).each(fixtures)(
       const generated = backend.emit(result.module)
       expect(generated.diagnostics).toEqual([])
       if (backend === swiftui && hasSwift) {
-        const dir = mkdtempSync(join(tmpdir(), 'typewing-dart-swift-'))
+        const dir = mkdtempSync(join(tmpdir(), 'mavis-dart-swift-'))
         try {
           const paths = generated.files.map((f) => {
             const path = join(dir, f.path)

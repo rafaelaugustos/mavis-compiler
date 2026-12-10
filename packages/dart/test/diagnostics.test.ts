@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { compile } from '@rafaelaugusto/typewing'
+import { compile } from '@rafaelaugusto/mavis-compiler'
 import { hasDart } from '../../../test/support/dart.js'
 
-const root = mkdtempSync(join(tmpdir(), 'typewing-dart-diagnostics-'))
+const root = mkdtempSync(join(tmpdir(), 'mavis-dart-diagnostics-'))
 const config = new URL('../../../.dart_tool/package_config.json', import.meta.url)
-const prefix = "import 'package:typewing/typewing.dart';\n"
+const prefix = "import 'package:mavis_compiler/mavis_compiler.dart';\n"
 
 describe.skipIf(!hasDart)('what the Dart frontend reports', () => {
   beforeAll(() => {

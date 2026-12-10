@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import * as ir from '@rafaelaugusto/typewing-ir'
-import { vueFrontend } from '@rafaelaugusto/typewing-vue'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { compile, targets } from '../src/compile.js'
 
@@ -112,7 +112,7 @@ describe('slots', () => {
       expect(shown).toContain('Panel(title: "Tasks") {\n                ForEach(tasks, id: \\.id)')
       expect(shown).toContain('} footer: {\n                Button {')
       if (!hasSwift) return
-      const dir = mkdtempSync(join(tmpdir(), 'typewing-slots-'))
+      const dir = mkdtempSync(join(tmpdir(), 'mavis-slots-'))
       try {
         const paths = swift.files
           .filter((file) => file.path.endsWith('.swift'))
@@ -135,7 +135,7 @@ describe('slots', () => {
       const panel = source(kotlin.files, 'Panel.kt')
       expect(panel).toContain(
         [
-          '    __twModifier: Modifier = Modifier,',
+          '    __mvModifier: Modifier = Modifier,',
           '    footer: (@Composable () -> Unit)? = null,',
           '    content: @Composable ColumnScope.() -> Unit,',
           ') {',
@@ -143,8 +143,8 @@ describe('slots', () => {
       )
       expect(panel).toContain('if (footer != null) {\n                footer()\n            }')
       const shown = source(kotlin.files, 'Board.kt')
-      expect(shown).toContain('            footer = {\n                TwButton(')
-      expect(shown).toContain(') {\n            __twState.tasks.forEach { task ->\n')
+      expect(shown).toContain('            footer = {\n                MvButton(')
+      expect(shown).toContain(') {\n            __mvState.tasks.forEach { task ->\n')
       expect(shown).toContain('key(task.id) {')
       expect(shown).toContain('"Read the guide", modifier = Modifier.align(Alignment.End)')
       expect(source(kotlin.files, 'Card.kt')).toContain(
@@ -165,7 +165,7 @@ describe('slots', () => {
     expect(kotlin.diagnostics).toEqual([])
     expect(source(kotlin.files, 'Panel.kt')).toContain('    content: @Composable () -> Unit = {},')
     if (!hasSwift) return
-    const dir = mkdtempSync(join(tmpdir(), 'typewing-slots-'))
+    const dir = mkdtempSync(join(tmpdir(), 'mavis-slots-'))
     try {
       const path = join(dir, 'Panel.swift')
       writeFileSync(path, `${view}\nlet shown = Panel(title: "Alone")\n`)
@@ -177,7 +177,7 @@ describe('slots', () => {
   })
 
   it('run in the scope of the layout that holds them when what they are given needs it', () => {
-    const dir = mkdtempSync(join(root, '.typewing-slots-'))
+    const dir = mkdtempSync(join(root, '.mavis-slots-'))
     try {
       writeFileSync(
         join(dir, 'Shelf.vue'),
@@ -200,7 +200,7 @@ describe('slots', () => {
   })
 
   it('are refused where a layout would hug some of what they are given and not the rest', () => {
-    const dir = mkdtempSync(join(root, '.typewing-slots-'))
+    const dir = mkdtempSync(join(root, '.mavis-slots-'))
     try {
       writeFileSync(
         join(dir, 'Chip.vue'),

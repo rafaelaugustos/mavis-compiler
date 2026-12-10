@@ -1,5 +1,5 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import type { Draft, Imported } from '@rafaelaugusto/typewing-frontend'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { Draft, Imported } from '@rafaelaugusto/mavis-compiler-frontend'
 import {
   conform,
   declareLocal,
@@ -19,7 +19,7 @@ import {
   type Context,
   type PendingModel,
   type Signature,
-} from '@rafaelaugusto/typewing-typescript'
+} from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import { ReactBindings, imported, UI } from './bindings.js'
 import { render } from './jsx.js'

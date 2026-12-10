@@ -24,22 +24,22 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val TwActive = compositionLocalOf { true }
-internal val TwAccent = Color(0xFF2563A8)
-internal val TwTextStyle = compositionLocalOf { TextStyle(color = Color(0xFF191B20), fontSize = 16.sp) }
+internal val MvActive = compositionLocalOf { true }
+internal val MvAccent = Color(0xFF2563A8)
+internal val MvTextStyle = compositionLocalOf { TextStyle(color = Color(0xFF191B20), fontSize = 16.sp) }
 
 @Composable
-internal fun TwButton(text: String, modifier: Modifier, style: TextStyle, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun MvButton(text: String, modifier: Modifier, style: TextStyle, enabled: Boolean = true, onClick: () -> Unit) {
     Box(modifier.alpha(if (enabled) 1f else 0.38f).clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         BasicText(text, style = style)
     }
 }
 
 @Composable
-internal fun TwInput(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier, style: TextStyle, multiline: Boolean = false, minLines: Int = if (multiline) 3 else 1, maxLines: Int = if (multiline) Int.MAX_VALUE else 1) {
+internal fun MvInput(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier, style: TextStyle, multiline: Boolean = false, minLines: Int = if (multiline) 3 else 1, maxLines: Int = if (multiline) Int.MAX_VALUE else 1) {
     BasicTextField(
         value = value, onValueChange = onValueChange, singleLine = !multiline, minLines = minLines, maxLines = maxLines, textStyle = style,
-        cursorBrush = SolidColor(TwAccent),
+        cursorBrush = SolidColor(MvAccent),
         modifier = modifier.heightIn(min = 44.dp).semantics { if (hint.isNotEmpty()) contentDescription = hint },
         decorationBox = { field ->
             Box(contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {
@@ -51,10 +51,10 @@ internal fun TwInput(value: String, onValueChange: (String) -> Unit, hint: Strin
 }
 
 @Composable
-internal fun TwToggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) {
+internal fun MvToggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) {
     Box(modifier.toggleable(value = on, role = Role.Switch, onValueChange = onChange).heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(44.dp, 26.dp).background(if (on) TwAccent else Color.Gray, CircleShape).padding(3.dp),
+            Modifier.size(44.dp, 26.dp).background(if (on) MvAccent else Color.Gray, CircleShape).padding(3.dp),
             contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart
         ) { Spacer(Modifier.size(20.dp).background(Color.White, CircleShape)) }
     }
@@ -72,7 +72,7 @@ private val symbols = mapOf(
 )
 
 @Composable
-internal fun TwIcon(name: String, modifier: Modifier, tint: Color, description: String?) {
+internal fun MvIcon(name: String, modifier: Modifier, tint: Color, description: String?) {
     val path = remember(name) { PathParser().parsePathString(symbols.getValue(name)).toPath() }
     Canvas(modifier.semantics { if (description != null) contentDescription = description }) {
         val factor = size.minDimension / 24f
@@ -84,15 +84,15 @@ internal fun TwIcon(name: String, modifier: Modifier, tint: Color, description: 
 }
 
 @Composable
-internal fun TwAction(label: String, icon: String?, onClick: () -> Unit) = TwAction(label, icon, true, onClick)
+internal fun MvAction(label: String, icon: String?, onClick: () -> Unit) = MvAction(label, icon, true, onClick)
 
 @Composable
-internal fun TwAction(label: String, icon: String?, enabled: Boolean, onClick: () -> Unit) {
+internal fun MvAction(label: String, icon: String?, enabled: Boolean, onClick: () -> Unit) {
     if (icon == null || !symbols.containsKey(icon)) {
-        TwButton(label, Modifier, TwTextStyle.current.copy(color = TwAccent), enabled, onClick)
+        MvButton(label, Modifier, MvTextStyle.current.copy(color = MvAccent), enabled, onClick)
     } else {
         Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.38f).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-            TwIcon(icon, Modifier.size(24.dp), TwAccent, null)
+            MvIcon(icon, Modifier.size(24.dp), MvAccent, null)
         }
     }
 }

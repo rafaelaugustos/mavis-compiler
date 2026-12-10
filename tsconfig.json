@@ -17,7 +17,7 @@
       "path": "packages/compiler"
     },
     {
-      "path": "packages/create-typewing"
+      "path": "packages/create-mavis-compiler"
     },
     {
       "path": "packages/ui"

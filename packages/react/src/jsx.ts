@@ -1,5 +1,5 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import type { Imported, Shown } from '@rafaelaugusto/typewing-frontend'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { Imported, Shown } from '@rafaelaugusto/mavis-compiler-frontend'
 import {
   conform,
   declareLocal,
@@ -10,14 +10,14 @@ import {
   refuse,
   soleResult,
   type Context,
-} from '@rafaelaugusto/typewing-typescript'
+} from '@rafaelaugusto/mavis-compiler-typescript'
 import {
   acceptsTextChildren,
   requestParameters,
   type Attribute,
   type Element,
   type Node,
-} from '@rafaelaugusto/typewing-ui'
+} from '@rafaelaugusto/mavis-compiler-ui'
 import { decodeHTML } from 'entities'
 import ts from 'typescript'
 import { UI, imported, type ReactBindings } from './bindings.js'
@@ -384,7 +384,7 @@ export function render(
       })
       return [{ kind: 'each', items, item: params[0]!, index: params[1], key: id, children, span }]
     }
-    return fail(e, 'Render a Typewing component, a conditional, or a mapped list')
+    return fail(e, 'Render a Mavis Compiler component, a conditional, or a mapped list')
   }
   const roots = nodes(expression)
   if (roots.length !== 1) return fail(expression, 'A component must return one root view')

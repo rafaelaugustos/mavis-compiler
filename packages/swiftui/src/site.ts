@@ -7,7 +7,7 @@ import type {
   Model,
   Platform,
   Span,
-} from '@rafaelaugusto/typewing-ir'
+} from '@rafaelaugusto/mavis-compiler-ir'
 import type { Helper } from './emit/support.js'
 
 /** What holds a view: a stack, by its axis, or layers. */

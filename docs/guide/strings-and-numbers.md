@@ -50,9 +50,9 @@ Swift's own functions answer differently at the edges, so a file that needs one 
 | `Math.round(amount)`  | `amount.roundedHalfUp`  | `-3` for `Math.round(-2.5)`, which is `-2`                                   |
 | `text.trim()`         | `text.trimmed`          | a byte order mark kept, and a next-line character taken out                  |
 | `text.includes(part)` | `text.includes(part)`   | `false` when `part` is empty                                                 |
-| `text.split(', ')`    | `text.twSplit(", ")`    | empty pieces dropped, and an accent taken as part of the letter before it    |
-| `Math.max(a, b)`      | `twMax(a, b)`           | `-0.0` for `max(0.0, -0.0)`, and `1.0` for `max(1, .nan)`, which is `NaN`    |
-| `Math.min(a, b)`      | `twMin(a, b)`           | `0.0` for `min(0.0, -0.0)`, which is `-0`, and `1.0` for `min(1, .nan)`      |
+| `text.split(', ')`    | `text.mvSplit(", ")`    | empty pieces dropped, and an accent taken as part of the letter before it    |
+| `Math.max(a, b)`      | `mvMax(a, b)`           | `-0.0` for `max(0.0, -0.0)`, and `1.0` for `max(1, .nan)`, which is `NaN`    |
+| `Math.min(a, b)`      | `mvMin(a, b)`           | `0.0` for `min(0.0, -0.0)`, which is `-0`, and `1.0` for `min(1, .nan)`      |
 
 `toUpperCase` and `toLowerCase` are `uppercased(with: nil)` and `lowercased(with: nil)`, in no language in particular, as in JavaScript. `startsWith` and `endsWith` are `hasPrefix` and `hasSuffix`, `Math.floor`, `Math.ceil` and `Math.trunc` are `rounded(.down)`, `rounded(.up)` and `rounded(.towardZero)`, and `Math.abs` is `abs`. A test compiles the helpers and compares each with what Node gives over a table of values, the rounding cases among them.
 
@@ -70,4 +70,4 @@ src/Initials.vue:6:3: error: slice on a string can cut a character that takes tw
 
 ## Text as written
 
-A string literal given to SwiftUI's `Text` is a localization key and is read as Markdown, and a number interpolated into it is formatted for the locale: `Text("\(2026)")` shows `2,026`. None of that is in the source, so Typewing emits `Text(verbatim:)`, which shows the string as it is.
+A string literal given to SwiftUI's `Text` is a localization key and is read as Markdown, and a number interpolated into it is formatted for the locale: `Text("\(2026)")` shows `2,026`. None of that is in the source, so Mavis Compiler emits `Text(verbatim:)`, which shows the string as it is.

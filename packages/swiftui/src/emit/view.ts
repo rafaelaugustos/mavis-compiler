@@ -1,8 +1,8 @@
 import { http } from './http.js'
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { escaped, handlerName, identifier, local, owned, typeName } from '../swift.js'
-import type { Writer } from '@rafaelaugusto/typewing-ir'
+import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { branches } from './branch.js'
 import { expression, range } from './expression.js'
 import { projected } from './place.js'
@@ -85,7 +85,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     case 'datePicker': {
       const { inner, outer } = modifiers(node, site)
       out.line(
-        `TwCivilDatePicker(value: ${control(node.value, site)}, label: ${expression(node.label, site)})`,
+        `MvCivilDatePicker(value: ${control(node.value, site)}, label: ${expression(node.label, site)})`,
       )
       modified([...inner, ...outer], true)
       break
@@ -108,7 +108,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
             ? `.asset([${node.source.choices.map((c) => `${quoted(c.path)}: ${quoted(site.assets?.get(c)?.path ?? '')}`).join(', ')}][${expression(node.source.value, site)}] ?? "")`
             : `.asset(${quoted(asset?.path ?? '')})`
       out.line(
-        `TwPicture(source: ${src}, alt: ${expression(node.alt, site)}, fill: ${node.fit === 'cover'})`,
+        `MvPicture(source: ${src}, alt: ${expression(node.alt, site)}, fill: ${node.fit === 'cover'})`,
       )
       modified([...inner, ...outer, '.clipped()'], true)
       break
@@ -124,7 +124,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       const model = pathType.element.kind === 'object'
       const path = control(route.path, site)
       const type = typeName(pathType.element)
-      const entryType = model ? `_TypewingRoute<${type}>` : type
+      const entryType = model ? `_MavisRoute<${type}>` : type
       const item = local(route.item, site)
       if (model) site.needs.add('routePath')
       out.block(`NavigationStack(path: ${model ? `${entryType}.path(${path})` : path}) {`, () => {
@@ -171,7 +171,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
         const indexed = rows.index !== undefined
         if (indexed) site.needs.add('indexed')
         const data = indexed
-          ? `TwIndexed(${expression(rows.items, site)})`
+          ? `MvIndexed(${expression(rows.items, site)})`
           : expression(rows.items, site)
         const path = indexed ? (key === 'self' ? 'element' : 'element.' + key) : key
         let target = node.scrollTo ? expression(node.scrollTo, site) : 'nil'
@@ -183,7 +183,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
           .join(', ')
         const align = { start: 'top', center: 'center', end: 'bottom' }[node.scrollAlign ?? 'start']
         out.block(
-          `TwAnchoredList(items: ${data}, id: \\.${path}, initialEnd: ${node.initialAnchor === 'end'}, followEnd: ${!!node.followEnd}, target: ${target}, alignment: .${align}, trigger: ${node.scrollTrigger ? `Double(${expression(node.scrollTrigger, site)})` : '0'}) { ${args} in`,
+          `MvAnchoredList(items: ${data}, id: \\.${path}, initialEnd: ${node.initialAnchor === 'end'}, followEnd: ${!!node.followEnd}, target: ${target}, alignment: .${align}, trigger: ${node.scrollTrigger ? `Double(${expression(node.scrollTrigger, site)})` : '0'}) { ${args} in`,
           () =>
             row(
               rows.items,
@@ -244,7 +244,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       })
       modified(
         [
-          '.buttonStyle(TwPressStyle())',
+          '.buttonStyle(MvPressStyle())',
           `.accessibilityLabel(${text(node.label, site)})`,
           ...(node.disabled ? [`.disabled(${expression(node.disabled, site)})`] : []),
           ...outer,
@@ -276,7 +276,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       const focus = () => {
         if (!node.focused && !node.focus && !node.blur) return
         out.line(
-          `.modifier(TwFieldFocus(requested: ${node.focused ? expression(node.focused, site) : 'nil'}, onFocus: {`,
+          `.modifier(MvFieldFocus(requested: ${node.focused ? expression(node.focused, site) : 'nil'}, onFocus: {`,
         )
         out.indent(() => statements(node.focus ?? [], out, site))
         out.line('}, onBlur: {')
@@ -292,7 +292,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
           focus()
         } else
           out.block(
-            `TwTextArea(value: ${expression(ir.controlRead(node.text), site)}, hint: ${expression(node.hint, site)}) {`,
+            `MvTextArea(value: ${expression(ir.controlRead(node.text), site)}, hint: ${expression(node.hint, site)}) {`,
             () => {
               out.line(`TextEditor(text: ${control(node.text, site)})`)
               focus()
@@ -394,7 +394,7 @@ function row(items: ir.Expression, children: ir.View[], out: Writer, site: Site)
   const views = () => children.forEach((child) => view(child, out, site))
   if (isOwn || items.type.kind !== 'array' || items.type.element.kind !== 'object') return views()
   site.needs.add('row')
-  out.block('TwRow {', views)
+  out.block('MvRow {', views)
 }
 
 /**
@@ -555,7 +555,7 @@ export function pushedParameter(component: ir.Component): string {
     ),
   )
   for (const state of component.state) used.add(`_${state.name}`)
-  let parameter = '__twPushed'
+  let parameter = '__mvPushed'
   while (used.has(parameter)) parameter += '_'
   return parameter
 }
@@ -651,7 +651,7 @@ function repetition(node: ir.Each, site: Site): string {
     return `ForEach(${items}, id: \\.${key ?? 'self'}) { ${item} in`
   }
   site.needs.add('indexed')
-  const pairs = `TwIndexed(${counted ?? expression(node.items, site)})`
+  const pairs = `MvIndexed(${counted ?? expression(node.items, site)})`
   const identity = key === undefined ? 'offset' : key === 'self' ? 'element' : `element.${key}`
   return `ForEach(${pairs}, id: \\.${identity}) { ${index ?? '_'}, ${item} in`
 }

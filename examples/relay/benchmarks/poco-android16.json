@@ -14,8 +14,8 @@
     "animator_duration_scale": "null"
   },
   "apps": {
-    "Typewing": {
-      "package": "dev.typewing.relay",
+    "Mavis Compiler": {
+      "package": "dev.mavis.relay",
       "apk_sha256": "3ac2b6ea80a883bccd60714fa946a42bd70ce24563791f9bce78150f1a0590b8",
       "installed_bytes": 6148923,
       "art": "speed",
@@ -46,10 +46,10 @@
   "cold": [
     {
       "round": 1,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 277,
       "process_start_ms": 5585250.0,
-      "recording": "01-dev.typewing.relay.mp4",
+      "recording": "01-dev.mavis.relay.mp4",
       "visible_ms": 437.5,
       "contrast80_ms": 593.3
     },
@@ -100,10 +100,10 @@
     },
     {
       "round": 2,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 260,
       "process_start_ms": 5606240.0,
-      "recording": "02-dev.typewing.relay.mp4",
+      "recording": "02-dev.mavis.relay.mp4",
       "visible_ms": 423.1,
       "contrast80_ms": 579.7
     },
@@ -145,10 +145,10 @@
     },
     {
       "round": 3,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 264,
       "process_start_ms": 5623350.0,
-      "recording": "03-dev.typewing.relay.mp4",
+      "recording": "03-dev.mavis.relay.mp4",
       "visible_ms": 424.1,
       "contrast80_ms": 581.5
     },
@@ -163,10 +163,10 @@
     },
     {
       "round": 4,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 255,
       "process_start_ms": 5630220.0,
-      "recording": "04-dev.typewing.relay.mp4",
+      "recording": "04-dev.mavis.relay.mp4",
       "visible_ms": 435.8,
       "contrast80_ms": 591.6
     },
@@ -190,10 +190,10 @@
     },
     {
       "round": 5,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 270,
       "process_start_ms": 5640710.0,
-      "recording": "05-dev.typewing.relay.mp4",
+      "recording": "05-dev.mavis.relay.mp4",
       "visible_ms": 434.8,
       "contrast80_ms": 590.3
     },
@@ -244,10 +244,10 @@
     },
     {
       "round": 6,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 265,
       "process_start_ms": 5661680.0,
-      "recording": "06-dev.typewing.relay.mp4",
+      "recording": "06-dev.mavis.relay.mp4",
       "visible_ms": 427.7,
       "contrast80_ms": 584.8
     },
@@ -289,10 +289,10 @@
     },
     {
       "round": 7,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 262,
       "process_start_ms": 5678970.0,
-      "recording": "07-dev.typewing.relay.mp4",
+      "recording": "07-dev.mavis.relay.mp4",
       "visible_ms": 422.1,
       "contrast80_ms": 579.9
     },
@@ -307,10 +307,10 @@
     },
     {
       "round": 8,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 263,
       "process_start_ms": 5685720.0,
-      "recording": "08-dev.typewing.relay.mp4",
+      "recording": "08-dev.mavis.relay.mp4",
       "visible_ms": 440.1,
       "contrast80_ms": 585.2
     },
@@ -334,10 +334,10 @@
     },
     {
       "round": 9,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 249,
       "process_start_ms": 5696390.0,
-      "recording": "09-dev.typewing.relay.mp4",
+      "recording": "09-dev.mavis.relay.mp4",
       "visible_ms": 415.4,
       "contrast80_ms": 572.9
     },
@@ -388,10 +388,10 @@
     },
     {
       "round": 10,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 252,
       "process_start_ms": 5716890.0,
-      "recording": "10-dev.typewing.relay.mp4",
+      "recording": "10-dev.mavis.relay.mp4",
       "visible_ms": 408.2,
       "contrast80_ms": 564.4
     },
@@ -433,10 +433,10 @@
     },
     {
       "round": 11,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 276,
       "process_start_ms": 5734210.0,
-      "recording": "11-dev.typewing.relay.mp4",
+      "recording": "11-dev.mavis.relay.mp4",
       "visible_ms": 444.5,
       "contrast80_ms": 600.0
     },
@@ -451,10 +451,10 @@
     },
     {
       "round": 12,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "android_ttid_ms": 279,
       "process_start_ms": 5741020.0,
-      "recording": "12-dev.typewing.relay.mp4",
+      "recording": "12-dev.mavis.relay.mp4",
       "visible_ms": 431.8,
       "contrast80_ms": 587.2
     },
@@ -480,7 +480,7 @@
   "scroll": [
     {
       "round": 1,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "frames": 392,
       "janky": 0,
       "p95_ms": 8
@@ -522,7 +522,7 @@
     },
     {
       "round": 2,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "frames": 389,
       "janky": 0,
       "p95_ms": 8
@@ -557,7 +557,7 @@
     },
     {
       "round": 3,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "frames": 389,
       "janky": 0,
       "p95_ms": 8
@@ -571,7 +571,7 @@
     },
     {
       "round": 4,
-      "app": "Typewing",
+      "app": "Mavis Compiler",
       "frames": 391,
       "janky": 0,
       "p95_ms": 11

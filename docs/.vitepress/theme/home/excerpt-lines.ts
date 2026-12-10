@@ -58,22 +58,22 @@ export function nativeExcerpts(swift: string, kotlin: string) {
     },
     kotlin: {
       bar: block(kotlin, 'Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)'),
-      list: block(kotlin, '__twState.shown.forEach'),
+      list: block(kotlin, '__mvState.shown.forEach'),
       filter: [
         k('val shown: List'),
         k(
-          'TwToggle(__twState.onlyOpen',
-          kotlin.includes('TwToggle(__twState.onlyOpen, twEdit') ? 3 : 1,
+          'MvToggle(__mvState.onlyOpen',
+          kotlin.includes('MvToggle(__mvState.onlyOpen, mvEdit') ? 3 : 1,
         ),
       ].join('\n\n'),
       form: k(
-        'TwInput(__twState.title',
-        kotlin.includes('TwInput(__twState.title, twEdit') ? 6 : 2,
+        'MvInput(__mvState.title',
+        kotlin.includes('MvInput(__mvState.title, mvEdit') ? 6 : 2,
       ),
       totals: [
         k('val total: Double'),
-        k('BasicText((twFixed(__twState.total'),
-        k('BasicText((twFixed(__twState.open'),
+        k('BasicText((mvFixed(__mvState.total'),
+        k('BasicText((mvFixed(__mvState.open'),
       ].join('\n\n'),
     },
   } satisfies Record<'swift' | 'kotlin', Record<Part, string>>

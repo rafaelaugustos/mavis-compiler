@@ -1,5 +1,5 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import type { Imported } from '@rafaelaugusto/typewing-frontend'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { Imported } from '@rafaelaugusto/mavis-compiler-frontend'
 import type { ReactBindings } from './bindings.js'
 
 const stringType = { kind: 'string' } as const

@@ -87,7 +87,7 @@ ${models}${logic}${changes}</script>
     <Button text="Run" @click="run()" />
   </Stack>
 </template>`,
-  'Chores.tsx': `import { Text } from '@rafaelaugusto/typewing-react/ui'
+  'Chores.tsx': `import { Text } from '@rafaelaugusto/mavis-compiler-react/ui'
 ${models}export default function Chores() {
 ${logic}  return <Text>{sample()}</Text>
 }`,
@@ -105,7 +105,7 @@ for (const [filename, source] of Object.entries(sources)) {
     `goes over, finds, slices, splits, sorts and takes extremes as JavaScript does in ${filename}`,
     { timeout: 120_000 },
     () => {
-      const dir = mkdtempSync(join(root, '.typewing-arrays-'))
+      const dir = mkdtempSync(join(root, '.mavis-arrays-'))
       try {
         const entry = join(dir, filename)
         writeFileSync(entry, source)
@@ -116,12 +116,12 @@ for (const [filename, source] of Object.entries(sources)) {
             generated.files.find((generated) => generated.path.endsWith(name))?.contents ?? ''
           const contents = file(target === 'swiftui' ? 'Chores.swift' : 'Chores.kt')
           if (target === 'compose') {
-            expect(contents).toContain('.twSorted {')
+            expect(contents).toContain('.mvSorted {')
             expect(contents).toContain('.withIndex()')
-            expect(file('util/Collections.kt')).toContain('internal fun <T> List<T>.twSlice(')
+            expect(file('util/Collections.kt')).toContain('internal fun <T> List<T>.mvSlice(')
             continue
           }
-          expect(contents).toContain('.twSorted(after:')
+          expect(contents).toContain('.mvSorted(after:')
           expect(contents).toContain('.enumerated()')
           if (!hasSwift) continue
           const main = join(dir, 'main.swift')
@@ -146,7 +146,7 @@ for (const [filename, source] of Object.entries(sources)) {
 }
 
 it('slices a string in Compose, and refuses it in SwiftUI, which cannot hold half a character', () => {
-  const dir = mkdtempSync(join(root, '.typewing-arrays-'))
+  const dir = mkdtempSync(join(root, '.mavis-arrays-'))
   try {
     const entry = join(dir, 'Initials.vue')
     writeFileSync(
@@ -167,7 +167,7 @@ const name = ref('Ana')
     const kotlin = compile({ root, files: [entry], platform: 'desktop', target: 'compose' })
     expect(kotlin.diagnostics).toEqual([])
     const view = kotlin.files.find((file) => file.path.endsWith('Initials.kt'))!.contents
-    expect(view).toContain('name.twSlice(0L.toDouble(), 1L.toDouble())')
+    expect(view).toContain('name.mvSlice(0L.toDouble(), 1L.toDouble())')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

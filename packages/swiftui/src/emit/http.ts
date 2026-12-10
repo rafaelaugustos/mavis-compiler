@@ -1,5 +1,5 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import type { Writer } from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { binding, type Site } from '../site.js'
 import { local, typeName } from '../swift.js'
 import { expression } from './expression.js'
@@ -8,7 +8,7 @@ import { statements } from './statement.js'
 
 export function http(r: ir.HttpRequest | ir.HttpCall, out: Writer, site: Site): void {
   const call = 'kind' in r
-  out.line(call ? `self.${ir.httpSlot(r.span)}.run(TwRequest.Operation(` : '.modifier(TwRequest(')
+  out.line(call ? `self.${ir.httpSlot(r.span)}.run(MvRequest.Operation(` : '.modifier(MvRequest(')
   out.indent(() => {
     out.line(
       `method: "${r.method}", url: ${expression(r.url, site)}, query: ${r.query ? expression(r.query, site) : 'nil'},`,
@@ -18,7 +18,7 @@ export function http(r: ir.HttpRequest | ir.HttpCall, out: Writer, site: Site): 
         `trigger: ${r.trigger ? `Double(${expression(r.trigger, site)})` : '0'}, refreshable: ${r.refreshable},`,
       )
     const encoded = r.body && `try Foundation.JSONEncoder().encode(${expression(r.body, site)})`
-    if (call && r.body) out.line(`bodyData: TwRequest.bodyData(${expression(r.body, site)}),`)
+    if (call && r.body) out.line(`bodyData: MvRequest.bodyData(${expression(r.body, site)}),`)
     else out.line(`bodyData: { ${encoded ?? 'nil'} },`)
     const response = !call ? r.response : undefined
     const data = call && r.handlers.find((h) => h.event === 'data')
@@ -29,7 +29,7 @@ export function http(r: ir.HttpRequest | ir.HttpCall, out: Writer, site: Site): 
         : response?.kind === 'binding'
           ? response.parameter
           : undefined
-      const raw = parameter === '__twData' ? '__twBody' : '__twData'
+      const raw = parameter === '__mvData' ? '__mvBody' : '__mvData'
       out.line(`receive: { ${raw} in`)
       out.indent(() => {
         const decoded = `try Foundation.JSONDecoder().decode(${typeName(result)}.self, from: ${raw})`

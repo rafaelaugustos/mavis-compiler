@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
 type Kind = Exclude<ir.Type['kind'], 'array' | 'object'>
 

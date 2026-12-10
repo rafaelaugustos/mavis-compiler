@@ -2,7 +2,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
-import typewing.generated.ui.Tally
+import mavis.generated.ui.Tally
 
 class TallyTest {
     @get:Rule val ui = createComposeRule()

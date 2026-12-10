@@ -12,11 +12,11 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import type { Diagnostic, OutputFile } from '@rafaelaugusto/typewing-ir'
+import type { Diagnostic, OutputFile } from '@rafaelaugusto/mavis-compiler-ir'
 import { compile, type CompileOptions } from './compile.js'
 
 /** The directory inside an output directory where each build records the files it wrote. */
-export const RECORDS = '.typewing'
+export const RECORDS = '.mavis'
 const VERSION = 1
 
 export interface Written {
@@ -83,42 +83,40 @@ export function writeOutput(out: string, scope: string, files: readonly OutputFi
 }
 
 /**
- * What a build from before the records wrote in place of the files of this one. Each file of a
- * Swift package was then right in its Sources, as Sources/Home.swift for what is now
- * Sources/Views/Home.swift, and each Kotlin file was in the package typewing.generated. Only
+ * What version 0.2, which was called Typewing, wrote where this build now writes folders: every
+ * Swift file right in Sources, and every Kotlin file in the package typewing.generated. Only
  * files that Typewing wrote are counted, by the line that starts them or by the name of a helper
- * it ships, so that nothing a person wrote there is taken for one.
+ * it shipped, so that nothing a person wrote there is taken for one.
  */
 function earlier(out: string, files: readonly OutputFile[]): string[] {
-  const found = new Set<string>()
-  const flat = new Set<string>()
+  const folders = new Set<string>()
   for (const { path } of files) {
-    const swift = /^((?:.*\/)?)(?:App|Views|Models|Support)\/([^/]+\.swift)$/.exec(path)
-    if (swift) {
-      const before = swift[1]! + swift[2]!
-      if (/^(Tw[A-Z]\w*|TypewingStorage)\.swift$/.test(swift[2]!) || typewings(out, before))
-        found.add(before)
-    }
+    const swift = /^((?:.*\/)?)(?:App|Views|Models|Support)\/[^/]+\.swift$/.exec(path)
+    if (swift) folders.add(swift[1]!)
     const kotlin = /^((?:.*\/)?src\/main\/kotlin\/)/.exec(path)
-    if (kotlin) flat.add(`${kotlin[1]}typewing/generated/`)
-    else if (/^(?:ui|model|designsystem|data|util)\/[^/]+\.kt$/.test(path)) flat.add('')
+    if (kotlin) folders.add(`${kotlin[1]}typewing/generated/`)
+    else if (/^(?:ui|model|designsystem|data|util)\/[^/]+\.kt$/.test(path)) folders.add('')
   }
-  for (const folder of flat) {
+  const found: string[] = []
+  for (const folder of folders) {
     let names: string[]
     try {
       names = readdirSync(join(out, folder))
     } catch {
       continue
     }
-    for (const name of names)
-      if (name.endsWith('.kt') && typewings(out, folder + name)) found.add(folder + name)
+    for (const name of names) {
+      const helper = /^(Tw[A-Z]\w*|TypewingStorage)\.swift$/.test(name)
+      if (!/\.(swift|kt)$/.test(name)) continue
+      if (helper || writtenByTypewing(out, folder + name)) found.push(folder + name)
+    }
   }
   const produced = new Set(files.map(({ path }) => path))
-  return [...found].filter((path) => !produced.has(path) && generated(out, path))
+  return found.filter((path) => !produced.has(path) && generated(out, path))
 }
 
-/** Whether a file starts as Typewing starts what it generates. */
-function typewings(out: string, path: string): boolean {
+/** Whether a file starts as Typewing started what it generated. */
+function writtenByTypewing(out: string, path: string): boolean {
   let start: string
   try {
     start = readFileSync(join(out, path), 'utf8').slice(0, 64)

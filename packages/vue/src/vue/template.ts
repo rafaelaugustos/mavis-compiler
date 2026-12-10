@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   conform,
   declareLocal,
@@ -13,9 +13,9 @@ import {
   type Context,
   type Range,
   type Signature,
-} from '@rafaelaugusto/typewing-typescript'
+} from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
-import { requestParameters } from '@rafaelaugusto/typewing-ui'
+import { requestParameters } from '@rafaelaugusto/mavis-compiler-ui'
 import type {
   Attribute,
   Each,
@@ -26,7 +26,7 @@ import type {
   Model,
   Node,
   Slot,
-} from '@rafaelaugusto/typewing-ui'
+} from '@rafaelaugusto/mavis-compiler-ui'
 import type { TemplateScope } from './scope.js'
 import type { Source } from './source.js'
 import type {

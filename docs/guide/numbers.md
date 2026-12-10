@@ -5,7 +5,7 @@ description: 'A number that only ever holds integers is an Int, and any other is
 
 # Numbers
 
-JavaScript has one number type and Swift has several. Typewing holds a state as an `Int` when its initial value and every value assigned to it are integers, and as a `Double` otherwise. Where the two meet, it converts:
+JavaScript has one number type and Swift has several. Mavis Compiler holds a state as an `Int` when its initial value and every value assigned to it are integers, and as a `Double` otherwise. Where the two meet, it converts:
 
 ```ts
 const count = ref(0)

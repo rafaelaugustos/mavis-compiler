@@ -62,11 +62,11 @@ ForEach(1..<stars + 1, id: \.self) { star in
 
 ## Hidden with v-show
 
-Typewing removes a view from layout while its `v-show` expression is false. Both backends emit a conditional for it.
+Mavis Compiler removes a view from layout while its `v-show` expression is false. Both backends emit a conditional for it.
 
 ## A condition is a boolean
 
-A condition has to be a boolean. JavaScript also takes a number, a string or an array there, and Typewing does not guess what was meant:
+A condition has to be a boolean. JavaScript also takes a number, a string or an array there, and Mavis Compiler does not guess what was meant:
 
 ```vue
 <Text v-if="items.length" :text="`${items.length} items`" />

@@ -1,4 +1,4 @@
-import type { Position, Span } from '@rafaelaugusto/typewing-ir'
+import type { Position, Span } from '@rafaelaugusto/mavis-compiler-ir'
 
 export interface Range {
   start: number

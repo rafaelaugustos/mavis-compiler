@@ -117,7 +117,7 @@ A loop over a string goes through its code points, which is not supported yet, a
 
 ## Counted loops and indexed reads
 
-Vue and React can build local data using a numeric counter. Typewing checks the condition before each iteration, including changes to the bound inside the body. The counter goes out of scope after the loop.
+Vue and React can build local data using a numeric counter. Mavis Compiler checks the condition before each iteration, including changes to the bound inside the body. The counter goes out of scope after the loop.
 
 ```ts
 function labels(): string[] {
@@ -186,11 +186,11 @@ function order() {
 
 ```swift
 private var longest: [Book] {
-    books.twSorted { a, b in (b.pages - a.pages) > 0 }.twSlice(Double(0), Double(3))
+    books.mvSorted { a, b in (b.pages - a.pages) > 0 }.mvSlice(Double(0), Double(3))
 }
 
 private func order() {
-    books.twSort { a, b in (a.pages - b.pages) > 0 }
+    books.mvSort { a, b in (a.pages - b.pages) > 0 }
 }
 ```
 

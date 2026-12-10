@@ -1,11 +1,11 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { declareLocal, refuse, type Context } from './context.js'
 import { lowerExpression } from './expression.js'
 import { lowerBody } from './statement.js'
 import { lowerType } from './type.js'
 
-export const HTTP_MODULE = '@rafaelaugusto/typewing/http'
+export const HTTP_MODULE = '@rafaelaugusto/mavis-compiler/http'
 
 export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall | undefined {
   const member = ts.isPropertyAccessExpression(call.expression) ? call.expression : undefined
@@ -69,7 +69,7 @@ export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall |
     if (!event) return fail(value, 'Unknown request option ' + key)
     const setter = c.bindings.setter?.(value)
     if (setter && (event === 'data' || (event === 'error' && setter.type.kind === 'string'))) {
-      const parameter = '__twArgument0'
+      const parameter = '__mvArgument0'
       const type = setter.type
       if (event === 'data') result = responseType(type)
       handlers.push({
@@ -126,7 +126,7 @@ export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall |
       const args = types.map((type, i) => ({
         kind: 'local' as const,
         type,
-        name: '__twArgument' + i,
+        name: '__mvArgument' + i,
       }))
       handlers.push({
         event,

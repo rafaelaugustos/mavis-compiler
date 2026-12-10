@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   AuthoredFile,
   createProject,
@@ -16,7 +16,7 @@ import {
   type Project,
   type SharedModel,
   type Typing,
-} from '@rafaelaugusto/typewing-typescript'
+} from '@rafaelaugusto/mavis-compiler-typescript'
 import type ts from 'typescript'
 import {
   resolveView,
@@ -27,7 +27,7 @@ import {
   type Room,
   type Node,
   type Sheet,
-} from '@rafaelaugusto/typewing-ui'
+} from '@rafaelaugusto/mavis-compiler-ui'
 import { componentsIn, misplacedSlots } from './slots.js'
 
 export type Shown = Pick<ir.Component, 'name' | 'props' | 'events' | 'slots'>

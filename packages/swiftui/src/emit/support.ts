@@ -1,4 +1,4 @@
-import type { Writer } from '@rafaelaugusto/typewing-ir'
+import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 
 /**
  * What the source has and Swift does not have, or has only on the newest systems, which a file
@@ -50,11 +50,11 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
   }
   if (needed.has('modulo')) {
     out.line()
-    out.block('private func twModulo(_ a: Double, _ b: Double) -> Double {', () => {
+    out.block('private func mvModulo(_ a: Double, _ b: Double) -> Double {', () => {
       out.line('let r = a.truncatingRemainder(dividingBy: b)')
       out.line('return r == 0 ? 0 : (r < 0 ? r + abs(b) : r)')
     })
-    out.block('private func twModulo(_ a: Int, _ b: Int) -> Int {', () => {
+    out.block('private func mvModulo(_ a: Int, _ b: Int) -> Int {', () => {
       out.line('if b == -1 { return 0 }')
       out.line('let r = a % b')
       out.line('return r >= 0 ? r : (b > 0 ? r + b : r - b)')
@@ -84,7 +84,7 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
 
 const EXTREMA = [
   "/// JavaScript's `Math.max`: NaN when any number is NaN, and 0 above -0.",
-  'private func twMax(_ values: Double...) -> Double {',
+  'private func mvMax(_ values: Double...) -> Double {',
   '    var largest = -Double.infinity',
   '    for value in values {',
   '        if value.isNaN { return .nan }',
@@ -94,7 +94,7 @@ const EXTREMA = [
   '}',
   '',
   "/// JavaScript's `Math.min`: NaN when any number is NaN, and -0 below 0.",
-  'private func twMin(_ values: Double...) -> Double {',
+  'private func mvMin(_ values: Double...) -> Double {',
   '    var smallest = Double.infinity',
   '    for value in values {',
   '        if value.isNaN { return .nan }',
@@ -106,7 +106,7 @@ const EXTREMA = [
 
 // NavigationStack needs Hashable entries. A model keeps its identity when its fields change.
 const ROUTE_PATH = [
-  'private struct _TypewingRoute<Value: AnyObject>: Swift.Hashable {',
+  'private struct _MavisRoute<Value: AnyObject>: Swift.Hashable {',
   '    let value: Value',
   '    static func == (lhs: Self, rhs: Self) -> Bool { lhs.value === rhs.value }',
   '    func hash(into hasher: inout Swift.Hasher) { hasher.combine(ObjectIdentifier(value)) }',
@@ -126,7 +126,7 @@ const ARRAY: Helpers = [
   [
     'subscript',
     [
-      'func twAt(_ index: Double) -> Element? {',
+      'func mvAt(_ index: Double) -> Element? {',
       '    guard let i = Int(exactly: index), indices.contains(i) else { return nil }',
       '    return self[i]',
       '}',
@@ -148,7 +148,7 @@ const ARRAY: Helpers = [
     [
       "/// JavaScript's `slice(start, end)`: a fraction is dropped, a position below zero counts from",
       '/// the end, and what falls outside the array is left out.',
-      'func twSlice(_ start: Double, _ end: Double = .infinity) -> [Element] {',
+      'func mvSlice(_ start: Double, _ end: Double = .infinity) -> [Element] {',
       '    func position(_ value: Double) -> Int {',
       '        let whole = value.isNaN ? 0 : value.rounded(.towardZero)',
       '        return Int(whole < 0 ? Swift.max(Double(count) + whole, 0) : Swift.min(whole, Double(count)))',
@@ -163,7 +163,7 @@ const ARRAY: Helpers = [
     [
       "/// JavaScript's `toSorted`, merged in runs: elements that compare as equal keep their order,",
       '/// and a comparison that contradicts itself still ends.',
-      'func twSorted(after: (Element, Element) -> Bool) -> [Element] {',
+      'func mvSorted(after: (Element, Element) -> Bool) -> [Element] {',
       '    var items = self, merged = self',
       '    var width = 1',
       '    while width < items.count {',
@@ -190,8 +190,8 @@ const ARRAY: Helpers = [
       '}',
       '',
       "/// JavaScript's `sort`, in place.",
-      'mutating func twSort(after: (Element, Element) -> Bool) {',
-      '    self = twSorted(after: after)',
+      'mutating func mvSort(after: (Element, Element) -> Bool) {',
+      '    self = mvSorted(after: after)',
       '}',
     ],
   ],
@@ -224,7 +224,7 @@ const STRING: Helpers = [
     [
       "/// JavaScript's `split` with a separator that is not empty, which is looked for among the",
       '/// UTF-16 code units: Swift would compare characters, and take an accent as part of a letter.',
-      'func twSplit(_ separator: String) -> [String] {',
+      'func mvSplit(_ separator: String) -> [String] {',
       '    let units = Array(utf16), part = Array(separator.utf16)',
       '    var pieces: [String] = [], start = 0, at = 0',
       '    while at + part.count <= units.count {',
@@ -363,7 +363,7 @@ const EXTENSIONS: [extended: string, helpers: Helpers][] = [
 
 /** The positions of a collection beside its elements, as `enumerated` gives them, made as read. */
 const INDEXED = [
-  'private struct TwIndexed<Base: RandomAccessCollection>: RandomAccessCollection {',
+  'private struct MvIndexed<Base: RandomAccessCollection>: RandomAccessCollection {',
   '    let base: Base',
   '    init(_ base: Base) { self.base = base }',
   '    var startIndex: Base.Index { base.startIndex }',
@@ -380,7 +380,7 @@ const INDEXED = [
 
 /** A row in a view of its own, so that a change to an object that it shows draws it alone. */
 const ROW = [
-  'private struct TwRow<Content: View>: View {',
+  'private struct MvRow<Content: View>: View {',
   '    @ViewBuilder let content: () -> Content',
   '    var body: some View { content() }',
   '}',

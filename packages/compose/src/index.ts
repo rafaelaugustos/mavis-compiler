@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { listBuilders } from './kotlin.js'
 import { readFileSync } from 'node:fs'
 import {
@@ -119,7 +119,7 @@ function component(
   const slots = ir.httpSlots(c)
   const watchers = c.watchers.map((w, i) => ({
     ...w,
-    method: `__twWatch${i}`,
+    method: `__mvWatch${i}`,
     early:
       w.immediate &&
       !w.sources.some((s) => s.previous) &&
@@ -131,7 +131,7 @@ function component(
   }))
   const effects = c.effects.map((e, i) => ({
     ...e,
-    method: `__twEffect${i}`,
+    method: `__mvEffect${i}`,
     trace: ir.trace(e.body, c),
     early: runsAtCreation(e.body, [], c),
   }))
@@ -146,9 +146,9 @@ function component(
   )
     for (const run of early) run.early = false
   const given = [
-    ...(slots.size ? ['__twScope: kotlinx.coroutines.CoroutineScope'] : []),
-    ...(stored.length ? ['__twStore: TwStore'] : []),
-    ...params.map((p, i) => `private val __twArg${i}: State<${p.type}>`),
+    ...(slots.size ? ['__mvScope: kotlinx.coroutines.CoroutineScope'] : []),
+    ...(stored.length ? ['__mvStore: MvStore'] : []),
+    ...params.map((p, i) => `private val __mvArg${i}: State<${p.type}>`),
   ]
   if (given.length) {
     out.line(`private class ${stateName}(`)
@@ -156,13 +156,13 @@ function component(
     out.line(') {')
   } else out.line(`private class ${stateName} {`)
   out.indent(() => {
-    for (const slot of slots) out.line(`val ${slot} = TwRequestOwner(__twScope)`)
+    for (const slot of slots) out.line(`val ${slot} = MvRequestOwner(__mvScope)`)
     for (const [i, p] of params.entries())
-      out.line(`val ${name(p.name)}: ${p.type} get() = __twArg${i}.value`)
+      out.line(`val ${name(p.name)}: ${p.type} get() = __mvArg${i}.value`)
     for (const s of c.state) {
       const seed = expr(s.initial, { ...ctx, span: s.span })
       const initial = s.storageKey
-        ? `__twStore.read(${quote(s.storageKey)}, ${codec(s.type, ctx)}) { ${seed} }`
+        ? `__mvStore.read(${quote(s.storageKey)}, ${codec(s.type, ctx)}) { ${seed} }`
         : seed
       out.line(`var ${name(s.name)}: ${type(s.type, ctx)} by mutableStateOf(${initial})`)
     }
@@ -184,8 +184,8 @@ function component(
       const declared = `val ${name(p.name)}: ${type(p.type, ctx)}`
       if (p.dependencies) {
         const keys = p.dependencies.map((dep) => dependencyKey(dep, ctx))
-        out.line(`private val __twMemo${i} = Memo<${type(p.type, ctx)}>()`)
-        out.line(`${declared} get() = __twMemo${i}.read(listOf(${keys.join(', ')})) { ${value} }`)
+        out.line(`private val __mvMemo${i} = Memo<${type(p.type, ctx)}>()`)
+        out.line(`${declared} get() = __mvMemo${i}.read(listOf(${keys.join(', ')})) { ${value} }`)
       } else out.line(`${declared} by derivedStateOf(structuralEqualityPolicy()) { ${value} }`)
     }
     if (early.some((run) => run.early)) {
@@ -236,35 +236,35 @@ function component(
   out.line(`fun ${name(c.name)}(`)
   out.indent(() => {
     params.forEach((p) => out.line(`${name(p.name)}: ${p.type}${p.fallback},`))
-    out.line('__twModifier: Modifier = Modifier,')
-    if (pushed) out.line('__twBack: (() -> Unit)? = null,')
+    out.line('__mvModifier: Modifier = Modifier,')
+    if (pushed) out.line('__mvBack: (() -> Unit)? = null,')
     const given = slotSignature(c, components, ctx, (views, parent) =>
       scoped(views, parent, components),
     )
     for (const slot of given) out.line(`${slot},`)
   })
   out.line(') {')
-  const inside = { ...ctx, owner: '__twState', components }
+  const inside = { ...ctx, owner: '__mvState', components }
   out.indent(() => {
-    params.forEach((p, i) => out.line(`val __twArg${i} = rememberUpdatedState(${name(p.name)})`))
-    const args = params.map((_, i) => '__twArg' + i)
+    params.forEach((p, i) => out.line(`val __mvArg${i} = rememberUpdatedState(${name(p.name)})`))
+    const args = params.map((_, i) => '__mvArg' + i)
     if (stored.length) {
-      out.line('val __twStore = twStore()')
-      args.unshift('__twStore')
+      out.line('val __mvStore = mvStore()')
+      args.unshift('__mvStore')
     }
     if (slots.size) {
-      out.line('val __twScope = rememberCoroutineScope()')
-      args.unshift('__twScope')
+      out.line('val __mvScope = rememberCoroutineScope()')
+      args.unshift('__mvScope')
     }
     out.line(
-      `val __twState = remember${stored.length ? '(__twStore)' : ''} { ${stateName}(${args.join(', ')}) }`,
+      `val __mvState = remember${stored.length ? '(__mvStore)' : ''} { ${stateName}(${args.join(', ')}) }`,
     )
     for (const s of stored)
       out.line(
-        `TwPersist(__twStore, ${quote(s.storageKey!)}, ${codec(s.type, ctx)}) { __twState.${name(s.name)} }`,
+        `MvPersist(__mvStore, ${quote(s.storageKey!)}, ${codec(s.type, ctx)}) { __mvState.${name(s.name)} }`,
       )
     for (const memo of c.computed.filter((p) => p.dependencies))
-      out.line(`__twState.${name(memo.name)}`)
+      out.line(`__mvState.${name(memo.name)}`)
     for (const capture of c.captures ?? [])
       out.line(`val ${name(capture.name)} = ${expr(capture.value, inside)}`)
     for (const [i, w] of watchers.entries()) watcher(i, w, w.method, w.early, out, inside)
@@ -282,7 +282,7 @@ function component(
       const ready = e.early ? started(`${e.method}Started`, out) : undefined
       out.block(`LaunchedEffect(${tr.reads.map((r) => expr(r, loc)).join(', ')}) {`, () => {
         if (ready) skipFirst(ready, out)
-        out.line(`__twState.${e.method}()`)
+        out.line(`__mvState.${e.method}()`)
       })
     }
     view(
@@ -290,8 +290,8 @@ function component(
       out,
       inside,
       undefined,
-      '__twModifier',
-      pushed ? { name: '__twBack', optional: true } : undefined,
+      '__mvModifier',
+      pushed ? { name: '__mvBack', optional: true } : undefined,
     )
   })
   out.line('}')
@@ -307,7 +307,7 @@ function runsAtCreation(body: ir.Statement[], sources: ir.Expression[], c: ir.Co
   if (c.captures?.length) return false
   const reads: ir.Statement[] = sources.map((value) => ({
     kind: 'let',
-    name: '__twSource',
+    name: '__mvSource',
     type: value.type,
     value,
     mutable: false,
@@ -364,7 +364,7 @@ function watcher(
   ctx: Context,
 ): void {
   const loc = { ...ctx, span: w.span }
-  const prefix = `__twWatch${index}_`
+  const prefix = `__mvWatch${index}_`
   const keys = w.sources.map((s, i) => {
     const k = prefix + i
     out.line(`val ${k} = ${w.sameValue ? dependencyKey(s.source, loc) : expr(s.source, loc)}`)
@@ -381,7 +381,7 @@ function watcher(
       if (s.previous) args.push(`${prefix}${i}Before`)
     }
     if (ready) skipFirst(ready, out)
-    out.line(`__twState.${method}(${args.join(', ')})`)
+    out.line(`__mvState.${method}(${args.join(', ')})`)
   })
 }
 
@@ -409,21 +409,21 @@ const libraryTypes = new Set([
   'TextAlign',
   'TextStyle',
   'Arrangement',
-  'TwButton',
-  'TwInput',
-  'TwIcon',
-  'TwToggle',
-  'TwAction',
-  'TwActive',
-  'TwAccent',
-  'TwTextStyle',
+  'MvButton',
+  'MvInput',
+  'MvIcon',
+  'MvToggle',
+  'MvAction',
+  'MvActive',
+  'MvAccent',
+  'MvTextStyle',
 ])
 
-/** A file of Typewing's own, in the layer that it belongs to and in the package of the app. */
+/** A file of Mavis Compiler's own, in the layer that it belongs to and in the package of the app. */
 function support(base: string, layer: Layer, path: string, contents: string): ir.OutputFile {
   return {
     path: `${layer}/${path}`,
-    contents: contents.replace(/^package typewing\.generated$/m, `package ${base}.${layer}`),
+    contents: contents.replace(/^package mavis\.generated$/m, `package ${base}.${layer}`),
   }
 }
 
@@ -492,18 +492,18 @@ export const compose: ir.Backend = {
     const pushed = ir.destinationComponents(module)
     const reserved = new Set(libraryTypes)
     if (app && platform === 'mobile') reserved.add('MainActivity')
-    if (interactions) reserved.add('TwPressable')
-    if (anchoredLists) reserved.add('TwAnchoredList')
-    if (tabs) for (const n of ['TwTab', 'TwTabs']) reserved.add(n)
-    if (advancedFields) for (const n of ['TwSearch', 'TwDatePicker', 'TwCivilDay']) reserved.add(n)
+    if (interactions) reserved.add('MvPressable')
+    if (anchoredLists) reserved.add('MvAnchoredList')
+    if (tabs) for (const n of ['MvTab', 'MvTabs']) reserved.add(n)
+    if (advancedFields) for (const n of ['MvSearch', 'MvDatePicker', 'MvCivilDay']) reserved.add(n)
     if (pictures)
-      for (const n of ['TwPicture', 'TwPictureCache', 'TwDecodedPicture']) reserved.add(n)
-    if (forms) for (const n of ['TwForm', 'TwSection', 'TwProgress', 'TwFormInput']) reserved.add(n)
-    if (storage.http) for (const n of ['TwRequest', 'TwRequestOwner', 'TwRefresh']) reserved.add(n)
-    if (storage.http || storage.enabled) for (const n of ['TwCodec', 'TwCodecs']) reserved.add(n)
-    if (storage.enabled) for (const n of ['TwStore', 'TwPersist']) reserved.add(n)
-    if (presentations) for (const n of ['TwPicker', 'TwSheet', 'TwAlert']) reserved.add(n)
-    if (hasDestinations) reserved.add('TwNavigation')
+      for (const n of ['MvPicture', 'MvPictureCache', 'MvDecodedPicture']) reserved.add(n)
+    if (forms) for (const n of ['MvForm', 'MvSection', 'MvProgress', 'MvFormInput']) reserved.add(n)
+    if (storage.http) for (const n of ['MvRequest', 'MvRequestOwner', 'MvRefresh']) reserved.add(n)
+    if (storage.http || storage.enabled) for (const n of ['MvCodec', 'MvCodecs']) reserved.add(n)
+    if (storage.enabled) for (const n of ['MvStore', 'MvPersist']) reserved.add(n)
+    if (presentations) for (const n of ['MvPicker', 'MvSheet', 'MvAlert']) reserved.add(n)
+    if (hasDestinations) reserved.add('MvNavigation')
     for (const d of [...module.components, ...module.models]) {
       if (reserved.has(d.name))
         diagnostics.push({
@@ -529,11 +529,11 @@ export const compose: ir.Backend = {
         constants: new Map(),
       }
       const names = [...c.props, ...c.functions, ...c.computed, ...c.state, ...c.models]
-      if (names.some((n) => n.name.startsWith('__tw')))
+      if (names.some((n) => n.name.startsWith('__mv')))
         reject(
           ctx,
           'reserved-name',
-          'Names starting with __tw are reserved for generated Kotlin locals',
+          'Names starting with __mv are reserved for generated Kotlin locals',
         )
       const body = component(
         c,
@@ -557,7 +557,7 @@ export const compose: ir.Backend = {
     for (const { c, body } of written)
       files.push({
         path: `ui/${c.name}.kt`,
-        contents: `// Generated by Typewing from ${c.span.file.replace(/[\r\n]/g, ' ')}\n${header(base, 'ui', uses, COMPOSE_IMPORTS)}\n${body}`,
+        contents: `// Generated by Mavis Compiler from ${c.span.file.replace(/[\r\n]/g, ' ')}\n${header(base, 'ui', uses, COMPOSE_IMPORTS)}\n${body}`,
       })
     for (const m of module.models) {
       const c = module.components[0]
@@ -579,7 +579,7 @@ export const compose: ir.Backend = {
     }
     const own = (layer: Layer, path: string, contents: string) =>
       files.push(support(base, layer, path, contents))
-    own('designsystem', 'Controls.kt', template('TypewingControls.kt'))
+    own('designsystem', 'Controls.kt', template('MavisControls.kt'))
     if (hasDestinations) {
       const androidBack =
         platform === 'mobile'
@@ -588,61 +588,61 @@ export const compose: ir.Backend = {
       own(
         'designsystem',
         'Navigation.kt',
-        template('TypewingNavigation.kt').replace('    /* system back */\n', androidBack),
+        template('MavisNavigation.kt').replace('    /* system back */\n', androidBack),
       )
     }
     if (tabs)
       own(
         'designsystem',
         'Tabs.kt',
-        template('TypewingTabs.kt').replace(
+        template('MavisTabs.kt').replace(
           '/* tab bar */',
           platform === 'mobile' ? 'BottomTabs' : 'TopTabs',
         ),
       )
-    if (advancedFields) own('designsystem', 'Fields.kt', template('TypewingFields.kt'))
+    if (advancedFields) own('designsystem', 'Fields.kt', template('MavisFields.kt'))
     if (pictures) {
-      own('designsystem', 'Picture.kt', template('TypewingPicture.kt'))
+      own('designsystem', 'Picture.kt', template('MavisPicture.kt'))
       own(
         'designsystem',
         'ImageDecoder.kt',
-        template(platform === 'mobile' ? 'TypewingImageAndroid.kt' : 'TypewingImageDesktop.kt'),
+        template(platform === 'mobile' ? 'MavisImageAndroid.kt' : 'MavisImageDesktop.kt'),
       )
     }
     const resources = new Map([...(assets?.values() ?? [])].map((asset) => [asset.path, asset]))
     if (presentations) {
       const android = platform === 'mobile'
-      const controls = template('TypewingPresentations.kt').replace(
+      const controls = template('MavisPresentations.kt').replace(
         '/* material version */',
         android ? '3' : '',
       )
-      const sheet = template(android ? 'TypewingSheetAndroid.kt' : 'TypewingSheetDesktop.kt')
+      const sheet = template(android ? 'MavisSheetAndroid.kt' : 'MavisSheetDesktop.kt')
       own('designsystem', 'Presentations.kt', controls + '\n' + sheet)
     }
-    if (interactions) own('designsystem', 'Interaction.kt', template('TypewingInteraction.kt'))
-    if (anchoredLists) own('designsystem', 'AnchoredList.kt', template('TypewingAnchoredList.kt'))
-    if (forms) own('designsystem', 'Forms.kt', template('TypewingForms.kt'))
-    if (data) own('data', 'Json.kt', template('TypewingJSON.kt'))
-    if (storage.http) own('data', 'Http.kt', template('TypewingHTTP.kt'))
+    if (interactions) own('designsystem', 'Interaction.kt', template('MavisInteraction.kt'))
+    if (anchoredLists) own('designsystem', 'AnchoredList.kt', template('MavisAnchoredList.kt'))
+    if (forms) own('designsystem', 'Forms.kt', template('MavisForms.kt'))
+    if (data) own('data', 'Json.kt', template('MavisJSON.kt'))
+    if (storage.http) own('data', 'Http.kt', template('MavisHTTP.kt'))
     if (storage.enabled) {
-      own('data', 'Storage.kt', template('TypewingStorage.kt'))
+      own('data', 'Storage.kt', template('MavisStorage.kt'))
       own(
         'data',
         'StoragePlatform.kt',
         template(
-          platform === 'mobile' ? 'TypewingStorageAndroid.kt' : 'TypewingStorageDesktop.kt',
+          platform === 'mobile' ? 'MavisStorageAndroid.kt' : 'MavisStorageDesktop.kt',
         ).replace(
           '/* app id */',
           app
             ? quote(app.identifier)
-            : 'System.getProperty("typewing.app.id") ?: java.io.File(System.getProperty("sun.java.command", "Typewing").substringBefore(\' \')).name',
+            : 'System.getProperty("mavis.app.id") ?: java.io.File(System.getProperty("sun.java.command", "Mavis").substringBefore(\' \')).name',
         ),
       )
     }
     if (helpers.delete('collections'))
-      own('util', 'Collections.kt', template('TypewingCollections.kt'))
-    if (helpers.delete('lists')) own('util', 'Lists.kt', template('TypewingLists.kt'))
-    if (helpers.size) own('util', 'Numbers.kt', template('TypewingNumbers.kt'))
+      own('util', 'Collections.kt', template('MavisCollections.kt'))
+    if (helpers.delete('lists')) own('util', 'Lists.kt', template('MavisLists.kt'))
+    if (helpers.size) own('util', 'Numbers.kt', template('MavisNumbers.kt'))
     if (app) {
       const root = components.get(app.root)
       if (!root) throw new Error(`${app.root} is not a component of the module`)
@@ -675,10 +675,7 @@ export const compose: ir.Backend = {
               [...resources.values()],
               networkImages || storage.http,
             )
-          : [
-              ...files,
-              ...[...resources.values()].map((f) => ({ ...f, path: 'typewing/' + f.path })),
-            ],
+          : [...files, ...[...resources.values()].map((f) => ({ ...f, path: 'mavis/' + f.path }))],
       diagnostics: diagnostics.sort(ir.byPosition),
     }
   },

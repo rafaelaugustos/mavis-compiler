@@ -1,9 +1,14 @@
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import ts from 'typescript'
-import { componentFrontend, type Source } from '@rafaelaugusto/typewing-frontend'
-import { AuthoredFile, Models, typeErrors, type Context } from '@rafaelaugusto/typewing-typescript'
-import { readSheet, type Sheet } from '@rafaelaugusto/typewing-ui'
+import { componentFrontend, type Source } from '@rafaelaugusto/mavis-compiler-frontend'
+import {
+  AuthoredFile,
+  Models,
+  typeErrors,
+  type Context,
+} from '@rafaelaugusto/mavis-compiler-typescript'
+import { readSheet, type Sheet } from '@rafaelaugusto/mavis-compiler-ui'
 import { ReactBindings } from './bindings.js'
 import { lowerComponent } from './component.js'
 import { snapshotHandlers } from './snapshots.js'

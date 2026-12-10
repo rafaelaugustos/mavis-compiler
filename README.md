@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/public/logo.png" alt="Typewing" width="260">
+  <img src="docs/public/logo.webp" alt="Mavis Compiler" width="260">
 </p>
 
-<h1 align="center">Typewing</h1>
+<h1 align="center">Mavis Compiler</h1>
 
 <p align="center">
-  Compile Vue, React and Dart components to SwiftUI for iOS and macOS, and Compose for Android and desktop.
+  An experimental UI compiler that turns components written in Vue, React, or Dart into native SwiftUI and Jetpack Compose code.
 </p>
 
 <p align="center">
@@ -18,11 +18,11 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/status-experimental-e8604c" alt="Status: experimental">
-  <a href="https://www.npmjs.com/package/@rafaelaugusto/typewing"><img src="https://img.shields.io/npm/v/@rafaelaugusto/typewing?color=cb3837" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@rafaelaugusto/mavis-compiler"><img src="https://img.shields.io/npm/v/@rafaelaugusto/mavis-compiler?color=cb3837" alt="npm version"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-f2b84b" alt="MIT license"></a>
 </p>
 
-Write a native screen as a Vue single-file component, a React function component in TSX or a Dart component class. Typewing type-checks the source and its imports, and generates SwiftUI or Jetpack Compose code that you build with Xcode or Gradle. The app has no JavaScript or Dart runtime: what runs is the platform's own UI toolkit. Code that Typewing does not translate stops the build at its file, line and column instead of being approximated.
+Write a native screen as a Vue single-file component, a React function component in TSX or a Dart component class. Mavis Compiler type-checks the source and its imports, and generates SwiftUI or Jetpack Compose code that you build with Xcode or Gradle. The app has no JavaScript or Dart runtime: what runs is the platform's own UI toolkit. Code that Mavis Compiler does not translate stops the build at its file, line and column instead of being approximated.
 
 ## Example
 
@@ -48,7 +48,7 @@ For SwiftUI this becomes a `View` with an `@State private var count: Int`, a `VS
 With Node.js 22 or later and pnpm:
 
 ```sh
-pnpm create @rafaelaugusto/typewing my-app --framework vue --platforms mobile,android --yes
+pnpm create @rafaelaugusto/mavis-compiler my-app --framework vue --platforms mobile,android --yes
 cd my-app
 pnpm install
 pnpm ios
@@ -57,8 +57,8 @@ pnpm ios
 `pnpm ios` generates `ios/MyApp.swiftpm` and opens it in Xcode. `pnpm android` installs the app on a connected device or emulator. `pnpm build` generates every selected project. To add a native screen to an existing project, run the compiler directly:
 
 ```sh
-pnpm dlx @rafaelaugusto/typewing build src/Hello.vue --app Hello --out ios
-pnpm dlx @rafaelaugusto/typewing build src/Hello.vue --app Hello --target compose --out android
+pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --out ios
+pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --target compose --out android
 ```
 
 [Quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) · [React](https://typewing.rafaelaugusto.dev/guide/react) · [Dart](https://typewing.rafaelaugusto.dev/guide/dart)
@@ -71,7 +71,7 @@ pnpm dlx @rafaelaugusto/typewing build src/Hello.vue --app Hello --target compos
 - **Language:** the array, string and number methods listed in [Status and limits](https://typewing.rafaelaugusto.dev/guide/status), with JavaScript's answers at the edges. A number that only holds integers is an `Int`.
 - **Views:** layouts and scoped CSS, screens with toolbars and typed navigation paths, tabs, search, lazy keyed lists, inputs, forms, pickers, alerts, sheets, images and Liquid Glass.
 - **Data:** typed JSON over HTTP and values stored across launches.
-- **Checks:** TypeScript and the Dart analyzer check the source. What Typewing does not translate is refused, not approximated.
+- **Checks:** TypeScript and the Dart analyzer check the source. What Mavis Compiler does not translate is refused, not approximated.
 
 ## Learn more
 

@@ -22,7 +22,7 @@ describe('a release', () => {
         }
       }
     }
-    expect(order.at(-1)).toBe('@rafaelaugusto/create-typewing')
+    expect(order.at(-1)).toBe('@rafaelaugusto/create-mavis-compiler')
   })
 
   it('refuses packages that depend on each other', () => {
@@ -36,27 +36,27 @@ describe('a release', () => {
     expect(refuseTag(version, all)).toEqual([`${version} is not a version tag, as v0.1.0`])
     expect(refuseTag('v9.9.9', all)).toEqual(
       expect.arrayContaining([
-        `@rafaelaugusto/typewing is at ${version}`,
-        `@rafaelaugusto/create-typewing is at ${version}`,
+        `@rafaelaugusto/mavis-compiler is at ${version}`,
+        `@rafaelaugusto/create-mavis-compiler is at ${version}`,
       ]),
     )
   })
 
   it('refuses a package that names another at a version that is not its own', () => {
-    const ir = { name: '@rafaelaugusto/typewing-ir', version: '1.0.0' }
+    const ir = { name: '@rafaelaugusto/mavis-compiler-ir', version: '1.0.0' }
     const loose = {
-      name: '@rafaelaugusto/typewing-swiftui',
+      name: '@rafaelaugusto/mavis-compiler-swiftui',
       version: '1.0.0',
-      dependencies: { '@rafaelaugusto/typewing-ir': '^1.0.0', vue: '^3.5.0' },
+      dependencies: { '@rafaelaugusto/mavis-compiler-ir': '^1.0.0', vue: '^3.5.0' },
     }
     const tested = {
-      name: '@rafaelaugusto/create-typewing',
+      name: '@rafaelaugusto/create-mavis-compiler',
       version: '1.0.0',
-      devDependencies: { '@rafaelaugusto/typewing-ir': '0.9.0' },
+      devDependencies: { '@rafaelaugusto/mavis-compiler-ir': '0.9.0' },
     }
     expect(refuseTag('v1.0.0', [ir, loose, tested])).toEqual([
-      '@rafaelaugusto/typewing-swiftui depends on @rafaelaugusto/typewing-ir@^1.0.0',
-      '@rafaelaugusto/create-typewing depends on @rafaelaugusto/typewing-ir@0.9.0',
+      '@rafaelaugusto/mavis-compiler-swiftui depends on @rafaelaugusto/mavis-compiler-ir@^1.0.0',
+      '@rafaelaugusto/create-mavis-compiler depends on @rafaelaugusto/mavis-compiler-ir@0.9.0',
     ])
   })
 
@@ -68,9 +68,10 @@ describe('a release', () => {
   it('moves every package and the pins between them to the next version, and nothing else', () => {
     const next = all.map((manifest) => withVersion(manifest, '0.2.0', all))
     expect(refuseTag('v0.2.0', next)).toEqual([])
-    const compiler = next.find(({ name }) => name === '@rafaelaugusto/typewing')! as Manifest &
-      Record<string, unknown>
-    const before = all.find(({ name }) => name === '@rafaelaugusto/typewing')! as Manifest &
+    const compiler = next.find(
+      ({ name }) => name === '@rafaelaugusto/mavis-compiler',
+    )! as Manifest & Record<string, unknown>
+    const before = all.find(({ name }) => name === '@rafaelaugusto/mavis-compiler')! as Manifest &
       Record<string, unknown>
     expect({ ...compiler, version, dependencies: before.dependencies }).toEqual(before)
   })

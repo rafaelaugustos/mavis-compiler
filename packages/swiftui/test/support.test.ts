@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { support, type Helper } from '../src/emit/support.js'
 import { escaped } from '../src/swift.js'
-import { Writer } from '@rafaelaugusto/typewing-ir'
+import { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 
 const hasSwift = spawnSync('xcrun', ['--find', 'swiftc']).status === 0
 
@@ -283,11 +283,11 @@ it.skipIf(!hasSwift)('gives what JavaScript gives', { timeout: 120_000 }, () => 
   for (const [start, end] of SLICED) {
     const sliced = [1, 2, 3, 4].slice(start, end)
     const until = end === undefined ? '' : `, ${double(end)}`
-    check(`[1, 2, 3, 4].twSlice(${double(start)}${until})`, `[${sliced.join(', ')}]`)
+    check(`[1, 2, 3, 4].mvSlice(${double(start)}${until})`, `[${sliced.join(', ')}]`)
   }
   for (const [text, separator] of SPLIT) {
     const parts = text.split(separator)
-    const swift = `${string(text)}.twSplit(${string(separator)})`
+    const swift = `${string(text)}.mvSplit(${string(separator)})`
     check(
       `"\\(${swift}.count): " + ${swift}.map { $0${UNITS} }.joined(separator: "|")`,
       `${parts.length}: ${parts.map(units).join('|')}`,
@@ -296,8 +296,8 @@ it.skipIf(!hasSwift)('gives what JavaScript gives', { timeout: 120_000 }, () => 
   for (const values of EXTREMA) {
     const listed = values.map(double).join(', ')
     for (const [name, swift] of [
-      ['max', 'twMax'],
-      ['min', 'twMin'],
+      ['max', 'mvMax'],
+      ['min', 'mvMin'],
     ] as const) {
       const value = Math[name](...values)
       check(`(1 / ${swift}(${listed})).text`, String(1 / value))
@@ -307,19 +307,19 @@ it.skipIf(!hasSwift)('gives what JavaScript gives', { timeout: 120_000 }, () => 
   const floor = (a: number, b: number) => Math.floor(a) - Math.floor(b)
   const stable = STABLE.map(double).join(', ')
   check(
-    `[${stable}].twSorted(after: { a, b in a.rounded(.down) - b.rounded(.down) > 0 }).map { $0.text }`,
+    `[${stable}].mvSorted(after: { a, b in a.rounded(.down) - b.rounded(.down) > 0 }).map { $0.text }`,
     `[${STABLE.toSorted(floor)
       .map((value) => `"${value}"`)
       .join(', ')}]`,
   )
   check(
-    `[${stable}].twSorted(after: { _, _ in Double.nan > 0 }).map { $0.text }`,
+    `[${stable}].mvSorted(after: { _, _ in Double.nan > 0 }).map { $0.text }`,
     `[${STABLE.toSorted(() => NaN)
       .map((value) => `"${value}"`)
       .join(', ')}]`,
   )
   lines.push(
-    `    do { var sizes = [${stable}]; sizes.twSort(after: { a, b in b - a > 0 }); print(sizes.map { $0.text }) }`,
+    `    do { var sizes = [${stable}]; sizes.mvSort(after: { a, b in b - a > 0 }); print(sizes.map { $0.text }) }`,
   )
   expected.push(
     `[${STABLE.toSorted((a, b) => b - a)
@@ -327,7 +327,7 @@ it.skipIf(!hasSwift)('gives what JavaScript gives', { timeout: 120_000 }, () => 
       .join(', ')}]`,
   )
   check(
-    `[${ORDERED.map(string).join(', ')}].twSorted(after: { $1.utf16.lexicographicallyPrecedes($0.utf16) }).map { $0${UNITS} }.joined(separator: "|")`,
+    `[${ORDERED.map(string).join(', ')}].mvSorted(after: { $1.utf16.lexicographicallyPrecedes($0.utf16) }).map { $0${UNITS} }.joined(separator: "|")`,
     ORDERED.toSorted().map(units).join('|'),
   )
   out.line()
@@ -354,7 +354,7 @@ final class Route { var amount = 10 }
         let first = Route(), second = Route()
         var path = [first, second, first]
         let source = Binding(get: { path }, set: { path = $0 })
-        let stack = _TypewingRoute.path(source)
+        let stack = _MavisRoute.path(source)
         let original = stack.wrappedValue
         let entries = Set(original)
         first.amount = 20
@@ -370,7 +370,7 @@ final class Route { var amount = 10 }
 )
 
 function runSwift(out: Writer): string[] {
-  const directory = mkdtempSync(join(tmpdir(), 'typewing-'))
+  const directory = mkdtempSync(join(tmpdir(), 'mavis-'))
   const source = join(directory, 'main.swift')
   const binary = join(directory, 'main')
   writeFileSync(source, out.toString())

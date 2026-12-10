@@ -16,9 +16,9 @@ import UIKit
 import AppKit
 #endif
 
-enum TypewingStorage {
+enum MavisStorage {
     private static let lock = NSLock()
-    private static let writer = DispatchQueue(label: "TypewingStorage", qos: .utility)
+    private static let writer = DispatchQueue(label: "MavisStorage", qos: .utility)
     private static var saved: [String: Data] = [:]
     private static var pending: [String: Data] = [:]
     private static var generations: [String: Int] = [:]
@@ -38,7 +38,7 @@ enum TypewingStorage {
         let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                appropriateFor: nil, create: true)
         let app = ${identifier ? `"${escaped(identifier)}"` : 'Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName'}
-        let folder = base.appendingPathComponent(app, isDirectory: true).appendingPathComponent("Typewing", isDirectory: true)
+        let folder = base.appendingPathComponent(app, isDirectory: true).appendingPathComponent("Mavis", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         return folder.appendingPathComponent(name + ".json")
@@ -92,7 +92,7 @@ enum TypewingStorage {
     private static func flush(_ key: String) {
         while let data = lock.withLock({ pending[key] }) {
             do { try data.write(to: file(key), options: .atomic) }
-            catch { NSLog("Typewing could not persist %@: %@", key, error.localizedDescription) }
+            catch { NSLog("Mavis Compiler could not persist %@: %@", key, error.localizedDescription) }
             let isDone = lock.withLock { () -> Bool in
                 guard pending[key] == data else { return false }
                 pending[key] = nil

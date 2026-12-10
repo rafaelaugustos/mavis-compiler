@@ -1,7 +1,7 @@
-name: typewing_examples
+name: mavis_examples
 publish_to: none
 environment:
   sdk: ^3.10.0
 dependencies:
-  typewing:
+  mavis_compiler:
     path: packages/dart

@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { readColor } from './color.js'
 
 /** What the styles of an element come to, before it is known what room the element has. */

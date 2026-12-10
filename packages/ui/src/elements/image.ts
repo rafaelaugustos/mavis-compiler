@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type { ElementReader } from './reader.js'
 
 export function isSymbol(name: string): name is ir.SymbolName {
@@ -13,7 +13,7 @@ export function image(element: ElementReader): ir.Image | undefined {
   if (!name || !isSymbol(name)) {
     element.refuse(
       'unsupported-image',
-      `An Icon needs a Typewing name: ${ir.SYMBOL_NAMES.join(', ')}`,
+      `An Icon needs a Mavis Compiler name: ${ir.SYMBOL_NAMES.join(', ')}`,
     )
     return undefined
   }

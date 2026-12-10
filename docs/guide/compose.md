@@ -1,9 +1,9 @@
 # Jetpack Compose and Compose Desktop
 
-Typewing generates Kotlin composables with Compose Foundation. Android hosts the screen in a `ComponentActivity`. Compose Desktop hosts the same composables in a JVM `Window`. Both projects include the Gradle Wrapper, the Kotlin Compose compiler plugin and explicit dependency versions.
+Mavis Compiler generates Kotlin composables with Compose Foundation. Android hosts the screen in a `ComponentActivity`. Compose Desktop hosts the same composables in a JVM `Window`. Both projects include the Gradle Wrapper, the Kotlin Compose compiler plugin and explicit dependency versions.
 
 ```sh
-# From examples/expenses after building the Typewing workspace
+# From examples/expenses after building the Mavis Compiler workspace
 node ../../packages/compiler/dist/cli.js build src/Expenses.vue --target compose --app Expenses --out android
 node ../../packages/compiler/dist/cli.js build src/Expenses.vue --target compose --platform desktop --app Expenses --out desktop
 ```
@@ -21,4 +21,4 @@ Each component becomes a composable and a private state holder class that the co
 
 `Column`, `Row`, `Box`, scroll containers, editable text and actions use Compose primitives. The toolbar uses Foundation controls with accessible click actions. Named icons use packaged vector outlines. Glass uses a rounded translucent surface on Compose. Apple Liquid Glass and its grouping effect are specific to the SwiftUI backend.
 
-Omit `--app` to generate Kotlin sources for an existing Compose project. They are written in the `ui`, `model`, `designsystem`, `data` and `util` packages under `typewing.generated`. Copy all of them, and add the libraries they import. [Project layout](/guide/project-layout) · [Expenses](/guide/example)
+Omit `--app` to generate Kotlin sources for an existing Compose project. They are written in the `ui`, `model`, `designsystem`, `data` and `util` packages under `mavis.generated`. Copy all of them, and add the libraries they import. [Project layout](/guide/project-layout) · [Expenses](/guide/example)

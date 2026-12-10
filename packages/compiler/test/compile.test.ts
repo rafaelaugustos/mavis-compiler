@@ -33,7 +33,7 @@ describe('imports', () => {
       'Views/Checklist.swift',
       'Views/ChecklistItem.swift',
       'Views/ChecklistSummary.swift',
-      'Support/TwComputed.swift',
+      'Support/MvComputed.swift',
     ])
     expect(followed.files).toEqual(whole.files)
   })

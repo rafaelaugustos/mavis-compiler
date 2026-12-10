@@ -1,5 +1,5 @@
-name: typewing
-description: Dart components and the static frontend for the Typewing native UI compiler.
+name: mavis_compiler
+description: Dart components and the static frontend for the Mavis Compiler native UI compiler.
 version: 0.3.0
 publish_to: none
 environment:

@@ -52,7 +52,7 @@ it('gives defaults, models and a reactive object to SwiftUI', { timeout: 120_000
     expect(summary).toContain('var marks: [String] = ["*", "*"]')
 
     if (hasSwift) {
-      const dir = mkdtempSync(join(root, '.typewing-booking-'))
+      const dir = mkdtempSync(join(root, '.mavis-booking-'))
       try {
         const paths = files
           .filter((file) => file.path.endsWith('.swift') && !file.path.endsWith('Package.swift'))
@@ -86,8 +86,8 @@ it('gives defaults, models and a reactive object to Compose', () => {
   expect(field).toContain('hint: String = "Guest name",')
   expect(summary).toContain('rate: Double = 1.0,')
   expect(summary).toContain('marks: List<String> = listOf<String>("*", "*"),')
-  expect(booking).toContain('onModelValueChange = { __twState.stay.guests = it },')
-  expect(booking).toContain('onNameChange = { __twState.stay.guest = it },')
+  expect(booking).toContain('onModelValueChange = { __mvState.stay.guests = it },')
+  expect(booking).toContain('onNameChange = { __mvState.stay.guest = it },')
   expect(booking).not.toContain('step = 1L')
 })
 
@@ -123,7 +123,7 @@ const count = ref(1)
 }
 
 it('narrows a model and every place it is given together', () => {
-  const dir = mkdtempSync(join(root, '.typewing-models-'))
+  const dir = mkdtempSync(join(root, '.mavis-models-'))
   try {
     for (const [name, contents] of Object.entries(halving)) {
       writeFileSync(join(dir, name), contents)
@@ -142,7 +142,7 @@ it('narrows a model and every place it is given together', () => {
     const kotlin = compile({ root, files: [join(dir, 'Wallet.vue')], target: 'compose' })
     expect(kotlin.diagnostics).toEqual([])
     expect(source(kotlin.files, 'Halve.kt')).toContain(
-      'onModelValueChange = { __twState.onModelValueChange(it) },',
+      'onModelValueChange = { __mvState.onModelValueChange(it) },',
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })

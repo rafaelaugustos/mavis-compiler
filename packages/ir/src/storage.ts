@@ -98,7 +98,7 @@ export function serializationPlan(module: Module) {
 }
 
 export function httpSlot(span: Span): string {
-  return `__twHttp${span.start.line}_${span.start.column}`
+  return `__mvHttp${span.start.line}_${span.start.column}`
 }
 
 export function httpSlots(component: Component): Set<string> {

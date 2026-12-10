@@ -1,7 +1,7 @@
 {
-  "name": "@rafaelaugusto/typewing-compose",
+  "name": "@rafaelaugusto/mavis-compiler-compose",
   "version": "0.3.0",
-  "description": "The Jetpack Compose and Compose Desktop backend for Typewing.",
+  "description": "The Jetpack Compose and Compose Desktop backend for Mavis Compiler.",
   "type": "module",
   "exports": {
     ".": {
@@ -20,11 +20,11 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.3.0"
+    "@rafaelaugusto/mavis-compiler-ir": "0.3.0"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
     "directory": "packages/compose"
   },
   "homepage": "https://typewing.rafaelaugusto.dev",

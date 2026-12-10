@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { vueFrontend } from '../src/index.js'
 
 function read(template: string, runtime = 'vue') {
-  const root = mkdtempSync(join(tmpdir(), 'typewing-vue-'))
+  const root = mkdtempSync(join(tmpdir(), 'mavis-vue-'))
   const file = join(root, 'Example.vue')
   try {
     symlinkSync(
@@ -28,7 +28,7 @@ function read(template: string, runtime = 'vue') {
   }
 }
 
-it('reads Vue text, typed interpolation and click handlers over Typewing components', () => {
+it('reads Vue text, typed interpolation and click handlers over Mavis Compiler components', () => {
   const { module, diagnostics } = read(
     '<Column><Row><Text>Count {{ value }}!</Text></Row><Button @click="value++">Add one</Button></Column>',
   )

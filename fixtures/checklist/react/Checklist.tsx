@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Input, Stack } from '@rafaelaugusto/typewing-react/ui'
+import { Button, Input, Stack } from '@rafaelaugusto/mavis-compiler-react/ui'
 import ChecklistItem from './ChecklistItem'
 import ChecklistSummary from './ChecklistSummary'
 

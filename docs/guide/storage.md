@@ -15,7 +15,7 @@ Storage reaches npm with `0.3.0`. [Release and feature status](/guide/status)
 
 ```ts [Vue]
 import { ref } from 'vue'
-import { stored } from '@rafaelaugusto/typewing/storage'
+import { stored } from '@rafaelaugusto/mavis-compiler/storage'
 
 const theme = ref(stored('theme', 'system'))
 function useDarkTheme() {
@@ -25,7 +25,7 @@ function useDarkTheme() {
 
 ```tsx [React]
 import { useState } from 'react'
-import { stored } from '@rafaelaugusto/typewing/storage'
+import { stored } from '@rafaelaugusto/mavis-compiler/storage'
 
 // Inside the root component
 const [theme, setTheme] = useState(stored('theme', 'system'))
@@ -35,7 +35,7 @@ function useDarkTheme() {
 ```
 
 ```dart [Dart]
-import 'package:typewing/typewing.dart';
+import 'package:mavis_compiler/mavis_compiler.dart';
 
 // Inside the root component
 String theme = stored('theme', 'system');
@@ -57,7 +57,7 @@ The compiler recognizes `stored` in the initializer of root component state. Eac
 
 Strings, booleans, numbers, typed records and lists of supported values can be stored. Record fields can themselves contain records or lists. The schema must form a finite tree. Updating a nested field, replacing a list, or assigning a new scalar changes the saved value.
 
-When the root state is created, the native backend reads the entry and decodes it with its current schema. A missing, unreadable or incompatible entry uses `initial`. When the value changes, Typewing encodes it as JSON once for that change, not on every redraw, and writes it off the main thread: on a background queue on Apple targets and on a thread of its own on Compose. Writes are made in order. When several changes arrive before a write starts, only the latest is written. A read finds a value that is still waiting to be written. Each write replaces the key’s file atomically. An Apple app waits for its pending writes as it terminates, and Compose saves an unsaved value when the composable that owns it leaves. Each key is independent. Store fields together in one record when they need to change as a unit.
+When the root state is created, the native backend reads the entry and decodes it with its current schema. A missing, unreadable or incompatible entry uses `initial`. When the value changes, Mavis Compiler encodes it as JSON once for that change, not on every redraw, and writes it off the main thread: on a background queue on Apple targets and on a thread of its own on Compose. Writes are made in order. When several changes arrive before a write starts, only the latest is written. A read finds a value that is still waiting to be written. Each write replaces the key’s file atomically. An Apple app waits for its pending writes as it terminates, and Compose saves an unsaved value when the composable that owns it leaves. Each key is independent. Store fields together in one record when they need to change as a unit.
 
 ## Reset and schema changes
 
@@ -65,14 +65,14 @@ Assign the initial value through the same ref, setter or Dart field to reset a p
 
 ## Storage locations
 
-| Target                  | Location                                                                                                                                                  |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iOS and macOS (SwiftUI) | The user’s Application Support directory, under the app identifier and `Typewing`.                                                                        |
-| Android                 | The app’s private `filesDir/typewing` directory.                                                                                                          |
-| Compose Desktop         | Application Support on macOS, local app data on Windows, or `XDG_DATA_HOME` (default `~/.local/share`) on Linux, under the app identifier and `Typewing`. |
+| Target                  | Location                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| iOS and macOS (SwiftUI) | The user’s Application Support directory, under the app identifier and `Mavis`.                                                                        |
+| Android                 | The app’s private `filesDir/mavis` directory.                                                                                                          |
+| Compose Desktop         | Application Support on macOS, local app data on Windows, or `XDG_DATA_HOME` (default `~/.local/share`) on Linux, under the app identifier and `Mavis`. |
 
 The filename comes from a hash of the key. The JSON contains the stored value in readable form. This storage suits preferences, drafts and small app collections. Credentials belong in the platform’s secure credential store.
 
-Pass a stable `--id` to `typewing build --app` to keep the namespace across project renames. Generated projects include their native storage dependencies. For standalone generated sources, Swift uses the host bundle identifier (or process name), Android uses the host app’s private directory, and JVM desktop accepts `-Dtypewing.app.id=com.example.library`. Compose requires `kotlinx-serialization-json`. Desktop tests can select an isolated base directory with `-Dtypewing.storage.dir=/path/to/test-data`.
+Pass a stable `--id` to `mavis-compiler build --app` to keep the namespace across project renames. Generated projects include their native storage dependencies. For standalone generated sources, Swift uses the host bundle identifier (or process name), Android uses the host app’s private directory, and JVM desktop accepts `-Dmavis.app.id=com.example.library`. Compose requires `kotlinx-serialization-json`. Desktop tests can select an isolated base directory with `-Dmavis.storage.dir=/path/to/test-data`.
 
 [See the reading-list example persist books and a filter in Vue, React and Dart.](/guide/reading-list)

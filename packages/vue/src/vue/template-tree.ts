@@ -1,6 +1,6 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import { acceptsTextChildren } from '@rafaelaugusto/typewing-ui'
-import type { AuthoredFile, Range } from '@rafaelaugusto/typewing-typescript'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import { acceptsTextChildren } from '@rafaelaugusto/mavis-compiler-ui'
+import type { AuthoredFile, Range } from '@rafaelaugusto/mavis-compiler-typescript'
 import {
   NodeTypes,
   type DirectiveNode,

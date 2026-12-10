@@ -49,9 +49,9 @@ useMotion((motion) => {
 
 <template>
   <section ref="root" class="hero">
-    <span class="hero-glow green" aria-hidden="true"></span>
-    <span class="hero-glow amber" aria-hidden="true"></span>
-    <span class="hero-glow blue" aria-hidden="true"></span>
+    <span class="hero-glow gold" aria-hidden="true"></span>
+    <span class="hero-glow rose" aria-hidden="true"></span>
+    <span class="hero-glow violet" aria-hidden="true"></span>
     <p class="hero-chip">
       <span class="chip-dot"></span>Experimental ·
       <a :href="npm">npm packages</a>
@@ -61,8 +61,8 @@ useMotion((motion) => {
       <span class="hero-accent">SwiftUI and Compose.</span>
     </h1>
     <p class="hero-lede">
-      Build for iOS, macOS, Android and desktop from one component. Typewing turns state, layouts
-      and events into native Swift and Kotlin.
+      Build for iOS, macOS, Android and desktop from one component. Mavis Compiler turns state,
+      layouts and events into native Swift and Kotlin.
     </p>
     <div class="hero-actions">
       <a class="hero-button primary" :href="withBase('/guide/quick-start')">Quick start</a>
@@ -70,11 +70,11 @@ useMotion((motion) => {
     </div>
     <p class="hero-command">
       <span aria-hidden="true">$</span>
-      <code>pnpm create @rafaelaugusto/typewing</code>
+      <code>pnpm create @rafaelaugusto/mavis-compiler</code>
     </p>
     <details class="hero-options">
       <summary>Vue for iOS and Android</summary>
-      <pre><code>pnpm create @rafaelaugusto/typewing my-app --framework vue --platforms mobile,android --yes</code></pre>
+      <pre><code>pnpm create @rafaelaugusto/mavis-compiler my-app --framework vue --platforms mobile,android --yes</code></pre>
     </details>
   </section>
 </template>

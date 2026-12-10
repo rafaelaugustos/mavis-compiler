@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 
 const hasSwift = spawnSync('xcrun', ['--find', 'swiftc']).status === 0
 
-const helper = readFileSync(new URL('../templates/TwComputed.swift', import.meta.url), 'utf8')
+const helper = readFileSync(new URL('../templates/MvComputed.swift', import.meta.url), 'utf8')
 
 /**
  * A computed value keeps what it computed until a key or an observed field changes, and tells
@@ -29,9 +29,9 @@ func check(_ condition: Bool, _ what: String) {
     static func main() {
         var items = [Item(false), Item(true)]
         var runs = 0
-        let box = TwComputed<Int>()
+        let box = MvComputed<Int>()
         func done() -> Int {
-            box.value(of: [TwSame(items)], observing: true) {
+            box.value(of: [MvSame(items)], observing: true) {
                 runs += 1
                 return items.filter { $0.done }.count
             }
@@ -49,11 +49,11 @@ func check(_ condition: Bool, _ what: String) {
         items[1] = Item(false)
         check(done() == 2 && runs == 4, "an element replaced in place computes again")
         check(kept.count == 3, "a kept array is not changed")
-        check(TwSame(0.0) != TwSame(-0.0), "-0 is not 0")
-        check(TwSame(Double.nan) == TwSame(-Double.nan), "NaN is NaN")
+        check(MvSame(0.0) != MvSame(-0.0), "-0 is not 0")
+        check(MvSame(Double.nan) == MvSame(-Double.nan), "NaN is NaN")
         let object = Item(false)
-        check(TwSame(object) == TwSame(object) && TwSame(object) != TwSame(Item(false)), "objects")
-        check(TwSame([Int]()) == TwSame([Int]()), "empty arrays")
+        check(MvSame(object) == MvSame(object) && MvSame(object) != MvSame(Item(false)), "objects")
+        check(MvSame([Int]()) == MvSame([Int]()), "empty arrays")
         print("done")
     }
 }
@@ -62,10 +62,10 @@ func check(_ condition: Bool, _ what: String) {
 it.skipIf(!hasSwift)(
   'keeps computed values until what they read changes',
   () => {
-    const directory = mkdtempSync(join(tmpdir(), 'typewing-computed-'))
+    const directory = mkdtempSync(join(tmpdir(), 'mavis-computed-'))
     try {
       const binary = join(directory, 'computed')
-      writeFileSync(join(directory, 'TwComputed.swift'), helper)
+      writeFileSync(join(directory, 'MvComputed.swift'), helper)
       writeFileSync(join(directory, 'main.swift'), program)
       const built = spawnSync(
         'xcrun',
@@ -76,7 +76,7 @@ it.skipIf(!hasSwift)(
           'arm64-apple-macos14.0',
           '-o',
           binary,
-          join(directory, 'TwComputed.swift'),
+          join(directory, 'MvComputed.swift'),
           join(directory, 'main.swift'),
         ],
         { encoding: 'utf8' },

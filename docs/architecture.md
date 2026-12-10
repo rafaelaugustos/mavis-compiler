@@ -1,6 +1,6 @@
 # Architecture
 
-Typewing is built for several source frameworks and several targets. A source never knows which
+Mavis Compiler is built for several source frameworks and several targets. A source never knows which
 target its code is going to, and a target never knows where the code came from. They meet in an
 intermediate representation (IR).
 
@@ -18,19 +18,19 @@ With N sources and M targets there are N frontends and M backends to write, not 
 
 ## Packages
 
-| Package                              | What it holds                                                                                          | May import                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `@rafaelaugusto/typewing-ir`         | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                                     | nothing                              |
-| `@rafaelaugusto/typewing-typescript` | Typed TypeScript lowered to IR, for any frontend written in it                                         | `ir`                                 |
-| `@rafaelaugusto/typewing-frontend`   | Shared component graph, models and layout resolution                                                   | `ui`, `ir`, `typescript`             |
-| `@rafaelaugusto/typewing-dart`       | Dart analyzer, component declarations and typed native views                                           | `frontend`, `ui`, `ir`, `typescript` |
-| `@rafaelaugusto/typewing-react`      | TSX, React hooks and typed JSX primitives                                                              | `frontend`, `ui`, `ir`, `typescript` |
-| `@rafaelaugusto/typewing-vue`        | Vue SFC syntax and type checking                                                                       | `frontend`, `ui`, `ir`, `typescript` |
-| `@rafaelaugusto/typewing-ui`         | Portable components, layout and style                                                                  | `ir`                                 |
-| `@rafaelaugusto/typewing-compose`    | Kotlin and Gradle hosts                                                                                | `ir`                                 |
-| `@rafaelaugusto/typewing-swiftui`    | Backend: SwiftUI                                                                                       | `ir`                                 |
-| `@rafaelaugusto/typewing`            | The pipeline and the command line                                                                      | all of the above                     |
-| `@rafaelaugusto/create-typewing`     | The starter run by `pnpm create @rafaelaugusto/typewing`: the questions, and what a project is made of | nothing                              |
+| Package                                    | What it holds                                                                                                | May import                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `@rafaelaugusto/mavis-compiler-ir`         | The IR, spans, diagnostics, the `Frontend` and `Backend` contracts                                           | nothing                              |
+| `@rafaelaugusto/mavis-compiler-typescript` | Typed TypeScript lowered to IR, for any frontend written in it                                               | `ir`                                 |
+| `@rafaelaugusto/mavis-compiler-frontend`   | Shared component graph, models and layout resolution                                                         | `ui`, `ir`, `typescript`             |
+| `@rafaelaugusto/mavis-compiler-dart`       | Dart analyzer, component declarations and typed native views                                                 | `frontend`, `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/mavis-compiler-react`      | TSX, React hooks and typed JSX primitives                                                                    | `frontend`, `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/mavis-compiler-vue`        | Vue SFC syntax and type checking                                                                             | `frontend`, `ui`, `ir`, `typescript` |
+| `@rafaelaugusto/mavis-compiler-ui`         | Portable components, layout and style                                                                        | `ir`                                 |
+| `@rafaelaugusto/mavis-compiler-compose`    | Kotlin and Gradle hosts                                                                                      | `ir`                                 |
+| `@rafaelaugusto/mavis-compiler-swiftui`    | Backend: SwiftUI                                                                                             | `ir`                                 |
+| `@rafaelaugusto/mavis-compiler`            | The pipeline and the command line                                                                            | all of the above                     |
+| `@rafaelaugusto/create-mavis-compiler`     | The starter run by `pnpm create @rafaelaugusto/mavis-compiler`: the questions, and what a project is made of | nothing                              |
 
 `test/layers.test.ts` fails when a package imports one it may not, and when a new package is not
 listed there.
@@ -42,7 +42,7 @@ listed there.
 - **Plain data.** A module is JSON, with a `version` that changes whenever the shape of the IR
   does. A frontend can be written in another language and hand its module over as a file.
 - **Nothing implicit.** A value that changes what is shown is written in the IR. A `stack` carries
-  its `spacing`, because Typewing stacks default to zero and a SwiftUI `VStack` has some by
+  its `spacing`, because Mavis Compiler stacks default to zero and a SwiftUI `VStack` has some by
   default.
 - **Typed.** Every expression carries its type. JavaScript's one number type is already split into
   `integer` and `double` (see [Numbers](#numbers)), so a backend only spells what it is given.
@@ -112,7 +112,7 @@ listed there.
 
 ## Refusals
 
-Typewing translates a subset. For everything outside it, the build stops at the construct with its
+Mavis Compiler translates a subset. For everything outside it, the build stops at the construct with its
 file, line and column. It never writes code that behaves differently from the source.
 
 - A frontend throws a `Refusal` where it meets the construct. `recover` catches it at the nearest
@@ -125,11 +125,11 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 
 ## A frontend
 
-`packages/vue/src/vue/` reads SFCs, script setup, imports, templates, text interpolation and directives. Component bindings and Vue state are type-checked against the project's Vue types. Its output is a tree of elements, instances, branches and loops. The adapter passes these and the scoped stylesheet to `@rafaelaugusto/typewing-ui`.
+`packages/vue/src/vue/` reads SFCs, script setup, imports, templates, text interpolation and directives. Component bindings and Vue state are type-checked against the project's Vue types. Its output is a tree of elements, instances, branches and loops. The adapter passes these and the scoped stylesheet to `@rafaelaugusto/mavis-compiler-ui`.
 
 `packages/dart/lib/src/` resolves imported Dart libraries and lowers component classes. The Node adapter reads scoped CSS, places the resulting views and applies the shared purity and alias checks.
 
-`packages/ui/src/element.ts` defines that input contract. `elements/` resolves each component's attributes, children and events. `Toolbar` and `Action` are interpreted within a `Screen`. `style/` resolves scoped CSS and layout properties. `vocabulary.ts` types the attributes of every element. The React primitives and the Vue editor typings (`@rafaelaugusto/typewing/vue`) are built from it. The React adapter in `packages/react/src` supplies the same nodes from JSX. Both adapters share graph discovery, model resolution and the UI package. React callbacks capture the values of a render. A functional state updater reads the pending value. The IR records these distinctions so both backends preserve them.
+`packages/ui/src/element.ts` defines that input contract. `elements/` resolves each component's attributes, children and events. `Toolbar` and `Action` are interpreted within a `Screen`. `style/` resolves scoped CSS and layout properties. `vocabulary.ts` types the attributes of every element. The React primitives and the Vue editor typings (`@rafaelaugusto/mavis-compiler/vue`) are built from it. The React adapter in `packages/react/src` supplies the same nodes from JSX. Both adapters share graph discovery, model resolution and the UI package. React callbacks capture the values of a render. A functional state updater reads the pending value. The IR records these distinctions so both backends preserve them.
 
 ### Layout
 
@@ -178,7 +178,7 @@ TypeScript reads the other files that the components import on its own. Those of
 not components are where the shared models come from: every interface in them is declared before
 any component is lowered, and a component's own models fall back on them. A module keeps the ones
 that some component holds, itself or in a field of another, and only those can be refused, so a
-file of types may hold what Typewing does not support as long as no component uses it.
+file of types may hold what Mavis Compiler does not support as long as no component uses it.
 
 A component is lowered after the ones it shows, against the props and events they were lowered to.
 One that was refused stands in the program as a module that takes anything, and whatever shows it
@@ -206,7 +206,7 @@ that expects a function of the event's values, so the checker reports a wrong on
 written. A `v-model` given to a component assigns a value of the model's type to its place. A name that the component does not declare is typed `any` there and refused afterwards,
 by name.
 
-`@rafaelaugusto/typewing-typescript` lowers the nodes. It does not know Vue: the frontend gives it `Bindings`,
+`@rafaelaugusto/mavis-compiler-typescript` lowers the nodes. It does not know Vue: the frontend gives it `Bindings`,
 which say which nodes read state, a computed value or a prop (`count.value` and `props.title` in
 the script, `count` and `title` in the template), which name a function, and which calls raise an
 event. Locals are declared by whoever lowers the construct that binds
@@ -267,9 +267,9 @@ conversion, also inside a comparison.
 
 ## A backend
 
-`@rafaelaugusto/typewing-compose` reads the same IR. `src/kotlin.ts` emits expressions and statements. `src/view.ts` maps layout and controls. `src/index.ts` emits composables with their state holders, observable models and effects. `src/layout.ts` names the package of each file: the app's own package for its entry, and `ui`, `model`, `designsystem`, `data` and `util` below it. `src/project.ts` adds the Android or desktop host and Gradle Wrapper. Foundation controls live in the Kotlin templates shipped with the backend. Shared watcher analysis lives in `packages/ir/src/trace.ts`.
+`@rafaelaugusto/mavis-compiler-compose` reads the same IR. `src/kotlin.ts` emits expressions and statements. `src/view.ts` maps layout and controls. `src/index.ts` emits composables with their state holders, observable models and effects. `src/layout.ts` names the package of each file: the app's own package for its entry, and `ui`, `model`, `designsystem`, `data` and `util` below it. `src/project.ts` adds the Android or desktop host and Gradle Wrapper. Foundation controls live in the Kotlin templates shipped with the backend. Shared watcher analysis lives in `packages/ir/src/trace.ts`.
 
-`@rafaelaugusto/typewing-swiftui` walks the IR and writes Swift, one file per component under `Views/` and one per shared model under `Models/`. `src/emit/` has one
+`@rafaelaugusto/mavis-compiler-swiftui` walks the IR and writes Swift, one file per component under `Views/` and one per shared model under `Models/`. `src/emit/` has one
 module per IR family (component, model, view, statement, expression, place, watcher, effect);
 `src/swift.ts` holds what is about Swift itself: names, keywords, literals, escaping.
 
@@ -289,7 +289,7 @@ it is given, and `describeApp` checks the name and the identifier that the comma
 
 A computed value is a computed property, a `when` is an `if` in the view builder, an `each` is a
 `ForEach` and a watcher is an `onChange` on the root view. A computed value that goes through an
-array or calls a function keeps its last value in a `TwComputed` box (`src/emit/computed.ts`) and
+array or calls a function keeps its last value in a `MvComputed` box (`src/emit/computed.ts`) and
 works it out again only when a state, prop or computed value it reads, or a field of an object it
 read, changes. Where the IR is more general than
 SwiftUI, the backend refuses: a `key` that is not the item, one of its fields or its position has
@@ -326,7 +326,7 @@ have, or has with another answer at the edges: a number as text, `toFixed`, `Num
 `Math.round`, `trim`, `includes`. An expression that is written with one says so on the `Site`, and
 the file ends with the helpers it asked for, private to it, so that the views of an app can each
 bring their own. A helper is only worth having where Swift's own function differs. The runtime types an app
-shares, such as `TwComputed`, `TwPicture` and `TwAnchoredList`, are templates in
+shares, such as `MvComputed`, `MvPicture` and `MvAnchoredList`, are templates in
 `packages/swiftui/templates/`, each written once to `Support/` when a view uses it.
 `test/support.test.ts` compiles them and compares each with what Node gives over a table of values.
 
@@ -390,7 +390,7 @@ reads its own style with `box()` and resolves its children with the room it offe
 IR view fits, add one to `packages/ir/src/view.ts` first; the compiler then points at each
 backend that has to handle it.
 
-**A source framework.** Add a package that exports a `Frontend`. Use `@rafaelaugusto/typewing-typescript` if the
+**A source framework.** Add a package that exports a `Frontend`. Use `@rafaelaugusto/mavis-compiler-typescript` if the
 source is TypeScript. List the package in `test/layers.test.ts`.
 
-**A target.** Add a package that exports a `Backend` and imports only `@rafaelaugusto/typewing-ir`.
+**A target.** Add a package that exports a `Backend` and imports only `@rafaelaugusto/mavis-compiler-ir`.

@@ -2,10 +2,10 @@ import type { DefaultTheme } from 'vitepress'
 
 type Status = 'new' | 'updated'
 
-/** The last release on npm. A page is marked for what Typewing has compiled since it. */
+/** The last release on npm. A page is marked for what Mavis Compiler has compiled since it. */
 export const RELEASE = '0.2.0'
 
-/** What changed in what Typewing compiles, by page. Reviewed at each release, not at each edit. */
+/** What changed in what Mavis Compiler compiles, by page. Reviewed at each release, not at each edit. */
 const marks: Record<string, { status: Status; since: string; what: string }> = {
   'project-layout': {
     status: 'new',

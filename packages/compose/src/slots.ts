@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { eventName, name, reject, type Context } from './kotlin.js'
 import type { Parent } from './view.js'
 
@@ -72,7 +72,7 @@ export function slotSignature(
   })
   return ordered.map((slot) => {
     const parameter = slotParameter(slot.name)
-    if (taken.has(parameter) || parameter.startsWith('__tw'))
+    if (taken.has(parameter) || parameter.startsWith('__mv'))
       reject(
         { ...ctx, span: slot.span },
         'reserved-name',

@@ -5,7 +5,7 @@ description: 'Explore the Expenses list, detail and editor screens in Vue, React
 
 # The example app
 
-Expenses has a filterable list, an entry form and two totals on glass. Turn on the open-expenses filter, open **Groceries**, choose **Mark as paid** and go back. The filter stays on, Groceries leaves the list, and the outstanding total falls from 131.40 to 49.00. Compare the code for all three languages on the [homepage](/#stage-title) or browse the [native projects and sources](https://github.com/rafaelaugustos/typewing/tree/main/examples/expenses).
+Expenses has a filterable list, an entry form and two totals on glass. Turn on the open-expenses filter, open **Groceries**, choose **Mark as paid** and go back. The filter stays on, Groceries leaves the list, and the outstanding total falls from 131.40 to 49.00. Compare the code for all three languages on the [homepage](/#stage-title) or browse the [native projects and sources](https://github.com/rafaelaugustos/mavis-compiler/tree/main/examples/expenses).
 
 From the detail screen, **Edit amount** opens a second destination with its own draft. Save returns the edited amount to the list and detail, while Cancel or Back discards the draft. [How the app declares its screens](/guide/screens#choosing-between-screen-components)
 
@@ -35,7 +35,7 @@ The [Compose guide](/guide/compose) includes the Android SDK requirements and Gr
 
 ## The screen
 
-The list screen in Vue. The [home page](/#stage-title) compares it part by part with the React and Dart versions and with what Typewing writes from them. The whole files are in the repository: [Expenses.tsx](https://github.com/rafaelaugustos/typewing/blob/main/examples/expenses/react/Expenses.tsx), [expenses.dart](https://github.com/rafaelaugustos/typewing/blob/main/examples/expenses/dart/expenses.dart), the SwiftUI [Views/Expenses.swift](https://github.com/rafaelaugustos/typewing/blob/main/examples/expenses/ios/Expenses.swiftpm/Sources/Views/Expenses.swift) and the Compose [ui/Expenses.kt](https://github.com/rafaelaugustos/typewing/blob/main/examples/expenses/android/Expenses/src/main/kotlin/com/example/expenses/ui/Expenses.kt).
+The list screen in Vue. The [home page](/#stage-title) compares it part by part with the React and Dart versions and with what Mavis Compiler writes from them. The whole files are in the repository: [Expenses.tsx](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/expenses/react/Expenses.tsx), [expenses.dart](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/expenses/dart/expenses.dart), the SwiftUI [Views/Expenses.swift](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/expenses/ios/Expenses.swiftpm/Sources/Views/Expenses.swift) and the Compose [ui/Expenses.kt](https://github.com/rafaelaugustos/mavis-compiler/blob/main/examples/expenses/android/Expenses/src/main/kotlin/com/example/expenses/ui/Expenses.kt).
 
 <<< ../../examples/expenses/src/Expenses.vue [Expenses.vue]
 

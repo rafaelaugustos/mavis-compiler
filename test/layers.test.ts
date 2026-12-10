@@ -16,7 +16,7 @@ const allowed: Record<string, string[]> = {
   compose: ['ir'],
   swiftui: ['ir'],
   compiler: ['ir', 'ui', 'vue', 'react', 'dart', 'swiftui', 'compose'],
-  'create-typewing': [],
+  'create-mavis-compiler': [],
 }
 
 function sources(directory: string): string[] {

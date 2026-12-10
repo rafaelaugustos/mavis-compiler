@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { before, binding, refuse, type Site } from '../site.js'
 import { doubleLiteral, escaped, identifier, local, owned, typeName } from '../swift.js'
 
@@ -46,14 +46,14 @@ export function expression(node: ir.Expression, site: Site): string {
         node.fallback.kind === 'conditional'
           ? primary(node.fallback, site)
           : expression(node.fallback, site)
-      return `(${primary(node.of, site)}.twAt(Double(${expression(node.index, site)})) ?? ${fallback})`
+      return `(${primary(node.of, site)}.mvAt(Double(${expression(node.index, site)})) ?? ${fallback})`
     }
     case 'arithmetic':
       if (node.operator === '%' && node.type.kind === 'double')
         return `${primary(node.left, site)}.truncatingRemainder(dividingBy: ${expression(node.right, site)})`
       if (node.operator === 'modulo') {
         site.needs.add('modulo')
-        return `twModulo(${expression(node.left, site)}, ${expression(node.right, site)})`
+        return `mvModulo(${expression(node.left, site)}, ${expression(node.right, site)})`
       }
       return infix(node, site)
     case 'comparison':
@@ -126,12 +126,12 @@ export function expression(node: ir.Expression, site: Site): string {
         refuse(site, 'unsupported-split', 'An empty separator cuts a string into UTF-16 code units')
       }
       site.needs.add('split')
-      return `${primary(node.of, site)}.twSplit("${escaped(node.separator)}")`
+      return `${primary(node.of, site)}.mvSplit("${escaped(node.separator)}")`
     case 'extremum':
       return extremum(node, site)
     case 'sorted':
       site.needs.add('sort')
-      return `${primary(node.of, site)}.${comparing('twSorted', node.compare, site)}`
+      return `${primary(node.of, site)}.${comparing('mvSorted', node.compare, site)}`
   }
 }
 
@@ -172,7 +172,7 @@ function slice(node: ir.Slice, site: Site): string {
       ? `Double(${expression(position, inner)})`
       : expression(position, inner),
   )
-  return `${primary(node.of, site)}.twSlice(${positions.join(', ')})`
+  return `${primary(node.of, site)}.mvSlice(${positions.join(', ')})`
 }
 
 /** Swift's own `max` and `min` are JavaScript's for integers, which are never NaN or -0. */
@@ -180,7 +180,7 @@ function extremum(node: ir.Extremum, site: Site): string {
   const operands = node.operands.map((operand) => expression(operand, before(site, false)))
   if (node.type.kind === 'integer') return `Swift.${node.method}(${operands.join(', ')})`
   site.needs.add('extremum')
-  return `tw${node.method === 'max' ? 'Max' : 'Min'}(${operands.join(', ')})`
+  return `mv${node.method === 'max' ? 'Max' : 'Min'}(${operands.join(', ')})`
 }
 
 /**
