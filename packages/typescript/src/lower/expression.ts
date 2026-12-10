@@ -1,6 +1,6 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 import ts from 'typescript'
-import { lowerBuiltin } from './builtin.js'
+import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
 import { commonType, conform, describeType, supportedType } from './type.js'
@@ -20,7 +20,9 @@ const TRAVERSALS: ReadonlySet<string> = new Set<ir.TraversalMethod>([
 ])
 
 /** The array methods that change the array they are called on. */
-export const IN_PLACE: ReadonlySet<string> = new Set(['push', 'splice'])
+export const IN_PLACE: ReadonlySet<string> = new Set(['push', 'splice', 'sort'])
+
+const FINDS: ReadonlySet<string> = new Set<ir.Find['method']>(['find', 'findLast'])
 
 const arithmetic =
   (operator: ir.ArithmeticOperator): Combine =>
@@ -103,6 +105,13 @@ export function lowerExpression(
     ts.isElementAccessExpression(node.left)
   ) {
     return subscript(node.left, context, node.right)
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+    isFind(node.left, context)
+  ) {
+    return lowerFind(node.left, context, node.right)
   }
   if (ts.isBinaryExpression(node)) return lowerBinary(node, context)
   if (ts.isPrefixUnaryExpression(node)) return lowerUnary(node, context)
@@ -472,11 +481,53 @@ function lowerArrayMethod(
   if (method === 'includes' || method === 'indexOf') {
     return lowerSearch(method, of, of.type, node, context)
   }
+  if (method === 'slice') return lowerSlice(of, node, context)
+  if (method === 'toSorted') {
+    const [given, extra] = node.arguments
+    if (extra)
+      throw unsupported('toSorted takes the function that compares two elements, and nothing else')
+    const compare = lowerComparator(method, given, of.type.element, node, context)
+    return { kind: 'sorted', of, compare, type: of.type }
+  }
+  if (FINDS.has(method)) {
+    throw unsupported(
+      `${method} gives undefined when no element is accepted, which nothing here can hold: write array.${method}(…) ?? fallback, with the value to use then`,
+    )
+  }
   throw unsupported(
     IN_PLACE.has(method)
       ? `${method} changes the array, so it is a statement of its own and gives nothing back, for now`
       : `${method} is not supported on an array yet`,
   )
+}
+
+/** A function written in place that only returns an expression, with the names it gives its parameters. */
+function writtenFunction(given: ts.Node | undefined) {
+  const written = inlineFunction(given)
+  const result = written && soleResult(written)
+  const names = (written?.parameters ?? []).map((parameter) =>
+    !parameter.initializer && !parameter.dotDotDotToken && ts.isIdentifier(parameter.name)
+      ? parameter.name
+      : undefined,
+  )
+  return result && { result, names }
+}
+
+/** The function given to a method that hands it each element, and its position when it asks. */
+function elementFunction(method: string, node: ts.CallExpression, context: Context) {
+  const [given, extra] = node.arguments
+  const written = writtenFunction(given)
+  const [item, index] = written?.names ?? []
+  const isNamed = written?.names.every((name) => name !== undefined) && written.names.length <= 2
+  if (!written || extra || !item || !isNamed) {
+    throw refuse(
+      context,
+      given ?? node,
+      'unsupported-expression',
+      `${method} takes a function written here that names the element, and its position when it needs it, and only returns an expression, for now`,
+    )
+  }
+  return { result: written.result, item, index }
 }
 
 function lowerTraversal(
@@ -486,24 +537,7 @@ function lowerTraversal(
   node: ts.CallExpression,
   context: Context,
 ): ir.Traversal {
-  const [given, extra] = node.arguments
-  const written = inlineFunction(given)
-  const result = written && soleResult(written)
-  const names = (written?.parameters ?? []).map((parameter) =>
-    !parameter.initializer && !parameter.dotDotDotToken && ts.isIdentifier(parameter.name)
-      ? parameter.name
-      : undefined,
-  )
-  const [item, index] = names
-  const isNamed = names.length <= 2 && names.every((name) => name !== undefined)
-  if (!result || extra || !item || !isNamed) {
-    throw refuse(
-      context,
-      given ?? node,
-      'unsupported-expression',
-      `${method} takes a function written here that names the element, and its position when it needs it, and only returns an expression, for now`,
-    )
-  }
+  const { result, item, index } = elementFunction(method, node, context)
   const bound = declareLocal(context, item, element)
   const position = index && declareLocal(context, index, INTEGER)
   const body = method === 'map' ? lowerExpression(result, context) : lowerCondition(result, context)
@@ -574,6 +608,98 @@ function lowerFold(
     body,
     type: initial.type,
   }
+}
+
+/** A call to `find` or `findLast`, which gives undefined when it finds nothing. */
+export function isFind(node: ts.Expression, context: Context): node is ts.CallExpression {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    FINDS.has(node.expression.name.text) &&
+    context.checker.isArrayType(context.checker.getTypeAtLocation(node.expression.expression))
+  )
+}
+
+/** JavaScript gives undefined when no element is accepted, and `??` gives the fallback for it. */
+function lowerFind(node: ts.CallExpression, context: Context, otherwise: ts.Expression): ir.Find {
+  const callee = node.expression as ts.PropertyAccessExpression
+  const method = callee.name.text as ir.Find['method']
+  const optional = callee.questionDotToken ?? node.questionDotToken
+  if (optional) throw refuse(context, optional, 'unsupported-operator', '?. is not supported yet')
+  const of = lowerExpression(callee.expression, context)
+  if (of.type.kind !== 'array') {
+    throw refuse(
+      context,
+      callee.name,
+      'unsupported-expression',
+      `${method} is not supported here yet`,
+    )
+  }
+  const { element } = of.type
+  const { result, item, index } = elementFunction(method, node, context)
+  const fallback = conform(
+    lowerExpression(otherwise, context, element),
+    element,
+    otherwise,
+    context,
+  )
+  const bound = declareLocal(context, item, element)
+  const position = index && declareLocal(context, index, INTEGER)
+  const body = lowerCondition(result, context)
+  return {
+    kind: 'find',
+    method,
+    of,
+    item: bound.name,
+    index: position?.name,
+    body,
+    fallback,
+    type: element,
+  }
+}
+
+/**
+ * How two elements of an array go in order. Without a function, JavaScript orders them as the
+ * text they are written as, which is only taken for strings.
+ */
+export function lowerComparator(
+  method: string,
+  given: ts.Expression | undefined,
+  element: ir.Type,
+  node: ts.Node,
+  context: Context,
+): ir.Comparator | undefined {
+  if (!given) {
+    if (element.kind === 'string') return undefined
+    throw refuse(
+      context,
+      node,
+      'unsupported-expression',
+      `${method} without a function orders the elements as text, which is supported for strings only, for now: give it one that compares two elements, as in (a, b) => a - b`,
+    )
+  }
+  const written = writtenFunction(given)
+  const [first, second] = written?.names ?? []
+  if (!written || !first || !second || written.names.length !== 2) {
+    throw refuse(
+      context,
+      given,
+      'unsupported-expression',
+      `${method} takes a function written here that names the two elements it compares and only returns a number, for now`,
+    )
+  }
+  const one = declareLocal(context, first, element)
+  const other = declareLocal(context, second, element)
+  const body = lowerExpression(written.result, context)
+  if (!ir.isNumeric(body.type)) {
+    throw refuse(
+      context,
+      written.result,
+      'unsupported-expression',
+      `The function given to ${method} returns a number, and this is ${describeType(body.type)}`,
+    )
+  }
+  return { first: one.name, second: other.name, body }
 }
 
 function lowerSearch(

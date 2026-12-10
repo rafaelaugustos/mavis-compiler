@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import Field from './parts/Field.vue'
 import Row from './parts/Row.vue'
 
 const count = ref(0)
 const names = ref(['Ana'])
 const tags = ref<string[]>([])
+const name = ref('')
+const shout = computed(() => `${name.value}!`)
 </script>
 
 <template>
@@ -28,5 +31,10 @@ const tags = ref<string[]>([])
     <Row label="A" :count="count" :tags="tags" @change="async (next) => { count = next }" />
     <Row label="A" :count="count" :tags="tags" @item-removed="({ toFixed }) => { count = 1 }" />
     <row label="A" :count="count" :tags="tags" @itemRemoved="(index, label) => names.pop()" />
+    <Field v-model="name" label="A" />
+    <Field v-model="name" v-model:size="count" v-model:label="name" />
+    <Field :modelValue="name" v-model:size="count" label="A" />
+    <Field v-model="name" v-model:size="count" label="A" @update:modelValue="name = $event" />
+    <Field v-model="shout" v-model:size="count" label="A" />
   </Stack>
 </template>

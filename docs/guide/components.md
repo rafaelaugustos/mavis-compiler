@@ -95,6 +95,215 @@ A handler is statements, a function written in place, or the name of a function 
 
 `build` follows imports, so `Checklist.vue` alone brings `ChecklistItem.vue` with it. Compile the components of an app together: `position` is an `Int` because every `:position` that is given is one, and what `toggle` hands over is typed by every `emit`.
 
+## Defaults
+
+A prop with a default may be left out. Vue writes the default in two ways, and both compile:
+
+```vue
+<script setup lang="ts">
+const { step = 1, label = 'Count' } = defineProps<{ step?: number; label?: string }>()
+</script>
+```
+
+```vue
+<script setup lang="ts">
+const props = withDefaults(defineProps<{ rate?: number; marks?: string[] }>(), {
+  rate: 1,
+  marks: () => ['*', '*'],
+})
+</script>
+```
+
+```swift
+var step: Int = 1
+var label: String = "Count"
+var rate: Double = 1.0
+var marks: [String] = ["*", "*"]
+```
+
+```kotlin
+step: Long = 1L,
+label: String = "Count",
+rate: Double = 1.0,
+marks: List<String> = listOf<String>("*", "*"),
+```
+
+A destructured prop is read by its name, in the script and in the template. A default is a literal or an array of literals. Vue asks for an array default in `withDefaults` as a function that returns it. The default counts when a number is typed: `rate` is a `Double` because one component gives it `1.5`, and `step` stays an `Int` because `1` and every `:step` given are whole.
+
+A default that reads anything, an object default, a renamed destructured prop and an optional prop without a default are refused.
+
+## v-model on a component
+
+`defineModel` declares a prop that the component assigns. The parent gives it a place with `v-model`, or with `v-model:name` for a named model:
+
+```vue
+<!-- Counter.vue -->
+<script setup lang="ts">
+const count = defineModel<number>({ required: true })
+const { step = 1 } = defineProps<{ step?: number }>()
+
+function decrement() {
+  if (count.value - step >= 0) count.value -= step
+}
+</script>
+
+<!-- Booking.vue -->
+<Counter v-model="nights" :step="7" />
+<NameField v-model:name="stay.guest" />
+```
+
+```swift
+struct Counter: View {
+    @Binding var modelValue: Int
+    var step: Int = 1
+
+    private func decrement() {
+        if modelValue - step >= 0 {
+            modelValue -= step
+        }
+    }
+}
+
+Counter(modelValue: $nights, step: 7)
+NameField(name: $stay.guest)
+```
+
+```kotlin
+@Composable
+fun Counter(
+    modelValue: Long,
+    onModelValueChange: (Long) -> Unit,
+    step: Long = 1L,
+)
+```
+
+The place is a ref, a field of a ref or of a reactive object, or a model of the parent. Assigning the model assigns it, and a `watch` or a `computed` in the child sees the value the parent holds. In Compose, the parent gives the value and a function that assigns its place. A number has the same type on both sides: a child that halves its model makes the parent's ref a `Double`.
+
+Vue hands the new value to the child only once the parent holds it, so a read right after an assignment still sees the old one. Such a read is refused: keep the new value in a variable. Giving `:modelValue` and `@update:modelValue` by hand, a model with a `default`, modifiers, and `push` or `splice` on a model are refused.
+
+## reactive
+
+`reactive` holds an object that the script reads and writes through its fields, with no `.value`:
+
+```vue
+<script setup lang="ts">
+import { reactive } from 'vue'
+
+const stay = reactive({ guest: 'Ana', guests: 2, breakfast: true })
+
+function reset() {
+  stay.guests = 1
+}
+</script>
+```
+
+```swift
+@State private var stay: Stay = Stay(guest: "Ana", guests: 2, breakfast: true)
+```
+
+It compiles as a `ref` of the same object does. `reactive` of an array or of any other value, a `reactive` declared with `let`, and watching the whole object are refused.
+
+## Slots
+
+A component shows what it is given with `<slot />`. A named slot is `<slot name="footer" />`. What is between the tags of a slot is its fallback, which shows when nothing is given for it:
+
+```vue
+<template>
+  <Column class="panel" spacing="8">
+    <Text class="title" :text="title" />
+    <slot />
+    <Row spacing="8">
+      <slot name="footer">
+        <Text text="Nothing to do" />
+      </slot>
+    </Row>
+  </Column>
+</template>
+```
+
+The component that shows it puts views between its tags, and the views for a named slot in a `<template #footer>`. These views belong to that component: they read its state and call its functions.
+
+```vue
+<Panel title="Tasks">
+  <Row v-for="task in tasks" :key="task.id" spacing="8">
+    <Toggle v-model="task.done" />
+    <Text :text="task.title" />
+  </Row>
+  <template #footer>
+    <Button text="Clear done" @click="clear()" />
+  </template>
+</Panel>
+```
+
+In SwiftUI, each slot is a type the view is generic over, built by a `@ViewBuilder` closure as in SwiftUI's own containers. A slot with a fallback is optional. Where a slot is left out, an extension gives an initializer without it:
+
+```swift
+struct Panel<Content: View, Footer: View>: View {
+    let title: String
+    let content: Content
+    let footer: Footer?
+
+    init(title: String, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.title = title
+        self.content = content()
+        self.footer = footer()
+    }
+}
+
+extension Panel where Footer == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+        self.footer = nil
+    }
+}
+```
+
+```swift
+Panel(title: "Tasks") {
+    ForEach(tasks, id: \.id) { task in
+        HStack(spacing: 8) {
+            Toggle(isOn: Bindable(task).done) {}
+                .labelsHidden()
+            Text(verbatim: task.title)
+                .lineLimit(1)
+        }
+    }
+} footer: {
+    Button {
+        clear()
+    } label: {
+        Text(verbatim: "Clear done")
+    }
+}
+```
+
+In Compose, each slot is a composable lambda. The default one comes last, so that it can trail the call. A slot with a fallback is `null` until it is given:
+
+```kotlin
+@Composable
+fun Panel(
+    title: String,
+    __twModifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+)
+```
+
+What a slot is given is laid out in the room that the slot has, as if it were written there. In a `Row`, a `Text` is as wide as its words. In Compose, the lambda runs in the `ColumnScope`, `RowScope` or `BoxScope` of the layout around the slot when what it is given aligns itself there.
+
+A slot can be under a `v-if` or a `v-for`, and a component can show it more than once in the same kind of place. Each place has its own copy of what is given, as in Vue. A component can also give a slot of its own on to a component that it shows.
+
+These are refused:
+
+- Scoped slots, where a slot hands values to what fills it: `<slot :item="item" />` and `<template #row="{ item }">`. So are `$slots`, `useSlots()` and `defineSlots()`.
+- A slot named by an expression, and a `<template #name>` under `v-if` or `v-for`.
+- A slot that is not among the children of a `Column`, a `Row`, a `Stack`, a `Box`, a `Grid` without rows or columns, or a `Pressable`. That includes a slot at the root of its component, and a slot in a component whose root is a `Screen`, a `Navigation` or `Tabs`.
+- A slot shown in two kinds of places, such as in a `Column` and in a `Row`: what it is given is laid out once.
+- What can show nothing, such as a `v-for` or a `v-if` without `v-else`, given to a slot with a fallback. Vue would show the fallback then.
+- What shows the component it is given to again.
+- A layout that is only as large as what it holds, when some of what its slot is given fills it and some does not.
+
 ## What a prop can be
 
-Props and events are declared with their types. An object is a prop, or the value of an event, when its interface is in [a file that both components import](/guide/objects-and-functions). A prop that may be missing, a default, slots and `v-model` on a component are refused for now. So is a `watchEffect` that raises an event: it would raise it again whenever anything it could read changes, which is more often than Vue does. A `watch` raises it exactly when its source changes.
+Props and events are declared with their types. An object is a prop, or the value of an event, when its interface is in [a file that both components import](/guide/objects-and-functions). A `watchEffect` that raises an event is refused: it would raise it again whenever anything it could read changes, which is more often than Vue does. A `watch` raises it exactly when its source changes.

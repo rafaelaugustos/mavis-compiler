@@ -1,5 +1,5 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
-import type { Holder, Site } from '../site.js'
+import * as ir from '@rafaelaugusto/typewing-ir'
+import { refuse, type Holder, type Site } from '../site.js'
 
 /** What is written after a view to size it, place it and draw it, one modifier to a line. */
 export interface Modifiers {
@@ -113,6 +113,8 @@ function placed(node: ir.View, site: Site): [ir.Boxed, Holder | undefined][] {
       const shown = site.components.get(node.component)
       return shown ? all([shown.view], { ...site, within: undefined }) : []
     }
+    case 'slot':
+      return []
     default:
       return [[node, site.within]]
   }
@@ -156,10 +158,29 @@ function fitted(node: ir.Boxed, site: Site): string[] {
   if (node.kind === 'layers' && alone(node)) return []
   const within = node.kind === 'stack' ? node.axis : 'layers'
   const across = node.kind === 'stack' ? [ACROSS[node.axis]] : AXES
-  const held = node.children.flatMap((child) => placed(child, { ...site, within }))
-  const grows = (axis: ir.Axis) =>
-    held.some(([view, holder]) => fills(view, axis, holder) || stands(view, axis, holder))
-  return fixed(across.filter((axis) => hugs(axis) && grows(axis)))
+  const grows = (axis: ir.Axis) => (views: ir.View[]) =>
+    views
+      .flatMap((child) => placed(child, { ...site, within }))
+      .some(([view, holder]) => fills(view, axis, holder) || stands(view, axis, holder))
+  return fixed(across.filter((axis) => hugs(axis) && slotted(node, grows(axis), site)))
+}
+
+/**
+ * What a test says of the children of a view, which has to be the same for whatever its slots
+ * show: the view is written once for every place that shows its component.
+ */
+function slotted(node: ir.Stack | ir.Layers, test: (views: ir.View[]) => boolean, site: Site) {
+  const owner = site.component
+  if (owner === undefined) return test(node.children)
+  const answers = ir.viewAnswers(site.components, owner, node.children, test)
+  if (answers.size > 1) {
+    refuse(
+      site,
+      'unsupported-slot',
+      'This is only as large as what it holds, and only some of what its slots are given fills it, which is not supported yet',
+    )
+  }
+  return answers.has(true)
 }
 
 /** Where what a view holds stands when the view is larger than it. */

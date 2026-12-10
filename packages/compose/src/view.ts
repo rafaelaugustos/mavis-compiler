@@ -1,10 +1,21 @@
 import * as ir from '@rafaelaugusto/typewing-ir'
 import { http } from './http.js'
-import { reject, eventName, expr, name, quote, statements, type Context } from './kotlin.js'
+import {
+  assigned,
+  changeName,
+  reject,
+  eventName,
+  expr,
+  name,
+  quote,
+  statements,
+  type Context,
+} from './kotlin.js'
+import { slotParameter, slotParent } from './slots.js'
 
-type Parent = 'box' | 'column' | 'row' | undefined
+export type Parent = 'box' | 'column' | 'row' | undefined
 function control(value: ir.ControlValue, ctx: Context): string {
-  if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${expr(value, ctx)} = it }`
+  if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${assigned(value, 'it', ctx)} }`
   const body = new ir.Writer()
   body.indent(() => statements(value.body, body, ctx, 'twEdit'))
   return `${expr(value.value, ctx)}, twEdit@{ ${name(value.parameter)} ->\n${body.toString()}}`
@@ -118,8 +129,26 @@ function textStyle(s: ir.Style, ctx: Context, alignment?: ir.Placement): string 
 interface Scope extends Context {
   components: Map<string, ir.Component>
 }
+/**
+ * Whether views laid out in a layout use its scope: a weight or an alignment of their own there.
+ * What a slot is given runs in that scope when any of it does.
+ */
+export function scoped(views: ir.View[], parent: Parent, components: Scope['components']): boolean {
+  return views.some((child): boolean => {
+    if ('style' in child) return inParent(child.style, parent) !== ''
+    if (child.kind === 'when') return scoped([...child.then, ...child.else], parent, components)
+    if (child.kind === 'each') return scoped(child.children, parent, components)
+    if (child.kind === 'instance') {
+      const root = components.get(child.component)?.view
+      return !!root && 'style' in root && inParent(root.style, parent) !== ''
+    }
+    return false
+  })
+}
+
 /** A wrapping container constrains filling children to the space its content actually needs. */
-function intrinsic(node: ir.Stack | ir.Layers, components: Scope['components']): string {
+function intrinsic(node: ir.Stack | ir.Layers, ctx: Scope): string {
+  const { components } = ctx
   const row = node.kind === 'stack' && node.axis === 'horizontal'
   const fills = (child: ir.View, extent: 'width' | 'height', placed = true): boolean => {
     const across = placed && row && extent === 'height'
@@ -133,8 +162,18 @@ function intrinsic(node: ir.Stack | ir.Layers, components: Scope['components']):
     }
     return false
   }
-  const wrap = (extent: 'width' | 'height') =>
-    node.style[extent] === undefined && node.children.some((c) => fills(c, extent))
+  const wrap = (extent: 'width' | 'height') => {
+    if (node.style[extent] !== undefined) return false
+    const test = (views: ir.View[]) => views.some((c) => fills(c, extent))
+    const answers = ir.viewAnswers(components, ctx.component.name, node.children, test)
+    if (answers.size > 1)
+      reject(
+        ctx,
+        'unsupported-slot',
+        `This is only as ${extent === 'width' ? 'wide' : 'tall'} as what it holds, and only some of what its slots are given fills it, which is not supported yet`,
+      )
+    return answers.has(true)
+  }
   let size = ''
   if ((node.kind === 'layers' || node.axis === 'horizontal') && wrap('height'))
     size += '.height(IntrinsicSize.Min)'
@@ -159,8 +198,7 @@ export function view(
   const read = (e: ir.Expression) => expr(e, ctx)
   const children = (list: ir.View[], inside: Parent, backAction?: BackAction) =>
     list.forEach((child) => view(child, out, ctx, inside, 'Modifier', backAction))
-  const natural =
-    node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx.components) : ''
+  const natural = node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx) : ''
   const m =
     'style' in node
       ? modifier(node.style, parent, base, ctx, parent !== 'row' || shows(node)) + natural
@@ -413,6 +451,16 @@ export function view(
     case 'toggle':
       out.line(`TwToggle(${control(node.on, ctx)}, ${m})`)
       break
+    case 'slot': {
+      const slot = slotParameter(node.name)
+      const declared = ctx.component.slots?.find((each) => each.name === node.name)
+      if (node.fallback.length > 0) {
+        out.block(`if (${slot} != null) {`, () => out.line(`${slot}()`))
+        out.block('else {', () => children(node.fallback, parent))
+      } else if (declared?.fallback) out.line(`if (${slot} != null) ${slot}()`)
+      else out.line(`${slot}()`)
+      break
+    }
     case 'when':
       out.block(`if (${read(node.condition)}) {`, () => children(node.then, parent, back))
       if (node.else.length) out.block('else {', () => children(node.else, parent, back))
@@ -433,11 +481,17 @@ export function view(
       const target = scope.components.get(node.component)!
       const root = target.view
       const parentModifier = 'style' in root ? base + inParent(root.style, parent) : base
+      const content = (filled: ir.SlotContent) =>
+        children(filled.children, slotParent(scope.components, node.component, filled.slot, ctx))
       out.line(`${name(node.component)}(`)
       out.indent(() => {
         out.line(`__twModifier = ${parentModifier},`)
         if (back) out.line(`__twBack = ${back.name},`)
         for (const arg of node.props) out.line(`${name(arg.name)} = ${read(arg.value)},`)
+        for (const arg of node.bound ?? []) {
+          out.line(`${name(arg.name)} = ${read(arg.place)},`)
+          out.line(`${name(changeName(arg.name))} = { ${assigned(arg.place, 'it', ctx)} },`)
+        }
         for (const handler of node.handlers) {
           const event = target.events.find((e) => e.name === handler.event)!
           const args = event.parameters.map((_, i) =>
@@ -449,8 +503,16 @@ export function view(
           out.indent(() => statements(handler.body, out, ctx, 'twHandler'))
           out.line('},')
         }
+        for (const filled of node.slots ?? []) {
+          if (filled.slot === ir.DEFAULT_SLOT) continue
+          out.line(`${slotParameter(filled.slot)} = {`)
+          out.indent(() => content(filled))
+          out.line('},')
+        }
       })
-      out.line(')')
+      const trailing = node.slots?.find((filled) => filled.slot === ir.DEFAULT_SLOT)
+      if (trailing) out.block(') {', () => content(trailing))
+      else out.line(')')
       break
     }
   }

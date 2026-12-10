@@ -9,6 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +23,7 @@ import { appName, project, title } from '../src/project.js'
 import type { Answers, Given } from '../src/wizard.js'
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url))
+const vueTsc = createRequire(import.meta.url).resolve('vue-tsc/bin/vue-tsc.js')
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
 
 const choices = (parts: Partial<Choices> = {}): Choices => ({
@@ -31,6 +33,18 @@ const choices = (parts: Partial<Choices> = {}): Choices => ({
   manager: 'pnpm',
   ...parts,
 })
+
+/** The project in a folder of its own, where it finds its packages as it would once installed. */
+function written(made: Choices): string {
+  const directory = mkdtempSync(join(tmpdir(), 'create-typewing-'))
+  for (const file of project(made, '1.2.3')) {
+    const path = join(directory, file.path)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, file.contents)
+  }
+  symlinkSync(join(repository, 'node_modules'), join(directory, 'node_modules'))
+  return directory
+}
 
 describe('the name of a project', () => {
   it('is lowercase letters, digits and dashes, starting with a letter', () => {
@@ -90,11 +104,32 @@ describe('a project', () => {
       '.gitignore',
       'src/App.vue',
       'src/TaskRow.vue',
+      'src/env.d.ts',
       'src/models.ts',
       'tsconfig.json',
     ])
     expect(file(made, 'src/App.vue')).toContain('<Toolbar title="My App">')
     expect(made.map(({ contents }) => contents).join('')).not.toMatch(/__[A-Z]+__/)
+  })
+
+  it('gives its editor the Typewing elements, and flags what is not one', () => {
+    const made = project(choices(), '1.2.3')
+    expect(file(made, 'src/env.d.ts')).toBe(
+      '/// <reference types="@rafaelaugusto/typewing/vue" />\n',
+    )
+    expect(JSON.parse(file(made, 'tsconfig.json')).vueCompilerOptions).toEqual({
+      strictTemplates: true,
+    })
+  })
+
+  it('type-checks its templates against the Typewing elements', { timeout: 60_000 }, () => {
+    const directory = written(choices())
+    const result = spawnSync(process.execPath, [vueTsc, '--pretty', 'false', '-p', directory], {
+      encoding: 'utf8',
+    })
+    rmSync(directory, { recursive: true })
+    expect(result.stdout + result.stderr).toBe('')
+    expect(result.status).toBe(0)
   })
 
   it('builds with the compiler of its creator and what its sources import', () => {
@@ -376,15 +411,8 @@ describe('the creator', () => {
 })
 
 describe.each(['mobile', 'desktop'] as const)('what is made for %s', (platform) => {
-  /** The project in a folder of its own, where it finds its packages as it would once installed. */
   function built() {
-    const directory = mkdtempSync(join(tmpdir(), 'create-typewing-'))
-    for (const file of project(choices({ platforms: [platform] }), '1.2.3')) {
-      const path = join(directory, file.path)
-      mkdirSync(dirname(path), { recursive: true })
-      writeFileSync(path, file.contents)
-    }
-    symlinkSync(join(repository, 'node_modules'), join(directory, 'node_modules'))
+    const directory = written(choices({ platforms: [platform] }))
     const result = compile({
       root: directory,
       files: [join(directory, 'src/App.vue')],

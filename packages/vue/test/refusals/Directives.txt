@@ -1,7 +1,7 @@
 11:11 invalid-template: v-show needs a condition and nothing else
 12:11 invalid-template: v-show needs a condition and nothing else
 13:12 unsupported-directive: v-model.trim is not supported yet
-14:12 unsupported-directive: v-model:text is not supported yet
+14:12 unsupported-directive: v-model:[field] is not supported yet
 15:25 unsupported-directive: @click.once is not supported yet
 16:13 unsupported-directive: :[visible] is not supported yet
 17:28 unsupported-directive: @click is not supported yet

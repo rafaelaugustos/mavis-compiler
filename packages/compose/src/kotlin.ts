@@ -55,6 +55,16 @@ export function type(t: ir.Type, ctx: Context): string {
   }
 }
 
+/** What a composable calls to change a value that it is given, as in `onValueChange`. */
+export const changeName = (prop: string) =>
+  'on' + prop.charAt(0).toUpperCase() + prop.slice(1) + 'Change'
+
+/** Gives a place a value: a bound prop hands it to whoever holds it. */
+export function assigned(target: ir.Place, value: string, ctx: Context): string {
+  if (target.kind !== 'prop') return `${expr(target, ctx)} = ${value}`
+  return `${ctx.owner}.${name(changeName(target.name))}(${value})`
+}
+
 export const eventName = (event: string) =>
   'on' +
   event
@@ -212,7 +222,39 @@ export function expr(e: ir.Expression, ctx: Context): string {
       if (e.method === 'round') return needed(ctx, 'round', `twRound(${read(e.operand)})`)
       return `kotlin.math.${e.method === 'trunc' ? 'truncate' : e.method}(${read(e.operand)})`
     }
+    case 'find': {
+      const indexed = e.index !== undefined
+      const params = indexed
+        ? `(__twIndex, ${name(e.item)}) -> val ${name(e.index!)} = __twIndex.toLong(); `
+        : `${name(e.item)} -> `
+      const lambda = `{ ${params}${read(e.body)} }`
+      const last = e.method === 'findLast'
+      const found = indexed
+        ? `${read(e.of)}.withIndex()${last ? '.reversed()' : ''}.firstOrNull ${lambda}?.value`
+        : `${read(e.of)}.${last ? 'lastOrNull' : 'firstOrNull'} ${lambda}`
+      return `(${found} ?: ${read(e.fallback)})`
+    }
+    case 'slice': {
+      const positions = [e.start, ...(e.end ? [e.end] : [])].map(double)
+      return needed(ctx, 'collections', `${read(e.of)}.twSlice(${positions.join(', ')})`)
+    }
+    case 'split':
+      if (e.separator === '')
+        reject(ctx, 'unsupported-split', 'An empty separator cuts a string into UTF-16 code units')
+      return `${read(e.of)}.split(${quote(e.separator)})`
+    case 'extremum':
+      return `kotlin.comparisons.${e.method}Of(${e.operands.map(read).join(', ')})`
+    case 'sorted':
+      return needed(ctx, 'collections', `${read(e.of)}.twSorted ${comparator(e.compare, ctx)}`)
   }
+}
+
+/** Whether the first of two elements goes after the second; strings by their UTF-16 code units. */
+function comparator(compare: ir.Comparator | undefined, ctx: Context): string {
+  if (!compare) return '{ __twFirst, __twSecond -> __twSecond < __twFirst }'
+  const zero = compare.body.type.kind === 'integer' ? '0L' : '0.0'
+  const names = `${name(compare.first)}, ${name(compare.second)}`
+  return `{ ${names} -> ${expr(compare.body, ctx)} > ${zero} }`
 }
 
 /** A fresh list that is only appended to before its final return never escapes while mutable. */
@@ -222,7 +264,7 @@ export function listBuilders(body: ir.Statement[]): Set<ir.Statement> {
   if (
     last?.kind !== 'return' ||
     last.value?.kind !== 'local' ||
-    !body.some((s) => s.kind === 'loop')
+    !body.some((s) => s.kind === 'loop' || s.kind === 'iterate')
   )
     return builders
   const name = last.value.name
@@ -268,7 +310,16 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         )
         break
       case 'assign':
-        out.line(`${read(node.target)} ${node.operator} ${read(node.value)}`)
+        if (node.target.kind !== 'prop') {
+          out.line(`${read(node.target)} ${node.operator} ${read(node.value)}`)
+        } else if (node.operator === '=') {
+          out.line(assigned(node.target, read(node.value), here))
+        } else {
+          const operator = node.operator.slice(0, -1)
+          out.line(
+            assigned(node.target, `${read(node.target)} ${operator} ${read(node.value)}`, here),
+          )
+        }
         break
       case 'append':
         if (!ctx.builders?.has(node)) ctx.helpers.add('lists')
@@ -286,6 +337,27 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
           `${read(node.target)} = ${read(node.target)}.twRemove(${read(node.start)}, ${read(node.count)})`,
         )
         break
+      case 'sort':
+        ctx.helpers.add('collections')
+        out.line(
+          `${read(node.target)} = ${read(node.target)}.twSorted ${comparator(node.compare, here)}`,
+        )
+        break
+      case 'iterate': {
+        const item = name(node.item)
+        const index = node.index
+        if (index === undefined) {
+          out.block(`for (${item} in ${read(node.of)}) {`, () =>
+            statements(node.body, out, here, label),
+          )
+          break
+        }
+        out.block(`for ((__twIndex, ${item}) in ${read(node.of)}.withIndex()) {`, () => {
+          out.line(`val ${name(index)} = __twIndex.toLong()`)
+          statements(node.body, out, here, label)
+        })
+        break
+      }
       case 'http':
         http(node, out, here)
         break

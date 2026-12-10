@@ -84,6 +84,9 @@ export function trackArrayIdentity(
       case 'array':
       case 'concat':
       case 'sequence':
+      case 'slice':
+      case 'sorted':
+      case 'split':
         return freshIdentity()
       case 'conditional':
         return {
@@ -158,6 +161,13 @@ export function trackArrayIdentity(
         collect([statement.variable, ...statement.body, statement.step], new Map(scope))
         continue
       }
+      if (statement.kind === 'iterate') {
+        const inner = new Map(scope)
+        inner.delete(statement.item)
+        if (statement.index !== undefined) inner.delete(statement.index)
+        collect(statement.body, inner)
+        continue
+      }
       if (statement.kind === 'if') {
         collect(statement.then, new Map(scope))
         collect(statement.else, new Map(scope))
@@ -215,7 +225,7 @@ export function trackArrayIdentity(
   function insert(body: ir.Statement[]) {
     for (let i = body.length - 1; i >= 0; i--) {
       const statement = body[i]!
-      if (statement.kind === 'loop') insert(statement.body)
+      if (statement.kind === 'loop' || statement.kind === 'iterate') insert(statement.body)
       else if (statement.kind === 'if') {
         insert(statement.then)
         insert(statement.else)

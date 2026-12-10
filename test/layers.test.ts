@@ -15,7 +15,7 @@ const allowed: Record<string, string[]> = {
   dart: ['ir', 'typescript', 'ui', 'frontend'],
   compose: ['ir'],
   swiftui: ['ir'],
-  compiler: ['ir', 'vue', 'react', 'dart', 'swiftui', 'compose'],
+  compiler: ['ir', 'ui', 'vue', 'react', 'dart', 'swiftui', 'compose'],
   'create-typewing': [],
 }
 

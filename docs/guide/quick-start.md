@@ -37,6 +37,8 @@ In your project, create a native screen at `src/Hello.vue`. You can also try thi
 </template>
 ```
 
+To have your editor complete and check these elements, follow [Editor support](/guide/editor).
+
 From the directory containing `src`, generate an iOS app with the published compiler:
 
 ```sh
@@ -44,7 +46,7 @@ pnpm dlx @rafaelaugusto/typewing build src/Hello.vue --app Hello --out ios
 open ios/Hello.swiftpm
 ```
 
-In Xcode, choose an iPhone simulator and press **Run**. Edit `src/Hello.vue` and run the build command again to update the generated files. To build for Android from the same screen:
+In Xcode, choose an iPhone simulator and press **Run**. Edit `src/Hello.vue` and run the build command again to update the generated files, or add `--watch` to rebuild on every save. To build for Android from the same screen:
 
 ```sh
 pnpm dlx @rafaelaugusto/typewing build src/Hello.vue --app Hello --target compose --out android

@@ -35,6 +35,8 @@ export interface Site {
   needs: Set<Helper>
   /** What holds the view being written, for what it already does with its children. */
   within: Holder | undefined
+  /** The component whose file is being written, which a `slot` is a slot of. */
+  component?: string
 }
 
 /** What every file of a module is written against. */

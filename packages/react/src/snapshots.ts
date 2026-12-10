@@ -78,7 +78,8 @@ export function snapshotHandlers(
         if (s.kind === 'call') calls.push(s)
         if (
           (s.kind === 'assign' && s.target.kind === 'member') ||
-          ((s.kind === 'append' || s.kind === 'remove') && s.target.kind !== 'local')
+          ((s.kind === 'append' || s.kind === 'remove' || s.kind === 'sort') &&
+            s.target.kind !== 'local')
         ) {
           diagnostics.push({
             code: 'unsupported-state',

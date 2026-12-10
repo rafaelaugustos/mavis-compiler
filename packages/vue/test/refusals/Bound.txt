@@ -1,0 +1,5 @@
+10:25 unsupported-model: Pin is only known to this component: declare it in a .ts file that both import, so that a model can hold one
+16:3 unsupported-model: modelValue is read here after it was assigned, when it still has the value it had before: keep the new value in a variable
+26:3 unsupported-model: modelValue is read here after it was assigned, when it still has the value it had before: keep the new value in a variable
+30:3 unsupported-statement: push only works on an array that a state, a variable or a field holds, for now
+49:53 unsupported-model: modelValue is read here after it was assigned, when it still has the value it had before: keep the new value in a variable

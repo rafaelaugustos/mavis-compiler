@@ -4,13 +4,15 @@ import { recover } from '../refusal.js'
 import { declareLocal, refuse, type Context, type Emission } from './context.js'
 import {
   IN_PLACE,
+  isFind,
   lowerArguments,
+  lowerComparator,
   lowerCondition,
   lowerExpression,
   literalArrayLength,
 } from './expression.js'
 import { lowerRequest } from './http.js'
-import { conform, lowerType } from './type.js'
+import { conform, describeType, lowerType } from './type.js'
 
 const assignments = new Map<ts.SyntaxKind, ir.AssignmentOperator>([
   [ts.SyntaxKind.EqualsToken, '='],
@@ -51,6 +53,17 @@ function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
   if (ts.isVariableStatement(node)) return lowerVariables(node, context)
   if (ts.isExpressionStatement(node)) return [lowerEffect(node.expression, context)]
   if (ts.isForStatement(node)) return [countedLoop(node, context)]
+  if (ts.isForOfStatement(node)) return [iteration(node, context)]
+  if (ts.isBreakStatement(node) || ts.isContinueStatement(node)) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-statement',
+      ts.isBreakStatement(node)
+        ? 'break is not supported yet: return from a function, or loop over what filter or slice gives'
+        : 'continue is not supported yet: put the rest of the loop under an if',
+    )
+  }
   if (ts.isIfStatement(node)) return [lowerIf(node, context)]
   if (ts.isReturnStatement(node)) {
     if (node.expression) return [giveBack(node.expression, node, context)]
@@ -119,6 +132,85 @@ function countedLoop(node: ts.ForStatement, outer: Context): ir.CountedLoop {
   }
 }
 
+/**
+ * A `for…of` over an array, or over its `entries()` for the position too. Which elements it goes
+ * through is the frontend's to keep: `sharedArrays` refuses a body that could change them.
+ */
+function iteration(node: ts.ForOfStatement, outer: Context): ir.Iteration {
+  const context: Context = {
+    ...outer,
+    locals: new Map(outer.locals),
+    variables: new Map(outer.variables),
+  }
+  if (node.awaitModifier) {
+    throw refuse(context, node.awaitModifier, 'unsupported-loop', 'for await is not supported')
+  }
+  const list = node.initializer
+  const declaration =
+    ts.isVariableDeclarationList(list) &&
+    list.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const) &&
+    list.declarations.length === 1
+      ? list.declarations[0]
+      : undefined
+  const pattern = declaration?.name
+  const pair = pattern && ts.isArrayBindingPattern(pattern) ? pattern.elements : undefined
+  const entries = pair && entriesOf(node.expression)
+  const [position, element] = pair?.length === 2 ? pair.map(plainName) : []
+  const item = pattern && ts.isIdentifier(pattern) ? pattern : entries && element
+  const index = entries && position
+  if (!item || (pair && !index)) {
+    throw refuse(
+      context,
+      list,
+      'unsupported-loop',
+      'for…of declares one name for the element, as in for (const item of items), or the position and the element of entries(), as in for (const [index, item] of items.entries())',
+    )
+  }
+  const of = lowerExpression(entries ?? node.expression, context)
+  if (of.type.kind !== 'array') {
+    throw refuse(
+      context,
+      node.expression,
+      'unsupported-loop',
+      of.type.kind === 'string'
+        ? 'for…of over a string goes through its code points, which is not supported yet'
+        : `for…of goes over an array for now, and this is ${describeType(of.type)}`,
+    )
+  }
+  const bound = declareLocal(context, item, of.type.element)
+  const counted = index && declareLocal(context, index, { kind: 'integer' })
+  const body = lowerStatements(
+    ts.isBlock(node.statement) ? node.statement.statements : [node.statement],
+    context,
+  )
+  return {
+    kind: 'iterate',
+    of,
+    item: bound.name,
+    index: counted?.name,
+    body,
+    span: context.span(node),
+  }
+}
+
+/** The array of a call to its `entries()`. */
+function entriesOf(node: ts.Expression): ts.Expression | undefined {
+  if (!ts.isCallExpression(node) || node.arguments.length > 0 || node.questionDotToken) {
+    return undefined
+  }
+  const callee = node.expression
+  const isEntries =
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === 'entries' &&
+    !callee.questionDotToken
+  return isEntries ? callee.expression : undefined
+}
+
+function plainName(node: ts.ArrayBindingElement): ts.Identifier | undefined {
+  if (!ts.isBindingElement(node) || node.initializer || node.dotDotDotToken) return undefined
+  return ts.isIdentifier(node.name) ? node.name : undefined
+}
+
 /** The counter ranges from zero to a fixed local array's length, one item at a time. */
 function checkedLoopIndex(
   counter: ts.Identifier,
@@ -178,8 +270,93 @@ function lowerVariables(node: ts.VariableStatement, context: Context): ir.Statem
   }
   return list.declarations.flatMap(
     (declaration) =>
-      recover(context.diagnostics, () => [lowerVariable(declaration, context)]) ?? [],
+      recover(context.diagnostics, () =>
+        ts.isObjectBindingPattern(declaration.name)
+          ? destructure(declaration, declaration.name, context)
+          : [lowerVariable(declaration, context)],
+      ) ?? [],
   )
+}
+
+/**
+ * `const { a, b: c } = value` reads each field into a variable of its own. The value is read once
+ * for each field, so it has to be one that reading does not change: a state, a variable or a
+ * field of one of them.
+ */
+function destructure(
+  node: ts.VariableDeclaration,
+  pattern: ts.ObjectBindingPattern,
+  context: Context,
+): ir.Let[] {
+  const { initializer } = node
+  if (!initializer) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-statement',
+      'A variable is one name with a first value, for now',
+    )
+  }
+  const value = lowerExpression(initializer, context)
+  if (!isRead(value)) {
+    throw refuse(
+      context,
+      initializer,
+      'unsupported-statement',
+      'Destructuring reads a state, a variable or a field of one, for now: give this value a name first',
+    )
+  }
+  return fields(pattern, value, context)
+}
+
+function isRead(node: ir.Expression): boolean {
+  if (node.kind === 'member') return isRead(node.of)
+  return (
+    node.kind === 'state' ||
+    node.kind === 'computed' ||
+    node.kind === 'prop' ||
+    node.kind === 'local'
+  )
+}
+
+function fields(pattern: ts.ObjectBindingPattern, of: ir.Expression, context: Context): ir.Let[] {
+  const model = of.type.kind === 'object' ? context.models.named(of.type.name) : undefined
+  if (!model) {
+    throw refuse(
+      context,
+      pattern,
+      'unsupported-statement',
+      `Destructuring takes the fields of an object, and this is ${describeType(of.type)}: read what it needs one by one`,
+    )
+  }
+  const unsupported = (node: ts.Node, message: string) =>
+    refuse(context, node, 'unsupported-statement', message)
+  return pattern.elements.flatMap((element) => {
+    if (element.dotDotDotToken) {
+      throw unsupported(element, 'Destructuring the rest of the fields is not supported yet')
+    }
+    if (element.initializer) {
+      throw unsupported(
+        element.initializer,
+        'A field of an object is always there, so a value for when it is missing is not supported',
+      )
+    }
+    const key = element.propertyName ?? element.name
+    const name = ts.isIdentifier(key) || ts.isStringLiteral(key) ? key.text : undefined
+    const field = model.fields.find((candidate) => candidate.name === name)
+    if (!field) {
+      throw unsupported(key, 'Destructuring names a field of the object, written as it is')
+    }
+    const member: ir.Member = { kind: 'member', of, name: field.name, type: field.type }
+    if (ts.isObjectBindingPattern(element.name)) return fields(element.name, member, context)
+    if (!ts.isIdentifier(element.name)) {
+      throw unsupported(
+        element.name,
+        'Destructuring an array is not supported: read its elements as in array[index] ?? fallback',
+      )
+    }
+    return [declareVariable(element.name, () => member, element, element, context)]
+  })
 }
 
 /** The variable is in reach only after its value is read, which cannot name it. */
@@ -190,15 +367,29 @@ function lowerVariable(node: ts.VariableDeclaration, context: Context): ir.Let {
       context,
       node,
       'unsupported-statement',
-      'A variable is one name with a first value, for now',
+      ts.isArrayBindingPattern(name) && initializer
+        ? 'Destructuring an array is not supported: read its elements as in array[index] ?? fallback'
+        : 'A variable is one name with a first value, for now',
     )
   }
+  if (isFind(initializer, context)) lowerExpression(initializer, context)
+  const value = () => lowerExpression(initializer, context)
+  return declareVariable(name, value, initializer, node, context)
+}
+
+function declareVariable(
+  name: ts.Identifier,
+  value: () => ir.Expression,
+  written: ts.Node,
+  node: ts.Node,
+  context: Context,
+): ir.Let {
   const type = lowerType(context.checker.getTypeAtLocation(name), name, context)
   const declared: ir.Let = {
     kind: 'let',
     name: name.text,
     type,
-    value: conform(lowerExpression(initializer, context), type, initializer, context),
+    value: conform(value(), type, written, context),
     mutable: false,
     span: context.span(node),
   }
@@ -325,6 +516,19 @@ function lowerInPlace(node: ts.CallExpression, context: Context): ir.Statement |
       `${method} only works on an array that a state, a variable or a field holds, for now`,
     )
   }
+  if (method === 'sort') {
+    const [given, extra] = node.arguments
+    if (extra) {
+      throw refuse(
+        context,
+        extra,
+        'unsupported-statement',
+        'sort takes the function that compares two elements, and nothing else',
+      )
+    }
+    const compare = lowerComparator(method, given, array.type.element, node, context)
+    return { kind: 'sort', target, compare, span: context.span(node) }
+  }
   const values = node.arguments.map((argument) => {
     if (ts.isSpreadElement(argument)) {
       throw refuse(
@@ -392,6 +596,8 @@ export function lowerPlace(node: ts.Expression, context: Context): ir.Place {
   if (ts.isParenthesizedExpression(node)) return lowerPlace(node.expression, context)
   const read = context.bindings.read(node)
   if (read?.kind === 'state') return read
+  const bound = context.bindings.bound?.(node)
+  if (bound) return bound
   const assigned = read ? undefined : variable(node, context)
   if (assigned) return assigned
   if (!read && ts.isPropertyAccessExpression(node)) {

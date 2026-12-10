@@ -2,7 +2,7 @@ import type * as ir from '@rafaelaugusto/typewing-ir'
 import type { AuthoredFile, Range } from '@rafaelaugusto/typewing-typescript'
 import ts from 'typescript'
 import { isVueModule } from './imports.js'
-import { macros } from './macros.js'
+import { macros, type Macro } from './macros.js'
 
 /** What a script says before any of it is typed: enough to write its module and find its files. */
 export interface Outline {
@@ -16,6 +16,9 @@ export interface Outline {
   components: ImportedComponent[]
   props: Declared | undefined
   events: Declared | undefined
+  /** The props that have a default, which are never missing. */
+  defaults: string[]
+  models: DeclaredModel[]
 }
 
 /** `import Name from './Name.vue'`. */
@@ -31,11 +34,33 @@ export interface Declared {
   names: string[]
 }
 
+/**
+ * `const total = defineModel<number>('count')`: the prop it is, the name the script keeps it
+ * under, and where its type is written.
+ */
+export interface DeclaredModel {
+  name: string
+  local: string
+  type: Range
+}
+
 type Members = readonly ts.TypeElement[]
 
 const PROPS = 'Props are declared with their types, as in defineProps<{ title: string }>(), for now'
 const EVENTS =
   'Events are declared with their values, as in defineEmits<{ change: [value: number] }>(), for now'
+const KEPT: Record<Macro['macro'], [code: string, example: string, written: string]> = {
+  defineProps: ['unsupported-props', 'props', 'defineProps<…>()'],
+  withDefaults: ['unsupported-props', 'props', 'withDefaults(defineProps<…>(), { … })'],
+  defineEmits: ['unsupported-events', 'emit', 'defineEmits<…>()'],
+  defineModel: ['unsupported-model', 'model', 'defineModel<…>()'],
+}
+const DEFAULTS =
+  'The defaults of withDefaults are written as an object, as in withDefaults(defineProps<{ size?: number }>(), { size: 12 }), for now'
+const DESTRUCTURED =
+  'A prop is destructured under its own name, as in const { size = 12 } = defineProps<{ size?: number }>(), for now'
+const MODEL =
+  "A model is declared with its type and at most its name and { required: true }, as in defineModel<number>('count', { required: true }), for now"
 
 export function readOutline(
   file: AuthoredFile,
@@ -48,6 +73,8 @@ export function readOutline(
     components: [],
     props: undefined,
     events: undefined,
+    defaults: [],
+    models: [],
   }
   if (!script) return outline
   const source = ts.createSourceFile(
@@ -126,18 +153,17 @@ export function readOutline(
       importing(statement)
     }
     for (const { macro, call, name } of macros(statement)) {
-      if (macro === 'withDefaults') {
-        refuse('unsupported-props', 'Props with a value of their own are not supported yet', call)
-      } else if (name && !ts.isIdentifier(name)) {
-        const example = macro === 'defineProps' ? 'props' : 'emit'
-        refuse(
-          macro === 'defineProps' ? 'unsupported-props' : 'unsupported-events',
-          `What ${macro} gives is kept under one name, as in const ${example} = ${macro}<…>(), for now`,
-          name,
-        )
+      const isDestructured = macro === 'defineProps' && name && ts.isObjectBindingPattern(name)
+      if (name && !ts.isIdentifier(name) && !isDestructured) {
+        kept(macro, name)
+      } else if (macro === 'withDefaults') {
+        withDefaults(call)
       } else if (macro === 'defineProps') {
         outline.props = declared(call, false)
         if (!outline.props) refuse('unsupported-props', PROPS, call)
+        if (name && ts.isObjectBindingPattern(name)) destructured(name)
+      } else if (macro === 'defineModel') {
+        model(call, name)
       } else {
         outline.events = declared(call, true)
         if (!outline.events) refuse('unsupported-events', EVENTS, call)
@@ -152,5 +178,91 @@ export function readOutline(
       span: file.span(outline.props!.type.start, outline.props!.type.end),
     })
   }
+  for (const { name, local, type } of outline.models) {
+    const isProp = outline.props?.names.includes(name)
+    const isEvent = outline.events?.names.includes(`update:${name}`)
+    const isScript = name !== local && outline.names.includes(name)
+    if (!isProp && !isEvent && !isScript) continue
+    diagnostics.push({
+      code: 'duplicate-name',
+      message: isProp
+        ? `${name} is a prop and a model`
+        : isEvent
+          ? `update:${name} is an event and what the ${name} model raises`
+          : `${name} is a model and something else that the script declares`,
+      span: file.span(type.start, type.end),
+    })
+  }
   return outline
+
+  function kept(macro: Macro['macro'], node: ts.Node) {
+    const [code, example, written] = KEPT[macro]
+    refuse(
+      code,
+      `What ${macro} gives is kept under one name, as in const ${example} = ${written}, for now`,
+      node,
+    )
+  }
+
+  /** `withDefaults(defineProps<…>(), { size: 12 })`. */
+  function withDefaults(call: ts.CallExpression) {
+    const [props, defaults, extra] = call.arguments
+    const isProps =
+      props &&
+      ts.isCallExpression(props) &&
+      ts.isIdentifier(props.expression) &&
+      props.expression.text === 'defineProps'
+    if (!isProps) return refuse('unsupported-props', PROPS, props ?? call)
+    outline.props = declared(props, false)
+    if (!outline.props) return refuse('unsupported-props', PROPS, props)
+    const names =
+      defaults && ts.isObjectLiteralExpression(defaults) && !extra
+        ? defaults.properties.map((property) => {
+            const named = ts.isPropertyAssignment(property) ? property.name : undefined
+            return named && (ts.isIdentifier(named) || ts.isStringLiteral(named))
+              ? named.text
+              : undefined
+          })
+        : [undefined]
+    if (names.includes(undefined)) return refuse('unsupported-props', DEFAULTS, defaults ?? call)
+    outline.defaults = names.filter((name) => name !== undefined)
+  }
+
+  /** `const { title, size = 12 } = defineProps<…>()`, where each name is a prop. */
+  function destructured(pattern: ts.ObjectBindingPattern) {
+    for (const element of pattern.elements) {
+      if (element.propertyName || element.dotDotDotToken || !ts.isIdentifier(element.name)) {
+        refuse('unsupported-props', DESTRUCTURED, element)
+      } else if (element.initializer) {
+        outline.defaults.push(element.name.text)
+      }
+    }
+  }
+
+  /** `const count = defineModel<number>('count', { required: true })`. */
+  function model(call: ts.CallExpression, name: ts.BindingName | undefined) {
+    const [type] = call.typeArguments ?? []
+    const [first, second, extra] = call.arguments
+    const named = first && ts.isStringLiteral(first) ? first.text : undefined
+    const options = named === undefined ? first : second
+    const isRequired =
+      options === undefined ||
+      (ts.isObjectLiteralExpression(options) &&
+        options.properties.length === 1 &&
+        options.properties.every(
+          (property) =>
+            ts.isPropertyAssignment(property) &&
+            ts.isIdentifier(property.name) &&
+            property.name.text === 'required' &&
+            property.initializer.kind === ts.SyntaxKind.TrueKeyword,
+        ))
+    const isWritten = named === undefined ? !second : !extra
+    if (!type || !isRequired || !isWritten) return refuse('unsupported-model', MODEL, call)
+    if (!name || !ts.isIdentifier(name)) return kept('defineModel', call)
+    const prop = named ?? 'modelValue'
+    if (outline.models.some((other) => other.name === prop)) {
+      return refuse('duplicate-name', `There is already a model named ${prop}`, call)
+    }
+    outline.models.push({ name: prop, local: name.text, type: range(type) })
+  }
 }

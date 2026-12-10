@@ -1,3 +1,4 @@
+export * from './bound.js'
 export * from './integers.js'
 export * from './lower/context.js'
 export * from './lower/declare.js'

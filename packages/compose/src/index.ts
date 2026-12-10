@@ -2,6 +2,7 @@ import * as ir from '@rafaelaugusto/typewing-ir'
 import { listBuilders } from './kotlin.js'
 import { readFileSync } from 'node:fs'
 import {
+  changeName,
   eventName,
   expr,
   name,
@@ -12,7 +13,8 @@ import {
   type Context,
   type Helper,
 } from './kotlin.js'
-import { view } from './view.js'
+import { scoped, view } from './view.js'
+import { slotSignature } from './slots.js'
 import { codec, modelCodec } from './storage.js'
 import { packaged } from './project.js'
 import { kotlinPackage, VIEWS_PACKAGE, type Layer } from './layout.js'
@@ -84,7 +86,12 @@ function component(
     out.line()
   }
   const params = [
-    ...c.props.map((p) => ({ name: p.name, type: type(p.type, ctx), fallback: '' })),
+    ...c.props.flatMap((p) => {
+      const value = { name: p.name, type: type(p.type, ctx), fallback: '' }
+      if (p.default) value.fallback = ` = ${expr(p.default, { ...ctx, span: p.span })}`
+      if (!p.bound) return [value]
+      return [value, { name: changeName(p.name), type: `(${value.type}) -> Unit`, fallback: '' }]
+    }),
     ...c.events.map((e) => ({
       name: eventName(e.name),
       type: `(${e.parameters.map((p) => type(p.type, ctx)).join(', ')}) -> Unit`,
@@ -96,6 +103,12 @@ function component(
   ]
   const members = [...c.state, ...c.computed, ...c.functions, ...c.props].map((n) => n.name)
   const seen = new Set(members)
+  for (const p of c.props.filter((p) => p.bound)) {
+    const n = changeName(p.name)
+    if (seen.has(n))
+      reject({ ...ctx, span: p.span }, 'reserved-name', `The ${p.name} model collides with ${n}`)
+    seen.add(n)
+  }
   for (const e of c.events) {
     const n = eventName(e.name)
     if (seen.has(n))
@@ -225,6 +238,10 @@ function component(
     params.forEach((p) => out.line(`${name(p.name)}: ${p.type}${p.fallback},`))
     out.line('__twModifier: Modifier = Modifier,')
     if (pushed) out.line('__twBack: (() -> Unit)? = null,')
+    const given = slotSignature(c, components, ctx, (views, parent) =>
+      scoped(views, parent, components),
+    )
+    for (const slot of given) out.line(`${slot},`)
   })
   out.line(') {')
   const inside = { ...ctx, owner: '__twState', components }
@@ -629,7 +646,7 @@ export const compose: ir.Backend = {
     if (app) {
       const root = components.get(app.root)
       if (!root) throw new Error(`${app.root} is not a component of the module`)
-      if (root.props.length)
+      if (root.props.some((p) => !p.default))
         diagnostics.push({
           code: 'unsupported-app',
           message: 'The root of an app must take no required props',

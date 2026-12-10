@@ -1,21 +1,29 @@
 #!/usr/bin/env node
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { compile, describeApp, type CompileOptions } from './compile.js'
+import { describeApp, type CompileOptions } from './compile.js'
 import { formatDiagnostic } from './report.js'
+import { schedule, watchSources } from './watch.js'
+import { build, RECORDS, type Written } from './write.js'
 
 const USAGE = `Usage: typewing build <file.vue | file.tsx | file.dart> ... --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
-                      [--app <Name>] [--id <identifier>]
+                      [--app <Name>] [--id <identifier>] [--watch]
 
   --out       where generated source files or an app are written
   --target    swiftui (default) or compose (Android and Compose Desktop)
   --platform  mobile (default) or desktop; selects iOS/macOS or Android/desktop JVM
   --app       generate a runnable project whose root is the first component
   --id        app identifier for local storage, also used as the mobile bundle or application ID
+  --watch     build again whenever a source file changes, until Ctrl+C
+
+A build writes only the files whose contents changed. It removes the files its last run wrote that
+it no longer generates, as recorded in <out>/${RECORDS}. A build with errors writes nothing.
 
 Build an existing native screen:
   pnpm dlx @rafaelaugusto/typewing build src/App.vue --app MyApp --out ios
+
+Build it again on every change:
+  pnpm dlx @rafaelaugusto/typewing build src/App.vue --app MyApp --out ios --watch
 
 Create a new Vue project:
   pnpm create @rafaelaugusto/typewing my-app --framework vue`
@@ -34,6 +42,7 @@ const { values, positionals } = parseArgs({
     id: { type: 'string' },
     platform: { type: 'string' },
     target: { type: 'string' },
+    watch: { type: 'boolean', short: 'w' },
   },
 })
 if (values.help) {
@@ -46,6 +55,7 @@ if (target !== 'swiftui' && target !== 'compose') fail('--target must be swiftui
 const platform = values.platform ?? 'mobile'
 
 if (command !== 'build' || files.length === 0 || !values.out) fail(USAGE)
+const out = values.out
 if (platform !== 'mobile' && platform !== 'desktop') {
   fail(`--platform is mobile or desktop, and not ${platform}`)
 }
@@ -60,21 +70,61 @@ function described(name: string): CompileOptions['app'] {
 }
 
 const root = process.cwd()
-const result = compile({
+const options: CompileOptions = {
   root,
   files: files.map((file) => resolve(root, file)),
   app: values.app === undefined ? undefined : described(values.app),
   platform,
   target,
-})
+}
+const watching = values.watch === true
 
-for (const diagnostic of result.diagnostics) console.error(formatDiagnostic(diagnostic))
-if (result.diagnostics.length > 0) process.exit(1)
+const stamp = (): string => (watching ? `[${new Date().toTimeString().slice(0, 8)}] ` : '')
+const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`
 
-for (const file of result.files) {
-  const path = join(values.out, file.path)
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, file.contents, file.encoding ?? 'utf8')
-  if (file.executable) chmodSync(path, 0o755)
-  console.log(path)
+function summary(written: Written): string {
+  const counts = (['created', 'changed', 'removed', 'unchanged'] as const)
+    .filter((kind) => written[kind].length > 0)
+    .map((kind) => `${written[kind].length} ${kind}`)
+  return counts.length > 0 ? counts.join(', ') : 'no files'
+}
+
+function run(): boolean {
+  const started = performance.now()
+  const { diagnostics, written } = build(options, out)
+  const took = `${Math.round(performance.now() - started)} ms`
+  for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
+  if (!written) {
+    console.error(`${stamp()}Failed in ${took} with ${counted(diagnostics.length, 'error')}`)
+    return false
+  }
+  for (const kind of ['created', 'changed', 'removed'] as const) {
+    for (const path of written[kind]) console.log(`${kind} ${join(out, path)}`)
+  }
+  console.log(`${stamp()}Built ${out} in ${took}: ${summary(written)}`)
+  return true
+}
+
+if (!watching) {
+  process.exitCode = run() ? 0 : 1
+} else {
+  const builds = schedule(run, 100, (error) => {
+    console.error(
+      `${stamp()}${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+    )
+  })
+  const watcher = watchSources(root, [out], () => builds.request())
+  watcher.on('error', (error) => {
+    console.error(`Stopped watching: ${error.message}`)
+    process.exit(1)
+  })
+  const stop = (): void => {
+    watcher.close()
+    builds.close()
+    process.exit(0)
+  }
+  process.on('SIGINT', stop)
+  process.on('SIGTERM', stop)
+  await builds.now()
+  console.log('Watching for changes. Press Ctrl+C to stop.')
 }

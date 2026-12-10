@@ -7,6 +7,7 @@ import { expression } from './expression.js'
 import { model } from './model.js'
 import { statements } from './statement.js'
 import { support } from './support.js'
+import { generics, initializers, slotParameters, stored } from './slot.js'
 import { endsOpen, pushedParameter, view } from './view.js'
 import { dependencyKeys, watcher } from './watcher.js'
 import { computedSources, isCached } from './computed.js'
@@ -15,8 +16,16 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
   const visibility =
     pushed && node.view.kind === 'screen' && !node.view.bar ? pushedParameter(node) : undefined
   const results = node.functions.filter(({ result }) => result).map(({ name }) => name)
-  const site = start(whole, node.span, results)
+  const site = { ...start(whole, node.span, results), component: node.name }
   const slots = ir.httpSlots(node)
+  const given = slotParameters(node, site)
+  if (given.length > 0 && (visibility || ['screen', 'navigation', 'tabs'].includes(node.view.kind)))
+    refuse(
+      site,
+      'unsupported-slot',
+      `${node.name} has slots and a Screen, a Navigation or Tabs for root`,
+    )
+  const inits = given.length > 0 ? initializers(node, given, site) : undefined
   for (const declared of [...node.state, ...node.functions, ...node.props, ...node.computed]) {
     if (slots.has(declared.name))
       refuse(
@@ -30,14 +39,16 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
   out.line()
   out.line('import SwiftUI')
   out.line()
-  out.block(`struct ${viewName(node.name, site)}: View {`, () => {
+  out.block(`struct ${viewName(node.name, site)}${generics(given)}: View {`, () => {
     if (visibility) out.line(`var ${visibility} = false`)
-    for (const prop of node.props) {
-      const declared = at(site, prop.span)
-      out.line(`let ${member(prop.name, declared)}: ${typeName(prop.type)}`)
-    }
+    for (const prop of node.props) out.line(property(prop, at(site, prop.span)))
     for (const line of handlers(node, site)) out.line(line)
-    if (node.props.length + node.events.length > 0) out.line()
+    for (const parameter of given) out.line(stored(parameter))
+    if (node.props.length + node.events.length + given.length > 0) out.line()
+    if (inits) {
+      for (const line of inits.given) out.line(line)
+      out.line()
+    }
     for (const declared of node.models) {
       model(declared, out, site)
       out.line()
@@ -101,6 +112,10 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
       declared(declaration, out, at(site, declaration.span))
     }
   })
+  for (const extension of inits?.extensions ?? []) {
+    out.line()
+    for (const line of extension) out.line(line)
+  }
   support(site.needs, out)
   return out.toString()
 }
@@ -110,6 +125,17 @@ function cacheKey(root: ir.Expression, site: Site): string {
   const value = expression(root, site)
   const { kind } = root.type
   return kind === 'double' || kind === 'array' || kind === 'object' ? `TwSame(${value})` : value
+}
+
+/**
+ * A prop is a constant of the view, and a bound one a binding to the place it was given. One
+ * with a default is a variable that has it, which the initializer Swift writes takes or leaves.
+ */
+function property(prop: ir.Prop, site: Site): string {
+  const declared = `${member(prop.name, site)}: ${typeName(prop.type)}`
+  if (prop.bound) return `@Binding var ${declared}`
+  if (prop.default) return `var ${declared} = ${expression(prop.default, site)}`
+  return `let ${declared}`
 }
 
 /**

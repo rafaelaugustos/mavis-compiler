@@ -1,6 +1,6 @@
 import ts from 'typescript'
 
-const MACROS = ['defineProps', 'defineEmits', 'withDefaults'] as const
+const MACROS = ['defineProps', 'defineEmits', 'defineModel', 'withDefaults'] as const
 
 export interface Macro {
   macro: (typeof MACROS)[number]

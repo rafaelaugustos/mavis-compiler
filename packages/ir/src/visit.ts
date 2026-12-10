@@ -98,6 +98,16 @@ export function operands(node: Expression): Expression[] {
     case 'round':
     case 'abs':
       return [node.operand]
+    case 'find':
+      return [node.of, node.body, node.fallback]
+    case 'slice':
+      return [node.of, node.start, ...(node.end ? [node.end] : [])]
+    case 'split':
+      return [node.of]
+    case 'extremum':
+      return node.operands
+    case 'sorted':
+      return [node.of, ...(node.compare ? [node.compare.body] : [])]
   }
 }
 
@@ -110,6 +120,8 @@ export interface Visitor {
 }
 
 export function visit(component: Component, visitor: Visitor): void {
+  for (const prop of component.props)
+    if (prop.default) visitExpression(prop.default, prop.span, visitor)
   for (const capture of component.captures ?? [])
     visitExpression(capture.value, component.span, visitor)
   for (const state of component.state) visitExpression(state.initial, state.span, visitor)
@@ -255,6 +267,14 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.condition)
         visitStatements(node.body, visitor)
         visitStatements([node.step], visitor)
+        break
+      case 'iterate':
+        read(node.of)
+        visitStatements(node.body, visitor)
+        break
+      case 'sort':
+        read(node.target)
+        if (node.compare) read(node.compare.body)
         break
       case 'let':
         read(node.value)
@@ -404,7 +424,12 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
         break
       case 'instance':
         for (const { value } of node.props) read(value)
+        for (const { place } of node.bound ?? []) read(place)
         for (const { body } of node.handlers) visitStatements(body, visitor)
+        for (const content of node.slots ?? []) visitViews(content.children, visitor)
+        break
+      case 'slot':
+        visitViews(node.fallback, visitor)
         break
       case 'when':
         read(node.condition)

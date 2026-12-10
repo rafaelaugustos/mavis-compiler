@@ -1,6 +1,6 @@
 ---
 title: 'Strings and numbers'
-description: 'trim, includes, Number(), toFixed and Math.round give in Swift what they give in JavaScript.'
+description: 'trim, includes, split, Number(), toFixed, Math.round and Math.max give in Swift what they give in JavaScript.'
 ---
 
 # Strings and numbers
@@ -50,10 +50,23 @@ Swift's own functions answer differently at the edges, so a file that needs one 
 | `Math.round(amount)`  | `amount.roundedHalfUp`  | `-3` for `Math.round(-2.5)`, which is `-2`                                   |
 | `text.trim()`         | `text.trimmed`          | a byte order mark kept, and a next-line character taken out                  |
 | `text.includes(part)` | `text.includes(part)`   | `false` when `part` is empty                                                 |
+| `text.split(', ')`    | `text.twSplit(", ")`    | empty pieces dropped, and an accent taken as part of the letter before it    |
+| `Math.max(a, b)`      | `twMax(a, b)`           | `-0.0` for `max(0.0, -0.0)`, and `1.0` for `max(1, .nan)`, which is `NaN`    |
+| `Math.min(a, b)`      | `twMin(a, b)`           | `0.0` for `min(0.0, -0.0)`, which is `-0`, and `1.0` for `min(1, .nan)`      |
 
 `toUpperCase` and `toLowerCase` are `uppercased(with: nil)` and `lowercased(with: nil)`, in no language in particular, as in JavaScript. `startsWith` and `endsWith` are `hasPrefix` and `hasSuffix`, `Math.floor`, `Math.ceil` and `Math.trunc` are `rounded(.down)`, `rounded(.up)` and `rounded(.towardZero)`, and `Math.abs` is `abs`. A test compiles the helpers and compares each with what Node gives over a table of values, the rounding cases among them.
 
-A number that only ever holds integers is still an `Int`, and is written as text and rounded with nothing added.
+A number that only ever holds integers is still an `Int`, and is written as text and rounded with nothing added. `Math.max` and `Math.min` of integers are `Swift.max` and `Swift.min`, and an `Int` too. Kotlin's `maxOf` and `minOf` already give what JavaScript gives. `Math.max` and `Math.min` take two numbers or more, written one by one. A spread and a single number are refused for now.
+
+## Splitting and slicing
+
+`split` takes a separator written in place as a string. It finds the separator among the UTF-16 code units, as JavaScript does, and keeps the empty pieces: `'a,,b'.split(',')` is `['a', '', 'b']`, and `''.split(',')` is `['']`. `split('')` cuts a string into code units, which can leave half of a character, so it is refused. So is a limit, for now.
+
+`slice(start, end)` on a string counts UTF-16 code units, as `.length` does. It can cut a character such as `😀` in half. Compose keeps that half, as JavaScript does. A Swift string cannot hold it, so SwiftUI refuses `slice` on a string:
+
+```
+src/Initials.vue:6:3: error: slice on a string can cut a character that takes two UTF-16 code units in half, which a Swift string cannot hold [unsupported-slice]
+```
 
 ## Text as written
 

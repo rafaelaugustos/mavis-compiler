@@ -136,6 +136,25 @@ jobs:
           build_example library "$LIBRARY" Library
           build_example catalog "$CATALOG" Catalog
           build_example messenger "$MESSENGER" Messenger
+      - name: Build and exercise slots and models given to components
+        if: matrix.framework == 'Vue'
+        run: |
+          exercise() (
+            set -e
+            node packages/compiler/dist/cli.js build "packages/compiler/test/$1" --target compose --platform desktop --app "$2" --out "$RUNNER_TEMP/desktop"
+            cd "$RUNNER_TEMP/desktop/$2"
+            mkdir -p src/test/kotlin
+            cp "$GITHUB_WORKSPACE/packages/compose/test/native/$3" src/test/kotlin
+            cat >> build.gradle.kts <<'GRADLE'
+          dependencies {
+              testImplementation(compose.desktop.uiTestJUnit4)
+              testImplementation("junit:junit:4.13.2")
+          }
+          GRADLE
+            xvfb-run -a ./gradlew test
+          )
+          exercise booking/Booking.vue Booking BookingTest.kt
+          exercise slots/Board.vue Board SlotsTest.kt
   apple:
     name: Every test, with Swift compiled and run (SwiftUI)
     runs-on: macos-15
