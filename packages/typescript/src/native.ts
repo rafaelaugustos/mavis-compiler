@@ -1,5 +1,5 @@
 import { relative, sep } from 'node:path'
-import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { refuse, type Context, type Typing } from './lower/context.js'
 import type { Models } from './lower/models.js'
@@ -20,12 +20,26 @@ interface Declared {
   call: ts.CallExpression
 }
 
-function makerOf(callee: ts.Expression, checker: ts.TypeChecker): ir.Native['kind'] | undefined {
-  const specifier = checker.getSymbolAtLocation(callee)?.declarations?.[0]
+/** What a name is imported as from the native module, if it is imported from there. */
+function importedName(node: ts.Node, checker: ts.TypeChecker): string | undefined {
+  const specifier = checker.getSymbolAtLocation(node)?.declarations?.[0]
   if (!specifier || !ts.isImportSpecifier(specifier)) return undefined
   const from = specifier.parent.parent.parent.moduleSpecifier
   if (!ts.isStringLiteral(from) || from.text !== NATIVE_MODULE) return undefined
-  return MAKERS[(specifier.propertyName ?? specifier.name).text]
+  return (specifier.propertyName ?? specifier.name).text
+}
+
+function makerOf(callee: ts.Expression, checker: ts.TypeChecker): ir.Native['kind'] | undefined {
+  const name = importedName(callee, checker)
+  return name === undefined ? undefined : MAKERS[name]
+}
+
+/** Whether a member is written with the Slot type of the native module. */
+function isSlot(member: ts.Symbol, checker: ts.TypeChecker): boolean {
+  const written = member.valueDeclaration
+  if (!written || !ts.isPropertySignature(written) || !written.type) return false
+  const type = written.type
+  return ts.isTypeReferenceNode(type) && importedName(type.typeName, checker) === 'Slot'
 }
 
 /** The declaration that a name stands for, where it is made with nativeView or nativeFunction. */
@@ -117,12 +131,18 @@ export class Natives {
     type: ts.Type,
     written: ts.TypeNode,
     typing: Typing,
-  ): Pick<ir.NativeView, 'props' | 'events'> {
+  ): Pick<ir.NativeView, 'props' | 'events' | 'slots'> {
     const props: ir.Prop[] = []
     const events: ir.Event[] = []
+    const slots: ir.SlotDeclaration[] = []
     for (const member of this.checker.getPropertiesOfType(type)) {
       const node = member.valueDeclaration ?? written
       const span = typing.span(node)
+      if (isSlot(member, this.checker)) {
+        const name = member.name === 'children' ? ir.DEFAULT_SLOT : member.name
+        slots.push({ name, fallback: false, span })
+        continue
+      }
       const held = this.checker.getNonNullableType(
         this.checker.getTypeOfSymbolAtLocation(member, node),
       )
@@ -146,7 +166,7 @@ export class Natives {
       }
       events.push({ name: member.name[2]!.toLowerCase() + member.name.slice(3), parameters, span })
     }
-    return { props, events }
+    return { props, events, ...(slots.length > 0 && { slots }) }
   }
 
   private signature(

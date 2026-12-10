@@ -157,6 +157,73 @@ fun greeting(name: String): String = if (name.isEmpty()) "Tap the map" else "You
 
 A native view is a composable that takes `modifier: Modifier = Modifier`, as composables do: the generated code gives it the modifier of the place it is shown in. Arguments are named, so their order does not matter. The file goes into the app's `platform` package, which sees the app's models. A `package` line of its own is replaced.
 
+## Slots
+
+A native view can show views that it is given, where it chooses. A prop of the `Slot` type is a slot: `children` is what is written between the tags, and any other name is a named slot.
+
+```ts [src/native/card.ts]
+import { nativeView, type Slot } from '@rafaelaugusto/mavis-compiler/native'
+
+export const Card = nativeView<{ title: string; header?: Slot; children?: Slot }>()
+```
+
+::: code-group
+
+```vue [Vue]
+<Card title="Today">
+  <template #header><Text>Header</Text></template>
+  <Text>{{ total }}</Text>
+</Card>
+```
+
+```tsx [React]
+<Card title="Today" header={<Text>Header</Text>}>
+  <Text>{total}</Text>
+</Card>
+```
+
+:::
+
+Swift takes each slot as a view builder, named `content` for `children`, and Kotlin as a composable lambda:
+
+::: code-group
+
+```swift [Swift]
+struct Card<Header: View, Content: View>: View {
+    let title: String
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            header()
+            Text(title).font(.headline)
+            content()
+        }
+    }
+}
+```
+
+```kotlin [Kotlin]
+@Composable
+fun Card(
+    title: String,
+    header: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        header()
+        BasicText(title)
+        content()
+    }
+}
+```
+
+:::
+
+A slot that is given nothing is an empty closure, so the native code always has one to call. What a slot is given is laid out across its width and as tall as it needs, and the native code places it. Mark a slot `?` when it may be left empty: TypeScript holds TSX to the declaration.
+
 ## Types that cross
 
 | TypeScript                     | Swift            | Kotlin           |
@@ -185,7 +252,7 @@ Swift and Kotlin check the rest when the app is built.
 ## Limits
 
 - A native function gives its result at once. For something that finishes later, such as a scan, use a native view with a callback.
-- A native view takes no slots. It sizes itself in its own code, or by what holds it.
+- A native view sizes itself in its own code, or by what holds it.
 - A native can use what the platform's SDK has, such as MapKit, AVFoundation or the Android framework. Declaring packages and permissions for the generated project is not supported yet.
 - Natives are declared and used from Vue and React. Dart comes later.
 - A native is named as a component is, so no component of the app may share its name.

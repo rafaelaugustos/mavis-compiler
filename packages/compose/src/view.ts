@@ -218,6 +218,16 @@ export function view(
         out.indent(() => statements(handler.body, out, ctx, 'mvHandler'))
         out.line('},')
       }
+      for (const slot of native.slots ?? []) {
+        const filled = node.slots?.find((given) => given.slot === slot.name)
+        if (!filled?.children.length) {
+          out.line(`${slotParameter(slot.name)} = {},`)
+          continue
+        }
+        out.line(`${slotParameter(slot.name)} = {`)
+        out.indent(() => children(filled.children, undefined))
+        out.line('},')
+      }
       out.line(`modifier = ${modifier},`)
     })
     out.line(')')

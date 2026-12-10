@@ -15,6 +15,12 @@ export interface NativeView<Props extends object> {
   readonly events: Callbacks<Props>
 }
 
+/**
+ * Views that a native view is given to show where it chooses: `children` is what is written
+ * between its tags, and any other name is a named slot.
+ */
+export type Slot = unknown
+
 const elsewhere = (): never => {
   throw new Error('A native runs in the generated native application')
 }

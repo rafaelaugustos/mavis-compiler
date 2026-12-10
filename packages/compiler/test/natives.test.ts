@@ -274,3 +274,118 @@ import { MapView } from './native/maps'
     expect(messages).toEqual(['missing-prop: MapView needs latitude'])
   })
 })
+
+describe('the slots of a native view', () => {
+  const card = `import { nativeView, type Slot } from '@rafaelaugusto/mavis-compiler/native'
+
+export const Card = nativeView<{
+  title: string
+  header?: Slot
+  children?: Slot
+}>()
+`
+  const cardSwift = `import SwiftUI
+
+struct Card<Header: View, Content: View>: View {
+    let title: String
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack { header(); Text(title); content() }
+    }
+}
+`
+  const shown = {
+    'Cards.vue': `<script setup lang="ts">
+import { Card } from './native/card'
+</script>
+<template>
+  <Column>
+    <Card title="Clicks">
+      <template #header><Text>Header</Text></template>
+      <Text>Body</Text>
+    </Card>
+    <Card title="Empty" />
+  </Column>
+</template>`,
+    'Cards.tsx': `import { Column, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+import { Card } from './native/card'
+
+export default function Cards() {
+  return (
+    <Column>
+      <Card title="Clicks" header={<Text>Header</Text>}>
+        <Text>Body</Text>
+      </Card>
+      <Card title="Empty" />
+    </Column>
+  )
+}`,
+  }
+
+  it.each(Object.entries(shown))(
+    'hands what %s gives each slot as a closure, in the order they are declared',
+    (entry, source) => {
+      const dir = project({
+        [entry]: source,
+        'native/card.ts': card,
+        'native/card.swift': cardSwift,
+      })
+      const result = build(dir, entry, 'swiftui')
+      expect(result.diagnostics).toEqual([])
+      const view = file(result, 'Sources/Views/Cards.swift')
+      expect(view).toContain(`            Card(
+                title: "Clicks",
+                header: {
+                    Text(verbatim: "Header")`)
+      expect(view).toContain(`                content: {
+                    Text(verbatim: "Body")`)
+      expect(view).toContain(`            Card(
+                title: "Empty",
+                header: {
+                },
+                content: {
+                }
+            )`)
+      if (!hasSwift) return
+      const out = join(dir, 'out')
+      const paths = result.files
+        .filter(({ path }) => path.endsWith('.swift') && path.includes('/Sources/'))
+        .map(({ path, contents }) => {
+          const written = join(out, path)
+          mkdirSync(dirname(written), { recursive: true })
+          writeFileSync(written, contents)
+          return written
+        })
+      expect(typecheck(paths).stderr).toBe('')
+    },
+    120_000,
+  )
+
+  it('gives each slot as a lambda in Kotlin, and says how to declare them', () => {
+    const dir = project({ 'Cards.vue': shown['Cards.vue'], 'native/card.ts': card })
+    const kotlin = build(dir, 'Cards.vue', 'compose').diagnostics.map(({ message }) => message)
+    expect(kotlin).toEqual([
+      'native/card.kt or native/card.android.kt was not found: it writes Card in Kotlin',
+    ])
+    writeFileSync(join(dir, 'native/card.kt'), '')
+    writeFileSync(join(dir, 'native/card.swift'), '')
+    expect(build(dir, 'Cards.vue', 'swiftui').diagnostics.map(({ message }) => message)).toEqual([
+      'native/card.swift has no Card: write struct Card<Header: View, Content: View>: View { let title: String; @ViewBuilder let header: () -> Header; @ViewBuilder let content: () -> Content }',
+    ])
+    expect(build(dir, 'Cards.vue', 'compose').diagnostics.map(({ message }) => message)).toEqual([
+      'native/card.kt has no Card: write @Composable fun Card(title: String, header: @Composable () -> Unit, content: @Composable () -> Unit, modifier: Modifier = Modifier)',
+    ])
+    writeFileSync(
+      join(dir, 'native/card.kt'),
+      '@Composable\nfun Card(title: String, header: @Composable () -> Unit, content: @Composable () -> Unit, modifier: Modifier = Modifier) {}\n',
+    )
+    const view = file(build(dir, 'Cards.vue', 'compose'), '/ui/Cards.kt')
+    expect(view).toContain(`            header = {
+                BasicText("Header"`)
+    expect(view).toContain(`            header = {},
+            content = {},
+            modifier = Modifier,`)
+  })
+})

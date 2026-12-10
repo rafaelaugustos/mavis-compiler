@@ -1,8 +1,15 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { handlerName, identifier, typeName } from '../swift.js'
+import { slotMember } from './slot.js'
 
 const callback = ({ parameters }: ir.Event) =>
   `((${parameters.map(({ type }) => typeName(type)).join(', ')}) -> Void)?`
+
+/** The type of the views a slot is given, as SwiftUI's containers name theirs: `Content`. */
+function generic(slot: string): string {
+  const member = slotMember(slot)
+  return member.charAt(0).toUpperCase() + member.slice(1)
+}
 
 /** What a native looks like in Swift, as its declaration has it written by hand. */
 export function swiftSignature(native: ir.Native): string {
@@ -22,8 +29,14 @@ export function swiftSignature(native: ir.Native): string {
       span: event.span,
       text: `var ${handlerName(event.name)}: ${callback(event)} = nil`,
     })),
+    ...(native.slots ?? []).map(({ name, span }) => ({
+      span,
+      text: `@ViewBuilder let ${slotMember(name)}: () -> ${generic(name)}`,
+    })),
   ].sort(ir.byPosition)
-  return `struct ${identifier(native.name)}: View { ${members.map(({ text }) => text).join('; ')} }`
+  const generics = (native.slots ?? []).map(({ name }) => `${generic(name)}: View`)
+  const declared = generics.length > 0 ? `<${generics.join(', ')}>` : ''
+  return `struct ${identifier(native.name)}${declared}: View { ${members.map(({ text }) => text).join('; ')} }`
 }
 
 function declares(contents: string, native: ir.Native): boolean {

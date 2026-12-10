@@ -1,5 +1,6 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { eventName, name } from './kotlin.js'
+import { slotParameter } from './slots.js'
 
 function kotlinType(type: ir.Type): string {
   switch (type.kind) {
@@ -33,6 +34,10 @@ export function kotlinSignature(native: ir.Native): string {
     ...native.events.map((event) => ({
       span: event.span,
       text: `${name(eventName(event.name))}: ((${event.parameters.map((p) => kotlinType(p.type)).join(', ')}) -> Unit)? = null`,
+    })),
+    ...(native.slots ?? []).map(({ name: slot, span }) => ({
+      span,
+      text: `${slotParameter(slot)}: @Composable () -> Unit`,
     })),
   ].sort(ir.byPosition)
   const parameters = [...members.map(({ text }) => text), 'modifier: Modifier = Modifier']

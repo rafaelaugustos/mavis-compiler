@@ -232,7 +232,7 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
   }
 
   for (const unit of units) draft(unit)
-  const views = placeComponents(drafts)
+  const views = placeComponents(drafts, natives.all)
   const whole = new Set<Drafted>()
   for (const each of drafts) {
     const component = views.get(each)
@@ -266,8 +266,8 @@ function nativeViews(
       const native = natives.of(element.name)
       if (native === null) return [[element.name.text, undefined]]
       if (native?.kind !== 'view') return []
-      const { name, props, events } = native
-      return [[element.name.text, { name, props, events }]]
+      const { name, props, events, slots } = native
+      return [[element.name.text, { name, props, events, ...(slots && { slots }) }]]
     })
   })
 }
@@ -306,13 +306,27 @@ interface Waiting<T> {
  * screen. What a component is given for a slot is laid out in the room that the slot has, once
  * that is known, so a component shown in it is placed after that.
  */
-export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.Component> {
+/**
+ * What a slot of a native view is given is laid out as the children of a column are: across its
+ * width and as tall as it needs. The native code places it.
+ */
+const NATIVE_SLOT: Room = { width: 'room', height: 'content' }
+
+export function placeComponents<T extends LayoutDraft>(
+  drafts: T[],
+  natives: readonly ir.Native[] = [],
+): Map<T, ir.Component> {
   const byName = new Map(drafts.map((draft) => [draft.declared.name, draft]))
   const shown = new Map<string, Placement[]>()
   const views = new Map<T, ir.Component>()
   const placed = new Set<T>()
   const waiting: Waiting<T>[] = []
   const slotRooms = new Map<string, Map<string, { room: Room; span: ir.Span }>>()
+  for (const native of natives) {
+    if (native.kind !== 'view' || !native.slots) continue
+    const rooms = native.slots.map(({ name, span }) => [name, { room: NATIVE_SLOT, span }] as const)
+    slotRooms.set(native.name, new Map(rooms))
+  }
 
   const fill = ({ owner, given, into }: Waiting<T>, room: Room) => {
     for (const child of given.children) {

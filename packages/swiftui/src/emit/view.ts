@@ -574,6 +574,7 @@ function nativeView(node: ir.Instance, native: ir.NativeView, out: Writer, site:
   type Given =
     | { span: ir.Span; kind: 'prop'; text: string }
     | { span: ir.Span; kind: 'event'; event: ir.Event; handler: ir.Handler }
+    | { span: ir.Span; kind: 'slot'; name: string; children: ir.View[] }
   const given: Given[] = [
     ...native.props.flatMap((prop): Given[] => {
       const argument = node.props.find(({ name }) => name === prop.name)
@@ -584,6 +585,10 @@ function nativeView(node: ir.Instance, native: ir.NativeView, out: Writer, site:
     ...native.events.flatMap((event): Given[] => {
       const handler = node.handlers.find((candidate) => candidate.event === event.name)
       return handler ? [{ span: event.span, kind: 'event', event, handler }] : []
+    }),
+    ...(native.slots ?? []).map(({ name, span }): Given => {
+      const filled = node.slots?.find(({ slot }) => slot === name)
+      return { span, kind: 'slot', name, children: filled?.children ?? [] }
     }),
   ].sort(ir.byPosition)
   const name = identifier(native.name)
@@ -597,6 +602,14 @@ function nativeView(node: ir.Instance, native: ir.NativeView, out: Writer, site:
       const end = position === given.length - 1 ? '' : ','
       if (each.kind === 'prop') {
         out.line(each.text + end)
+        return
+      }
+      if (each.kind === 'slot') {
+        out.line(`${slotMember(each.name)}: {`)
+        out.indent(() => {
+          for (const child of each.children) view(child, out, { ...site, within: undefined })
+        })
+        out.line(`}${end}`)
         return
       }
       const { event, handler } = each

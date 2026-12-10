@@ -134,6 +134,8 @@ export interface NativeView {
   props: Prop[]
   /** Each a callback of the view, in the order the declaration writes it among the props. */
   events: Event[]
+  /** The views it is given to show where it chooses, `children` being the default slot. */
+  slots?: SlotDeclaration[]
   span: Span
 }
 
