@@ -97,6 +97,24 @@ describe.each([
   })
 })
 
+it('takes the aliases from the project that tsconfig.json references, as Vite splits them', () => {
+  const dir = project({
+    'tsconfig.json': JSON.stringify({
+      files: [],
+      references: [{ path: './tsconfig.node.json' }, { path: './tsconfig.app.json' }],
+    }),
+    'tsconfig.node.json': JSON.stringify({ include: ['vite.config.ts'] }),
+    'tsconfig.app.json': JSON.stringify({
+      include: ['src/**/*', 'src/**/*.vue'],
+      compilerOptions: { paths: { '@/*': ['./src/*'] } },
+    }),
+    ...vue(aliased),
+  })
+  const { diagnostics, files } = compile({ root: dir, files: [join(dir, 'src/App.vue')] })
+  expect(diagnostics).toEqual([])
+  expect(files.map(({ path }) => path)).toContain('Views/TaskRow.swift')
+})
+
 it('says which aliased component it could not find', () => {
   const dir = project({
     'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),

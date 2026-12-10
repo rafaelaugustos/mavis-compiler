@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs'
-import { dirname, isAbsolute, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import type { Diagnostic, Span } from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import type { Natives } from './native.js'
@@ -58,23 +58,44 @@ const isRelative = (specifier: string) =>
 
 const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() === true
 
+function readOptions(config: string): { options: ts.CompilerOptions; references: string[] } {
+  const read = ts.readConfigFile(config, ts.sys.readFile)
+  if (read.error) return { options: {}, references: [] }
+  const host = { ...ts.sys, readDirectory: () => [] }
+  const parsed = ts.parseJsonConfigFileContent(
+    read.config,
+    host,
+    dirname(config),
+    undefined,
+    config,
+  )
+  const references = (parsed.projectReferences ?? []).map(({ path }) =>
+    ts.sys.directoryExists(path) ? join(path, 'tsconfig.json') : path,
+  )
+  return { options: parsed.options, references }
+}
+
 /**
- * The aliases of the tsconfig.json nearest to the entry. Only its options are read, through its
- * extends: the files it includes are left alone, so a large project costs nothing more.
+ * The options of the tsconfig.json nearest to the entry, or those of the first project it
+ * references that names files, as Vite's templates keep their aliases in tsconfig.app.json.
+ * Only options are read, through extends: the files a project includes are left alone, so a
+ * large project costs nothing more.
  */
-export function modulePaths(entry: string): ModulePaths {
+function projectOptions(entry: string): ts.CompilerOptions {
   const config = ts.findConfigFile(dirname(entry), ts.sys.fileExists)
-  const read = config ? ts.readConfigFile(config, ts.sys.readFile) : undefined
-  const parsed =
-    config && read && !read.error
-      ? ts.parseJsonConfigFileContent(
-          read.config,
-          { ...ts.sys, readDirectory: () => [] },
-          dirname(config),
-          undefined,
-          config,
-        ).options
-      : {}
+  if (!config) return {}
+  const { options, references } = readOptions(config)
+  if (options.paths || options.baseUrl) return options
+  for (const reference of references) {
+    const referenced = readOptions(reference).options
+    if (referenced.paths || referenced.baseUrl) return referenced
+  }
+  return options
+}
+
+/** How the project names its files, as its tsconfig.json says. */
+export function modulePaths(entry: string): ModulePaths {
+  const parsed = projectOptions(entry)
   const base = parsed.baseUrl ?? (parsed['pathsBasePath'] as string | undefined)
   const aliases = Object.entries(parsed.paths ?? {}).flatMap(([pattern, targets]) => {
     const star = pattern.indexOf('*')
