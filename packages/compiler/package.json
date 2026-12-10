@@ -12,6 +12,9 @@
       "types": "./dist/storage.d.ts",
       "default": "./dist/storage.js"
     },
+    "./vue": {
+      "types": "./dist/vue.d.ts"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
@@ -32,11 +35,20 @@
   },
   "dependencies": {
     "@rafaelaugusto/typewing-ir": "0.2.0",
+    "@rafaelaugusto/typewing-ui": "0.2.0",
     "@rafaelaugusto/typewing-vue": "0.2.0",
     "@rafaelaugusto/typewing-swiftui": "0.2.0",
     "@rafaelaugusto/typewing-compose": "0.2.0",
     "@rafaelaugusto/typewing-react": "0.2.0",
     "@rafaelaugusto/typewing-dart": "0.2.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",

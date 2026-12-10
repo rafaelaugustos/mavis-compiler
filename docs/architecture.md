@@ -125,7 +125,7 @@ A diagnostic has a stable `code` (`unsupported-directive`, `unknown-element`), a
 
 `packages/dart/lib/src/` resolves imported Dart libraries and lowers component classes. The Node adapter reads scoped CSS, places the resulting views and applies the shared purity and alias checks.
 
-`packages/ui/src/element.ts` defines that input contract. `elements/` resolves each component's attributes, children and events. `Toolbar` and `Action` are interpreted within a `Screen`. `style/` resolves scoped CSS and layout properties. The React adapter in `packages/react/src` supplies the same nodes from JSX. Both adapters share graph discovery, model resolution and the UI package. React callbacks capture the values of a render. A functional state updater reads the pending value. The IR records these distinctions so both backends preserve them.
+`packages/ui/src/element.ts` defines that input contract. `elements/` resolves each component's attributes, children and events. `Toolbar` and `Action` are interpreted within a `Screen`. `style/` resolves scoped CSS and layout properties. `vocabulary.ts` types the attributes of every element. The React primitives and the Vue editor typings (`@rafaelaugusto/typewing/vue`) are built from it. The React adapter in `packages/react/src` supplies the same nodes from JSX. Both adapters share graph discovery, model resolution and the UI package. React callbacks capture the values of a render. A functional state updater reads the pending value. The IR records these distinctions so both backends preserve them.
 
 ### Layout
 
@@ -359,9 +359,10 @@ value is read, to `Style` in `packages/ir/src/style.ts`, and to `ElementReader.b
 writes it in `packages/swiftui/src/emit/style.ts`.
 
 **An element.** Add a definition under `packages/ui/src/elements/`, register it in
-`index.ts`, and extend a fixture. It reads its own style with `box()` and resolves its children
-with the room it offers them. If no IR view fits, add one to `packages/ir/src/view.ts` first;
-the compiler then points at each backend that has to handle it.
+`index.ts`, type its attributes in `packages/ui/src/vocabulary.ts`, and extend a fixture. It
+reads its own style with `box()` and resolves its children with the room it offers them. If no
+IR view fits, add one to `packages/ir/src/view.ts` first; the compiler then points at each
+backend that has to handle it.
 
 **A source framework.** Add a package that exports a `Frontend`. Use `@rafaelaugusto/typewing-typescript` if the
 source is TypeScript. List the package in `test/layers.test.ts`.
