@@ -289,6 +289,7 @@ export function lowerTemplate(
         })
         return []
       }
+      if (body.length === 0) return []
       if (declared.fallback && !body.some(alwaysShows)) {
         context.diagnostics.push({
           code: 'unsupported-slot',
