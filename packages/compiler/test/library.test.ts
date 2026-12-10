@@ -86,13 +86,12 @@ function checkSwift(files: OutputFile[], platform: 'mobile' | 'desktop') {
         writeFileSync(path, f.contents)
         return path
       })
-    // Standalone swiftc checks sources without SwiftPM's generated bundle accessor.
     const accessor = join(dir, 'BundleAccessor.swift')
     writeFileSync(
       accessor,
       'import Foundation\nextension Bundle { static let module = Bundle.main }\n',
     )
-    const result = typecheck([...sources, accessor], platform)
+    const result = typecheck(platform === 'desktop' ? [...sources, accessor] : sources, platform)
     expect(result.status, result.stderr).toBe(0)
   } finally {
     rmSync(dir, { recursive: true, force: true })
