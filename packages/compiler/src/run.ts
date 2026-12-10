@@ -4,6 +4,9 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { kotlinPackage } from '@rafaelaugusto/mavis-compiler-compose'
 import type { Target } from './compile.js'
+import { iosFailure, playOnAndroid } from './drive.js'
+import { DRIVER, DRIVER_FILES } from './driver.js'
+import { describeStep, type Flow } from './flows.js'
 
 export interface Ran {
   code: number
@@ -73,6 +76,26 @@ export interface RunOptions {
 /** Builds the native app that a build wrote, installs it and opens it again. */
 export interface Runner {
   run(): Promise<boolean>
+  /** Plays each flow on the app that run opened, installed afresh: whether every one passed. */
+  play(flows: Flow[]): Promise<boolean>
+}
+
+/** Says how a flow went, and where the step that failed is written. */
+function told(
+  flow: Flow,
+  failed: { step: number; message: string } | undefined,
+  say: (line: string) => void,
+): boolean {
+  if (!failed) {
+    say(`Passed ${flow.name} (${flow.file})`)
+    return true
+  }
+  const step = flow.steps[failed.step]
+  const line = flow.lines[failed.step] ?? 1
+  say(
+    `${flow.file}:${line}: error: ${flow.name}, step ${failed.step + 1}${step ? `, ${describeStep(step)}` : ''}: ${failed.message}`,
+  )
+  return false
 }
 
 export interface Simulator {
@@ -197,7 +220,65 @@ function onSimulator({ out, app, device, say }: RunOptions, machine: Machine): R
   const derived = resolve(out, '.build', 'xcode')
   const built = join(derived, 'Build', 'Products', 'Debug-iphonesimulator', `${app.name}.app`)
   const xcrun = (...args: string[]) => machine.exec('xcrun', args)
+  let playing: string | undefined
   return {
+    async play(flows) {
+      if (!playing) return false
+      const driver = resolve(out, '.build', 'driver')
+      for (const [path, contents] of Object.entries(DRIVER_FILES))
+        machine.write(join(driver, path), contents)
+      const xcodebuild = (flow: string, ...args: string[]) =>
+        machine.exec(
+          'xcodebuild',
+          [
+            '-project',
+            `${DRIVER}.xcodeproj`,
+            '-scheme',
+            DRIVER,
+            '-destination',
+            `platform=iOS Simulator,id=${playing}`,
+            '-derivedDataPath',
+            join(driver, '.build'),
+            ...args,
+          ],
+          {
+            cwd: driver,
+            env: {
+              ...machine.env,
+              TEST_RUNNER_MAVIS_APP: app.identifier,
+              TEST_RUNNER_MAVIS_FLOW: flow,
+            },
+          },
+        )
+      say('Building the driver of the flows…')
+      const prepared = await xcodebuild('[]', '-quiet', 'build-for-testing')
+      if (prepared.code !== 0) {
+        say(`Xcode could not build the driver of the flows:\n${failure(prepared.output)}`)
+        return false
+      }
+      let passed = true
+      for (const flow of flows) {
+        say(`Playing ${flow.name}…`)
+        await xcrun('simctl', 'terminate', playing, app.identifier)
+        await xcrun('simctl', 'uninstall', playing, app.identifier)
+        const installed = await xcrun('simctl', 'install', playing, built)
+        if (installed.code !== 0) {
+          say(`${app.name} could not be installed again:\n${failure(installed.output)}`)
+          return false
+        }
+        const ran = await xcodebuild(
+          JSON.stringify(flow.steps),
+          'test-without-building',
+          `-only-testing:${DRIVER}UITests/Flow/testFlow`,
+        )
+        const failed =
+          ran.code === 0
+            ? undefined
+            : (iosFailure(ran.output) ?? { step: -1, message: failure(ran.output) })
+        passed = told(flow, failed, say) && passed
+      }
+      return passed
+    },
     async run() {
       if (machine.platform !== 'darwin') {
         say('An iOS simulator runs on a Mac')
@@ -259,6 +340,7 @@ function onSimulator({ out, app, device, say }: RunOptions, machine: Machine): R
         return false
       }
       say(`Opened ${app.name} on ${chosen.name} in ${seconds(started)}`)
+      playing = chosen.udid
       return true
     },
   }
@@ -286,6 +368,7 @@ function onAndroid({ out, app, device, say }: RunOptions, machine: Machine): Run
   const adb = (...args: string[]) => machine.exec(tool('platform-tools', 'adb'), args)
   const env = { ...machine.env, ...(home && { ANDROID_HOME: home }) }
   const activity = `${app.identifier}/${kotlinPackage(app.identifier)}.MainActivity`
+  let playing: string | undefined
 
   /** Starts an emulator and waits until Android has started on it. */
   async function boot(emulator: string): Promise<string | undefined> {
@@ -305,6 +388,22 @@ function onAndroid({ out, app, device, say }: RunOptions, machine: Machine): Run
   }
 
   return {
+    async play(flows) {
+      const serial = playing
+      if (!serial) return false
+      let passed = true
+      for (const flow of flows) {
+        say(`Playing ${flow.name}…`)
+        const failed = await playOnAndroid(flow, {
+          adb: (...args) => adb('-s', serial, ...args),
+          sleep: (ms) => machine.sleep(ms),
+          identifier: app.identifier,
+          activity,
+        })
+        passed = told(flow, failed, say) && passed
+      }
+      return passed
+    },
     async run() {
       const started = performance.now()
       const listed = await adb('devices')
@@ -352,6 +451,7 @@ function onAndroid({ out, app, device, say }: RunOptions, machine: Machine): Run
         return false
       }
       say(`Opened ${app.name} on ${serial} in ${seconds(started)}`)
+      playing = serial
       return true
     },
   }

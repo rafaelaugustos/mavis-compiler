@@ -44,3 +44,5 @@ With `--watch`, every save that changes the generated files builds the app again
 `--device` chooses where: a simulator by name or identifier, as in `--device "iPhone 17"`, or an Android device by serial or an emulator by name. The Android SDK is found through `ANDROID_HOME`, or where Android Studio installs it. Xcode keeps what it builds in `<out>/.build/xcode`, and Gradle in the project's `build` folder.
 
 `--run` opens apps built for `--platform mobile`. A desktop app runs with `swift run` or `./gradlew run`.
+
+`--flow` plays a [UI flow](/guide/flows) on the app that `--run` opened, once for each file it is given, and fails when a step does not pass.

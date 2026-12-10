@@ -1,0 +1,9 @@
+{
+  "name": "Remove an expense",
+  "steps": [
+    { "see": "Rent" },
+    { "tap": "Remove" },
+    { "absent": "Rent" },
+    { "see": "131.40 in all" }
+  ]
+}

@@ -4,12 +4,14 @@ import { parseArgs } from 'node:util'
 import { describeApp, type CompileOptions, type Target } from './compile.js'
 import { formatDiagnostic } from './report.js'
 import { readConfig } from './config.js'
+import { readFlow, type Flow } from './flows.js'
 import { release, runner } from './run.js'
 import { schedule, watchSources } from './watch.js'
 import { build, RECORDS, type Written } from './write.js'
 
 const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ... --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
-                      [--app <Name>] [--id <identifier>] [--watch] [--run] [--device <name>] [--release]
+                      [--app <Name>] [--id <identifier>] [--watch] [--run] [--device <name>] [--flow <flow.json>]...
+                      [--release]
 
   --out       where generated source files or an app are written
   --target    swiftui (default) or compose (Android and Compose Desktop)
@@ -21,6 +23,8 @@ const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ...
               Android device or emulator; with --watch, again on every change
   --device    the simulator, device or emulator to run on, by name or serial; by default the one
               already open, or else the first one, which is started
+  --flow      after --run, play a flow of steps on the app, installed afresh for each one: on an
+              iOS simulator through XCUITest, on Android through adb. Give it once for each flow
   --release   build what a store takes: an .ipa for App Store Connect or an .aab for Google Play
 
 An app takes its version, build, icon, splash, Apple team and entitlements from mavis.json, at the
@@ -58,6 +62,7 @@ const { values, positionals } = parseArgs({
     watch: { type: 'boolean', short: 'w' },
     run: { type: 'boolean', short: 'r' },
     device: { type: 'string' },
+    flow: { type: 'string', multiple: true },
     release: { type: 'boolean' },
   },
 })
@@ -81,12 +86,22 @@ if (values.run && platform !== 'mobile') {
   fail('--run opens the app on an iOS simulator or an Android device: build for --platform mobile')
 }
 if (values.device !== undefined && !values.run) fail('--device is where --run opens the app')
+if (values.flow?.length && !values.run) fail('--flow plays on the app that --run opens: add --run')
+if (values.flow?.length && values.watch) fail('--flow plays once: leave out --watch')
 if (values.release && !values.app) fail('--release builds an app: give --app its name')
 if (values.release && platform !== 'mobile') {
   fail('--release builds an app for the App Store or Google Play: build for --platform mobile')
 }
 if (values.release && (values.watch || values.run)) {
   fail('--release builds once: leave out --watch and --run')
+}
+
+const flows: Flow[] = []
+for (const path of values.flow ?? []) {
+  const { flow, diagnostics } = readFlow(path, process.cwd())
+  for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
+  if (!flow) process.exit(2)
+  flows.push(flow)
 }
 
 const built: Target = target
@@ -159,7 +174,8 @@ async function run(): Promise<boolean> {
     say,
   })
   isOpened = await opener.run()
-  return isOpened
+  if (!isOpened || !flows.length) return isOpened
+  return opener.play(flows)
 }
 
 if (!watching) {
