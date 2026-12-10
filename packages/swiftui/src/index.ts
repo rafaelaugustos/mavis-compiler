@@ -150,7 +150,9 @@ export const swiftui: Backend = {
         path: `Support/${helper}.swift`,
         contents: contents.replace(
           '/* asset bundle */',
-          app && assets?.size && !isXcodeProject(app, platform) ? 'Bundle.module' : 'Bundle.main',
+          app && assets?.size && platform === 'desktop' && !isXcodeProject(app, platform)
+            ? 'Bundle.module'
+            : 'Bundle.main',
         ),
       })
     }

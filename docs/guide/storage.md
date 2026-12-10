@@ -89,7 +89,7 @@ When the root state is created, the native backend reads the entry and decodes i
 
 ## Reset and schema changes
 
-Assign the initial value through the same ref, setter or Dart field to reset a preference. The public API exposes state initialization and ordinary state edits. A stored value that still decodes takes precedence over a changed default. Renaming a key starts a separate entry. Changing a required field’s name or type can make old records fall back to the default. Use a new key for a deliberately independent schema.
+Assign the initial value through the same ref, setter or Dart field to reset a preference. The public API exposes state initialization and ordinary state edits. A stored value that still decodes takes precedence over a changed default, as an app updated from a store keeps what its people saved. While `--watch --run` runs, a value whose default the source changes starts again from the new one, so that the change shows: see [reloads that keep state](/guide/previews). Renaming a key starts a separate entry. Changing a required field’s name or type can make old records fall back to the default. Use a new key for a deliberately independent schema.
 
 ## Storage locations
 

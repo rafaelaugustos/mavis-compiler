@@ -144,26 +144,45 @@ function isFinite(
   return model.fields.every((field) => isFinite(field.type, models, next))
 }
 
+/** An initial value as a short text that changes when it does, and not when only its place does. */
+function seed(initial: unknown): string {
+  const text = JSON.stringify(initial ?? null, (key, value: unknown) =>
+    key === 'span' ? undefined : value,
+  )
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(36)
+}
+
 /**
  * The module with the state of the component the app opens on, and of its stores, kept between
  * the builds of one session, as stored state is between launches: a build that opens the app
- * again finds it as the one before left it. A new session starts from the initial values.
+ * again finds it as the one before left it. A new session starts from the initial values, and so
+ * does a value whose initial value the source changed, stored or kept, so that what is written
+ * shows.
  */
 export function keptState(module: Module, root: string, session: string): Module {
   const shared = new Map(module.models.map((m) => [m.name, m]))
   const kept = <T extends { name: string; models?: Model[]; state: Component['state'] }>(
     owner: T,
+    keeps: boolean,
   ): T => ({
     ...owner,
     state: owner.state.map((state) => {
       const models = new Map([...shared, ...(owner.models ?? []).map((m) => [m.name, m] as const)])
-      if (state.storageKey !== undefined || !isFinite(state.type, models)) return state
-      return { ...state, storageKey: `__mvDev.${session}.${owner.name}.${state.name}` }
+      const seeded = seed(state.initial)
+      if (state.storageKey !== undefined)
+        return { ...state, storageKey: `${state.storageKey}~${seeded}` }
+      if (!keeps || !isFinite(state.type, models)) return state
+      return { ...state, storageKey: `__mvDev.${session}.${owner.name}.${state.name}~${seeded}` }
     }),
   })
   return {
     ...module,
-    components: module.components.map((c) => (c.name === root ? kept(c) : c)),
-    ...(module.stores && { stores: module.stores.map(kept) }),
+    components: module.components.map((c) => kept(c, c.name === root)),
+    ...(module.stores && { stores: module.stores.map((s) => kept(s, true)) }),
   }
 }

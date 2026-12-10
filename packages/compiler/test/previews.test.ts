@@ -161,15 +161,15 @@ describe('a session that keeps state', () => {
     const { result } = build('swiftui', 'mobile', 'k1')
     expect(result.diagnostics).toEqual([])
     const app = file(result, 'Views/App.swift')
-    expect(app).toContain('MavisStorage.read("__mvDev.k1.App.count", default: 0)')
-    expect(app).toContain('MavisStorage.read("__mvDev.k1.App.tasks", default: [])')
+    expect(app).toMatch(/MavisStorage\.read\("__mvDev\.k1\.App\.count~\w+", default: 0\)/)
+    expect(app).toMatch(/MavisStorage\.read\("__mvDev\.k1\.App\.tasks~\w+", default: \[\]\)/)
     expect(file(result, 'Views/TaskRow.swift')).not.toContain('__mvDev')
     const android = build('compose', 'mobile', 'k1').result
     expect(android.diagnostics).toEqual([])
-    expect(file(android, 'ui/App.kt')).toContain('"__mvDev.k1.App.count"')
+    expect(file(android, 'ui/App.kt')).toMatch(/"__mvDev\.k1\.App\.count~\w+"/)
   })
 
-  it('leaves alone state that is stored already, and of models that hold themselves', () => {
+  it('keeps stored state where it is, and leaves state of models that hold themselves', () => {
     const span = { file: 'App.vue', start: { line: 1, column: 1 }, end: { line: 1, column: 1 } }
     const state = (name: string, type: ir.Type, storageKey?: string): ir.State => ({
       name,
@@ -202,11 +202,44 @@ describe('a session that keeps state', () => {
       stores: [{ name: 'Cart', state: [state('total', { kind: 'double' })], computed: [], span }],
     } as unknown as ir.Module
     const kept = ir.keptState(module, 'App', 's')
+    const seeded = expect.stringMatching(/^__mvDev\.s\.App\.count~\w+$/)
     expect(kept.components.map((c) => c.state.map((s) => s.storageKey))).toEqual([
-      ['__mvDev.s.App.count', 'saved', undefined],
+      [seeded, expect.stringMatching(/^saved~\w+$/), undefined],
       [undefined],
     ])
-    expect(kept.stores?.[0]?.state[0]?.storageKey).toBe('__mvDev.s.Cart.total')
+    expect(kept.stores?.[0]?.state[0]?.storageKey).toMatch(/^__mvDev\.s\.Cart\.total~\w+$/)
+  })
+
+  it('starts a value again when the source changes its initial value', () => {
+    const span = { file: 'App.vue', start: { line: 1, column: 1 }, end: { line: 1, column: 1 } }
+    const at = (line: number) => ({ ...span, line })
+    const app = (initial: number, line: number) =>
+      ({
+        components: [
+          {
+            name: 'App',
+            state: [
+              {
+                name: 'posts',
+                type: { kind: 'double' },
+                initial: {
+                  kind: 'literal',
+                  value: initial,
+                  type: { kind: 'double' },
+                  span: at(line),
+                },
+                storageKey: 'posts',
+                span: at(line),
+              },
+            ],
+          },
+        ],
+        models: [],
+      }) as unknown as ir.Module
+    const key = (module: ir.Module) =>
+      ir.keptState(module, 'App', 's').components[0]!.state[0]!.storageKey
+    expect(key(app(1, 3))).toBe(key(app(1, 9)))
+    expect(key(app(1, 3))).not.toBe(key(app(2, 3)))
   })
 })
 
