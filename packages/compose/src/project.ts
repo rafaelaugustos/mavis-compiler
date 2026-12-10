@@ -256,8 +256,9 @@ export function packaged(
   const opens = has('designsystem/Links.kt')
   const pushes = android && has('platform/MavisPush.kt')
   const firebase = pushes && app.push?.firebase && firebaseValues(app.push.firebase, app.identifier)
+  const notifies = pushes || (android && has('platform/MavisNotifications.kt'))
   const opened = (intent: string) =>
-    `MvLinks.open(${intent}.data?.toString()${pushes ? ` ?: ${intent}.getStringExtra("link")` : ''})`
+    `MvLinks.open(${intent}.data?.toString()${notifies ? ` ?: ${intent}.getStringExtra("link")` : ''})`
   const messaging = pushes
     ? `
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="${PUSH_CHANNEL}" />

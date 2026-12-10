@@ -100,7 +100,7 @@ function entry(app: ir.App, root: ir.Component, whole: Whole): string {
   out.line()
   out.line('@main')
   out.block(`struct ${name}: ${swiftUI('App')} {`, () => {
-    if (app.push && whole.platform === 'mobile') {
+    if (whole.platform === 'mobile' && whole.natives && ir.notifies([...whole.natives.values()])) {
       out.line('@UIApplicationDelegateAdaptor(MvPushDelegate.self) private var delegate')
       out.line()
     }

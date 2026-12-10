@@ -109,6 +109,27 @@ export function takePhoto(reason: string): Promise<string | null> {
 }
 
 /** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */
+/**
+ * Shows a notification on the device `seconds` from now, even when the app is closed, after asking
+ * the person to allow notifications. One scheduled with the same id is replaced. Opening it opens
+ * the app, and `link`, when given, as `onLink` is given links. Resolves whether it was scheduled.
+ */
+export function scheduleNotification(
+  id: string,
+  title: string,
+  body: string,
+  seconds: number,
+  link?: string,
+): Promise<boolean> {
+  void [id, title, body, seconds, link]
+  return Promise.resolve(false)
+}
+
+/** Takes back the notification scheduled with this id, if it has not shown yet. */
+export function cancelNotification(id: string): void {
+  void id
+}
+
 export function requirements(needed: Requirements): void {
   void needed
 }

@@ -681,3 +681,18 @@ external Future<String?> pickPhoto();
 /// Lets the person take a photo with the camera, and gives the `file:` URL of
 /// it, or null. The reason is the one iOS shows when it asks for the camera.
 external Future<String?> takePhoto(String reason);
+
+/// Shows a notification [seconds] from now, even when the app is closed, after
+/// asking the person to allow notifications. One scheduled with the same [id]
+/// is replaced. Opening it opens the app, and [link] as `onLink` is given
+/// links. Gives whether it was scheduled.
+external Future<bool> scheduleNotification(
+  String id,
+  String title,
+  String body,
+  num seconds, [
+  String? link,
+]);
+
+/// Takes back the notification scheduled with this [id], if it has not shown yet.
+external void cancelNotification(String id);

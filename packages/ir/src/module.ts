@@ -192,6 +192,22 @@ export function asksForPhotos(natives: readonly Native[] | undefined): boolean {
 }
 
 /** Whether a module asks for a token of push notifications. */
+export const SCHEDULE_NOTIFICATION = 'scheduleNotification'
+export const CANCEL_NOTIFICATION = 'cancelNotification'
+
+/** Whether a module schedules notifications on the device, which each target writes the scheduler of. */
+export const asksForNotifications = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) =>
+      native.kind === 'function' &&
+      native.builtIn &&
+      (native.name === SCHEDULE_NOTIFICATION || native.name === CANCEL_NOTIFICATION),
+  ) ?? false
+
+/** Whether a module shows notifications, pushed or scheduled, whose links open in the app. */
+export const notifies = (natives: readonly Native[] | undefined): boolean =>
+  asksForPush(natives) || asksForNotifications(natives)
+
 export const asksForPush = (natives: readonly Native[] | undefined): boolean =>
   natives?.some(
     (native) => native.kind === 'function' && native.builtIn && native.name === PUSH_TOKEN,

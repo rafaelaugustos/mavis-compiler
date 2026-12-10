@@ -141,6 +141,48 @@ class Note extends Component {
     expect(view).toContain('note = nil')
   })
 
+  it('schedules notifications as Vue and React do', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'remind.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Remind extends Component {
+  String status = '';
+
+  Future<void> remind() async {
+    final scheduled = await scheduleNotification('tea', 'Tea is ready', 'Steeped', 180, 'tea://cup');
+    status = scheduled ? 'Scheduled' : 'Not allowed';
+  }
+
+  void takeBack() {
+    cancelNotification('tea');
+  }
+
+  @override
+  View build() => Column(
+    children: [
+      Text(status),
+      Button('Remind me', onClick: remind),
+      Button('Take it back', onClick: takeBack),
+    ],
+  );
+}
+`,
+    )
+    const result = compile({ root, files: ['remind.dart'], target: 'swiftui' })
+    expect(result.diagnostics).toEqual([])
+    const view = result.files.find(({ path }) => path.endsWith('Views/Remind.swift'))!.contents
+    expect(view).toContain(
+      'let scheduled = await scheduleNotification(id: "tea", title: "Tea is ready", body: "Steeped", seconds: Double(180), link: "tea://cup")',
+    )
+    expect(view).toContain('cancelNotification(id: "tea")')
+    const android = compile({ root, files: ['remind.dart'], target: 'compose' })
+    expect(android.diagnostics).toEqual([])
+    expect(
+      android.files.find(({ path }) => path.endsWith('platform/MavisNotifications.kt'))!.contents,
+    ).toContain('class MvNotificationWorker')
+  })
+
   it('keeps a socket open as Vue and React do', { timeout: 120_000 }, () => {
     writeFileSync(
       join(root, 'chat.dart'),

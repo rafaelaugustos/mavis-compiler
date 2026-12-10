@@ -63,6 +63,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'Choose and take photos, and upload them as multipart',
   },
+  notifications: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Notifications scheduled on the device, whose links open in the app',
+  },
   sockets: {
     status: 'new',
     release: '0.5.0',

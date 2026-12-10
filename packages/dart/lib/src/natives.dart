@@ -45,7 +45,7 @@ class NativeTable {
           'kind': 'function',
           'name': name,
           'builtIn': true,
-          'async': true,
+          if (name != 'cancelNotification') 'async': true,
           'parameters': switch (name) {
             'requestPermission' => [
               {'name': 'permission', 'type': string},
@@ -53,9 +53,26 @@ class NativeTable {
             'takePhoto' => [
               {'name': 'reason', 'type': string},
             ],
+            'scheduleNotification' => [
+              {'name': 'id', 'type': string},
+              {'name': 'title', 'type': string},
+              {'name': 'body', 'type': string},
+              {
+                'name': 'seconds',
+                'type': {'kind': 'double'},
+              },
+              {'name': 'link', 'type': string},
+            ],
+            'cancelNotification' => [
+              {'name': 'id', 'type': string},
+            ],
             _ => <Json>[],
           },
-          'result': name == 'requestPermission' ? boolean : photo,
+          if (name != 'cancelNotification')
+            'result': switch (name) {
+              'requestPermission' || 'scheduleNotification' => boolean,
+              _ => photo,
+            },
           'span': span,
         },
     ];
@@ -360,7 +377,25 @@ bool isBuiltIn(Expression n) =>
       'requestPermission',
       'pickPhoto',
       'takePhoto',
+      'scheduleNotification',
+      'cancelNotification',
     }.contains(n.methodName.name);
+
+/// What scheduling notifications asks of Android: WorkManager, and leave to show them.
+void askedNotifications(Unit unit, MethodInvocation n, NativeTable natives) {
+  natives.asked.add({
+    'permissions': <Json>[],
+    'swiftPackages': <Json>[],
+    'dependencies': {
+      'android': ['androidx.work:work-runtime-ktx:2.10.2'],
+      'desktop': <String>[],
+    },
+    'repositories': <String>[],
+    'androidPermissions': ['android.permission.POST_NOTIFICATIONS'],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+}
 
 /// The camera a call to takePhoto asks iOS for, kept with the reason it gives.
 void askedCamera(Unit unit, MethodInvocation n, NativeTable natives) {

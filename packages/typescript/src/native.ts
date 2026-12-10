@@ -17,6 +17,9 @@ const REQUEST_PERMISSION = 'requestPermission'
  */
 export const FIREBASE_MESSAGING = 'com.google.firebase:firebase-messaging:25.0.2'
 
+/** What schedules the notifications of scheduleNotification on Android, and keeps them past a restart. */
+export const WORK_MANAGER = 'androidx.work:work-runtime-ktx:2.10.2'
+
 /** What the compiler writes for every target, by name, as each is declared. */
 const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 'result'>>> = {
   [REQUEST_PERMISSION]: {
@@ -28,6 +31,20 @@ const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 
   [ir.TAKE_PHOTO]: {
     parameters: [{ name: 'reason', type: { kind: 'string' } }],
     result: ir.optional({ kind: 'string' }),
+  },
+  [ir.SCHEDULE_NOTIFICATION]: {
+    parameters: [
+      { name: 'id', type: { kind: 'string' } },
+      { name: 'title', type: { kind: 'string' } },
+      { name: 'body', type: { kind: 'string' } },
+      { name: 'seconds', type: { kind: 'double' } },
+      { name: 'link', type: { kind: 'string' } },
+    ],
+    result: { kind: 'boolean' },
+  },
+  [ir.CANCEL_NOTIFICATION]: {
+    parameters: [{ name: 'id', type: { kind: 'string' } }],
+    result: undefined,
   },
 }
 
@@ -128,11 +145,21 @@ export class Natives {
       kind: 'function',
       name,
       builtIn: true,
-      async: true,
+      ...(name !== ir.CANCEL_NOTIFICATION && { async: true as const }),
       ...BUILT_INS[name]!,
       span: this.typing(node.getSourceFile()).span(node),
     }
     this.named.set(name, native)
+    if (name === ir.SCHEDULE_NOTIFICATION || name === ir.CANCEL_NOTIFICATION)
+      this.asked.push({
+        permissions: [],
+        swiftPackages: [],
+        dependencies: { android: [WORK_MANAGER], desktop: [] },
+        repositories: [],
+        androidPermissions: ['android.permission.POST_NOTIFICATIONS'],
+        androidMetadata: [],
+        span: native.span,
+      })
     if (name === ir.PUSH_TOKEN)
       this.asked.push({
         permissions: [],

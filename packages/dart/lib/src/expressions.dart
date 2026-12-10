@@ -317,7 +317,8 @@ extension Expressions on Lower {
   }) {
     final name = n.methodName.name;
     if (isBuiltIn(n)) {
-      if (!awaited)
+      final later = name != 'cancelNotification';
+      if (!awaited && later)
         fail(
           n,
           '$name finishes later: await it in an async method.',
@@ -325,11 +326,23 @@ extension Expressions on Lower {
         );
       natives.builtIns.putIfAbsent(name, () => span(n));
       if (name == 'takePhoto') askedCamera(unit, n, natives);
+      if (name == 'scheduleNotification' || name == 'cancelNotification')
+        askedNotifications(unit, n, natives);
       final arguments = switch (name) {
         'requestPermission' => [
           literal(askedPermission(unit, n, natives), string),
         ],
-        'takePhoto' => [expr(n.argumentList.arguments.first)],
+        'scheduleNotification' => [
+          for (final (i, argument) in n.argumentList.arguments.indexed)
+            switch (expr(argument)) {
+              final given when i == 3 && given['type']['kind'] == 'integer' =>
+                asDouble(given),
+              final given => given,
+            },
+        ],
+        'takePhoto' || 'cancelNotification' => [
+          for (final argument in n.argumentList.arguments) expr(argument),
+        ],
         _ => <Json>[],
       };
       return value
@@ -337,17 +350,18 @@ extension Expressions on Lower {
               'kind': 'invoke',
               'function': name,
               'native': true,
-              'awaited': true,
+              if (later) 'awaited': true,
               'arguments': arguments,
-              'type': name == 'requestPermission'
-                  ? boolean
-                  : {'kind': 'optional', 'of': string},
+              'type': switch (name) {
+                'requestPermission' || 'scheduleNotification' => boolean,
+                _ => {'kind': 'optional', 'of': string},
+              },
             }
           : {
               'kind': 'call',
               'function': name,
               'native': true,
-              'awaited': true,
+              if (later) 'awaited': true,
               'arguments': arguments,
               'span': span(n),
             };

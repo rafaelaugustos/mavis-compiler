@@ -10,7 +10,8 @@ import {
   type Diagnostic,
   type OutputFile,
   mergeRequirements,
-  asksForPush,
+  asksForNotifications,
+  notifies,
   asksForPhotos,
   flatTexts,
   Writer,
@@ -91,6 +92,7 @@ export const swiftui: Backend = {
     if (sources.some((source) => /\bMvLog\b/.test(source.contents))) native.add('MvLog')
     if (sources.some((source) => /\bColor\(light: /.test(source.contents))) native.add('MvColor')
     if (asksForPhotos(module.natives)) native.add('MvPhotos')
+    if (asksForNotifications(module.natives)) native.add('MvNotifications')
     if (sources.some((source) => /\bMvSocket\(/.test(source.contents))) native.add('MvSocket')
     if (sources.some((source) => /\bMvI18n\b/.test(source.contents))) {
       native.add('MvI18n')
@@ -161,7 +163,7 @@ export const swiftui: Backend = {
         path: 'Support/MavisPermissions.swift',
         contents: permissionsSource(whole.requirements?.permissions ?? []),
       })
-    if (asksForPush(module.natives))
+    if (notifies(module.natives))
       sources.push({ path: 'Support/MavisPush.swift', contents: pushSource() })
     if (storage.enabled)
       sources.push({
