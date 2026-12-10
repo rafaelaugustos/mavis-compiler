@@ -21,7 +21,7 @@ pnpm install
 pnpm ios
 ```
 
-The iOS script generates `ios/MyApp.swiftpm` and opens Xcode. Edit **`src/App.vue`**. Use `pnpm ios` to regenerate and reopen it, or `pnpm android` to install and launch the Android version on a connected device or emulator. `pnpm build` generates projects for all the destinations you selected. While you work, keep `pnpm dev` running: it writes the project again each time you save, and only the files that changed, so Xcode or Android Studio picks up the change on the next run. With several destinations, `pnpm dev:ios`, `pnpm dev:android` and the others watch one each.
+The iOS script generates `ios/MyApp.swiftpm`, builds it and opens it on an iPhone simulator. Edit **`src/App.vue`**. Use `pnpm ios` to build and open it again, or `pnpm android` to install and launch the Android version on a connected device or emulator. `pnpm build` generates projects for all the destinations you selected. While you work, keep `pnpm dev` running: it writes the project again each time you save, and only the files that changed, then builds the app and opens it again on the simulator or device. With several destinations, `pnpm dev:ios`, `pnpm dev:android` and the others watch one each.
 
 To use another package manager, pass `--package-manager npm`, `yarn` or `bun`. Without pnpm, start the creator with `npm create @rafaelaugusto/mavis-compiler@latest my-app -- --package-manager npm`. The creator also accepts `--framework react` (entry `src/App.tsx`) and `--framework dart` (entry `lib/app.dart`). Dart needs Dart SDK 3.10 or later in the 3.x series and `dart pub get` in the project.
 
@@ -42,11 +42,10 @@ To have your editor complete and check these elements, follow [Editor support](/
 From the directory containing `src`, generate an iOS app with the published compiler:
 
 ```sh
-pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --out ios
-open ios/Hello.swiftpm
+pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --out ios --run
 ```
 
-In Xcode, choose an iPhone simulator and press **Run**. Edit `src/Hello.vue` and run the build command again to update the generated files, or add `--watch` to rebuild on every save. To build for Android from the same screen:
+`--run` builds the app with Xcode and opens it on an iPhone simulator. To work in Xcode instead, leave it out, `open ios/Hello.swiftpm`, choose a simulator and press **Run**. Add `--watch` to build again on every save. To build for Android from the same screen:
 
 ```sh
 pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --target compose --out android
