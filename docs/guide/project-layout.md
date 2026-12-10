@@ -82,4 +82,4 @@ Release builds run R8 with code and resource shrinking (`isMinifyEnabled`, `isSh
 
 ## Regenerating
 
-The CLI writes only the files that changed and removes the ones its last build generated and this one does not. A project that version 0.2, published as Typewing, generated in one flat folder is moved over on its first build: the old `Sources/Expenses.swift` would declare the same type as the new `Sources/Views/Expenses.swift`, so the CLI removes the flat files that Typewing wrote, and keeps any other file. [Building again](/guide/app#building-again)
+The CLI writes only the files that changed and removes the ones its last build generated and this one does not. A project that 0.2 generated in one flat folder is moved over on its first build: the old `Sources/Expenses.swift` would declare the same type as the new `Sources/Views/Expenses.swift`, so the CLI removes the flat files that 0.2 generated and keeps any other file. [Building again](/guide/app#building-again)

@@ -19,7 +19,7 @@ A build writes only the files whose contents changed, so Xcode and Gradle recomp
 
 Each build records the files it wrote in `<out>/.mavis/`, one record for each app, target and platform. Sources built without `--app` are recorded by their entry files. The next build removes the recorded files it no longer generates, such as the view of a deleted component, and the directories this leaves empty. Two apps built into the same `--out` keep separate records.
 
-A first build has no record. It removes only what version 0.2, published as Typewing, wrote where this build now writes folders: the Swift files right in `Sources` and the Kotlin files of `typewing/generated`, when their first line or the name of a helper shows that Typewing wrote them.
+A first build has no record. It removes only the files that 0.2 generated in its single flat folder, recognized by their first line or by a helper's name.
 
 Mavis Compiler never removes a file it did not write. Your own files, `local.properties` and the build directories of Xcode and Gradle stay. A build with errors writes and removes nothing.
 

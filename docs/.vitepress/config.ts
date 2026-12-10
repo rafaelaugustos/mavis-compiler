@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { withStatus } from './navigation-status'
 
 const repository = 'https://github.com/rafaelaugustos/mavis-compiler'
+const { version } = JSON.parse(
+  readFileSync(new URL('../../packages/compiler/package.json', import.meta.url), 'utf8'),
+) as { version: string }
 const description =
   'Compile Vue, React and Dart components to SwiftUI for Apple and Compose for Android and desktop.'
 
@@ -28,6 +32,14 @@ export default defineConfig({
       { text: 'Example', link: '/guide/example' },
       { text: 'Status', link: '/guide/status' },
       { text: 'Architecture', link: '/architecture' },
+      {
+        text: `v${version}`,
+        items: [
+          { text: 'Release notes', link: `${repository}/releases/tag/v${version}` },
+          { text: 'npm', link: 'https://www.npmjs.com/package/@rafaelaugusto/mavis-compiler' },
+          { text: 'All releases', link: `${repository}/releases` },
+        ],
+      },
     ],
     sidebar: withStatus([
       {
