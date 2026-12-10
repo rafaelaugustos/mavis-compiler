@@ -99,8 +99,13 @@ export function expression(node: ir.Expression, site: Site): string {
     case 'present':
       return `(${primary(node.value, site)} != nil)`
     case 'invoke':
-      if (!node.native) return invocation(node.function, node.arguments, site)
+      if (!node.native) {
+        const call = invocation(node.function, node.arguments, site)
+        return node.awaited ? `try await ${call}` : call
+      }
       return `${node.awaited ? 'await ' : ''}${nativeCall(node.function, node.arguments, site)}`
+    case 'fetch':
+      return `try await MvFetch.json(${typeName(node.type)}.self, ${fetched(node, site)})`
     case 'length':
       return `${primary(node.of, site)}.${node.of.type.kind === 'string' ? 'utf16.count' : 'count'}`
     case 'interpolation':
@@ -457,6 +462,8 @@ function isPrimary(node: ir.Expression): boolean {
       return true
     case 'invoke':
       return !node.awaited
+    case 'fetch':
+      return false
     case 'member':
       return !node.optional
     case 'state':
@@ -547,4 +554,13 @@ function interpolated(part: ir.Expression, site: Site): string {
     )
   }
   return `\\(${expression(part, site)})`
+}
+
+/** The request of a `fetchJson`, as `MvFetch` takes it. */
+export function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, site: Site): string {
+  const body = node.body
+    ? `try Foundation.JSONEncoder().encode(${expression(node.body, site)})`
+    : 'nil'
+  const query = node.query ? expression(node.query, site) : 'nil'
+  return `method: "${node.method}", url: ${expression(node.url, site)}, query: ${query}, body: ${body}`
 }

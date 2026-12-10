@@ -324,25 +324,9 @@ export function nativeCalled(
   return native
 }
 
-/** Whether a function is async, which it may be to await natives, giving nothing back. */
-export function isAsyncFunction(
-  node: ts.FunctionLikeDeclaration,
-  context: Pick<Context, 'checker' | 'span'>,
-): boolean {
-  const isAsync = ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)
-  if (!isAsync) return false
-  const signature = context.checker.getSignatureFromDeclaration(node)
-  const returned = signature && context.checker.getReturnTypeOfSignature(signature)
-  const given = returned && context.checker.getAwaitedType(returned)
-  if (!given || !(given.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined))) {
-    throw refuse(
-      context,
-      node,
-      'unsupported-function',
-      'An async function awaits natives and gives nothing back, for now',
-    )
-  }
-  return true
+/** Whether a function is async, which it is to await natives, requests and async functions. */
+export function isAsyncFunction(node: ts.FunctionLikeDeclaration): boolean {
+  return ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword) ?? false
 }
 
 /** The native function that an awaited call calls, where natives are awaited. */
@@ -358,7 +342,7 @@ export function nativeAwaited(
       context,
       node,
       'unsupported-expression',
-      'Only a call to a native function that finishes later is awaited, for now',
+      'Only fetchJson, async functions and natives that finish later are awaited, for now',
     )
   }
   if (!context.async) {

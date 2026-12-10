@@ -203,7 +203,7 @@ A native view is a composable that takes `modifier: Modifier = Modifier`, as com
 
 ## Natives that finish later
 
-A native function that gives a `Promise` finishes later, as a scan or a request to a vendor SDK does. Await it in an async function of the component, which gives nothing back:
+A native function that gives a `Promise` finishes later, as a scan or a request to a vendor SDK does. Await it in an async function of the component:
 
 ```ts [src/native/scanner.ts]
 export const scanBarcode = nativeFunction<() => Promise<string>>()
@@ -276,7 +276,7 @@ fun scan() {
 
 :::
 
-The coroutine runs in the scope of the composable, so it stops when the composable leaves the screen. Only natives are awaited, and only in an async function. A native that finishes later and is called without `await` is refused.
+The coroutine runs in the scope of the composable, so it stops when the composable leaves the screen. A native that finishes later is awaited in an async function, and one called without `await` is refused. An async function can also give a result and fail: see [async functions and errors](/guide/async-and-errors).
 
 ## Slots
 

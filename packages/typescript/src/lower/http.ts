@@ -3,11 +3,12 @@ import ts from 'typescript'
 import { declareLocal, refuse, type Context } from './context.js'
 import { lowerExpression } from './expression.js'
 import { lowerBody } from './statement.js'
-import { lowerType } from './type.js'
+import { conform, lowerType } from './type.js'
 
 export const HTTP_MODULE = '@rafaelaugusto/mavis-compiler/http'
 
-export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall | undefined {
+/** Whether a call calls a function of the HTTP module, imported by name or through a namespace. */
+function callsHttp(call: ts.CallExpression, name: string, c: Context): boolean {
   const member = ts.isPropertyAccessExpression(call.expression) ? call.expression : undefined
   const imported = c.checker.getSymbolAtLocation(member?.expression ?? call.expression)
     ?.declarations?.[0]
@@ -15,12 +16,65 @@ export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall |
     imported &&
     ts.isImportSpecifier(imported) &&
     !member &&
-    (imported.propertyName ?? imported.name).text === 'request'
+    (imported.propertyName ?? imported.name).text === name
       ? imported.parent.parent.parent.moduleSpecifier
-      : imported && ts.isNamespaceImport(imported) && member?.name.text === 'request'
+      : imported && ts.isNamespaceImport(imported) && member?.name.text === name
         ? imported.parent.parent.moduleSpecifier
         : undefined
-  if (!source || !ts.isStringLiteral(source) || source.text !== HTTP_MODULE) return
+  return Boolean(source && ts.isStringLiteral(source) && source.text === HTTP_MODULE)
+}
+
+/** A request of `fetchJson`, with the type its answer is read as, when it is read at all. */
+export type Fetching = Omit<ir.Fetch, 'kind' | 'type'> & { type: ir.Type | undefined }
+
+/** `fetchJson<T>(url, { method, query, body })`, which is awaited. */
+export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | undefined {
+  if (!callsHttp(call, 'fetchJson', c)) return undefined
+  const fail = (node: ts.Node, message: string): never => {
+    throw refuse(c, node, 'invalid-request', message)
+  }
+  const [url, options, ...more] = call.arguments
+  if (!url || more.length > 0 || (options && !ts.isObjectLiteralExpression(options)))
+    return fail(call, 'Write fetchJson(url) or fetchJson(url, { ... }) with named options')
+  const values = new Map<string, ts.Expression>()
+  for (const p of options && ts.isObjectLiteralExpression(options) ? options.properties : []) {
+    if (
+      (!ts.isPropertyAssignment(p) && !ts.isShorthandPropertyAssignment(p)) ||
+      !ts.isIdentifier(p.name)
+    )
+      return fail(p, 'Write each option by name')
+    if (!['method', 'query', 'body'].includes(p.name.text))
+      return fail(p, 'fetchJson takes method, query and body')
+    values.set(p.name.text, ts.isShorthandPropertyAssignment(p) ? p.name : p.initializer)
+  }
+  const method = values.get('method')
+  const verb = !method ? 'GET' : ts.isStringLiteral(method) ? method.text : ''
+  if (verb !== 'GET' && verb !== 'PATCH' && verb !== 'POST' && verb !== 'DELETE')
+    return fail(method ?? call, 'Write GET, POST, PATCH or DELETE as a literal method')
+  if (
+    values.has('body') !== (verb === 'POST' || verb === 'PATCH') ||
+    (verb !== 'GET' && values.has('query'))
+  )
+    return fail(call, 'Only GET takes query, and POST and PATCH need body')
+  const resolved = c.checker.getResolvedSignature(call)
+  const returned = resolved && c.checker.getAwaitedType(resolved.getReturnType())
+  const answer =
+    !returned || returned.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)
+      ? undefined
+      : lowerType(returned, call, c)
+  const query = values.get('query'),
+    body = values.get('body')
+  return {
+    method: verb,
+    url: conform(lowerExpression(url, c), { kind: 'string' }, url, c),
+    ...(query && { query: conform(lowerExpression(query, c), { kind: 'string' }, query, c) }),
+    ...(body && { body: lowerExpression(body, c) }),
+    type: answer,
+  }
+}
+
+export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall | undefined {
+  if (!callsHttp(call, 'request', c)) return
   const fail = (node: ts.Node, message: string): never => {
     throw refuse(c, node, 'invalid-request', message)
   }
@@ -111,6 +165,8 @@ export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall |
       const inside = {
         ...c,
         result: undefined,
+        async: undefined,
+        catching: undefined,
         locals: new Map(c.locals),
         variables: new Map(c.variables),
       }

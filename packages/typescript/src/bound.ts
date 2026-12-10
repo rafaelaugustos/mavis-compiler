@@ -137,6 +137,21 @@ export function staleReads(component: ir.Component): ir.Diagnostic[] {
           for (const name of [...(then ?? []), ...(otherwise ?? [])]) assigned.add(name)
           break
         }
+        case 'try': {
+          const tried = run(node.body, assigned, writes, reading)
+          const recovered = node.recover && run(node.recover.body, assigned, writes, reading)
+          for (const name of [...(tried ?? []), ...(recovered ?? [])]) assigned.add(name)
+          if (node.always && !run(node.always, assigned, writes, reading)) return undefined
+          break
+        }
+        case 'throw':
+          reads(node.message)
+          return undefined
+        case 'send':
+          reads(node.url)
+          if (node.query) reads(node.query)
+          if (node.body) reads(node.body)
+          break
         case 'while':
           for (let pass = 0; pass < 2; pass++) {
             reads(node.condition)

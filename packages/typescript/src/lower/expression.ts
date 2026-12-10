@@ -2,6 +2,7 @@ import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { sharedCalled } from '../functions.js'
 import { nativeAwaited, nativeCalled } from '../native.js'
+import { lowerFetch } from './http.js'
 import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
@@ -149,26 +150,7 @@ function lowerUnnarrowed(node: ts.Expression, context: Context, expected?: ir.Ty
   if (ts.isObjectLiteralExpression(node))
     return lowerObject(node, context, wanted?.kind === 'object' ? wanted : undefined)
   if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
-  if (ts.isAwaitExpression(node)) {
-    const { call, native, permission } = nativeAwaited(node, context)
-    if (!native.result) {
-      throw refuse(
-        context,
-        node,
-        'unsupported-expression',
-        `${native.name} gives nothing back to use here`,
-      )
-    }
-    return {
-      kind: 'invoke',
-      function: native.name,
-      native: true,
-      awaited: true,
-      arguments:
-        permission === undefined ? lowerArguments(call, native, context) : [ir.text(permission)],
-      type: native.result,
-    }
-  }
+  if (ts.isAwaitExpression(node)) return lowerAwaited(node, context)
   if (ts.isCallExpression(node)) return lowerCall(node, context)
   if (ts.isIdentifier(node)) {
     throw refuse(
@@ -408,6 +390,8 @@ function lowerTemplate(node: ts.TemplateExpression, context: Context): ir.Expres
 function lowerBinary(node: ts.BinaryExpression, context: Context): ir.Expression {
   const presence = lowerPresence(node, context)
   if (presence) return presence
+  if (isErrorCheck(node, context))
+    return { kind: 'literal', value: true, type: { kind: 'boolean' } }
   const token = node.operatorToken
   const combine = operators.get(token.kind)
   if (!combine) {
@@ -473,6 +457,8 @@ function lowerConditional(
   expected?: ir.Type,
 ): ir.Expression {
   const condition = lowerCondition(node.condition, context)
+  if (isErrorCheck(node.condition, context))
+    return lowerExpression(node.whenTrue, context, expected)
   const [first, second] = isNothing(node.whenTrue)
     ? [node.whenFalse, node.whenTrue]
     : [node.whenTrue, node.whenFalse]
@@ -606,6 +592,8 @@ function shorthand(node: ts.ShorthandPropertyAssignment, context: Context): ir.E
  * chain, as in `of?.name.length`: each of them reads through.
  */
 function lowerMember(node: ts.PropertyAccessExpression, context: Context): ir.Expression {
+  const error = caughtError(node.expression, context)
+  if (error && node.name.text === 'message') return error
   const of = lowerExpression(node.expression, context)
   const name = node.name.text
   const chained = of.type.kind === 'optional' && ts.isOptionalChain(node)
@@ -958,6 +946,14 @@ function lowerInvocation(node: ts.CallExpression, context: Context): ir.Expressi
       'Only the functions of the component and of the .ts files it imports can be called for now',
     )
   }
+  if (called.async) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-expression',
+      `${called.name} finishes later: await it in an async function`,
+    )
+  }
   if (!called.result) {
     throw refuse(
       context,
@@ -992,4 +988,107 @@ export function lowerArguments(
     }
     return conform(lowerExpression(argument, context), parameter.type, argument, context)
   })
+}
+
+/** `error instanceof Error`, which always holds for the error that a `catch` was given. */
+function isErrorCheck(node: ts.Expression, context: Context): boolean {
+  while (ts.isParenthesizedExpression(node)) node = node.expression
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword &&
+    caughtError(node.left, context) !== undefined &&
+    ts.isIdentifier(node.right) &&
+    node.right.text === 'Error'
+  )
+}
+
+/** The message of the error that a `catch` was given, when that is what a node reads. */
+export function caughtError(node: ts.Expression, context: Context): ir.LocalReference | undefined {
+  let inner = node
+  while (
+    ts.isParenthesizedExpression(inner) ||
+    ts.isAsExpression(inner) ||
+    ts.isNonNullExpression(inner) ||
+    ts.isTypeAssertionExpression(inner)
+  )
+    inner = inner.expression
+  if (!ts.isIdentifier(inner)) return undefined
+  const symbol = context.checker.getSymbolAtLocation(inner)
+  const declaration = symbol?.valueDeclaration
+  if (!declaration || !ts.isVariableDeclaration(declaration)) return undefined
+  return ts.isCatchClause(declaration.parent) ? context.locals.get(symbol) : undefined
+}
+
+/** What an `await` waits for: a request, an async function, or a native that finishes later. */
+export type Awaited =
+  | { kind: 'fetch'; fetching: NonNullable<ReturnType<typeof lowerFetch>> }
+  | { kind: 'function'; called: Signature; shared: boolean; call: ts.CallExpression }
+  | { kind: 'native'; call: ts.CallExpression; native: ir.NativeFunction; permission?: string }
+
+export function awaitedCall(
+  node: ts.AwaitExpression | ts.CallExpression,
+  context: Context,
+): Awaited {
+  let call: ts.Expression = ts.isAwaitExpression(node) ? node.expression : node
+  while (ts.isParenthesizedExpression(call)) call = call.expression
+  if (ts.isCallExpression(call)) {
+    const fetching = lowerFetch(call, context)
+    const own = fetching ? undefined : context.bindings.function(call.expression)
+    const called = fetching || own ? own : sharedCalled(call, context)
+    if ((fetching || called?.async) && !context.async) {
+      throw refuse(context, node, 'unsupported-expression', 'await is written in an async function')
+    }
+    if (fetching) return { kind: 'fetch', fetching }
+    if (called?.async) return { kind: 'function', called, shared: !own, call }
+  }
+  if (!ts.isAwaitExpression(node)) {
+    throw refuse(context, node, 'unsupported-expression', 'Await what finishes later')
+  }
+  return { kind: 'native', ...nativeAwaited(node, context) }
+}
+
+/** What an async function gives back as it is, `return load()`, which is waited for. */
+export function isPending(node: ts.Expression, context: Context): node is ts.CallExpression {
+  if (!context.async || !ts.isCallExpression(node)) return false
+  const type = context.checker.getTypeAtLocation(node)
+  return context.checker.getAwaitedType(type) !== type
+}
+
+export function lowerAwaited(
+  node: ts.AwaitExpression | ts.CallExpression,
+  context: Context,
+): ir.Expression {
+  const awaited = awaitedCall(node, context)
+  const nothing = (name: string): never => {
+    throw refuse(context, node, 'unsupported-expression', `${name} gives nothing back to use here`)
+  }
+  switch (awaited.kind) {
+    case 'fetch': {
+      const { type, ...request } = awaited.fetching
+      return { kind: 'fetch', ...request, type: type ?? nothing('This request') }
+    }
+    case 'function': {
+      const { called, call, shared } = awaited
+      return {
+        kind: 'invoke',
+        function: called.name,
+        ...(shared && { shared: true as const }),
+        awaited: true,
+        arguments: lowerArguments(call, called, context),
+        type: called.result ?? nothing(called.name),
+      }
+    }
+    case 'native': {
+      const { call, native, permission } = awaited
+      return {
+        kind: 'invoke',
+        function: native.name,
+        native: true,
+        awaited: true,
+        arguments:
+          permission === undefined ? lowerArguments(call, native, context) : [ir.text(permission)],
+        type: native.result ?? nothing(native.name),
+      }
+    }
+  }
 }

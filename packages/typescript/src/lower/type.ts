@@ -6,11 +6,15 @@ import { refuse, type Context, type Typing } from './context.js'
 export function lowerType(type: ts.Type, node: ts.Node, context: Typing): ir.Type {
   const lowered = supportedType(type, context)
   if (lowered) return lowered
+  const written = context.checker.typeToString(type)
+  const isPending = context.checker.getAwaitedType(type) !== type
   throw refuse(
     context,
     node,
     'unsupported-type',
-    `The type ${context.checker.typeToString(type)} is not supported yet`,
+    isPending
+      ? `This is a ${written}, which finishes later: await it in an async function`
+      : `The type ${written} is not supported yet`,
   )
 }
 

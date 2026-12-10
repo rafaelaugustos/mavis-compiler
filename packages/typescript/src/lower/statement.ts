@@ -1,11 +1,15 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { sharedCalled } from '../functions.js'
-import { nativeAwaited, nativeCalled } from '../native.js'
+import { nativeCalled } from '../native.js'
 import { recover } from '../refusal.js'
 import { declareLocal, refuse, type Context, type Emission } from './context.js'
 import {
   IN_PLACE,
+  awaitedCall,
+  caughtError,
+  isPending,
+  lowerAwaited,
   isFind,
   lowerArguments,
   lowerComparator,
@@ -86,11 +90,139 @@ function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
     return [{ kind: 'jump', to, span: context.span(node) }]
   }
   if (ts.isIfStatement(node)) return [lowerIf(node, context)]
+  if (ts.isTryStatement(node)) return [lowerTry(node, context)]
+  if (ts.isThrowStatement(node)) return [lowerThrow(node, context)]
   if (ts.isReturnStatement(node)) {
     if (node.expression) return [giveBack(node.expression, node, context)]
     return [{ kind: 'return', value: undefined, span: context.span(node) }]
   }
   throw unsupported(node, context)
+}
+
+/**
+ * `try` runs on the targets as it does here, but `finally` runs as the block ends, so it cannot
+ * leave the block or wait.
+ */
+function lowerTry(node: ts.TryStatement, outer: Context): ir.Attempt {
+  const scope = (catching: boolean | undefined): Context => ({
+    ...outer,
+    catching,
+    locals: new Map(outer.locals),
+    variables: new Map(outer.variables),
+  })
+  const clause = node.catchClause
+  const body = lowerStatements(node.tryBlock.statements, scope(clause ? true : outer.catching))
+  let recover: ir.Attempt['recover']
+  if (clause) {
+    const inside = scope(outer.catching)
+    const declared = clause.variableDeclaration
+    if (declared && !ts.isIdentifier(declared.name)) {
+      throw refuse(outer, declared, 'unsupported-statement', 'Name the error that catch is given')
+    }
+    const error =
+      declared && ts.isIdentifier(declared.name)
+        ? declareLocal(inside, declared.name, { kind: 'string' }).name
+        : undefined
+    recover = {
+      ...(error !== undefined && { error }),
+      body: lowerStatements(clause.block.statements, inside),
+    }
+  }
+  const finished = node.finallyBlock
+  const always = finished && lowerStatements(finished.statements, scope(outer.catching))
+  if (finished && always && leaves(always)) {
+    throw refuse(
+      outer,
+      finished,
+      'unsupported-statement',
+      'finally cannot return, throw, await or leave a loop around it, for now',
+    )
+  }
+  return {
+    kind: 'try',
+    body,
+    ...(recover && { recover }),
+    ...(always && { always }),
+    span: outer.span(node),
+  }
+}
+
+/** Whether statements return, throw, wait, or break or continue a loop that is around them. */
+function leaves(body: ir.Statement[], isLooping = false): boolean {
+  return body.some((node) => {
+    switch (node.kind) {
+      case 'return':
+      case 'throw':
+      case 'send':
+        return true
+      case 'jump':
+        return !isLooping
+      case 'call':
+        return Boolean(node.awaited)
+      case 'if':
+        return leaves(node.then, isLooping) || leaves(node.else, isLooping)
+      case 'try':
+        return [node.body, node.recover?.body ?? [], node.always ?? []].some((part) =>
+          leaves(part, isLooping),
+        )
+      case 'while':
+      case 'iterate':
+      case 'loop':
+        return leaves(node.body, true) || waits([node])
+      default:
+        return waits([node])
+    }
+  })
+}
+
+/** Whether statements wait for something, anywhere in them. */
+function waits(body: ir.Statement[]): boolean {
+  let found = false
+  ir.visitStatements(body, {
+    expression(node) {
+      if (node.kind === 'fetch' || (node.kind === 'invoke' && node.awaited)) found = true
+    },
+    statement(node) {
+      if (node.kind === 'send' || (node.kind === 'call' && node.awaited)) found = true
+    },
+  })
+  return found
+}
+
+/** `throw new Error(message)`, or the error that a `catch` was given, thrown again. */
+function lowerThrow(node: ts.ThrowStatement, context: Context): ir.Throw {
+  if (!context.async && !context.catching) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-statement',
+      'throw is written inside a try that catches, or in an async function, for now',
+    )
+  }
+  let thrown = node.expression
+  while (ts.isParenthesizedExpression(thrown)) thrown = thrown.expression
+  const span = context.span(node)
+  const error = caughtError(thrown, context)
+  if (error) return { kind: 'throw', message: error, span }
+  const written = ts.isNewExpression(thrown) ? (thrown.arguments ?? []) : []
+  if (
+    !ts.isNewExpression(thrown) ||
+    !ts.isIdentifier(thrown.expression) ||
+    thrown.expression.text !== 'Error' ||
+    written.length > 1
+  ) {
+    throw refuse(
+      context,
+      thrown,
+      'unsupported-statement',
+      'Throw new Error(message), or the error that catch was given',
+    )
+  }
+  const [given] = written
+  const message = given
+    ? conform(lowerExpression(given, context), { kind: 'string' }, given, context)
+    : ir.text('')
+  return { kind: 'throw', message, span }
 }
 
 function whileLoop(node: ts.WhileStatement | ts.DoStatement, outer: Context): ir.WhileLoop {
@@ -446,9 +578,14 @@ function giveBack(value: ts.Expression, node: ts.Node, context: Context): ir.Ret
       'Only a function that gives a result can return a value',
     )
   }
+  let written = value
+  while (ts.isParenthesizedExpression(written)) written = written.expression
+  const lowered = isPending(written, context)
+    ? lowerAwaited(written, context)
+    : lowerExpression(value, context)
   return {
     kind: 'return',
-    value: conform(lowerExpression(value, context), context.result, value, context),
+    value: conform(lowered, context.result, value, context),
     span: context.span(node),
   }
 }
@@ -494,15 +631,38 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     )
   }
   if (ts.isAwaitExpression(node)) {
-    const { call, native, permission } = nativeAwaited(node, context)
-    return {
-      kind: 'call',
-      function: native.name,
-      native: true,
-      awaited: true,
-      arguments:
-        permission === undefined ? lowerArguments(call, native, context) : [ir.text(permission)],
-      span: context.span(node),
+    const awaited = awaitedCall(node, context)
+    const span = context.span(node)
+    switch (awaited.kind) {
+      case 'fetch': {
+        const { type: _, ...request } = awaited.fetching
+        return { kind: 'send', ...request, span }
+      }
+      case 'function': {
+        const { called, call, shared } = awaited
+        return {
+          kind: 'call',
+          function: called.name,
+          ...(shared && { shared: true as const }),
+          awaited: true,
+          arguments: lowerArguments(call, called, context),
+          span,
+        }
+      }
+      case 'native': {
+        const { call, native, permission } = awaited
+        return {
+          kind: 'call',
+          function: native.name,
+          native: true,
+          awaited: true,
+          arguments:
+            permission === undefined
+              ? lowerArguments(call, native, context)
+              : [ir.text(permission)],
+          span,
+        }
+      }
     }
   }
   if (ts.isCallExpression(node)) {

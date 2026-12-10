@@ -514,8 +514,7 @@ async function local() { await now() }
     const messages = build(dir, 'Scan.vue', 'swiftui').diagnostics.map(({ message }) => message)
     expect(messages).toEqual([
       'scanBarcode finishes later: await it in an async function',
-      'An async function awaits natives and gives nothing back, for now',
-      'Only a call to a native function that finishes later is awaited, for now',
+      'Only fetchJson, async functions and natives that finish later are awaited, for now',
     ])
     writeFileSync(join(dir, 'native/scanner.swift'), '')
     writeFileSync(join(dir, 'native/scanner.kt'), '')

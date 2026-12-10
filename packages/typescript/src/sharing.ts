@@ -218,6 +218,11 @@ function iterated(
         case 'while':
           walk(node.body, variables)
           break
+        case 'try':
+          walk(node.body, variables)
+          if (node.recover) walk(node.recover.body, without(variables, [node.recover.error]))
+          if (node.always) walk(node.always, variables)
+          break
         case 'http':
           for (const handler of node.handlers)
             walk(handler.body, without(variables, handler.parameters))

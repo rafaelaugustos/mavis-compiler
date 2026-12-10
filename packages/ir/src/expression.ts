@@ -46,6 +46,7 @@ export type Expression =
   | Join
   | TextEdit
   | Formatted
+  | Fetch
 
 /** The elements of an array written one after another, as JavaScript's `join` writes them. */
 export interface Join {
@@ -319,7 +320,10 @@ export interface Invocation {
   shared?: true
   /** Whether the function is a native one, which each target implements by hand. */
   native?: true
-  /** Whether it is awaited: a native that finishes later, in an async function. */
+  /**
+   * Whether it is awaited, in an async function: a native that finishes later, or an async
+   * function, which may fail.
+   */
   awaited?: true
   arguments: Expression[]
   type: Type
@@ -496,4 +500,17 @@ export interface Sorted {
   of: Expression
   compare: Comparator | undefined
   type: ArrayType
+}
+
+/**
+ * `await fetchJson<T>(url, options)`: an HTTP request whose JSON answer is read as `type`. It
+ * fails with the message of the answer, or with what went wrong on the way.
+ */
+export interface Fetch {
+  kind: 'fetch'
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  url: Expression
+  query?: Expression
+  body?: Expression
+  type: Type
 }

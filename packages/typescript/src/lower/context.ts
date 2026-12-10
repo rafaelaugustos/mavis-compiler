@@ -43,8 +43,10 @@ export interface Context {
   natives?: Natives | undefined
   /** The functions of the `.ts` files that components import. */
   shared?: SharedFunctions | undefined
-  /** Whether the function being lowered is async, which is where natives are awaited. */
+  /** Whether the function being lowered is async, which is where things are awaited. */
   async?: boolean | undefined
+  /** Whether what is lowered is in the body of a `try` with a `catch`, which takes what fails. */
+  catching?: boolean | undefined
   span(node: ts.Node): ir.Span
 }
 

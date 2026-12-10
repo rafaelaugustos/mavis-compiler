@@ -120,6 +120,10 @@ function component(
   const stored = c.state.filter((s) => s.storageKey)
   const slots = ir.httpSlots(c)
   const launches = c.functions.some((f) => f.async)
+  const awaitable = ctx.awaitable ?? new Set<string>()
+  const launching =
+    awaitable.size > 0 ||
+    c.functions.some((f) => f.async && !awaitable.has(f.name) && ir.mayFail(f.body))
   const watchers = c.watchers.map((w, i) => ({
     ...w,
     method: `__mvWatch${i}`,
@@ -214,15 +218,31 @@ function component(
     for (const f of c.functions) {
       const args = f.parameters.map((p) => `${name(p.name)}: ${type(p.type, ctx)}`)
       const inside = { ...ctx, builders: listBuilders(f.body) }
+      const later = awaitable.has(f.name)
       out.line()
       out.block(
-        `fun ${name(f.name)}(${args.join(', ')})${f.result ? ': ' + type(f.result, ctx) : ''} {`,
+        `${later ? 'suspend ' : ''}fun ${name(f.name)}(${args.join(', ')})${f.result ? ': ' + type(f.result, ctx) : ''} {`,
         () => {
-          if (!f.async) return statements(f.body, out, inside)
-          out.block('__mvScope.launch mvAsync@{', () =>
+          if (!f.async || later) return statements(f.body, out, inside)
+          const launcher = ir.mayFail(f.body) ? '__mvLaunch' : '__mvScope.launch'
+          out.block(`${launcher} mvAsync@{`, () =>
             statements(f.body, out, { ...inside, owner: `this@${stateName}` }, 'mvAsync'),
           )
         },
+      )
+    }
+    if (launching) {
+      out.line()
+      out.block('fun __mvLaunch(block: suspend () -> Unit) {', () =>
+        out.block('__mvScope.launch {', () => {
+          out.line('try {')
+          out.indent(() => out.line('block()'))
+          out.line('} catch (__mvError: kotlin.coroutines.cancellation.CancellationException) {')
+          out.indent(() => out.line('throw __mvError'))
+          out.line('} catch (__mvError: Exception) {')
+          out.indent(() => out.line('__mvError.printStackTrace()'))
+          out.line('}')
+        }),
       )
     }
     for (const w of watchers) {
@@ -562,6 +582,7 @@ export const compose: ir.Backend = {
         span: c.span,
         owner: 'this',
         constants: new Map(),
+        awaitable: awaitableFunctions(c),
       }
       const names = [...c.props, ...c.functions, ...c.computed, ...c.state, ...c.models]
       if (names.some((n) => n.name.startsWith('__mv')))
@@ -734,4 +755,12 @@ export const compose: ir.Backend = {
       diagnostics: diagnostics.sort(ir.byPosition),
     }
   },
+}
+
+/** The async functions of a component that are awaited, or give a result. */
+function awaitableFunctions(c: ir.Component): Set<string> {
+  const awaited = ir.awaitedFunctions(c)
+  return new Set(
+    c.functions.filter((f) => f.async && (f.result || awaited.has(f.name))).map((f) => f.name),
+  )
 }

@@ -1,7 +1,7 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { refuse, type Context } from './context.js'
-import { lowerExpression } from './expression.js'
+import { caughtError, lowerExpression } from './expression.js'
 import { describeType } from './type.js'
 
 const BOOLEAN = { kind: 'boolean' } as const
@@ -212,7 +212,11 @@ function lowerGlobal(name: string, node: ts.CallExpression, context: Context): i
     throw unsupported(`${name} takes a number, and this is ${describeType(operand.type)}`)
   }
   const [, method] = name.split('.')
-  if (name === 'String') return ir.interpolate([one()])
+  if (name === 'String') {
+    const [written] = node.arguments
+    const error = written && caughtError(written, context)
+    return ir.interpolate(error ? [ir.text('Error: '), error] : [one()])
+  }
   if (name === 'Number') {
     const value = one()
     if (ir.isNumeric(value.type)) return value

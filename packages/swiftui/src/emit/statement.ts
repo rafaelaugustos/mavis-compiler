@@ -4,7 +4,7 @@ import { at, before, binding, refuse, type Site } from '../site.js'
 import { handlerName, local, owned, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { branches } from './branch.js'
-import { comparing, expression, invocation, nativeCall, primary } from './expression.js'
+import { comparing, expression, fetched, invocation, nativeCall, primary } from './expression.js'
 
 /** Stops at a `return`: Swift would read a statement on the next line as what is returned. */
 export function statements(body: ir.Statement[], out: Writer, site: Site): void {
@@ -73,9 +73,25 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
         break
       }
       const call = invocation(node.function, node.arguments, site)
-      out.line(site.results.has(node.function) ? `_ = ${call}` : call)
+      const used = (written: string) =>
+        site.results.has(node.function) ? `_ = ${written}` : written
+      if (node.awaited) out.line(used(`try await ${call}`))
+      else if (site.awaitable?.has(node.function)) {
+        site.needs.add('launch')
+        out.line(`mvLaunch { ${used(`try await ${call}`)} }`)
+      } else out.line(used(call))
       break
     }
+    case 'try':
+      attempt(node, out, site)
+      break
+    case 'throw':
+      site.needs.add('error')
+      out.line(`throw MvError(message: ${expression(node.message, site)})`)
+      break
+    case 'send':
+      out.line(`try await MvFetch.send(${fetched(node, site)})`)
+      break
     case 'emit': {
       const values = node.arguments.map((value) => expression(value, site))
       out.line(`${owned(handlerName(node.event), site)}(${values.join(', ')})`)
@@ -129,4 +145,30 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
 function isUntyped(node: ir.Expression): boolean {
   if (node.kind === 'conditional') return isUntyped(node.then) && isUntyped(node.else)
   return node.kind === 'array' && node.elements.every(isUntyped)
+}
+
+/**
+ * `catch` takes the message of what failed, and `finally` is deferred in a block around it all,
+ * so that it runs last however the block is left.
+ */
+function attempt(node: ir.Attempt, out: Writer, site: Site): void {
+  const tried = () => {
+    const recover = node.recover
+    if (!recover) return statements(node.body, out, site)
+    out.line('do {')
+    out.indent(() => statements(node.body, out, site))
+    const caught = recover.error === undefined ? site : binding(site, [recover.error])
+    out.line('} catch let __mvError {')
+    out.indent(() => {
+      if (recover.error !== undefined)
+        out.line(`let ${local(recover.error, caught)} = __mvError.localizedDescription`)
+      statements(recover.body, out, caught)
+    })
+    out.line('}')
+  }
+  if (!node.always) return tried()
+  out.block('do {', () => {
+    out.block('defer {', () => statements(node.always!, out, site))
+    tried()
+  })
 }

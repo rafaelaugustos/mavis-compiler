@@ -21,6 +21,7 @@ import {
   type PendingModel,
   type Signature,
   isAsyncFunction,
+  awaitedResult,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
@@ -131,7 +132,7 @@ export function lowerScript(
         'Generators and generic functions are not supported yet',
       )
     }
-    const isAsync = isAsyncFunction(node, context)
+    const isAsync = isAsyncFunction(node)
     const parameters = node.parameters.map((parameter): ir.Parameter => {
       const written = parameter.name
       const isPlain =
@@ -152,7 +153,7 @@ export function lowerScript(
     const signature = {
       name: name.text,
       parameters,
-      result: isAsync ? undefined : resultOf(node, name),
+      result: isAsync ? awaitedResult(node, name, context) : resultOf(node, name),
       ...(isAsync && { async: true as const }),
     }
     bindings.declareFunction(name, signature)

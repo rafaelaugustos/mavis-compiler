@@ -1,4 +1,5 @@
 import { http } from './http.js'
+import { codec } from './storage.js'
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
 export interface Context {
@@ -13,6 +14,11 @@ export interface Context {
   natives?: ReadonlyMap<string, ir.Native>
   /** The values of a file that are made once, by what they are written as. */
   constants?: Map<string, string>
+  /**
+   * The async functions that are awaited, or give a result, which are written as suspending
+   * functions. The others launch a coroutine of their own when they are called.
+   */
+  awaitable?: ReadonlySet<string>
 }
 export type Helper =
   | 'text'
@@ -95,6 +101,8 @@ export function expr(e: ir.Expression, ctx: Context): string {
   const double = (v: ir.Expression) =>
     v.type.kind === 'integer' ? `${read(v)}.toDouble()` : read(v)
   switch (e.kind) {
+    case 'fetch':
+      return `mvDecode(mvFetch(${fetched(e, ctx)})) { ${codec(e.type, ctx)}.decode(it, true) }`
     case 'clockPart': {
       const field = {
         year: 'YEAR',
@@ -444,10 +452,38 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
           `${ctx.owner}.${name(eventName(node.event))}(${node.arguments.map(read).join(', ')})`,
         )
         break
-      case 'call':
-        out.line(
-          `${node.native ? '' : `${ctx.owner}.`}${name(node.function)}(${node.arguments.map(read).join(', ')})`,
-        )
+      case 'call': {
+        const call = `${node.native ? '' : `${ctx.owner}.`}${name(node.function)}(${node.arguments.map(read).join(', ')})`
+        const launched = !node.native && !node.awaited && ctx.awaitable?.has(node.function)
+        out.line(launched ? `${ctx.owner}.__mvLaunch { ${call} }` : call)
+        break
+      }
+      case 'try':
+        out.line('try {')
+        out.indent(() => statements(node.body, out, here, label))
+        if (node.recover) {
+          const { error, body } = node.recover
+          out.line('} catch (__mvError: kotlin.coroutines.cancellation.CancellationException) {')
+          out.indent(() => out.line('throw __mvError'))
+          out.line('} catch (__mvError: Exception) {')
+          out.indent(() => {
+            if (error !== undefined)
+              out.line(`val ${name(error)} = __mvError.message ?: __mvError.toString()`)
+            statements(body, out, here, label)
+          })
+        }
+        if (node.always) {
+          const always = node.always
+          out.line('} finally {')
+          out.indent(() => statements(always, out, here, label))
+        }
+        out.line('}')
+        break
+      case 'throw':
+        out.line(`throw Exception(${read(node.message)})`)
+        break
+      case 'send':
+        out.line(`mvFetch(${fetched(node, here)})`)
         break
       case 'return':
         out.line(`return${label ? '@' + label : ''}${node.value ? ' ' + read(node.value) : ''}`)
@@ -495,4 +531,13 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         break
     }
   }
+}
+
+/** The request of a `fetchJson`, as `mvFetch` takes it. */
+function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, ctx: Context): string {
+  const body = node.body
+    ? `${codec(node.body.type, ctx)}.encode(${expr(node.body, ctx)}, true).toString()`
+    : 'null'
+  const query = node.query ? expr(node.query, ctx) : 'null'
+  return `${quote(node.method)}, ${expr(node.url, ctx)}, ${query}, ${body}`
 }

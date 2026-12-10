@@ -158,6 +158,6 @@ import { price, subtotal } from './money'
 
 Each component that calls such a function gets it as one of its own: a private method in Swift and a function of the composable's scope in Kotlin. The functions it calls in turn come with it, `lineTotal` here. The function reads nothing of a component, so every copy is the same. Its numbers become integers where every caller gives it integers, as a component's own functions do.
 
-A function of a `.ts` file takes the same statements and values as a component's function. It cannot be async or generic yet. A component cannot declare a function with the same name as one it imports, and two `.ts` files cannot export functions with the same name that one app calls. When a function is refused, the error points to its own file, and every call to it is refused as well.
+A function of a `.ts` file takes the same statements and values as a component's function. It can be [async](/guide/async-and-errors), but not generic yet. A component cannot declare a function with the same name as one it imports, and two `.ts` files cannot export functions with the same name that one app calls. When a function is refused, the error points to its own file, and every call to it is refused as well.
 
-A function that holds state, such as a Vue composable that calls `ref` or a React hook that calls `useState`, is not supported yet. See [values shared between screens](/guide/stores) for state that several components read.
+A function that holds state, such as a Vue composable that calls `ref` or a React hook that calls `useState`, is not supported yet.

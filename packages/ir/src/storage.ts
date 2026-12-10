@@ -83,6 +83,16 @@ export function serializationPlan(module: Module) {
           include(n.body?.type)
           include(n.result)
         }
+        if (n.kind === 'send') {
+          http = true
+          include(n.body?.type)
+        }
+      },
+      expression(n) {
+        if (n.kind !== 'fetch') return
+        http = true
+        include(n.body?.type)
+        include(n.type)
       },
       view(n) {
         if (n.kind !== 'screen') return

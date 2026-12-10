@@ -27,6 +27,8 @@ export type Helper =
   | 'routePath'
   | 'indexed'
   | 'row'
+  | 'error'
+  | 'launch'
 
 /** A helper that is written with another: `toFixed` writes a number too large for it as any number is written. */
 const REQUIRED: Partial<Record<Helper, Helper>> = {
@@ -68,6 +70,23 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
       out.line('let r = a % b')
       out.line('return r >= 0 ? r : (b > 0 ? r + b : r - b)')
     })
+  }
+  if (needed.has('error')) {
+    out.line()
+    out.block('private struct MvError: LocalizedError {', () => {
+      out.line('let message: String')
+      out.line('var errorDescription: String? { message }')
+    })
+  }
+  if (needed.has('launch')) {
+    out.line()
+    out.line('@MainActor')
+    out.block('private func mvLaunch(_ work: @escaping @MainActor () async throws -> Void) {', () =>
+      out.block('Task {', () => {
+        out.line('do { try await work() }')
+        out.line('catch { print("Unhandled error: \\(error.localizedDescription)") }')
+      }),
+    )
   }
   if (needed.has('row')) {
     out.line()

@@ -36,6 +36,24 @@ private suspend fun exchange(request: Request): Reply = suspendCancellableCorout
     })
 }
 
+internal suspend fun mvFetch(method: String, url: String, query: String?, body: String?): String {
+    val endpoint = url.toHttpUrl()
+    val target = if (query == null) endpoint else endpoint.newBuilder().setQueryParameter("q", query).build()
+    val request = Request.Builder().url(target).header("Accept", "application/json")
+        .method(method, body?.toRequestBody(media)).build()
+    val reply = exchange(request)
+    if (reply.status !in 200..299) {
+        val problem = runCatching { Json.parseToJsonElement(reply.text) as? JsonObject }.getOrNull()
+        val message = (problem?.get("message") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        throw Exception(message ?: "HTTP ${reply.status}")
+    }
+    return reply.text
+}
+
+internal inline fun <T> mvDecode(text: String, decode: (JsonElement) -> T): T =
+    try { decode(Json.parseToJsonElement(text)) }
+    catch (_: RuntimeException) { throw Exception("The response does not match the declared JSON type.") }
+
 internal class MvRequestOwner(private val scope: CoroutineScope) {
     private var key: Triple<String?, String?, Double>? = null
     private var generation = 0L

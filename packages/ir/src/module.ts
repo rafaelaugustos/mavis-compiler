@@ -114,8 +114,8 @@ export interface Computed {
 export interface FunctionDeclaration {
   name: string
   /**
-   * Whether it waits for natives that finish later. It runs on its own once it is called, and
-   * whoever calls it goes on at once.
+   * Whether it finishes later. Called without `await`, it runs on its own and whoever called it
+   * goes on at once; awaited, it gives back its result, or fails.
    */
   async?: true
   parameters: Parameter[]

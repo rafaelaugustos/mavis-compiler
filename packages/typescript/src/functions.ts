@@ -7,7 +7,7 @@ import { declareLocal, refuse, type Context, type Signature } from './lower/cont
 import type { Models } from './lower/models.js'
 import { lowerBody } from './lower/statement.js'
 import { lowerType } from './lower/type.js'
-import type { Natives } from './native.js'
+import { isAsyncFunction, type Natives } from './native.js'
 
 /** A function of a `.ts` file, as it is read once for every component that calls it. */
 interface Read {
@@ -138,7 +138,11 @@ export class SharedFunctions {
       const type = signature.parameters[position]?.type
       if (type && ts.isIdentifier(parameter.name)) declareLocal(context, parameter.name, type)
     })
-    const body = lowerBody(node.body!, { ...context, result: signature.result })
+    const body = lowerBody(node.body!, {
+      ...context,
+      result: signature.result,
+      async: signature.async,
+    })
     if (context.diagnostics.length > 0) {
       read.isRefused = true
       this.diagnostics.push(...context.diagnostics)
@@ -154,9 +158,6 @@ export class SharedFunctions {
     if (!node.body || node.asteriskToken || node.typeParameters) {
       throw unsupported(name, 'Generators and generic functions are not supported yet')
     }
-    if (node.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.AsyncKeyword)) {
-      throw unsupported(name, 'A function of a .ts file cannot be async yet')
-    }
     const parameters = node.parameters.map((parameter): ir.Parameter => {
       const written = parameter.name
       const isPlain =
@@ -169,6 +170,14 @@ export class SharedFunctions {
         type: lowerType(this.checker.getTypeAtLocation(written), written, context),
       }
     })
+    if (isAsyncFunction(node)) {
+      return {
+        name: name.text,
+        parameters,
+        result: awaitedResult(node, name, context),
+        async: true,
+      }
+    }
     const declared = this.checker.getSignatureFromDeclaration(node)
     const returned = declared && this.checker.getReturnTypeOfSignature(declared)
     const result =
@@ -177,6 +186,19 @@ export class SharedFunctions {
         : lowerType(returned, name, context)
     return { name: name.text, parameters, result }
   }
+}
+
+/** What an async function gives back once it finishes, when it gives anything. */
+export function awaitedResult(
+  node: ts.FunctionLikeDeclaration,
+  at: ts.Node,
+  context: Context,
+): ir.Type | undefined {
+  const signature = context.checker.getSignatureFromDeclaration(node)
+  const returned = signature && context.checker.getReturnTypeOfSignature(signature)
+  const given = returned && context.checker.getAwaitedType(returned)
+  if (!given || given.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) return undefined
+  return lowerType(given, at, context)
 }
 
 /** Whether a name that a component imports is a function of a `.ts` file. */

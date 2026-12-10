@@ -94,11 +94,13 @@ export const swiftui: Backend = {
       const names =
         helper === 'MvInteraction'
           ? [helper, 'MvPressStyle', 'MvFieldFocus', 'MvMaxWidth']
-          : helper === 'MvComputed'
-            ? [helper, 'MvSame']
-            : helper === 'MvPicture'
-              ? [helper, 'MvPictureCache', 'MvDecodedPicture']
-              : [helper]
+          : helper === 'MvRequest'
+            ? [helper, 'MvFetch']
+            : helper === 'MvComputed'
+              ? [helper, 'MvSame']
+              : helper === 'MvPicture'
+                ? [helper, 'MvPictureCache', 'MvDecodedPicture']
+                : [helper]
       for (const c of [
         ...module.components,
         ...module.models,

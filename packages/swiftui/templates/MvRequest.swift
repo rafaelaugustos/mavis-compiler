@@ -38,6 +38,26 @@ struct MvRequest: ViewModifier {
         return { try captured.get() }
     }
 
+    nonisolated static func message(method: String, url: String, query: String?, body: Data?) throws -> URLRequest {
+        guard var parts = URLComponents(string: url),
+              ["http", "https"].contains(parts.scheme?.lowercased() ?? ""),
+              parts.host != nil else { throw URLError(.badURL) }
+        if let query {
+            var items = (parts.queryItems ?? []).filter { $0.name != "q" }
+            items.append(URLQueryItem(name: "q", value: query))
+            parts.queryItems = items
+            parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        guard let address = parts.url else { throw URLError(.badURL) }
+        var outbound = URLRequest(url: address)
+        outbound.httpMethod = method
+        outbound.cachePolicy = .reloadIgnoringLocalCacheData
+        outbound.setValue("application/json", forHTTPHeaderField: "Accept")
+        outbound.httpBody = body
+        if body != nil { outbound.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        return outbound
+    }
+
     struct Key: Equatable {
         var url: String?
         var query: String?
@@ -74,23 +94,8 @@ struct MvRequest: ViewModifier {
             guard generation == issued else { return nil }
             let message: URLRequest
             do {
-                guard var parts = URLComponents(string: request.url),
-                      ["http", "https"].contains(parts.scheme?.lowercased() ?? ""),
-                      parts.host != nil else { throw URLError(.badURL) }
-                if let query = request.query {
-                    var items = (parts.queryItems ?? []).filter { $0.name != "q" }
-                    items.append(URLQueryItem(name: "q", value: query))
-                    parts.queryItems = items
-                    parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-                }
-                guard let url = parts.url else { throw URLError(.badURL) }
-                var outbound = URLRequest(url: url)
-                outbound.httpMethod = request.method
-                outbound.cachePolicy = .reloadIgnoringLocalCacheData
-                outbound.setValue("application/json", forHTTPHeaderField: "Accept")
-                outbound.httpBody = try request.bodyData()
-                if outbound.httpBody != nil { outbound.setValue("application/json", forHTTPHeaderField: "Content-Type") }
-                message = outbound
+                message = try MvRequest.message(method: request.method, url: request.url, query: request.query,
+                                                body: request.bodyData())
             } catch {
                 request.error(error.localizedDescription)
                 return nil
@@ -137,5 +142,34 @@ struct MvRequest: ViewModifier {
         } else {
             observed
         }
+    }
+}
+
+enum MvFetch {
+    struct Failure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    static func send(method: String, url: String, query: String?, body: Data?) async throws {
+        _ = try await data(method: method, url: url, query: query, body: body)
+    }
+
+    static func json<T: Decodable>(_ type: T.Type, method: String, url: String, query: String?,
+                                   body: Data?) async throws -> T {
+        let data = try await data(method: method, url: url, query: query, body: body)
+        do { return try JSONDecoder().decode(T.self, from: data) }
+        catch { throw Failure(message: "The response does not match the declared JSON type.") }
+    }
+
+    private static func data(method: String, url: String, query: String?, body: Data?) async throws -> Data {
+        let message = try MvRequest.message(method: method, url: url, query: query, body: body)
+        let (data, response) = try await URLSession.shared.data(for: message)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard (200..<300).contains(http.statusCode) else {
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            throw Failure(message: json?["message"] as? String ?? "HTTP \(http.statusCode)")
+        }
+        return data
     }
 }

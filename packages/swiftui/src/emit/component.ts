@@ -16,7 +16,13 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
   const visibility =
     pushed && node.view.kind === 'screen' && !node.view.bar ? pushedParameter(node) : undefined
   const results = node.functions.filter(({ result }) => result).map(({ name }) => name)
-  const site = { ...start(whole, node.span, results), component: node.name }
+  const awaited = ir.awaitedFunctions(node)
+  const awaitable = new Set(
+    node.functions
+      .filter((f) => f.async && (f.result || awaited.has(f.name)))
+      .map(({ name }) => name),
+  )
+  const site = { ...start(whole, node.span, results), component: node.name, awaitable }
   const slots = ir.httpSlots(node)
   const given = slotParameters(node, site)
   if (given.length > 0 && (visibility || ['screen', 'navigation', 'tabs'].includes(node.view.kind)))
@@ -171,9 +177,14 @@ function declared(node: ir.FunctionDeclaration, out: Writer, site: Site): void {
     site,
     node.parameters.map(({ name }) => name),
   )
-  out.block(`private func ${member(node.name, site)}(${parameters.join(', ')})${result} {`, () => {
-    if (!node.async) return statements(node.body, out, inside)
-    out.block('Task {', () => statements(node.body, out, inside))
+  const later = site.awaitable?.has(node.name)
+  const effects = later ? ' async throws' : ''
+  const head = `private func ${member(node.name, site)}(${parameters.join(', ')})${effects}${result} {`
+  out.block(head, () => {
+    if (!node.async || later) return statements(node.body, out, inside)
+    const fails = ir.mayFail(node.body)
+    if (fails) site.needs.add('launch')
+    out.block(fails ? 'mvLaunch {' : 'Task {', () => statements(node.body, out, inside))
   })
 }
 

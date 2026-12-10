@@ -35,6 +35,11 @@ export interface Site {
   locals: ReadonlySet<string>
   /** The functions that give a result, which Swift wants used or dropped in so many words. */
   results: ReadonlySet<string>
+  /**
+   * The async functions that are awaited, or give a result, which are written as Swift async
+   * functions. The others start a task of their own when they are called.
+   */
+  awaitable?: ReadonlySet<string>
   /** Whether a `{` is to follow, which a closure written after its call would be taken for. */
   beforeBrace: boolean
   /** What the file being written turned out to use that Swift does not have. */

@@ -12,8 +12,85 @@ export function continues(body: Statement[]): boolean {
   return body.some(
     (node) =>
       (node.kind === 'jump' && node.to === 'continue') ||
-      (node.kind === 'if' && (continues(node.then) || continues(node.else))),
+      (node.kind === 'if' && (continues(node.then) || continues(node.else))) ||
+      (node.kind === 'try' &&
+        (continues(node.body) ||
+          continues(node.recover?.body ?? []) ||
+          continues(node.always ?? []))),
   )
+}
+
+/**
+ * Whether statements can fail and leave the failure to whoever awaited them: a `throw`, a
+ * request or an awaited async function, which no `catch` around it takes.
+ */
+export function mayFail(body: Statement[]): boolean {
+  return body.some((node) => {
+    const reads = (...values: (Expression | undefined)[]) =>
+      values.some((value) => {
+        let found = false
+        if (value)
+          visitExpression(value, node.span, {
+            expression(e) {
+              if (e.kind === 'fetch' || (e.kind === 'invoke' && e.awaited && !e.native))
+                found = true
+            },
+          })
+        return found
+      })
+    switch (node.kind) {
+      case 'throw':
+      case 'send':
+        return true
+      case 'call':
+        return Boolean(node.awaited && !node.native) || reads(...node.arguments)
+      case 'emit':
+        return reads(...node.arguments)
+      case 'try':
+        return (
+          (!node.recover && mayFail(node.body)) ||
+          mayFail(node.recover?.body ?? []) ||
+          mayFail(node.always ?? [])
+        )
+      case 'if':
+        return reads(node.condition) || mayFail(node.then) || mayFail(node.else)
+      case 'while':
+        return reads(node.condition) || mayFail(node.body)
+      case 'iterate':
+        return reads(node.of) || mayFail(node.body)
+      case 'loop':
+        return reads(node.condition) || mayFail([node.variable, node.step, ...node.body])
+      case 'let':
+        return reads(node.value)
+      case 'assign':
+      case 'append':
+        return reads(node.target, node.value)
+      case 'remove':
+        return reads(node.target, node.start, node.count)
+      case 'sort':
+        return reads(node.target)
+      case 'return':
+        return reads(node.value)
+      case 'http':
+        return reads(node.url, node.query, node.body)
+      case 'jump':
+        return false
+    }
+  })
+}
+
+/** The functions of a component that are awaited somewhere, by name. */
+export function awaitedFunctions(component: Component): Set<string> {
+  const awaited = new Set<string>()
+  visit(component, {
+    expression(node) {
+      if (node.kind === 'invoke' && node.awaited && !node.native) awaited.add(node.function)
+    },
+    statement(node) {
+      if (node.kind === 'call' && node.awaited && !node.native) awaited.add(node.function)
+    },
+  })
+  return awaited
 }
 
 export function loopBodyShadowsStep(loop: CountedLoop): boolean {
@@ -105,6 +182,8 @@ export function operands(node: Expression): Expression[] {
       return [node.of, node.index, ...(node.fallback ? [node.fallback] : [])]
     case 'invoke':
       return node.arguments
+    case 'fetch':
+      return [node.url, ...(node.query ? [node.query] : []), ...(node.body ? [node.body] : [])]
     case 'interpolation':
       return node.parts
     case 'convert':
@@ -297,6 +376,19 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
       case 'while':
         read(node.condition)
         visitStatements(node.body, visitor)
+        break
+      case 'try':
+        visitStatements(node.body, visitor)
+        visitStatements(node.recover?.body ?? [], visitor)
+        visitStatements(node.always ?? [], visitor)
+        break
+      case 'throw':
+        read(node.message)
+        break
+      case 'send':
+        read(node.url)
+        if (node.query) read(node.query)
+        if (node.body) read(node.body)
         break
       case 'sort':
         read(node.target)

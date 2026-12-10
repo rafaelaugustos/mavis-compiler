@@ -26,6 +26,9 @@ export function narrowIntegers({ models, components }: ir.Parts): ir.Parts {
       statement(n) {
         if (n.kind === 'http' && n.result) external(n.result)
       },
+      expression(n) {
+        if (n.kind === 'fetch') external(n.type)
+      },
       view(node) {
         if (node.kind !== 'screen') return
         for (const r of node.requests ?? []) {
@@ -692,6 +695,25 @@ class Narrowing {
         return { ...node, condition: this.retype(node.condition), body: this.statements(node.body) }
       case 'jump':
         return node
+      case 'try': {
+        const recover = node.recover
+        const caught = recover?.error ? this.within([bind(recover.error, false)]) : this
+        return {
+          ...node,
+          body: this.statements(node.body),
+          ...(recover && { recover: { ...recover, body: caught.statements(recover.body) } }),
+          ...(node.always && { always: this.statements(node.always) }),
+        }
+      }
+      case 'throw':
+        return { ...node, message: this.retype(node.message) }
+      case 'send':
+        return {
+          ...node,
+          url: this.retype(node.url),
+          ...(node.query && { query: this.retype(node.query) }),
+          ...(node.body && { body: this.retype(node.body) }),
+        }
       case 'loop': {
         const counted = this.isNonNegative(node.variable.value) && counts(node)
         const declared = this.declaring(node.variable)
@@ -730,6 +752,7 @@ class Narrowing {
       case 'coalesce':
       case 'unwrap':
       case 'present':
+      case 'fetch':
         return false
       case 'literal':
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
@@ -875,6 +898,13 @@ class Narrowing {
         }
       case 'formatted':
         return { ...node, value: this.retype(node.value) }
+      case 'fetch':
+        return {
+          ...node,
+          url: this.retype(node.url),
+          ...(node.query && { query: this.retype(node.query) }),
+          ...(node.body && { body: this.retype(node.body) }),
+        }
       case 'coalesce':
         return { ...node, value: this.retype(node.value), fallback: this.widen(node.fallback) }
       case 'unwrap':
@@ -969,6 +999,7 @@ class Narrowing {
       case 'present':
       case 'clockPart':
       case 'freshIdentity':
+      case 'fetch':
         return node
       case 'literal':
       case 'state':
