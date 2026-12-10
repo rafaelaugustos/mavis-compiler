@@ -8,6 +8,10 @@
       "types": "./dist/http.d.ts",
       "default": "./dist/http.js"
     },
+    "./i18n": {
+      "types": "./dist/i18n.d.ts",
+      "default": "./dist/i18n.js"
+    },
     "./links": {
       "types": "./dist/links.d.ts",
       "default": "./dist/links.js"

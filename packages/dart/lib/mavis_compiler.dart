@@ -538,6 +538,11 @@ external List<int> range(int count);
 external double parseNumber(String text);
 external String fixed(num value, int digits);
 external String numberText(num value);
+
+/// The text of [key] in the language of the person, from the translations
+/// that mavis.json names: `{name}` writes a value, and `count` chooses between
+/// the forms of a plural.
+external String t(String key, [Map<String, Object> values]);
 external double roundNumber(num value);
 external double floorNumber(num value);
 external double ceilNumber(num value);

@@ -1,3 +1,4 @@
+import type { Span } from './span.js'
 import type { ArrayType, MapType, ObjectType, OptionalType, Type } from './type.js'
 
 export type Expression =
@@ -55,6 +56,7 @@ export type Expression =
   | MakeDate
   | DatePart
   | DateText
+  | Translation
   | DateWith
 
 /**
@@ -112,6 +114,20 @@ export interface DateText {
         timeStyle?: DateStyle
         timeZone?: string
       }
+  type: { kind: 'string' }
+}
+
+/**
+ * The text of a key in the language of the person, from the translations of the app: `t(key,
+ * values)`. Each `{name}` in it is the value of that name, and `count` chooses between the plural
+ * forms of a key that has them, as the language counts.
+ */
+export interface Translation {
+  kind: 'translate'
+  key: string
+  values: { name: string; value: Expression }[]
+  count?: Expression
+  span: Span
   type: { kind: 'string' }
 }
 

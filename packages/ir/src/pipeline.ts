@@ -1,3 +1,4 @@
+import type { Translations } from './translations.js'
 import type { Diagnostic } from './diagnostic.js'
 import type { Picture } from './view.js'
 import type { Module } from './module.js'
@@ -113,6 +114,8 @@ export interface EmitOptions {
   platform?: Platform
   /** With an app, the files are a project of the target, which opens on the app's component. */
   app?: App
+  /** The texts that `t(…)` reads, by language. */
+  translations?: Translations
 }
 
 export interface Backend {

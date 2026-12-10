@@ -328,6 +328,47 @@ extension Expressions on Lower {
     };
   }
 
+  Json translation(MethodInvocation n) {
+    const use =
+        "t takes the key of a translation as a string, and its values in a map, as t('cart.items', {'count': items.length})";
+    final args = n.argumentList.arguments;
+    final key = args.first;
+    if (key is! SimpleStringLiteral || args.length > 2) fail(n, use);
+    final given = args.length > 1 ? args[1] : null;
+    if (given != null && given is! SetOrMapLiteral) fail(given, use);
+    final values = <Json>[];
+    Json? count;
+    for (final element in (given as SetOrMapLiteral?)?.elements ?? []) {
+      if (element is! MapLiteralEntry || element.key is! SimpleStringLiteral)
+        fail(element, use);
+      final name = (element.key as SimpleStringLiteral).value;
+      final value = expr(element.value);
+      final kind = value['type']['kind'];
+      if (!{'string', 'integer', 'double', 'boolean'}.contains(kind))
+        fail(
+          element.value,
+          'A value of a translation is text, a number or a boolean.',
+        );
+      if (name == 'count') {
+        if (kind != 'integer' && kind != 'double')
+          fail(element.value, 'count is the number a plural counts.');
+        count = value;
+      }
+      values.add({
+        'name': name,
+        'value': interpolation([value]),
+      });
+    }
+    return {
+      'kind': 'translate',
+      'key': key.value,
+      'values': values,
+      if (count != null) 'count': count,
+      'span': span(n),
+      'type': string,
+    };
+  }
+
   Json invocation(MethodInvocation n) {
     final name = n.methodName.name,
         args = n.argumentList.arguments,
@@ -335,6 +376,7 @@ extension Expressions on Lower {
     final elem = n.methodName.element;
     if (n.isCascaded || n.operator?.lexeme == '?.')
       fail(n, 'Null-aware and cascade calls are unsupported.');
+    if (fromVocabulary(elem) && name == 't') return translation(n);
     if (fromVocabulary(elem)) {
       final a = expr(args.first);
       switch (name) {

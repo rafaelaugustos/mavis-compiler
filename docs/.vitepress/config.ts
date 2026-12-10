@@ -101,6 +101,7 @@ export default defineConfig({
         items: [
           { text: 'Layout and style', link: '/guide/layout-and-style' },
           { text: 'Themes and dark mode', link: '/guide/themes' },
+          { text: 'Translations', link: '/guide/translations' },
           { text: 'Screens and bars', link: '/guide/screens' },
           { text: 'Liquid Glass', link: '/guide/glass' },
         ],

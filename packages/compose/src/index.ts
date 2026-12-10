@@ -570,7 +570,7 @@ export { kotlinPackage }
 
 export const compose: ir.Backend = {
   name: 'compose',
-  emit(module, { app, platform = 'mobile', assets, natives } = {}) {
+  emit(module, { app, platform = 'mobile', assets, natives, translations } = {}) {
     const storage = ir.serializationPlan(module)
     const writtenFields = app ? ir.writtenModelFields(module) : undefined
     const diagnostics: ir.Diagnostic[] = [...storage.diagnostics]
@@ -843,6 +843,10 @@ export const compose: ir.Backend = {
         'Log.kt',
         template(platform === 'mobile' ? 'MavisLogAndroid.kt' : 'MavisLogDesktop.kt'),
       )
+    if (helpers.delete('i18n')) {
+      own('util', 'I18n.kt', template('MavisI18n.kt'))
+      own('util', 'Translations.kt', translationTable(`${base}.util`, translations, platform))
+    }
     if (helpers.size) own('util', 'Numbers.kt', template('MavisNumbers.kt'))
     if (app) {
       const root = components.get(app.root)
@@ -876,6 +880,9 @@ export const compose: ir.Backend = {
               [...resources.values()],
               networkImages || storage.http,
               needed,
+              translations && files.some(({ path }) => path === 'util/Translations.kt')
+                ? [...translations.languages.keys()]
+                : [],
             )
           : [...files, ...[...resources.values()].map((f) => ({ ...f, path: 'mavis/' + f.path }))],
       diagnostics: diagnostics.sort(ir.byPosition),
@@ -914,4 +921,39 @@ function store(s: ir.Store, out: ir.Writer, ctx: Context): void {
       out.line(`val ${name(computed.name)}: ${type(computed.type, ctx)} get() = ${value}`)
     }
   })
+}
+
+/** The texts of every language, which `MvI18n` reads the language of the person from. */
+function translationTable(
+  pkg: string,
+  translations: ir.Translations | undefined,
+  platform: ir.Platform,
+): string {
+  const languages = [...(translations?.languages ?? [])]
+  const preferred =
+    platform === 'mobile'
+      ? `if (android.os.Build.VERSION.SDK_INT >= 24) {
+        val list = android.os.LocaleList.getDefault()
+        (0 until list.size()).map { list[it].toLanguageTag() }
+    } else {
+        listOf(java.util.Locale.getDefault().toLanguageTag())
+    }`
+      : 'listOf(java.util.Locale.getDefault().toLanguageTag())'
+  const tables = languages.map(([, texts], index) => {
+    const flat = ir.flatTexts(texts)
+    return flat.length
+      ? `private fun mvTexts${index}(): Map<String, String> = hashMapOf(\n${flat.map(([key, text]) => `    ${quote(key)} to ${quote(text)},`).join('\n')}\n)`
+      : `private fun mvTexts${index}(): Map<String, String> = emptyMap()`
+  })
+  return `package ${pkg}
+
+internal const val mvFallback = ${quote(translations?.fallback ?? 'en')}
+
+internal fun mvPreferredLanguages(): List<String> =
+    ${preferred}
+
+internal val mvLanguages: Map<String, () -> Map<String, String>> = mapOf(
+${languages.map(([language], index) => `    ${quote(language)} to ::mvTexts${index},`).join('\n')}
+)
+${tables.map((table) => `\n${table}\n`).join('')}`
 }

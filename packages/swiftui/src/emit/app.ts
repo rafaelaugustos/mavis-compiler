@@ -29,6 +29,7 @@ export function packaged(
       ir.usageEntries(needed.permissions),
       launchEntries(app),
       linkEntries(app),
+      languageEntries(whole),
     ].filter(Boolean)
     return xcodeProject(
       app,
@@ -39,7 +40,7 @@ export function packaged(
   }
   const additional = isDesktop
     ? undefined
-    : [beyondCapabilities(needed), launchEntries(app), linkEntries(app)]
+    : [beyondCapabilities(needed), launchEntries(app), linkEntries(app), languageEntries(whole)]
         .filter(Boolean)
         .join('\n') || undefined
   return [
@@ -313,4 +314,10 @@ ${entries
 </dict>
 </plist>
 `
+}
+
+/** The languages the app is translated to, which Settings offers to choose from for the app. */
+function languageEntries({ languages }: Whole): string | undefined {
+  if (!languages?.length) return undefined
+  return `<key>CFBundleLocalizations</key><array>${languages.map((language) => `<string>${language}</string>`).join('')}</array>`
 }

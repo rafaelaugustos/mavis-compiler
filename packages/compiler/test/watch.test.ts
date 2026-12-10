@@ -82,6 +82,13 @@ describe('isSource', () => {
     expect(isSource('package.json')).toBe(false)
     expect(isSource('apps/mavis.json')).toBe(false)
   })
+
+  it('builds again when a translation changes', () => {
+    expect(isSource('locales/pt-BR.json', [], ['locales'])).toBe(true)
+    expect(isSource('src/locales/en.json', [], ['src/locales'])).toBe(true)
+    expect(isSource('locales/old/en.json', [], ['locales'])).toBe(false)
+    expect(isSource('locales/en.json')).toBe(false)
+  })
 })
 
 describe('schedule', () => {

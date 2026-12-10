@@ -33,6 +33,7 @@ export type Helper =
   | 'strings'
   | 'dates'
   | 'log'
+  | 'i18n'
 
 export function reject(ctx: Context, code: string, message: string): void {
   ctx.diagnostics.push({ code, message, span: ctx.span })
@@ -347,6 +348,15 @@ export function expr(e: ir.Expression, ctx: Context): string {
     case 'datePart':
       if (e.part === 'time') return `${read(e.of)}.time`
       return `${read(e.of)}.part(MvDate.Part.${e.part.toUpperCase()}${e.utc ? ', true' : ''})`
+    case 'translate': {
+      const values = e.values.length
+        ? `, mapOf(${e.values.map(({ name, value }) => `${quote(name)} to ${read(value)}`).join(', ')})`
+        : ''
+      const count = e.count
+        ? `, count = ${e.count.type.kind === 'integer' ? read(e.count) : `${read(e.count)}.toLong()`}`
+        : ''
+      return needed(ctx, 'i18n', `MvI18n.t(${quote(e.key)}${values}${count})`)
+    }
     case 'dateText': {
       const { format } = e
       if (format.kind === 'iso') return `${read(e.of)}.iso`

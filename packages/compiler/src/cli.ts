@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import type { TranslationsConfig } from './translations.js'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { describeApp, type CompileOptions, type Target } from './compile.js'
@@ -116,6 +117,7 @@ const options: CompileOptions = {
 const watching = values.watch === true
 let isOpened = false
 let theme: string | undefined
+let translations: TranslationsConfig | undefined
 let following: (() => void) | undefined
 const keeping = watching && values.run === true
 const session = (): string => Date.now().toString(36)
@@ -123,12 +125,13 @@ let kept = session()
 
 /** The app as it is asked for, and as mavis.json describes it, which is read again each build. */
 function described(): CompileOptions['app'] | false {
-  if (values.app === undefined) return undefined
   const { config, diagnostics } = readConfig(root)
   for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
   if (diagnostics.length) return false
-  const { identifier, theme: given, ...store } = config ?? {}
-  theme = given
+  const { identifier, theme: styled, translations: translated, ...store } = config ?? {}
+  theme = styled
+  translations = translated
+  if (values.app === undefined) return undefined
   try {
     return { ...describeApp(values.app, values.id ?? identifier), ...store }
   } catch (error) {
@@ -159,6 +162,7 @@ async function run(): Promise<boolean> {
       ...options,
       app,
       ...(theme && { theme }),
+      ...(translations && { translations }),
       ...(keeping && app && { keepState: kept }),
     },
     out,
@@ -208,7 +212,12 @@ if (!watching) {
       `${stamp()}${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
     )
   })
-  const watcher = watchSources(root, [out], () => builds.request())
+  const watcher = watchSources(
+    root,
+    [out],
+    () => builds.request(),
+    () => (translations ? [translations.folder] : []),
+  )
   watcher.on('error', (error) => {
     console.error(`Stopped watching: ${error.message}`)
     process.exit(1)

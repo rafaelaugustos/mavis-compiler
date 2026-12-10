@@ -16,6 +16,7 @@ import {
   storedInitial,
   HTTP_MODULE,
   LINKS_MODULE,
+  I18N_MODULE,
   STORAGE_MODULE,
   isOnLink,
   lowerLink,
@@ -105,6 +106,7 @@ function componentFunction(
         from === STORAGE_MODULE ||
         from === HTTP_MODULE ||
         from === LINKS_MODULE ||
+        from === I18N_MODULE ||
         c?.isTypeOnly ||
         (!c && sheets.has(from)) ||
         (c?.name && imports.has(c.name.text))

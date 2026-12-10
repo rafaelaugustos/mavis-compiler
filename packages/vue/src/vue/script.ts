@@ -17,6 +17,7 @@ import {
   storedInitial,
   HTTP_MODULE,
   LINKS_MODULE,
+  I18N_MODULE,
   STORAGE_MODULE,
   isOnLink,
   lowerLink,
@@ -586,7 +587,9 @@ export function lowerScript(
         isComponent(statement) ||
         importsNatives(statement, context) ||
         (ts.isStringLiteral(statement.moduleSpecifier) &&
-          [STORAGE_MODULE, HTTP_MODULE, LINKS_MODULE].includes(statement.moduleSpecifier.text))
+          [STORAGE_MODULE, HTTP_MODULE, LINKS_MODULE, I18N_MODULE].includes(
+            statement.moduleSpecifier.text,
+          ))
       if (isKnown || importsTypes(statement, checker)) return
       throw refuse(context, statement, 'unsupported-import', IMPORTS)
     }

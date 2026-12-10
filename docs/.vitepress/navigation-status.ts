@@ -53,6 +53,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'Custom properties, a theme, and colors for dark mode',
   },
+  translations: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Texts in the language of the person, with values and plurals',
+  },
   release: {
     status: 'new',
     release: '0.4.0',

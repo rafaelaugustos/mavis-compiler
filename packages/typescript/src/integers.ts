@@ -799,6 +799,7 @@ class Narrowing {
       case 'datePart':
       case 'dateText':
       case 'dateWith':
+      case 'translate':
         return false
       case 'literal':
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
@@ -1058,6 +1059,12 @@ class Narrowing {
       case 'datePart':
       case 'dateText':
         return { ...node, of: this.retype(node.of) }
+      case 'translate':
+        return {
+          ...node,
+          values: node.values.map(({ name, value }) => ({ name, value: this.retype(value) })),
+          ...(node.count && { count: this.retype(node.count) }),
+        }
       case 'dateWith':
         return { ...node, of: this.retype(node.of), value: this.widen(node.value) }
       case 'at': {
@@ -1092,6 +1099,7 @@ class Narrowing {
       case 'datePart':
       case 'dateText':
       case 'dateWith':
+      case 'translate':
         return node
       case 'literal':
       case 'state':

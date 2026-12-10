@@ -238,6 +238,8 @@ export function operands(node: Expression): Expression[] {
     case 'datePart':
     case 'dateText':
       return [node.of]
+    case 'translate':
+      return [...node.values.map(({ value }) => value), ...(node.count ? [node.count] : [])]
     case 'dateWith':
       return [node.of, node.value]
   }

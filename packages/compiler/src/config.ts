@@ -1,3 +1,4 @@
+import type { TranslationsConfig } from './translations.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type {
@@ -18,6 +19,8 @@ export type AppConfig = Pick<
   identifier?: string
   /** The CSS file whose custom properties every stylesheet of the app reads. */
   theme?: string
+  /** The folder of the JSON files of the texts `t(…)` reads, a language each. */
+  translations?: TranslationsConfig
 }
 
 const KEYS = new Set([
@@ -30,6 +33,7 @@ const KEYS = new Set([
   'links',
   'push',
   'theme',
+  'translations',
 ])
 const SCHEME = /^[a-z][a-z0-9+.-]*$/
 const DOMAIN = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
@@ -144,7 +148,7 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
       fail(key, `${key} is not a setting of ${CONFIG}: it takes ${[...KEYS].join(', ')}`)
   }
   const config: AppConfig = {}
-  const { identifier, version, build, icon, splash, ios, links, push, theme } = read
+  const { identifier, version, build, icon, splash, ios, links, push, theme, translations } = read
   if (identifier !== undefined) {
     if (typeof identifier === 'string') config.identifier = identifier
     else fail('identifier', 'identifier is a string, as in com.example.shop')
@@ -310,6 +314,22 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
       fail('theme', 'theme is the path of a CSS file, from the root of the project')
     else if (!existsSync(resolve(root, theme))) fail('theme', `${theme} cannot be read`)
     else config.theme = theme
+  }
+  if (translations !== undefined) {
+    const given = typeof translations === 'string' ? { folder: translations } : translations
+    const USE =
+      'translations is the folder of a JSON file for each language, as "locales", or { "folder": "locales", "fallback": "pt-BR" }'
+    if (!isObject(given) || typeof given.folder !== 'string') fail('translations', USE)
+    else if (Object.keys(given).some((key) => key !== 'folder' && key !== 'fallback'))
+      fail('translations', USE)
+    else if (given.fallback !== undefined && typeof given.fallback !== 'string')
+      fail(
+        'fallback',
+        'fallback is the language of a person whose languages have no translation, as en',
+      )
+    else if (!existsSync(resolve(root, given.folder)))
+      fail('translations', `${given.folder} cannot be read`)
+    else config.translations = { folder: given.folder, fallback: given.fallback ?? 'en' }
   }
   return diagnostics.length ? { diagnostics } : { config, diagnostics }
 }

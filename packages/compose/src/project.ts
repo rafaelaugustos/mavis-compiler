@@ -176,6 +176,7 @@ export function packaged(
   assets: OutputFile[] = [],
   needsInternet = false,
   needed: Omit<NativeRequirements, 'span'> = mergeRequirements([], [], 'android'),
+  languages: string[] = [],
 ): OutputFile[] {
   const android = platform === 'mobile'
   const extra: string[] = []
@@ -254,7 +255,7 @@ export function packaged(
         {
           path: 'src/main/AndroidManifest.xml',
           contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${declared}
-    <application android:label="${app.name}"${app.icon ? ' android:icon="@mipmap/ic_launcher"' : ''} android:theme="${app.splash ? '@style/MavisTheme' : '@android:style/Theme.Material.Light.NoActionBar'}">${metadata}
+    <application android:label="${app.name}"${app.icon ? ' android:icon="@mipmap/ic_launcher"' : ''}${languages.length > 1 ? ' android:localeConfig="@xml/locales_config"' : ''} android:theme="${app.splash ? '@style/MavisTheme' : '@android:style/Theme.Material.Light.NoActionBar'}">${metadata}
         <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''}${opens ? ' android:launchMode="singleTask"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -271,6 +272,14 @@ export function packaged(
         },
         ...storeResources(app),
         ...(firebase ? [{ path: 'src/main/res/values/firebase.xml', contents: firebase }] : []),
+        ...(languages.length > 1
+          ? [
+              {
+                path: 'src/main/res/xml/locales_config.xml',
+                contents: `<?xml version="1.0" encoding="utf-8"?>\n<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n${languages.map((language) => `    <locale android:name="${language}" />\n`).join('')}</locale-config>\n`,
+              },
+            ]
+          : []),
         {
           path: src + 'MainActivity.kt',
           contents: `package ${base}

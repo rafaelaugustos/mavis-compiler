@@ -1,4 +1,9 @@
 import { imageAssets } from './assets.js'
+import {
+  readTranslations,
+  translationDiagnostics,
+  type TranslationsConfig,
+} from './translations.js'
 import { nativeSources } from './implementations.js'
 import { readFileSync } from 'node:fs'
 import { extname, relative, resolve, sep } from 'node:path'
@@ -46,6 +51,8 @@ export interface CompileOptions {
   keepState?: string
   /** The CSS file, from the root, whose custom properties every stylesheet of the app reads. */
   theme?: string
+  /** Where the texts that `t(…)` reads are, as mavis.json names them. */
+  translations?: TranslationsConfig
 }
 
 export interface CompileResult {
@@ -63,6 +70,7 @@ export function compile({
   backend = targets[target],
   keepState,
   theme,
+  translations,
 }: CompileOptions): CompileResult {
   const [first = ''] = files
   if (!frontend && files.length) {
@@ -92,8 +100,14 @@ export function compile({
   const images = imageAssets(lowered.module, root)
   if (images.diagnostics.length) return { files: [], diagnostics: images.diagnostics }
   const natives = nativeSources(lowered.module, root)
+  const translated = translations ? readTranslations(root, translations) : undefined
+  if (translated && 'diagnostics' in translated)
+    return { files: [], diagnostics: translated.diagnostics }
+  const untranslated = translationDiagnostics(lowered.module, translated?.translations)
+  if (untranslated.length) return { files: [], diagnostics: untranslated }
   const options = {
     platform,
+    ...(translated && { translations: translated.translations }),
     ...(images.assets.size && { assets: images.assets }),
     ...(natives.size && { natives }),
   }
