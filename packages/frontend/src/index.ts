@@ -68,6 +68,7 @@ export interface Adapter {
     path: string,
     diagnostics: ir.Diagnostic[],
     paths: ModulePaths,
+    theme?: ir.ThemeVariables,
   ): Source | undefined
 }
 
@@ -83,12 +84,18 @@ interface Unit {
 }
 
 /** The files given and, from one to the next, every component that they import. */
-function readApp(root: string, files: string[], adapter: Adapter, paths: ModulePaths): Unit[] {
+function readApp(
+  root: string,
+  files: string[],
+  adapter: Adapter,
+  paths: ModulePaths,
+  theme?: ir.ThemeVariables,
+): Unit[] {
   const units = new Map<string, Unit>()
   const pending = files.map((file) => resolve(root, file))
   for (const path of pending) {
     if (units.has(path)) continue
-    const unit = readUnit(root, path, adapter, paths)
+    const unit = readUnit(root, path, adapter, paths, theme)
     units.set(path, unit)
     pending.push(...unit.imports.values())
   }
@@ -102,11 +109,17 @@ function shownPath(root: string, path: string): string {
   return relative(root, path).split(sep).join('/')
 }
 
-function readUnit(root: string, path: string, adapter: Adapter, paths: ModulePaths): Unit {
+function readUnit(
+  root: string,
+  path: string,
+  adapter: Adapter,
+  paths: ModulePaths,
+  theme?: ir.ThemeVariables,
+): Unit {
   const file = new AuthoredFile(shownPath(root, path), readFileSync(path, 'utf8'))
   const diagnostics: ir.Diagnostic[] = []
   const name = recover(diagnostics, () => componentName(file))
-  const source = recover(diagnostics, () => adapter.read(file, path, diagnostics, paths))
+  const source = recover(diagnostics, () => adapter.read(file, path, diagnostics, paths, theme))
   const imports = new Map<string, string>()
   for (const imported of source?.imports ?? []) {
     const from = paths.resolve(imported.from, path)
@@ -573,9 +586,9 @@ function componentName(file: AuthoredFile): string {
 export function componentFrontend(adapter: Adapter): ir.Frontend {
   return {
     name: adapter.name,
-    lower({ root, files }) {
+    lower({ root, files, theme }) {
       const paths = modulePaths(resolve(root, files[0] ?? '.'))
-      const units = readApp(root, files, adapter, paths)
+      const units = readApp(root, files, adapter, paths, theme)
       const {
         components: lowered,
         shared,

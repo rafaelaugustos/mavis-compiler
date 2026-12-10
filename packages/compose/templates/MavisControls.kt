@@ -3,6 +3,7 @@ package mavis.generated
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -25,8 +26,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal val MvActive = compositionLocalOf { true }
-internal val MvAccent = Color(0xFF2563A8)
 internal val MvTextStyle = compositionLocalOf { TextStyle(color = Color(0xFF191B20), fontSize = 16.sp) }
+
+/** The color of what can be pressed, lighter when the system is dark. */
+internal val MvAccent: Color
+    @Composable @ReadOnlyComposable get() = if (isSystemInDarkTheme()) Color(0xFF7AA7E6) else Color(0xFF2563A8)
+
+/** What a screen shows behind its views: white, or black when the system is dark. */
+internal val MvBackground: Color
+    @Composable @ReadOnlyComposable get() = if (isSystemInDarkTheme()) Color.Black else Color.White
+
+/** The surface of a glass that has no tint of its own. */
+internal val MvGlass: Color
+    @Composable @ReadOnlyComposable get() = if (isSystemInDarkTheme()) Color(0xFF2C2C2E) else Color.White
+
+/**
+ * The look of the app as the system has it, light or dark: its text, and what is behind its
+ * views, which change with the system without the app starting again.
+ */
+@Composable
+internal fun MvTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val text = MvTextStyle.current.copy(color = if (dark) Color(0xFFE8EAED) else Color(0xFF191B20))
+    CompositionLocalProvider(MvTextStyle provides text) {
+        Box(Modifier.fillMaxSize().background(MvBackground)) { content() }
+    }
+}
 
 @Composable
 internal fun MvButton(text: String, modifier: Modifier, style: TextStyle, enabled: Boolean = true, onClick: () -> Unit) {
@@ -43,7 +68,7 @@ internal fun MvInput(value: String, onValueChange: (String) -> Unit, hint: Strin
         modifier = modifier.heightIn(min = 44.dp).semantics { if (hint.isNotEmpty()) contentDescription = hint },
         decorationBox = { field ->
             Box(contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {
-                if (value.isEmpty()) BasicText(hint, style = style.copy(color = Color.DarkGray))
+                if (value.isEmpty()) BasicText(hint, style = style.copy(color = if (isSystemInDarkTheme()) Color.LightGray else Color.DarkGray))
                 field()
             }
         }

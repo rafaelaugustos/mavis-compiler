@@ -66,7 +66,7 @@ fun ExpenseEditor(
         }
         __mvState.__mvWatch0(__mvWatch0_0)
     }
-    Column(__mvModifier.fillMaxSize().background(Color.White)) {
+    Column(__mvModifier.fillMaxSize().background(MvBackground)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             __mvBack?.let { MvAction("Back", null, it) }
             MvAction("Cancel", null) mvClick@{

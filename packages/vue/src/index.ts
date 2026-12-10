@@ -7,8 +7,8 @@ export const vueFrontend = componentFrontend({
   name: 'vue',
   modulePath: virtualPath,
   unreadable: UNREADABLE,
-  read(file, path, diagnostics) {
-    const source = readSource(file, path, diagnostics)
+  read(file, path, diagnostics, _paths, theme) {
+    const source = readSource(file, path, diagnostics, theme)
     if (!source) return undefined
     return {
       text: source.module.text,

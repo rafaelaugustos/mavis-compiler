@@ -527,6 +527,9 @@ const libraryTypes = new Set([
   'MvActive',
   'MvAccent',
   'MvTextStyle',
+  'MvBackground',
+  'MvGlass',
+  'MvTheme',
 ])
 
 /** A file of Mavis Compiler's own, in the layer that it belongs to and in the package of the app. */

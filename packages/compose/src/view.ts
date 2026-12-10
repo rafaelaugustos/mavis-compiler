@@ -41,6 +41,10 @@ const horizontal = { start: 'Start', center: 'CenterHorizontally', end: 'End' }
 const vertical = { start: 'Top', center: 'CenterVertically', end: 'Bottom' }
 
 export function color(c: ir.Color): string {
+  return c.dark ? `(if (isSystemInDarkTheme()) ${shade(c.dark)} else ${shade(c)})` : shade(c)
+}
+
+function shade(c: ir.Shade): string {
   const hex = [Math.round(c.alpha * 255), c.red, c.green, c.blue]
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('')
@@ -77,7 +81,7 @@ function inParent(s: ir.Style, parent: Parent): string {
  */
 function constant(ctx: Context, kind: string, code: string): string {
   const made = ctx.constants
-  if (!made) return code
+  if (!made || code.includes('isSystemInDarkTheme()')) return code
   let named = made.get(code)
   if (!named) {
     named = `mv${kind}${[...made.values()].filter((n) => n.startsWith(`mv${kind}`)).length}`
@@ -118,8 +122,8 @@ function modifier(
     const surface = s.glass.tint
       ? color(s.glass.tint)
       : s.glass.variant === 'clear'
-        ? 'Color.White.copy(alpha = 0.66f)'
-        : 'Color.White.copy(alpha = 0.90f)'
+        ? 'MvGlass.copy(alpha = 0.66f)'
+        : 'MvGlass.copy(alpha = 0.90f)'
     m += `.clip(${shape}).background(${surface})`
   } else {
     if (s.cornerRadius !== undefined)
@@ -375,7 +379,7 @@ export function view(
     }
     case 'screen': {
       for (const r of node.requests ?? []) http(r, out, ctx)
-      const background = node.background ? color(node.background) : 'Color.White'
+      const background = node.background ? color(node.background) : 'MvBackground'
       out.block(`Column(${base}.fillMaxSize().background(${background})) {`, () => {
         const bar = node.bar
         if (bar || (back && !node.backButtonHidden)) {

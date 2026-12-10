@@ -49,7 +49,7 @@ function packageConfig(directory: string): string | undefined {
 
 export const dartFrontend: ir.Frontend = {
   name: 'dart',
-  lower({ root, files }) {
+  lower({ root, files, theme }) {
     const empty: ir.Module = { version: ir.IR_VERSION, models: [], components: [] }
     if (!files.length) return { module: empty, diagnostics: [] }
     const file = relative(root, resolve(root, files[0]!))
@@ -78,6 +78,7 @@ export const dartFrontend: ir.Frontend = {
     const drafts = read.drafts.map((draft) => logged(draft, models, draft.declared.name))
     if (diagnostics.length) return { module: empty, diagnostics: diagnostics.sort(ir.byPosition) }
     const layout: LayoutDraft[] = drafts.map(({ declared, root: node, styles }) => {
+      let variables = theme
       const rules = styles.flatMap(({ path, span }) => {
         let contents: string
         try {
@@ -86,13 +87,21 @@ export const dartFrontend: ir.Frontend = {
           diagnostics.push({ code: 'unsupported-style', message: `Cannot read ${path}`, span })
           return []
         }
-        return readSheet(
+        const read = readSheet(
           [{ text: contents, offset: 0 }],
           new AuthoredFile(path, contents),
           diagnostics,
-        ).rules
+          theme,
+        )
+        variables = read.variables ?? variables
+        return read.rules
       })
-      return { declared, root: node, sheet: { rules }, diagnostics }
+      return {
+        declared,
+        root: node,
+        sheet: variables ? { rules, variables } : { rules },
+        diagnostics,
+      }
     })
     const components = [...placeComponents(layout, natives).values()]
     diagnostics.push(...sharedArrays(components), ...components.flatMap((c) => changingReads(c)))

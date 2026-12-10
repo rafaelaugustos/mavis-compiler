@@ -115,6 +115,7 @@ const options: CompileOptions = {
 }
 const watching = values.watch === true
 let isOpened = false
+let theme: string | undefined
 let following: (() => void) | undefined
 const keeping = watching && values.run === true
 const session = (): string => Date.now().toString(36)
@@ -126,7 +127,8 @@ function described(): CompileOptions['app'] | false {
   const { config, diagnostics } = readConfig(root)
   for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
   if (diagnostics.length) return false
-  const { identifier, ...store } = config ?? {}
+  const { identifier, theme: given, ...store } = config ?? {}
+  theme = given
   try {
     return { ...describeApp(values.app, values.id ?? identifier), ...store }
   } catch (error) {
@@ -153,7 +155,12 @@ async function run(): Promise<boolean> {
     return false
   }
   const { diagnostics, written } = build(
-    { ...options, app, ...(keeping && app && { keepState: kept }) },
+    {
+      ...options,
+      app,
+      ...(theme && { theme }),
+      ...(keeping && app && { keepState: kept }),
+    },
     out,
   )
   const took = `${Math.round(performance.now() - started)} ms`

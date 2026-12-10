@@ -48,6 +48,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'Previews of each view, and reloads that keep state',
   },
+  themes: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'Custom properties, a theme, and colors for dark mode',
+  },
   release: {
     status: 'new',
     release: '0.4.0',

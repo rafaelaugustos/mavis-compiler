@@ -22,7 +22,7 @@ export const reactFrontend = componentFrontend({
     allowImportingTsExtensions: true,
     noUncheckedSideEffectImports: false,
   },
-  read(file, path, diagnostics, paths) {
+  read(file, path, diagnostics, paths, theme) {
     const syntax = ts.createSourceFile(
       path,
       file.text,
@@ -31,7 +31,7 @@ export const reactFrontend = componentFrontend({
       ts.ScriptKind.TSX,
     )
     const imports: Source['imports'] = []
-    const sheet: Sheet = { rules: [] }
+    const sheet: Sheet = theme ? { rules: [], variables: theme } : { rules: [] }
     const sheets = new Set<string>()
     for (const statement of syntax.statements) {
       if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
@@ -55,7 +55,9 @@ export const reactFrontend = componentFrontend({
             .join('/'),
           readFileSync(absolute, 'utf8'),
         )
-        sheet.rules.push(...readSheet([{ text: css.text, offset: 0 }], css, diagnostics).rules)
+        const read = readSheet([{ text: css.text, offset: 0 }], css, diagnostics, theme)
+        sheet.rules.push(...read.rules)
+        if (read.variables) sheet.variables = read.variables
         sheets.add(specifier)
         continue
       }

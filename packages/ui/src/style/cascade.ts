@@ -1,7 +1,13 @@
 import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type { Attribute, Element } from '../element.js'
 import { PROPERTIES, type Declared } from './declared.js'
-import { CODE, type Sheet } from './sheet.js'
+import { CODE, COLORS, substitute, type Sheet } from './sheet.js'
+
+const PROPERTY_NAMES = {
+  backgroundColor: 'background-color',
+  color: 'color',
+  tintColor: 'tint-color',
+} as const
 
 export interface Cascaded {
   declared: Declared
@@ -46,16 +52,47 @@ export function cascade(element: Element, sheet: Sheet, diagnostics: ir.Diagnost
         : selector === element.tag,
     )
   let declared: Declared = {}
+  let dark: Declared = {}
   for (const rule of [...selected(false), ...selected(true)]) {
-    declared = { ...declared, ...rule.declared }
+    if (!rule.onlyDark) declared = { ...declared, ...rule.declared }
+    dark = { ...dark, ...(rule.dark ?? rule.declared) }
   }
+  const variables = sheet.variables
   for (const attribute of element.attributes) {
     const property = PROPERTIES.find((candidate) => candidate.attribute === attribute.name)
     const value = property && written(attribute)
     if (!property || value === undefined) continue
-    const found = property.read(value.trim())
-    if (found) declared = { ...declared, ...found }
-    else refuse(`${attribute.name} takes ${property.takes}`, attribute)
+    const light = variables ? substitute(value.trim(), (name) => variables.light.get(name)) : value
+    const darkly = variables
+      ? substitute(value.trim(), (name) => variables.dark.get(name) ?? variables.light.get(name))
+      : value
+    if (light === undefined || darkly === undefined) {
+      refuse(
+        `${value.trim()} reads a custom property that no :root declares: declare it in the styles of the component, or in the theme of mavis.json`,
+        attribute,
+      )
+      continue
+    }
+    const found = property.read(light.trim())
+    if (found) {
+      declared = { ...declared, ...found }
+      dark = { ...dark, ...(property.read(darkly.trim()) ?? found) }
+    } else refuse(`${attribute.name} takes ${property.takes}`, attribute)
+  }
+  for (const key of COLORS) {
+    const shade = dark[key]
+    const color = declared[key]
+    if (!shade || JSON.stringify(shade) === JSON.stringify(color)) continue
+    if (!color) {
+      diagnostics.push({
+        code: CODE,
+        message: `${element.tag} has a ${PROPERTY_NAMES[key]} only when the system is dark: give it one outside prefers-color-scheme too`,
+        span: element.span,
+      })
+      continue
+    }
+    const { red, green, blue, alpha } = shade
+    declared = { ...declared, [key]: { ...color, dark: { red, green, blue, alpha } } }
   }
   return { declared, read }
 }

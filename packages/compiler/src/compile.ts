@@ -1,6 +1,7 @@
 import { imageAssets } from './assets.js'
 import { nativeSources } from './implementations.js'
-import { extname, relative, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { extname, relative, resolve, sep } from 'node:path'
 import type {
   App,
   Backend,
@@ -9,7 +10,9 @@ import type {
   Module,
   OutputFile,
   Platform,
+  ThemeVariables,
 } from '@rafaelaugusto/mavis-compiler-ir'
+import { readTheme } from '@rafaelaugusto/mavis-compiler-ui'
 import { asksForPush, keptState, PUSH_TOKEN } from '@rafaelaugusto/mavis-compiler-ir'
 import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
 import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
@@ -41,6 +44,8 @@ export interface CompileOptions {
    * from one launch to the next, as --watch --run does.
    */
   keepState?: string
+  /** The CSS file, from the root, whose custom properties every stylesheet of the app reads. */
+  theme?: string
 }
 
 export interface CompileResult {
@@ -57,6 +62,7 @@ export function compile({
   target = 'swiftui',
   backend = targets[target],
   keepState,
+  theme,
 }: CompileOptions): CompileResult {
   const [first = ''] = files
   if (!frontend && files.length) {
@@ -79,7 +85,9 @@ export function compile({
     }
   }
   const source = frontend ?? frontends.get(extname(first)) ?? vueFrontend
-  const lowered = source.lower({ root, files })
+  const themed = theme === undefined ? undefined : readThemeFile(root, theme)
+  if (themed && 'diagnostics' in themed) return { files: [], diagnostics: themed.diagnostics }
+  const lowered = source.lower({ root, files, ...(themed && { theme: themed.variables }) })
   if (lowered.diagnostics.length > 0) return { files: [], diagnostics: lowered.diagnostics }
   const images = imageAssets(lowered.module, root)
   if (images.diagnostics.length) return { files: [], diagnostics: images.diagnostics }
@@ -106,6 +114,34 @@ export function compile({
     ...options,
     app: { ...rest, ...notified, root: opened.name },
   })
+}
+
+/** The custom properties of the theme in mavis.json, or what is wrong with it. */
+function readThemeFile(
+  root: string,
+  path: string,
+): { variables: ThemeVariables } | { diagnostics: Diagnostic[] } {
+  const shown = path.split(sep).join('/')
+  let text = ''
+  const position = (offset: number) => {
+    const before = text.slice(0, offset).split('\n')
+    return { line: before.length, column: before.at(-1)!.length + 1 }
+  }
+  const span = (start: number, end: number) => ({
+    file: shown,
+    start: position(start),
+    end: position(end),
+  })
+  try {
+    text = readFileSync(resolve(root, path), 'utf8')
+  } catch {
+    return {
+      diagnostics: [{ code: 'missing-theme', message: `${path} cannot be read`, span: span(0, 0) }],
+    }
+  }
+  const diagnostics: Diagnostic[] = []
+  const variables = readTheme(text, { span }, diagnostics)
+  return diagnostics.length ? { diagnostics } : { variables }
 }
 
 /** An Android app that asks for a push token is one of the apps of the Firebase project it names. */

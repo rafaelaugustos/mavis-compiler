@@ -6,6 +6,17 @@ export interface FrontendInput {
   /** Spans name files relative to this directory. */
   root: string
   files: string[]
+  /** The custom properties that every stylesheet of the app reads, from its theme. */
+  theme?: ThemeVariables
+}
+
+/**
+ * The custom properties of `:root`, as `--accent: #2563a8`, and those that
+ * `@media (prefers-color-scheme: dark)` gives another value.
+ */
+export interface ThemeVariables {
+  light: ReadonlyMap<string, string>
+  dark: ReadonlyMap<string, string>
 }
 
 export interface FrontendResult {

@@ -278,10 +278,13 @@ export function packaged(
 ${opens ? 'import android.content.Intent\n' : ''}import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
-${root}${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${places
+${root}\nimport ${base}.designsystem.MvTheme${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${places
             .filter((line) => !line.endsWith('mvUserCache'))
             .map((line) => '\n' + line)
             .join('')}
@@ -289,7 +292,14 @@ ${root}${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${places
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null) ${opened('intent?')}` : ''}
-        setContent { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
+        setContent {
+            val dark = isSystemInDarkTheme()
+            DisposableEffect(dark) {
+                enableEdgeToEdge()
+                onDispose {}
+            }
+            MvTheme { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
+        }
     }${
       opens
         ? `
@@ -320,7 +330,7 @@ class MainActivity : ComponentActivity() {
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-${root}${places
+${root}\nimport ${base}.designsystem.MvTheme${places
             .filter((line) => !line.endsWith('MvFiles'))
             .map((line) => '\n' + line)
             .join('')}
@@ -330,11 +340,11 @@ ${
     ? `fun main() {
     MvOffline.directory = mvUserCache(${quote(app.identifier)})
     application {
-        Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
+        Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${name(app.root)}() } }
     }
 }`
     : `fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
+    Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${name(app.root)}() } }
 }`
 }
 `,

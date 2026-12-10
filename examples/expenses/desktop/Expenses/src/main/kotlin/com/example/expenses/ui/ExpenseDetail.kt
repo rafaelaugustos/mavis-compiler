@@ -44,7 +44,7 @@ fun ExpenseDetail(
     val __mvArg2 = rememberUpdatedState(onPay)
     val __mvArg3 = rememberUpdatedState(onEdit)
     val __mvState = remember { ExpenseDetailState(__mvArg0, __mvArg1, __mvArg2, __mvArg3) }
-    Column(__mvModifier.fillMaxSize().background(Color.White)) {
+    Column(__mvModifier.fillMaxSize().background(MvBackground)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             __mvBack?.let { MvAction("Back", null, it) }
             BasicText("Expense details", Modifier.weight(1f), style = MvTextStyle.current.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))

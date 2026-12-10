@@ -16,9 +16,21 @@ export type AppConfig = Pick<
   'version' | 'build' | 'icon' | 'splash' | 'apple' | 'links' | 'push'
 > & {
   identifier?: string
+  /** The CSS file whose custom properties every stylesheet of the app reads. */
+  theme?: string
 }
 
-const KEYS = new Set(['identifier', 'version', 'build', 'icon', 'splash', 'ios', 'links', 'push'])
+const KEYS = new Set([
+  'identifier',
+  'version',
+  'build',
+  'icon',
+  'splash',
+  'ios',
+  'links',
+  'push',
+  'theme',
+])
 const SCHEME = /^[a-z][a-z0-9+.-]*$/
 const DOMAIN = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
 
@@ -132,7 +144,7 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
       fail(key, `${key} is not a setting of ${CONFIG}: it takes ${[...KEYS].join(', ')}`)
   }
   const config: AppConfig = {}
-  const { identifier, version, build, icon, splash, ios, links, push } = read
+  const { identifier, version, build, icon, splash, ios, links, push, theme } = read
   if (identifier !== undefined) {
     if (typeof identifier === 'string') config.identifier = identifier
     else fail('identifier', 'identifier is a string, as in com.example.shop')
@@ -292,6 +304,12 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
       }
       config.push = notified
     }
+  }
+  if (theme !== undefined) {
+    if (typeof theme !== 'string' || !theme.endsWith('.css'))
+      fail('theme', 'theme is the path of a CSS file, from the root of the project')
+    else if (!existsSync(resolve(root, theme))) fail('theme', `${theme} cannot be read`)
+    else config.theme = theme
   }
   return diagnostics.length ? { diagnostics } : { config, diagnostics }
 }

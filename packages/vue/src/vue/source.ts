@@ -20,11 +20,12 @@ export function readSource(
   file: AuthoredFile,
   path: string,
   diagnostics: ir.Diagnostic[],
+  theme?: ir.ThemeVariables,
 ): Source | undefined {
   const sfc = readSfc(file)
   const outline = readOutline(file, sfc.script, diagnostics)
   const template = readTemplate(sfc.template, file, diagnostics)
-  const sheet = readSheet(sfc.styles, file, diagnostics)
+  const sheet = readSheet(sfc.styles, file, diagnostics, theme)
   if (!template || diagnostics.length > 0) return undefined
   const module = buildVirtualModule(file, path, sfc.script, template, outline)
   return { file, path, outline, template, module, sheet }

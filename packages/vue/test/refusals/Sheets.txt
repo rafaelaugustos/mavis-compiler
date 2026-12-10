@@ -3,7 +3,7 @@
 13:1 unsupported-style: .page > Text is not supported: a selector is a class or an element for now
 14:1 unsupported-style: Text:highlighted is not supported: a selector is a class or an element for now
 15:1 unsupported-style: #title is not supported: a selector is a class or an element for now
-18:1 unsupported-style: @media is not supported in a stylesheet yet
+18:1 unsupported-style: @media is supported for prefers-color-scheme: dark
 24:3 unsupported-style: opacity takes a number from 0 to 1
 25:3 unsupported-style: font-size takes a number of points, as in 16
 26:3 unsupported-style: white-space takes normal, wrap or nowrap in a stylesheet, and true or false on an element
