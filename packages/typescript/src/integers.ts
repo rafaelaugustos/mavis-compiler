@@ -688,6 +688,10 @@ class Narrowing {
         return { ...node, arguments: this.arguments(node.function, node.arguments, node.native) }
       case 'emit':
         return { ...node, arguments: this.raised(node.event, node.arguments) }
+      case 'while':
+        return { ...node, condition: this.retype(node.condition), body: this.statements(node.body) }
+      case 'jump':
+        return node
       case 'loop': {
         const counted = this.isNonNegative(node.variable.value) && counts(node)
         const declared = this.declaring(node.variable)
@@ -719,6 +723,9 @@ class Narrowing {
     if (node.type.kind === 'optional') return false
     switch (node.kind) {
       case 'freshIdentity':
+      case 'join':
+      case 'textEdit':
+      case 'formatted':
       case 'nothing':
       case 'coalesce':
       case 'unwrap':
@@ -858,6 +865,16 @@ class Narrowing {
         return { ...node, of: this.retype(node.of) }
       case 'nothing':
         return node
+      case 'join':
+        return { ...node, of: this.retype(node.of), separator: this.retype(node.separator) }
+      case 'textEdit':
+        return {
+          ...node,
+          of: this.retype(node.of),
+          arguments: [this.retype(node.arguments[0]), this.retype(node.arguments[1])],
+        }
+      case 'formatted':
+        return { ...node, value: this.retype(node.value) }
       case 'coalesce':
         return { ...node, value: this.retype(node.value), fallback: this.widen(node.fallback) }
       case 'unwrap':
@@ -943,6 +960,9 @@ class Narrowing {
   private asInteger(node: ir.Expression): ir.Expression {
     const type = withNumbers(node.type, 'integer')
     switch (node.kind) {
+      case 'join':
+      case 'textEdit':
+      case 'formatted':
       case 'nothing':
       case 'coalesce':
       case 'unwrap':

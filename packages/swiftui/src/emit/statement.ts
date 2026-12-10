@@ -81,11 +81,28 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
       out.line(`${owned(handlerName(node.event), site)}(${values.join(', ')})`)
       break
     }
+    case 'while':
+      if (node.after) {
+        out.block('repeat {', () => statements(node.body, out, site))
+        out.line(`while ${expression(node.condition, site)}`)
+      } else {
+        const condition = expression(node.condition, { ...site, beforeBrace: true })
+        out.block(`while ${condition} {`, () => statements(node.body, out, site))
+      }
+      break
+    case 'jump':
+      out.line(node.to)
+      break
     case 'loop':
       out.block('do {', () => {
         statement(node.variable, out, site)
         const inside = binding(site, [node.variable.name])
         out.block(`while ${expression(node.condition, { ...inside, beforeBrace: true })} {`, () => {
+          if (ir.continues(node.body)) {
+            out.block('defer {', () => statement(node.step, out, inside))
+            statements(node.body, out, inside)
+            return
+          }
           if (ir.loopBodyShadowsStep(node))
             out.block('do {', () => statements(node.body, out, inside))
           else statements(node.body, out, inside)

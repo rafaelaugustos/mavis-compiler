@@ -105,6 +105,10 @@ function lowerUnnarrowed(node: ts.Expression, context: Context, expected?: ir.Ty
   const authored = context.bindings.expression?.(node, context)
   if (authored) return authored
   if (ts.isParenthesizedExpression(node)) return lowerExpression(node.expression, context, expected)
+  if (ts.isNonNullExpression(node)) {
+    const value = lowerExpression(node.expression, context, expected)
+    return value.type.kind === 'optional' ? { kind: 'unwrap', value, type: value.type.of } : value
+  }
   if (ts.isNumericLiteral(node)) return { kind: 'literal', value: Number(node.text), type: DOUBLE }
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
     return ir.text(node.text)
@@ -678,6 +682,16 @@ function lowerArrayMethod(
     return { kind: 'sorted', of, compare, type: of.type }
   }
   if (FINDS.has(method)) return lowerFind(node, context)
+  if (method === 'join') {
+    const [written, extra] = node.arguments
+    if (extra || (written && ts.isSpreadElement(written))) {
+      throw unsupported('join takes the string to put between the elements, and nothing else')
+    }
+    const separator = written ? lowerExpression(written, context) : ir.text(',')
+    if (separator.type.kind !== 'string')
+      throw unsupported('join puts a string between the elements')
+    return { kind: 'join', of, separator, type: { kind: 'string' } }
+  }
   throw unsupported(
     IN_PLACE.has(method)
       ? `${method} changes the array, so it is a statement of its own and gives nothing back, for now`

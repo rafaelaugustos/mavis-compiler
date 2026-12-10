@@ -43,6 +43,49 @@ export type Expression =
   | Coalesce
   | Unwrap
   | Present
+  | Join
+  | TextEdit
+  | Formatted
+
+/** The elements of an array written one after another, as JavaScript's `join` writes them. */
+export interface Join {
+  kind: 'join'
+  of: Expression
+  separator: Expression
+  type: { kind: 'string' }
+}
+
+/**
+ * A string with another put in: `replace` and `replaceAll` with a string to look for and what to
+ * put in its place, `padStart` and `padEnd` with the length to reach and what to fill it with.
+ */
+export interface TextEdit {
+  kind: 'textEdit'
+  method: 'replace' | 'replaceAll' | 'padStart' | 'padEnd'
+  of: Expression
+  arguments: [Expression, Expression]
+  type: { kind: 'string' }
+}
+
+/**
+ * A number written for people by the platform's own formatter, as `toLocaleString` and
+ * `Intl.NumberFormat` ask for it: grouped, rounded half away from zero, in a currency or a percent.
+ */
+export interface Formatted {
+  kind: 'formatted'
+  value: Expression
+  /** A BCP 47 tag, or the device's own language and region when there is none. */
+  locale: string | undefined
+  style: 'decimal' | 'currency' | 'percent'
+  /** An ISO 4217 code, for a currency. */
+  currency: string | undefined
+  /**
+   * How many digits to write after the point, at least and at most: always given for a decimal or a
+   * percent, and for a currency only where the source says, which otherwise takes its own.
+   */
+  fractionDigits: { minimum: number; maximum: number } | undefined
+  type: { kind: 'string' }
+}
 
 /** null or undefined, where a value may be missing. */
 export interface Nothing {
@@ -330,6 +373,11 @@ export interface Match {
 export interface Parse {
   kind: 'parse'
   text: Expression
+  /**
+   * Number reads the whole text. `parseFloat` reads the number at its start, and `parseInt` the
+   * whole one there: in base 10, or in base 16 after `0x` when no base is given.
+   */
+  as?: 'float' | 'integer' | 'decimal'
   type: { kind: 'double' }
 }
 

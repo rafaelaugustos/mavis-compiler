@@ -1,7 +1,6 @@
 14:30 unsupported-expression: reduce needs the value to start from, which is what it gives for an empty array: without one it throws there
 15:50 unsupported-expression: reduce takes a function written here that names what the elements before came to and the element, and only returns an expression, and then the value to start from, for now
 16:81 unsupported-expression: reduce comes to a number, a string or a boolean for now, and this starts from an array
-17:41 unsupported-expression: join is not supported on an array yet
 18:7 unsupported-call: bump changes state, so it cannot be called where a value is only read
 30:35 unsupported-expression: filter takes a function written here that names the element, and its position when it needs it, and only returns an expression, for now
 31:35 unsupported-expression: filter takes a function written here that names the element, and its position when it needs it, and only returns an expression, for now
@@ -21,7 +20,6 @@
 54:9 unsupported-sharing: An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in [...array]
 56:3 unsupported-sharing: An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in [...array]
 63:3 unsupported-loop: This loop could change the array it goes over, and JavaScript would go over the elements as they change: go over a copy, as in for (const item of [...items])
-65:19 unsupported-statement: break is not supported yet: return from a function, or loop over what filter or slice gives
 67:24 unsupported-loop: for…of over a string goes through its code points, which is not supported yet
 69:19 unsupported-expression: toSorted without a function orders the elements as text, which is supported for strings only, for now: give it one that compares two elements, as in (a, b) => a - b
 70:28 unsupported-expression: sort changes the array, so it is a statement of its own and gives nothing back, for now

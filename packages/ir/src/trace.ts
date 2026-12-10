@@ -183,6 +183,10 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           run(node.body, nested, isWatched)
           break
         }
+        case 'while':
+          reading(node.condition, inside, isWatched)
+          run(node.body, inside, isWatched)
+          break
         case 'loop': {
           reads(node.variable.value)
           const nested = new Map(inside)

@@ -7,6 +7,15 @@ import { controlRead } from './view.js'
 import type { BarEntry, BarItem, BarWhen, ControlValue, Destination, Screen, View } from './view.js'
 
 /** The update is outside the body in the source, even when the body shadows an outer name. */
+/** Whether a `continue` in the body goes on to the next run of this loop, and not of one inside it. */
+export function continues(body: Statement[]): boolean {
+  return body.some(
+    (node) =>
+      (node.kind === 'jump' && node.to === 'continue') ||
+      (node.kind === 'if' && (continues(node.then) || continues(node.else))),
+  )
+}
+
 export function loopBodyShadowsStep(loop: CountedLoop): boolean {
   const declared = new Set(loop.body.flatMap((s) => (s.kind === 'let' ? [s.name] : [])))
   let shadowed = false
@@ -81,6 +90,12 @@ export function operands(node: Expression): Expression[] {
       return [node.of]
     case 'nothing':
       return []
+    case 'join':
+      return [node.of, node.separator]
+    case 'textEdit':
+      return [node.of, ...node.arguments]
+    case 'formatted':
+      return [node.value]
     case 'coalesce':
       return [node.value, node.fallback]
     case 'unwrap':
@@ -277,6 +292,10 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         break
       case 'iterate':
         read(node.of)
+        visitStatements(node.body, visitor)
+        break
+      case 'while':
+        read(node.condition)
         visitStatements(node.body, visitor)
         break
       case 'sort':

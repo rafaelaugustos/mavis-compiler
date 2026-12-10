@@ -73,15 +73,16 @@ function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
   if (ts.isExpressionStatement(node)) return [lowerEffect(node.expression, context)]
   if (ts.isForStatement(node)) return [countedLoop(node, context)]
   if (ts.isForOfStatement(node)) return [iteration(node, context)]
+  if (ts.isWhileStatement(node) || ts.isDoStatement(node)) return [whileLoop(node, context)]
+  if (ts.isLabeledStatement(node)) {
+    throw refuse(context, node.label, 'unsupported-statement', 'A label is not supported yet')
+  }
   if (ts.isBreakStatement(node) || ts.isContinueStatement(node)) {
-    throw refuse(
-      context,
-      node,
-      'unsupported-statement',
-      ts.isBreakStatement(node)
-        ? 'break is not supported yet: return from a function, or loop over what filter or slice gives'
-        : 'continue is not supported yet: put the rest of the loop under an if',
-    )
+    if (node.label) {
+      throw refuse(context, node.label, 'unsupported-statement', 'A label is not supported yet')
+    }
+    const to = ts.isBreakStatement(node) ? 'break' : 'continue'
+    return [{ kind: 'jump', to, span: context.span(node) }]
   }
   if (ts.isIfStatement(node)) return [lowerIf(node, context)]
   if (ts.isReturnStatement(node)) {
@@ -89,6 +90,24 @@ function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
     return [{ kind: 'return', value: undefined, span: context.span(node) }]
   }
   throw unsupported(node, context)
+}
+
+function whileLoop(node: ts.WhileStatement | ts.DoStatement, outer: Context): ir.WhileLoop {
+  const context: Context = {
+    ...outer,
+    locals: new Map(outer.locals),
+    variables: new Map(outer.variables),
+    checkedIndex: undefined,
+  }
+  const written = node.statement
+  const body = lowerStatements(ts.isBlock(written) ? written.statements : [written], context)
+  return {
+    kind: 'while',
+    condition: lowerCondition(node.expression, outer),
+    body,
+    ...(ts.isDoStatement(node) && { after: true as const }),
+    span: context.span(node),
+  }
 }
 
 function countedLoop(node: ts.ForStatement, outer: Context): ir.CountedLoop {

@@ -137,6 +137,12 @@ export function staleReads(component: ir.Component): ir.Diagnostic[] {
           for (const name of [...(then ?? []), ...(otherwise ?? [])]) assigned.add(name)
           break
         }
+        case 'while':
+          for (let pass = 0; pass < 2; pass++) {
+            reads(node.condition)
+            for (const name of run(node.body, assigned, writes, reading) ?? []) assigned.add(name)
+          }
+          break
         case 'loop':
           reads(node.variable.value)
           for (let pass = 0; pass < 2; pass++) {

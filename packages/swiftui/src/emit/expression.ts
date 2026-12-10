@@ -114,9 +114,25 @@ export function expression(node: ir.Expression, site: Site): string {
       return `${primary(node.of, site)}.${REWRITINGS[node.method]}`
     case 'match':
       return match(node, site)
-    case 'parse':
+    case 'parse': {
+      const text = expression(node.text, before(site, false))
+      if (node.as === 'float') {
+        site.needs.add('parsingPrefix')
+        return `Double(parsingPrefix: ${text})`
+      }
+      if (node.as) {
+        site.needs.add('parsingInteger')
+        return `Double(parsingInteger: ${text}, hex: ${node.as === 'integer'})`
+      }
       site.needs.add('parsing')
-      return `Double(parsing: ${expression(node.text, before(site, false))})`
+      return `Double(parsing: ${text})`
+    }
+    case 'join':
+      return join(node, site)
+    case 'textEdit':
+      return textEdit(node, site)
+    case 'formatted':
+      return formatted(node, site)
     case 'fixed':
       site.needs.add('fixed')
       return `${primary(node.value, site)}.fixed(${node.digits})`
@@ -162,6 +178,72 @@ function find(node: ir.Find, site: Site): string {
       ? `${of}.${isLast ? 'last' : 'first'} ${closure}`
       : `${of}.enumerated()${isLast ? '.reversed()' : ''}.first ${closure}?.element`
   return node.fallback ? `(${found} ?? ${primary(node.fallback, inner)})` : `(${found})`
+}
+
+/** Each element as JavaScript's `String` writes it, and an element that is missing as nothing. */
+function join(node: ir.Join, site: Site): string {
+  const inner = before(site, false)
+  const of = primary(node.of, inner)
+  const separator = expression(node.separator, inner)
+  const element = node.of.type.kind === 'array' ? node.of.type.element : node.of.type
+  const written = (value: string, type: ir.Type): string | undefined => {
+    if (type.kind === 'string') return value
+    if (type.kind === 'double') {
+      site.needs.add('text')
+      return `${value}.text`
+    }
+    if (type.kind === 'integer' || type.kind === 'boolean') return `String(${value})`
+    if (type.kind !== 'optional') return undefined
+    const present = written('$0', type.of)
+    return present && `(${value}.map { ${present} } ?? "")`
+  }
+  const each = written('$0', element)
+  if (each === undefined) {
+    refuse(site, 'unsupported-join', 'join writes strings, numbers and booleans, for now')
+    return '""'
+  }
+  const strings = each === '$0' ? of : `${of}.map { ${each} }`
+  return `${strings}.joined(separator: ${separator})`
+}
+
+function textEdit(node: ir.TextEdit, site: Site): string {
+  const inner = before(site, false)
+  const [first, second] = node.arguments
+  const of = primary(node.of, inner)
+  if (node.method === 'replace' || node.method === 'replaceAll') {
+    site.needs.add('replace')
+    const pattern = expression(first, inner)
+    const all = node.method === 'replaceAll'
+    return `${of}.mvReplace(${pattern}, ${expression(second, inner)}, all: ${all})`
+  }
+  site.needs.add('pad')
+  const length =
+    first.type.kind === 'integer' ? `Double(${expression(first, inner)})` : expression(first, inner)
+  const atStart = node.method === 'padStart'
+  return `${of}.mvPad(${length}, ${expression(second, inner)}, atStart: ${atStart})`
+}
+
+/** Foundation's format style, which rounds half to even unless it is told otherwise, as JavaScript does not. */
+function formatted(node: ir.Formatted, site: Site): string {
+  const inner = before(site, false)
+  const value =
+    node.value.type.kind === 'integer'
+      ? `Double(${expression(node.value, inner)})`
+      : primary(node.value, inner)
+  const style =
+    node.style === 'currency'
+      ? `.currency(code: "${escaped(node.currency ?? '')}")`
+      : node.style === 'percent'
+        ? '.percent'
+        : '.number'
+  const digits = node.fractionDigits
+  const parts = [
+    style,
+    ...(node.locale ? [`.locale(Locale(identifier: "${escaped(node.locale)}"))`] : []),
+    ...(digits ? [`.precision(.fractionLength(${digits.minimum}...${digits.maximum}))`] : []),
+    '.rounded(rule: .toNearestOrAwayFromZero)',
+  ]
+  return `${value}.formatted(${parts.join('')})`
 }
 
 /** Positions are numbers that may have a fraction, as JavaScript's are. */
@@ -365,6 +447,9 @@ function isPrimary(node: ir.Expression): boolean {
       return true
     case 'literal':
       return typeof node.value !== 'number' || node.value >= 0
+    case 'join':
+    case 'textEdit':
+    case 'formatted':
     case 'nothing':
     case 'coalesce':
     case 'unwrap':

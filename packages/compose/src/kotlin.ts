@@ -15,7 +15,16 @@ export interface Context {
   constants?: Map<string, string>
 }
 export type Helper =
-  'text' | 'parse' | 'fixed' | 'trim' | 'round' | 'splice' | 'index' | 'collections' | 'lists'
+  | 'text'
+  | 'parse'
+  | 'fixed'
+  | 'trim'
+  | 'round'
+  | 'splice'
+  | 'index'
+  | 'collections'
+  | 'lists'
+  | 'strings'
 
 export function reject(ctx: Context, code: string, message: string): void {
   ctx.diagnostics.push({ code, message, span: ctx.span })
@@ -228,7 +237,58 @@ export function expr(e: ir.Expression, ctx: Context): string {
     case 'match':
       return `${read(e.of)}.${e.method === 'includes' ? 'contains' : e.method}(${read(e.value)})`
     case 'parse':
+      if (e.as === 'float') return needed(ctx, 'parse', `mvParseFloat(${read(e.text)})`)
+      if (e.as) {
+        return needed(ctx, 'parse', `mvParseInt(${read(e.text)}, ${e.as === 'integer'})`)
+      }
       return needed(ctx, 'parse', `mvNumber(${read(e.text)})`)
+    case 'join': {
+      const element = e.of.type.kind === 'array' ? e.of.type.element : e.of.type
+      const written = (value: string, t: ir.Type): string | undefined => {
+        if (t.kind === 'string') return value
+        if (t.kind === 'double') return needed(ctx, 'text', `mvText(${value})`)
+        if (t.kind === 'integer' || t.kind === 'boolean') return `${value}.toString()`
+        if (t.kind !== 'optional') return undefined
+        const present = written('it', t.of)
+        return present && `(${value}?.let { ${present} } ?: "")`
+      }
+      const each = written('it', element)
+      if (each === undefined) {
+        reject(ctx, 'unsupported-join', 'join writes strings, numbers and booleans, for now')
+        return '""'
+      }
+      const transform = each === 'it' ? '' : ` { ${each} }`
+      return `${read(e.of)}.joinToString(${read(e.separator)})${transform}`
+    }
+    case 'textEdit': {
+      const [first, second] = e.arguments
+      if (e.method === 'replace' || e.method === 'replaceAll') {
+        const all = e.method === 'replaceAll'
+        return needed(
+          ctx,
+          'strings',
+          `mvReplace(${read(e.of)}, ${read(first)}, ${read(second)}, ${all})`,
+        )
+      }
+      const atStart = e.method === 'padStart'
+      return needed(
+        ctx,
+        'strings',
+        `mvPad(${read(e.of)}, ${double(first)}, ${read(second)}, ${atStart})`,
+      )
+    }
+    case 'formatted': {
+      const digits = e.fractionDigits
+        ? `intArrayOf(${e.fractionDigits.minimum}, ${e.fractionDigits.maximum})`
+        : 'null'
+      const locale = e.locale ? quote(e.locale) : 'null'
+      const currency = e.currency ? quote(e.currency) : 'null'
+      return needed(
+        ctx,
+        'strings',
+        `mvFormat(${double(e.value)}, ${locale}, ${quote(e.style)}, ${currency}, ${digits})`,
+      )
+    }
     case 'fixed':
       return needed(ctx, 'fixed', `mvFixed(${double(e.value)}, ${e.digits})`)
     case 'isNaN':
@@ -392,7 +452,33 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
       case 'return':
         out.line(`return${label ? '@' + label : ''}${node.value ? ' ' + read(node.value) : ''}`)
         break
+      case 'while':
+        if (node.after) {
+          out.block('do {', () => statements(node.body, out, here, label))
+          out.line(`while (${read(node.condition)})`)
+        } else {
+          out.block(`while (${read(node.condition)}) {`, () =>
+            statements(node.body, out, here, label),
+          )
+        }
+        break
+      case 'jump':
+        out.line(node.to)
+        break
       case 'loop':
+        if (ir.continues(node.body)) {
+          out.block('run {', () => {
+            statements([node.variable], out, here, label)
+            out.line('var __mvStepped = false')
+            out.block('while (true) {', () => {
+              out.block('if (__mvStepped) {', () => statements([node.step], out, here, label))
+              out.line('__mvStepped = true')
+              out.line(`if (!(${read(node.condition)})) break`)
+              statements(node.body, out, here, label)
+            })
+          })
+          break
+        }
         out.block('run {', () => {
           statements([node.variable], out, here, label)
           out.block(`while (${read(node.condition)}) {`, () => {

@@ -68,6 +68,36 @@ A number that only ever holds integers is still an `Int`, and is written as text
 src/Initials.vue:6:3: error: slice on a string can cut a character that takes two UTF-16 code units in half, which a Swift string cannot hold [unsupported-slice]
 ```
 
+## Replacing and padding
+
+`replace` and `replaceAll` take a string to look for, not a regular expression, and look for it among the UTF-16 code units. In the replacement, `$$`, `$&`, `` $` `` and `$'` mean what they mean in JavaScript. `padStart` and `padEnd` take the length to reach and a filler, which is a space when none is given.
+
+```ts
+const code = String(7).padStart(3, '0') // '007'
+const greeting = 'Hi NAME'.replace('NAME', name.value)
+```
+
+## Reading numbers
+
+`parseFloat` reads the number at the start of a string, after white space, so `parseFloat('42.5kg')` is `42.5`. `parseInt(text)` reads the whole number there, in base 16 after `0x`. `parseInt(text, 10)` reads only base 10. Other bases are refused for now. Both give `NaN` when the string starts with no number, as JavaScript does.
+
+## Formatting numbers
+
+`toLocaleString(language, options)` and `new Intl.NumberFormat(language, options).format(value)` use the platform's own formatter. That is Foundation's `formatted` in Swift and `java.text.NumberFormat` in Kotlin. Both round half away from zero, as JavaScript does.
+
+```ts
+const price = total.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) // 'R$ 1.234,50'
+const share = new Intl.NumberFormat('en-US', { style: 'percent' }).format(0.25) // '25%'
+```
+
+Write the language as a tag such as `pt-BR`. Leave it out, or pass `undefined`, to use the device's language. The options are:
+
+- `style`: `decimal`, `currency` or `percent`.
+- `currency`: a code such as `BRL`.
+- `minimumFractionDigits` and `maximumFractionDigits`. For a currency, give both or neither.
+
+The text comes from each platform's locale data, which can differ in small ways. For example, Apple writes the yen as `¥` and Android as `￥`.
+
 ## Text as written
 
 A string literal given to SwiftUI's `Text` is a localization key and is read as Markdown, and a number interpolated into it is formatted for the locale: `Text("\(2026)")` shows `2,026`. None of that is in the source, so Mavis Compiler emits `Text(verbatim:)`, which shows the string as it is.

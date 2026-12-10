@@ -16,6 +16,25 @@ export type Statement =
   | HttpCall
   | CountedLoop
   | Iteration
+  | WhileLoop
+  | Jump
+
+/** `while`, or `do…while`: runs `body` for as long as `condition` holds. */
+export interface WhileLoop {
+  kind: 'while'
+  condition: Expression
+  body: Statement[]
+  /** Whether the body runs once before the condition is first checked, as in `do…while`. */
+  after?: true
+  span: Span
+}
+
+/** `break` leaves the loop around it, and `continue` goes on to its next run. */
+export interface Jump {
+  kind: 'jump'
+  to: 'break' | 'continue'
+  span: Span
+}
 
 /**
  * Runs `body` once for each element of an array, in order, as JavaScript's `for…of` does. The
