@@ -25,3 +25,16 @@ describe.each(fixtures)('React $name', (fixture) => {
     }
   })
 })
+
+describe('React effects on Compose', () => {
+  it('hands the values of the render that an effect reads to its method', () => {
+    const root = new URL('../../..', import.meta.url).pathname
+    const files = ['packages/react/test/native/StateProbe.tsx']
+    const { module, diagnostics } = reactFrontend.lower({ root, files })
+    expect(diagnostics).toEqual([])
+    const kotlin = compose.emit(module).files.find((f) => f.path.endsWith('StateProbe.kt'))!
+    expect(kotlin.contents).toContain('fun __mvWatch0(render_count: Long) {')
+    expect(kotlin.contents).toContain('val render_count = __mvState.count')
+    expect(kotlin.contents).toContain('__mvState.__mvWatch0(render_count)')
+  })
+})

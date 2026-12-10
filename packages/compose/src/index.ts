@@ -120,6 +120,7 @@ function component(
   const watchers = c.watchers.map((w, i) => ({
     ...w,
     method: `__mvWatch${i}`,
+    captured: capturedIn(w.body, c),
     early:
       w.immediate &&
       !w.sources.some((s) => s.previous) &&
@@ -132,6 +133,7 @@ function component(
   const effects = c.effects.map((e, i) => ({
     ...e,
     method: `__mvEffect${i}`,
+    captured: capturedIn(e.body, c),
     trace: ir.trace(e.body, c),
     early: runsAtCreation(e.body, [], c),
   }))
@@ -213,19 +215,23 @@ function component(
       )
     }
     for (const w of watchers) {
-      const args = w.sources.flatMap((s) =>
-        [s.value, s.previous].flatMap((local) =>
-          local === undefined ? [] : [`${name(local)}: ${type(s.source.type, ctx)}`],
+      const args = [
+        ...w.sources.flatMap((s) =>
+          [s.value, s.previous].flatMap((local) =>
+            local === undefined ? [] : [`${name(local)}: ${type(s.source.type, ctx)}`],
+          ),
         ),
-      )
+        ...w.captured.map((each) => `${name(each.name)}: ${type(each.value.type, ctx)}`),
+      ]
       out.line()
       out.block(`fun ${w.method}(${args.join(', ')}) {`, () =>
         statements(w.body, out, { ...ctx, span: w.span, builders: listBuilders(w.body) }),
       )
     }
     for (const e of effects) {
+      const args = e.captured.map((each) => `${name(each.name)}: ${type(each.value.type, ctx)}`)
       out.line()
-      out.block(`fun ${e.method}() {`, () =>
+      out.block(`fun ${e.method}(${args.join(', ')}) {`, () =>
         statements(e.body, out, { ...ctx, span: e.span, builders: listBuilders(e.body) }),
       )
     }
@@ -267,7 +273,7 @@ function component(
       out.line(`__mvState.${name(memo.name)}`)
     for (const capture of c.captures ?? [])
       out.line(`val ${name(capture.name)} = ${expr(capture.value, inside)}`)
-    for (const [i, w] of watchers.entries()) watcher(i, w, w.method, w.early, out, inside)
+    for (const [i, w] of watchers.entries()) watcher(i, w, w.early, out, inside)
     for (const e of effects) {
       const tr = e.trace
       const loc = { ...inside, span: e.span }
@@ -282,7 +288,7 @@ function component(
       const ready = e.early ? started(`${e.method}Started`, out) : undefined
       out.block(`LaunchedEffect(${tr.reads.map((r) => expr(r, loc)).join(', ')}) {`, () => {
         if (ready) skipFirst(ready, out)
-        out.line(`__mvState.${e.method}()`)
+        out.line(`__mvState.${e.method}(${e.captured.map((each) => name(each.name)).join(', ')})`)
       })
     }
     view(
@@ -296,6 +302,22 @@ function component(
   })
   out.line('}')
   return out.toString()
+}
+
+type Capture = NonNullable<ir.Component['captures']>[number]
+
+/**
+ * The values of the render that a watcher or an effect reads. The composable holds them, so its
+ * method on the state holder takes each one as an argument.
+ */
+function capturedIn(body: ir.Statement[], c: ir.Component): Capture[] {
+  const read = new Set<string>()
+  ir.visitStatements(body, {
+    expression(e) {
+      if (e.kind === 'local') read.add(e.name)
+    },
+  })
+  return (c.captures ?? []).filter((each) => read.has(each.name))
 }
 
 /**
@@ -357,8 +379,7 @@ function skipFirst(flag: string, out: ir.Writer): void {
 
 function watcher(
   index: number,
-  w: ir.Watcher,
-  method: string,
+  w: ir.Watcher & { method: string; captured: Capture[] },
   early: boolean,
   out: ir.Writer,
   ctx: Context,
@@ -380,8 +401,9 @@ function watcher(
       if (s.value) args.push(w.sameValue ? expr(s.source, loc) : keys[i]!)
       if (s.previous) args.push(`${prefix}${i}Before`)
     }
+    for (const each of w.captured) args.push(name(each.name))
     if (ready) skipFirst(ready, out)
-    out.line(`__mvState.${method}(${args.join(', ')})`)
+    out.line(`__mvState.${w.method}(${args.join(', ')})`)
   })
 }
 
