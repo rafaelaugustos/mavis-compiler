@@ -3,7 +3,7 @@ import type { DefaultTheme } from 'vitepress'
 type Status = 'new' | 'updated'
 
 /** The latest release on npm. A page is marked for what that release brought to it. */
-export const RELEASE = '0.4.0'
+export const RELEASE = '0.5.0'
 
 /** What changed in what Mavis Compiler compiles, by page. Reviewed at each release, not at each edit. */
 const marks: Record<string, { status: Status; release: string; what: string }> = {
@@ -13,9 +13,9 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     what: 'Views and functions written in Swift and Kotlin',
   },
   stores: {
-    status: 'new',
-    release: '0.4.0',
-    what: 'Vue stores and React contexts shared between screens',
+    status: 'updated',
+    release: '0.5.0',
+    what: 'Pinia setup stores and Zustand stores',
   },
   'composables-and-hooks': {
     status: 'new',
@@ -34,9 +34,9 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
   links: { status: 'new', release: '0.4.0', what: 'onLink and links that open the app' },
   push: { status: 'new', release: '0.4.0', what: 'requestPushToken through APNs and FCM' },
   flows: {
-    status: 'new',
-    release: '0.4.0',
-    what: 'UI flows played on a simulator and an emulator',
+    status: 'updated',
+    release: '0.5.0',
+    what: 'A StoreKit test session for purchases in a flow',
   },
   logs: {
     status: 'new',
@@ -83,6 +83,26 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'OAuth pages, Sign in with Apple and Google, giving the token a server checks',
   },
+  screens: {
+    status: 'updated',
+    release: '0.5.0',
+    what: 'vue-router and React Router over a native Navigation',
+  },
+  links: {
+    status: 'updated',
+    release: '0.5.0',
+    what: 'onLink in Dart',
+  },
+  push: {
+    status: 'updated',
+    release: '0.5.0',
+    what: 'requestPushToken in Dart',
+  },
+  dart: {
+    status: 'updated',
+    release: '0.5.0',
+    what: 'onLink, onBackgroundRefresh and requestPushToken',
+  },
   background: {
     status: 'new',
     release: '0.5.0',
@@ -99,14 +119,14 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     what: 'A WebSocket that a screen keeps open, with its messages as events',
   },
   release: {
-    status: 'new',
-    release: '0.4.0',
-    what: 'mavis.json and builds for TestFlight and Google Play',
+    status: 'updated',
+    release: '0.5.0',
+    what: 'sentry and ios.storekit in mavis.json',
   },
   app: {
     status: 'updated',
-    release: '0.4.0',
-    what: '--run on a simulator or a device, and --flow',
+    release: '0.5.0',
+    what: '--device chooses a simulator, an emulator or a device by name',
   },
   http: { status: 'updated', release: '0.4.0', what: 'Headers and signing in' },
   storage: { status: 'updated', release: '0.4.0', what: 'Stored stores and secrets' },
