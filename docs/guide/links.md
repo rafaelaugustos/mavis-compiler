@@ -66,6 +66,8 @@ export default function Shop() {
 
 :::
 
+A [push notification](/guide/push) whose data has a `link` opens it the same way.
+
 `onLink` takes a function of the URL, written in place or declared in the component. It is called once, in the component the app opens on, which lasts as long as the app.
 
 ## iOS

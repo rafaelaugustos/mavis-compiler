@@ -176,6 +176,15 @@ export interface NativeFunction {
   span: Span
 }
 
+/** The built-in that asks for a token of push notifications, which the compiler writes. */
+export const PUSH_TOKEN = 'requestPushToken'
+
+/** Whether a module asks for a token of push notifications. */
+export const asksForPush = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) => native.kind === 'function' && native.builtIn && native.name === PUSH_TOKEN,
+  ) ?? false
+
 /** The natives of each file that declares some, which one file of a target implements. */
 export function nativesByFile(natives: readonly Native[]): Map<string, Native[]> {
   const files = new Map<string, Native[]>()

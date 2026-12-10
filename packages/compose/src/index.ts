@@ -20,6 +20,7 @@ import { packaged } from './project.js'
 import { kotlinPackage, VIEWS_PACKAGE, type Layer } from './layout.js'
 import { nativeFiles } from './native.js'
 import { permissionsSource } from './permissions.js'
+import { pushSource } from './push.js'
 
 const COMPOSE_IMPORTS = `import androidx.compose.runtime.*
 import androidx.compose.foundation.*
@@ -676,6 +677,11 @@ export const compose: ir.Backend = {
       files.push({
         path: 'platform/MavisPermissions.kt',
         contents: permissionsSource(base, needed.permissions, platform === 'mobile'),
+      })
+    if (ir.asksForPush(module.natives))
+      files.push({
+        path: 'platform/MavisPush.kt',
+        contents: pushSource(base, platform === 'mobile'),
       })
     for (const { c, body } of written)
       files.push({

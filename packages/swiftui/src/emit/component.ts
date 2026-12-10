@@ -237,6 +237,13 @@ function body(
         if (url) out.line(`let ${local(url, site)} = __mvURL.absoluteString`)
         statements(action, out, binding(site, parameters))
       })
+      if (site.natives && ir.asksForPush([...site.natives.values()]))
+        out.block('.onAppear {', () =>
+          out.block('MvPush.opens { __mvLink in', () => {
+            if (url) out.line(`let ${local(url, site)} = __mvLink`)
+            statements(action, out, binding(site, parameters))
+          }),
+        )
     }
   }
   if (endsOpen(root)) out.indent(modifiers)

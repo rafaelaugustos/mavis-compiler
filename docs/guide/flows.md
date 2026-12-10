@@ -29,7 +29,7 @@ mavis-compiler build src/Expenses.vue --app Expenses --out android --target comp
   --flow flows/add-expense.json --flow flows/pay-from-details.json
 ```
 
-Each flow starts on the app installed afresh, with nothing it stored. A view is found by what the screen shows: its text, the label it is read out by, as `Add` for a toolbar action of that kind, or the placeholder of a field.
+Each flow starts on the app installed afresh, with nothing it stored. A view is found by what the screen shows: its text, the label it is read out by, as `Add` for a toolbar action of that kind, or the placeholder of a field. What the system shows over the app is found the same way, as `{ "tap": "Allow" }` for the alert that asks for a permission, and on iOS the banner of a notification by its title.
 
 | Step                                    | What it does                                                                     |
 | --------------------------------------- | -------------------------------------------------------------------------------- |

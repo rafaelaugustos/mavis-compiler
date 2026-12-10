@@ -10,6 +10,7 @@ import type {
   OutputFile,
   Platform,
 } from '@rafaelaugusto/mavis-compiler-ir'
+import { asksForPush, PUSH_TOKEN } from '@rafaelaugusto/mavis-compiler-ir'
 import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
 import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
 import { dartFrontend } from '@rafaelaugusto/mavis-compiler-dart'
@@ -87,9 +88,32 @@ export function compile({
     ({ span }) => resolve(root, span.file) === resolve(root, first),
   )
   if (!opened) throw new Error(`The app has no component to open on in ${first}`)
-  const misplaced = linkDiagnostics(lowered.module, opened, app)
+  const misplaced = [
+    ...linkDiagnostics(lowered.module, opened, app),
+    ...(target === 'compose' && platform !== 'desktop' ? pushDiagnostics(lowered.module, app) : []),
+  ]
   if (misplaced.length) return { files: [], diagnostics: misplaced }
-  return backend.emit(lowered.module, { ...options, app: { ...app, root: opened.name } })
+  const { push, ...rest } = app
+  const notified = asksForPush(lowered.module.natives) ? { push: push ?? {} } : {}
+  return backend.emit(lowered.module, {
+    ...options,
+    app: { ...rest, ...notified, root: opened.name },
+  })
+}
+
+/** An Android app that asks for a push token is one of the apps of the Firebase project it names. */
+function pushDiagnostics(module: Module, app: Omit<App, 'root'>): Diagnostic[] {
+  const asked = module.natives?.find(
+    (native) => native.kind === 'function' && native.builtIn && native.name === PUSH_TOKEN,
+  )
+  if (!asked) return []
+  const firebase = app.push?.firebase
+  const message = !firebase
+    ? 'requestPushToken registers with Firebase on Android: give the google-services.json of the Firebase project in mavis.json, as "push": { "firebase": "google-services.json" }'
+    : !firebase.apps.some(({ packageName }) => packageName === app.identifier)
+      ? `The Firebase project ${firebase.projectId} has no Android app ${app.identifier}: add it in the Firebase console, and download its google-services.json again`
+      : undefined
+  return message ? [{ code: 'unsupported-push', message, span: asked.span }] : []
 }
 
 /** onLink is in the component the app opens on, which lasts as long as the app, and has links. */

@@ -99,6 +99,10 @@ function entry(app: ir.App, root: ir.Component, whole: Whole): string {
   out.line()
   out.line('@main')
   out.block(`struct ${name}: ${swiftUI('App')} {`, () => {
+    if (app.push && whole.platform === 'mobile') {
+      out.line('@UIApplicationDelegateAdaptor(MvPushDelegate.self) private var delegate')
+      out.line()
+    }
     if (whole.platform === 'desktop') {
       out.block('init() {', () => {
         out.line('NSApplication.shared.setActivationPolicy(.regular)')

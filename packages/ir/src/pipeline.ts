@@ -51,6 +51,16 @@ export interface App {
   apple?: { team?: string; entitlements?: Readonly<Record<string, PlistValue>> }
   /** The links that open it: URLs of its own scheme, and https URLs of domains it owns. */
   links?: { scheme?: string; domains?: string[] }
+  /** Push notifications, when the app asks for a token: Android registers with this Firebase project. */
+  push?: { firebase?: FirebaseProject }
+}
+
+/** What google-services.json says of a Firebase project, and of each Android app in it. */
+export interface FirebaseProject {
+  projectId: string
+  projectNumber: string
+  storageBucket?: string
+  apps: { packageName: string; appId: string; apiKey: string }[]
 }
 
 /** A PNG of the app, as base64. */

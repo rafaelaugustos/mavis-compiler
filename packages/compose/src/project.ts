@@ -10,6 +10,7 @@ import {
 } from '@rafaelaugusto/mavis-compiler-ir'
 import { name, quote } from './kotlin.js'
 import { folder } from './layout.js'
+import { firebaseValues, PUSH_CHANNEL } from './push.js'
 
 const wrapper = [
   'gradlew',
@@ -224,6 +225,19 @@ export function packaged(
   const keeps = has('data/StoragePlatform.kt')
   const caches = has('data/Http.kt')
   const opens = has('designsystem/Links.kt')
+  const pushes = android && has('platform/MavisPush.kt')
+  const firebase = pushes && app.push?.firebase && firebaseValues(app.push.firebase, app.identifier)
+  const opened = (intent: string) =>
+    `MvLinks.open(${intent}.data?.toString()${pushes ? ` ?: ${intent}.getStringExtra("link")` : ''})`
+  const messaging = pushes
+    ? `
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="${PUSH_CHANNEL}" />
+        <service android:name=".platform.MvMessagingService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>`
+    : ''
   const places = [
     ...(keeps ? [`import ${base}.data.MvFiles`] : []),
     ...(caches ? [`import ${base}.data.MvOffline`, `import ${base}.data.mvUserCache`] : []),
@@ -244,7 +258,7 @@ export function packaged(
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>${opens ? linkFilters(app) : ''}
-        </activity>
+        </activity>${messaging}
     </application>
 </manifest>
 `,
@@ -254,6 +268,7 @@ export function packaged(
           contents: baselineProfile(base),
         },
         ...storeResources(app),
+        ...(firebase ? [{ path: 'src/main/res/values/firebase.xml', contents: firebase }] : []),
         {
           path: src + 'MainActivity.kt',
           contents: `package ${base}
@@ -271,7 +286,7 @@ ${root}${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${places
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? '\n        if (savedInstanceState == null) MvLinks.open(intent?.data?.toString())' : ''}
+        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null) ${opened('intent?')}` : ''}
         setContent { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
     }${
       opens
@@ -279,7 +294,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        MvLinks.open(intent.data?.toString())
+        ${opened('intent')}
     }`
         : ''
     }${

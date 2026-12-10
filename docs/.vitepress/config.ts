@@ -71,6 +71,7 @@ export default defineConfig({
           { text: 'Forms and validation', link: '/guide/forms' },
           { text: 'Storage', link: '/guide/storage' },
           { text: 'Links that open the app', link: '/guide/links' },
+          { text: 'Push notifications', link: '/guide/push' },
           { text: 'Views and state', link: '/guide/views' },
           { text: 'Conditions and lists', link: '/guide/conditions-and-lists' },
           { text: 'Transitions', link: '/guide/transitions' },

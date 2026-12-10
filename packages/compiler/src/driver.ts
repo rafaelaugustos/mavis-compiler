@@ -20,6 +20,7 @@ const FLOW = `import XCTest
 /// Plays the steps of the flow that MAVIS_FLOW gives on the app that MAVIS_APP names.
 final class Flow: XCTestCase {
     private var app: XCUIApplication!
+    private let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     func testFlow() throws {
         let environment = ProcessInfo.processInfo.environment
@@ -37,28 +38,44 @@ final class Flow: XCTestCase {
         }
     }
 
-    private func shown(_ text: String) -> XCUIElement {
-        let matching = NSPredicate(
+    /// What shows the text: a view of the app, or what the system shows over it, as an alert that
+    /// asks for a permission or a notification, which says the text among others.
+    private func shown(_ text: String) -> XCUIElement? {
+        let own = NSPredicate(
             format: "label == %@ OR title == %@ OR value == %@ OR placeholderValue == %@",
             text, text, text, text
         )
-        return app.descendants(matching: .any).matching(matching).firstMatch
+        let viewed = app.descendants(matching: .any).matching(own).firstMatch
+        if viewed.exists { return viewed }
+        let said = NSPredicate(format: "label == %@ OR label CONTAINS %@", text, ", \\(text)")
+        let alerted = system.descendants(matching: .any).matching(said).firstMatch
+        return alerted.exists ? alerted : nil
+    }
+
+    private func found(_ text: String, within seconds: TimeInterval = 10) -> XCUIElement? {
+        let until = Date().addingTimeInterval(seconds)
+        repeat {
+            if let element = shown(text) { return element }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        } while Date() < until
+        return nil
     }
 
     private func play(_ step: [String: Any]) -> String? {
         if let text = step["tap"] as? String {
-            let found = shown(text)
-            guard found.waitForExistence(timeout: 10) else { return "Nothing on the screen shows \\"\\(text)\\"" }
-            found.tap()
+            guard let element = found(text) else { return "Nothing on the screen shows \\"\\(text)\\"" }
+            element.tap()
         } else if let text = step["see"] as? String {
-            guard shown(text).waitForExistence(timeout: 10) else { return "Nothing on the screen shows \\"\\(text)\\"" }
+            guard found(text) != nil else { return "Nothing on the screen shows \\"\\(text)\\"" }
         } else if let text = step["absent"] as? String {
-            let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: shown(text))
-            if XCTWaiter.wait(for: [gone], timeout: 5) != .completed { return "\\"\\(text)\\" is still on the screen" }
+            let until = Date().addingTimeInterval(5)
+            while shown(text) != nil {
+                if Date() >= until { return "\\"\\(text)\\" is still on the screen" }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            }
         } else if let text = step["type"] as? String, let field = step["into"] as? String {
-            let found = shown(field)
-            guard found.waitForExistence(timeout: 10) else { return "No field shows \\"\\(field)\\"" }
-            found.tap()
+            guard let element = found(field) else { return "No field shows \\"\\(field)\\"" }
+            element.tap()
             app.typeText(text)
         } else if step["back"] != nil {
             let named = app.navigationBars.buttons["BackButton"]
@@ -67,7 +84,7 @@ final class Flow: XCTestCase {
             back.tap()
         } else if let link = step["open"] as? String, let url = URL(string: link) {
             XCUIDevice.shared.system.open(url)
-            let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+            let confirm = system.buttons["Open"]
             if confirm.waitForExistence(timeout: 5) { confirm.tap() }
         } else if let seconds = step["wait"] as? Double {
             Thread.sleep(forTimeInterval: seconds)
