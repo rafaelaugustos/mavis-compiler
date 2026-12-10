@@ -221,6 +221,12 @@ export function packaged(
     .join('')
   const src = `src/main/kotlin/${folder(base)}/`
   const asks = android && has('platform/MavisPermissions.kt')
+  const keeps = has('data/StoragePlatform.kt')
+  const caches = has('data/Http.kt')
+  const places = [
+    ...(keeps ? [`import ${base}.data.MvFiles`] : []),
+    ...(caches ? [`import ${base}.data.MvOffline`, `import ${base}.data.mvUserCache`] : []),
+  ]
   const root = `import ${base}.ui.${name(app.root)}${asks ? `\nimport ${base}.platform.MvPermissions` : ''}`
   const hosts: OutputFile[] = android
     ? [
@@ -257,11 +263,14 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
-${root}
+${root}${places
+            .filter((line) => !line.endsWith('mvUserCache'))
+            .map((line) => '\n' + line)
+            .join('')}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}
+        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}
         setContent { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
     }${
       asks
@@ -284,10 +293,22 @@ class MainActivity : ComponentActivity() {
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-${root}
+${root}${places
+            .filter((line) => !line.endsWith('MvFiles'))
+            .map((line) => '\n' + line)
+            .join('')}
 
-fun main() = application {
+${
+  caches
+    ? `fun main() {
+    MvOffline.directory = mvUserCache(${quote(app.identifier)})
+    application {
+        Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
+    }
+}`
+    : `fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
+}`
 }
 `,
         },

@@ -49,7 +49,37 @@ void useDarkTheme() {
 | `key`     | A nonempty string literal, unique in the compiled app. Keep it stable across releases.                             |
 | `initial` | A normal state initializer of the declared type. It supplies the first value and the fallback on a failed restore. |
 
-The compiler recognizes `stored` in the initializer of root component state. Each key has one owner. Pass values to child screens through props and send edits back through events. The child can be in a tab, a sheet or a navigation destination.
+The compiler recognizes `stored` in the initializer of root component state, and of a [store or a context](#in-a-store) in Vue and React. Each key has one owner. Pass values to child screens through props and send edits back through events. The child can be in a tab, a sheet or a navigation destination.
+
+## In a store
+
+A ref of a [Vue store](/guide/stores) or a `useState` of a React provider can be stored too, and every screen that reads it sees the value it had when the app last ran:
+
+```ts [library.ts]
+import { ref } from 'vue'
+import { stored } from '@rafaelaugusto/mavis-compiler/storage'
+import type { Article } from './article'
+
+export const articles = ref<Article[]>(stored('articles', []))
+export const session = ref(stored('session', '', { secure: true }))
+```
+
+```swift
+var articles: [Article] = MavisStorage.read("articles", default: [])
+
+private init() {
+    MavisStorage.track("articles") { [unowned self] in self.articles }
+}
+```
+
+```kotlin
+var articles: List<Article> by mutableStateOf(mvAppStore().read("articles", MvCodecs.list(Article.__mvCodec)) { listOf<Article>() })
+init {
+    mvAppStore().persist("articles", MvCodecs.list(Article.__mvCodec)) { articles }
+}
+```
+
+A store lives as long as the app, so it saves each change for as long as the app runs. On Android `MainActivity` tells the stores where the app keeps its files. An app that embeds the generated sources sets `MvFiles.directory = filesDir` before a store is read.
 
 ## Values and writes
 

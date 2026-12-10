@@ -13,10 +13,21 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** Where the app keeps its files, which MainActivity sets, for the stores that live as long as the app. */
+internal object MvFiles {
+    @Volatile var directory: File? = null
+}
+
+internal fun mvAppStore(): MvStore =
+    MvStore.at(File(checkNotNull(MvFiles.directory) { "MainActivity sets MvFiles.directory" }, "mavis"))
+
 @Composable
 internal fun mvStore(): MvStore {
     val context = LocalContext.current.applicationContext
-    return remember(context) { MvStore.at(File(context.filesDir, "mavis")) }
+    return remember(context) {
+        if (MvFiles.directory == null) MvFiles.directory = context.filesDir
+        MvStore.at(File(context.filesDir, "mavis"))
+    }
 }
 
 private const val MV_SEAL_ALIAS = "mavis.storage"

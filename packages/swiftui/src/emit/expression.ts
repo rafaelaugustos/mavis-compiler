@@ -649,5 +649,6 @@ export function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, site: Site): stri
     : 'nil'
   const query = node.query ? expression(node.query, site) : 'nil'
   const headers = node.headers ? `, headers: ${primary(node.headers, site)}.entries` : ''
-  return `method: "${node.method}", url: ${expression(node.url, site)}, query: ${query}, body: ${body}${headers}`
+  const offline = node.offline ? ', offline: true' : ''
+  return `method: "${node.method}", url: ${expression(node.url, site)}, query: ${query}, body: ${body}${headers}${offline}`
 }

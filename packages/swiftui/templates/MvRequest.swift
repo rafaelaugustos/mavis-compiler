@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SwiftUI
 
@@ -156,26 +157,46 @@ enum MvFetch {
     }
 
     static func send(method: String, url: String, query: String?, body: Data?,
-                     headers: [(String, String)] = []) async throws {
-        _ = try await data(method: method, url: url, query: query, body: body, headers: headers)
+                     headers: [(String, String)] = [], offline: Bool = false) async throws {
+        _ = try await data(method: method, url: url, query: query, body: body, headers: headers, offline: offline)
     }
 
     static func json<T: Decodable>(_ type: T.Type, method: String, url: String, query: String?,
-                                   body: Data?, headers: [(String, String)] = []) async throws -> T {
-        let data = try await data(method: method, url: url, query: query, body: body, headers: headers)
+                                   body: Data?, headers: [(String, String)] = [], offline: Bool = false) async throws -> T {
+        let data = try await data(method: method, url: url, query: query, body: body, headers: headers, offline: offline)
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw Failure(message: "The response does not match the declared JSON type.") }
     }
 
+    /// Where the last answer of an offline request is kept: its file is named after the
+    /// request, headers included, so that one session never answers with another's.
+    private static func kept(_ message: URLRequest) -> URL? {
+        let headers = (message.allHTTPHeaderFields ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+        let name = ([message.url?.absoluteString ?? ""] + headers).joined(separator: "\n")
+        guard let base = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
+                                                       appropriateFor: nil, create: true) else { return nil }
+        let folder = base.appendingPathComponent("Mavis HTTP", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let hash = SHA256.hash(data: Data(name.utf8)).map { String(format: "%02x", $0) }.joined()
+        return folder.appendingPathComponent(hash + ".json")
+    }
+
     private static func data(method: String, url: String, query: String?, body: Data?,
-                             headers: [(String, String)]) async throws -> Data {
+                             headers: [(String, String)], offline: Bool) async throws -> Data {
         let message = try MvRequest.message(method: method, url: url, query: query, body: body, headers: headers)
-        let (data, response) = try await URLSession.shared.data(for: message)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: message)
+        } catch let failure as URLError where offline && failure.code != .cancelled {
+            if let file = kept(message), let earlier = try? Data(contentsOf: file) { return earlier }
+            throw failure
+        }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             throw Failure(message: json?["message"] as? String ?? "HTTP \(http.statusCode)")
         }
+        if offline, let file = kept(message) { try? data.write(to: file, options: .atomic) }
         return data
     }
 }

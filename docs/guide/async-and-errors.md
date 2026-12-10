@@ -114,6 +114,16 @@ suspend fun refresh() {
 
 An async function that is never awaited and gives nothing back keeps the shape it had: it starts a `Task` in Swift and launches a coroutine in Kotlin, in the scope of the composable.
 
+## Answering offline
+
+`offline: true` keeps the last answer of a GET, and answers with it when the network fails, as when the device has no connection or the server cannot be reached. An answer with an error status is not kept and does not fall back:
+
+```ts
+const found = await fetchJson<Article[]>('https://api.example.com/articles', { offline: true })
+```
+
+Each answer is kept in a file named after the request, its headers included, so that a request made with one session's token never answers with another's. Apple apps keep them in the Caches folder, Android apps in the app's cache folder, and desktop apps in the user's cache folder under the app identifier. The system may clear these folders when it needs room, so keep in a [stored state](/guide/storage) what must outlive them. `offline: true` is written as it is, and it is refused on anything but a GET.
+
 ## Waiting for several at once
 
 `await Promise.all([…])` starts the calls together and waits until each has finished. Its results are taken apart into a variable each:

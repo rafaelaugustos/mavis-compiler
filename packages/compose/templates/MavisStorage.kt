@@ -8,6 +8,9 @@ import java.security.MessageDigest
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
 /**
@@ -48,13 +51,17 @@ internal class MvStore(private val directory: File) {
             // A corrupt entry or one written with a different model schema.
             initial()
         }
-        saved[key] = codec.encode(value).toString()
+        val json = codec.encode(value).toString()
+        synchronized(pending) { saved[key] = json }
         return value
     }
     fun save(key: String, json: String) {
-        if (saved[key] == json) return
-        saved[key] = json
-        if (synchronized(pending) { pending.put(key, json) } != null) return
+        val isFirst = synchronized(pending) {
+            if (saved[key] == json) return
+            saved[key] = json
+            pending.put(key, json) == null
+        }
+        if (!isFirst) return
         writer.execute {
             while (true) {
                 val latest = synchronized(pending) { pending[key] } ?: break
@@ -64,6 +71,13 @@ internal class MvStore(private val directory: File) {
             }
         }
     }
+    /** Saves a value of a store, which lives as long as the app, whenever it changes. */
+    fun <T> persist(key: String, codec: MvCodec<T>, value: () -> T) {
+        CoroutineScope(Dispatchers.Default).launch {
+            snapshotFlow { codec.encode(value()).toString() }.collect { save(key, it) }
+        }
+    }
+
     fun write(key: String, json: String): Boolean {
         val sealed = synchronized(pending) { key in secrets }
         return try {

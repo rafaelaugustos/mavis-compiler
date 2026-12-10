@@ -43,8 +43,8 @@ export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | unde
       !ts.isIdentifier(p.name)
     )
       return fail(p, 'Write each option by name')
-    if (!['method', 'query', 'body', 'headers'].includes(p.name.text))
-      return fail(p, 'fetchJson takes method, query, body and headers')
+    if (!['method', 'query', 'body', 'headers', 'offline'].includes(p.name.text))
+      return fail(p, 'fetchJson takes method, query, body, headers and offline')
     values.set(p.name.text, ts.isShorthandPropertyAssignment(p) ? p.name : p.initializer)
   }
   const method = values.get('method')
@@ -56,6 +56,16 @@ export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | unde
     (verb !== 'GET' && values.has('query'))
   )
     return fail(call, 'Only GET takes query, and POST and PATCH need body')
+  const offline = values.get('offline')
+  if (
+    offline &&
+    offline.kind !== ts.SyntaxKind.TrueKeyword &&
+    offline.kind !== ts.SyntaxKind.FalseKeyword
+  )
+    return fail(offline, 'Write offline: true, so that the source shows which requests are kept')
+  const kept = offline?.kind === ts.SyntaxKind.TrueKeyword
+  if (kept && verb !== 'GET')
+    return fail(offline!, 'Only a GET answers from what it kept when the network fails')
   const resolved = c.checker.getResolvedSignature(call)
   const returned = resolved && c.checker.getAwaitedType(resolved.getReturnType())
   const answer =
@@ -71,6 +81,7 @@ export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | unde
     ...(query && { query: conform(lowerExpression(query, c), { kind: 'string' }, query, c) }),
     ...(body && { body: lowerExpression(body, c) }),
     ...(headers && { headers: lowerHeaders(headers, c) }),
+    ...(kept && { offline: true as const }),
     type: answer,
   }
 }

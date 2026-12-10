@@ -640,5 +640,7 @@ export interface Fetch {
   body?: Expression
   /** A record of texts, as `{ Authorization: \`Bearer ${token}\` }`. */
   headers?: Expression
+  /** Answers with the last answer kept for the request when the network fails. */
+  offline?: true
   type: Type
 }

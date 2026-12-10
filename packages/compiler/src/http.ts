@@ -21,14 +21,15 @@ export function request<T = void>(_url: string, _options: Options<T>): void {
 
 type FetchOptions = Headers &
   (
-    | { method?: 'GET'; query?: string; body?: never }
+    | { method?: 'GET'; query?: string; body?: never; offline?: boolean }
     | { method: 'POST' | 'PATCH'; body: unknown; query?: never }
     | { method: 'DELETE'; body?: never; query?: never }
   )
 
 /**
  * Compile an awaited native HTTP request whose JSON answer is read as `T`. It fails with the
- * `message` of the answer, `HTTP <status>`, or what went wrong on the way.
+ * `message` of the answer, `HTTP <status>`, or what went wrong on the way. With `offline: true`
+ * a GET answers with its last answer when the network fails.
  */
 export function fetchJson<T = void>(_url: string, _options?: FetchOptions): Promise<T> {
   throw new Error('fetchJson() runs in the generated native application')
