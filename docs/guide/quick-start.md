@@ -7,7 +7,7 @@ Install Node.js 22 or later and pnpm. You write the screens in Vue, React or Dar
 From the parent directory, start the project creator:
 
 ```sh
-pnpm create @rafaelaugusto/create-typewing
+pnpm create @rafaelaugusto/typewing
 ```
 
 Choose the project name, Vue, React or Dart, and the destinations in the prompts. The creator prints the commands for your project. With Vue, your first screen is `src/App.vue`.
@@ -23,7 +23,7 @@ pnpm ios
 
 The iOS script generates `ios/MyApp.swiftpm` and opens Xcode. Edit **`src/App.vue`**. Use `pnpm ios` to regenerate and reopen it, or `pnpm android` to install and launch the Android version on a connected device or emulator. `pnpm build` generates projects for all the destinations you selected.
 
-To use another package manager, pass `--package-manager npm`, `yarn` or `bun`. The creator also accepts `--framework react` (entry `src/App.tsx`) and `--framework dart` (entry `lib/app.dart`). Dart needs Dart SDK 3.10 or later in the 3.x series and `dart pub get` in the project.
+To use another package manager, pass `--package-manager npm`, `yarn` or `bun`. Without pnpm, start the creator with `npm create @rafaelaugusto/typewing@latest my-app -- --package-manager npm`. The creator also accepts `--framework react` (entry `src/App.tsx`) and `--framework dart` (entry `lib/app.dart`). Dart needs Dart SDK 3.10 or later in the 3.x series and `dart pub get` in the project.
 
 ## Add a native screen to an existing Vue project
 

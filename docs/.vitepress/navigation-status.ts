@@ -2,51 +2,52 @@ import type { DefaultTheme } from 'vitepress'
 
 type Status = 'new' | 'updated'
 
-/** The edition these marks belong to. A mark from another edition is no longer shown. */
-export const EDITION = '2026.12'
+/** The last release on npm. A page is marked for what Typewing has compiled since it. */
+export const RELEASE = '0.2.0'
 
-/** What changed in what Typewing compiles, by page. Reviewed at each edition, not at each edit. */
-const marks: Record<string, { status: Status; edition: string; what: string }> = {
-  'quick-start': {
-    status: 'updated',
-    edition: '2026.12',
-    what: 'npm create @rafaelaugusto/typewing',
-  },
-  app: {
+/** What changed in what Typewing compiles, by page. Reviewed at each release, not at each edit. */
+const marks: Record<string, { status: Status; since: string; what: string }> = {
+  'project-layout': {
     status: 'new',
-    edition: '2026.12',
-    what: 'build --app writes an app that Xcode opens, or one for a Mac',
+    since: '0.2.0',
+    what: 'Generated files in Apple’s and Google’s project structure',
   },
-  example: { status: 'new', edition: '2026.12', what: 'A whole app, with what is written from it' },
-  'layout-and-style': {
-    status: 'new',
-    edition: '2026.12',
-    what: 'Typewing layouts and scoped CSS compile on both backends',
-  },
+  http: { status: 'new', since: '0.2.0', what: 'Typed JSON with Request and request()' },
+  forms: { status: 'new', since: '0.2.0', what: 'Form, Section, Progress and input options' },
+  storage: { status: 'new', since: '0.2.0', what: 'stored(key, initial)' },
+  tabs: { status: 'new', since: '0.2.0', what: 'Tabs with a navigation path each' },
+  search: { status: 'new', since: '0.2.0', what: 'Search on a Screen' },
+  dates: { status: 'new', since: '0.2.0', what: 'DatePicker' },
+  pressable: { status: 'new', since: '0.2.0', what: 'Pressable' },
+  'list-position': { status: 'new', since: '0.2.0', what: 'List anchors and scroll position' },
+  images: { status: 'new', since: '0.2.0', what: 'Bundled and URI images' },
   screens: {
-    status: 'new',
-    edition: '2026.12',
-    what: 'App-defined screen components, typed paths and native Back',
-  },
-  glass: { status: 'new', edition: '2026.12', what: 'Glass and GlassGroup' },
-  'strings-and-numbers': {
-    status: 'new',
-    edition: '2026.12',
-    what: 'trim, includes, Number(), toFixed and Math.round as JavaScript has them',
-  },
-  'objects-and-functions': {
     status: 'updated',
-    edition: '2026.12',
-    what: 'Interfaces shared from a .ts file',
+    since: '0.2.0',
+    what: 'Typed navigation paths and app-defined screens',
   },
-  components: { status: 'updated', edition: '2026.12', what: 'Objects and arrays as props' },
-  'variables-and-arrays': { status: 'updated', edition: '2026.12', what: 'reduce' },
-  differences: {
+  inputs: { status: 'updated', since: '0.2.0', what: 'TextArea, focus and disabled actions' },
+  'variables-and-arrays': {
     status: 'updated',
-    edition: '2026.12',
-    what: 'Bars, scrolled content, glass and a Mac',
+    since: '0.2.0',
+    what: 'Counted loops and indexed reads',
   },
-  status: { status: 'updated', edition: '2026.12', what: 'Screens, glass, an app' },
+  numbers: { status: 'updated', since: '0.2.0', what: 'Remainder' },
+  'layout-and-style': {
+    status: 'updated',
+    since: '0.2.0',
+    what: 'Spacing and proportional maximum width',
+  },
+  reactivity: {
+    status: 'updated',
+    since: '0.2.0',
+    what: 'Cached computed values and watchers before the first frame',
+  },
+  status: {
+    status: 'updated',
+    since: '0.2.0',
+    what: 'Lists, tabs, search, HTTP, forms and storage',
+  },
 }
 
 const words: Record<Status, string> = { new: 'New', updated: 'Updated' }
@@ -64,9 +65,9 @@ export function withStatus(items: DefaultTheme.SidebarItem[]): DefaultTheme.Side
     const next = { ...item }
     if (item.items) next.items = withStatus(item.items)
     const mark = item.link && marks[item.link.replace('/guide/', '')]
-    if (!mark || mark.edition !== EDITION) return next
+    if (!mark || mark.since !== RELEASE) return next
     const label = item.text ?? ''
-    const described = escape(`${words[mark.status]} in ${mark.edition}: ${mark.what}`)
+    const described = escape(`${words[mark.status]} since ${mark.since}: ${mark.what}`)
     next.text = `<span class="nav-name">${escape(label)}</span><span class="nav-status ${mark.status}" role="img" title="${described}" aria-label="${described}">${words[mark.status]}</span>`
     next.docFooterText = item.docFooterText ?? label
     return next

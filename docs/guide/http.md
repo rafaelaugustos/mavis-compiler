@@ -167,7 +167,7 @@ cp -R examples/catalog/android-debug/. /tmp/typewing-catalog-android/Catalog/src
 adb reverse tcp:8787 tcp:8787
 cd /tmp/typewing-catalog-android/Catalog
 ./gradlew installDebug
-adb shell am start -n com.example.catalog/typewing.generated.TypewingActivity
+adb shell am start -n com.example.catalog/.MainActivity
 ```
 
 The overlay permits HTTP to `localhost` in this example's debug variant. For a deployed app, use an HTTPS endpoint the device can reach. Generated Android projects declare the internet permission and use the platform's transport security defaults. [Vue example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/vue/Catalog.vue) · [React example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/react/Catalog.tsx) · [Dart example](https://github.com/rafaelaugustos/typewing/blob/main/examples/catalog/dart/catalog.dart)

@@ -8,7 +8,7 @@ The Vue frontend reads `<script setup lang="ts">` and template directives. The R
 | React            | Available |
 | Dart             | Available |
 
-Both native backends consume the same IR. SwiftUI targets iOS and macOS. Compose targets Android and desktop.
+Both native backends consume the same IR. SwiftUI targets iOS and macOS. Compose targets Android and desktop. Each writes its files in the structure its platform recommends. [Project layout](/guide/project-layout)
 
 ## Compiler packages
 

@@ -31,6 +31,10 @@ Use a literal URI or bind a string containing one. HTTPS, readable `file:` URLs 
 
 A change of URI starts a new load. An unavailable or undecodable image leaves the frame empty and retains its accessibility label. For built-in interface symbols, use `Icon`. [Symbol names](/guide/screens) · [Library example](/guide/library)
 
+### Decoding and caching
+
+Images are decoded off the main thread, at the size they are displayed at rather than at the full size of the file. Decoded images stay in a memory cache shared by the whole app, so a row that scrolls back into view shows its picture at once. Apple targets use `NSCache`, which the system empties when memory runs short. Compose uses a least-recently-used cache bounded to an eighth of the heap. A larger frame for the same source decodes it again at the larger size.
+
 ## Choosing a bundled image per item
 
 Bind `src` to the row value and declare every eligible relative path in a literal `assets` array. Paths are relative to the component file. The compiler reads each PNG or JPEG at build time and packages identical bytes once. The generated app matches the complete source string to that set. An unmatched value displays the empty image placeholder with its supplied accessibility label. It never becomes a network request.

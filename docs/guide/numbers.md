@@ -62,3 +62,14 @@ private func add() {
 ## Remainder
 
 Vue and React preserve JavaScript remainder semantics. `-5 % 3` yields `-2`, `5.5 % 2` yields `1.5`, and a zero divisor produces `NaN`. Dart uses Euclidean modulo, so `-5 % 3` yields `1`. Both native backends follow the authored language.
+
+A remainder is an integer (`Int` in Swift, `Long` in Kotlin) when its divisor is a nonzero integer literal and its dividend is an integer that cannot be negative: a non-negative literal, a length, the counter of a loop that starts at zero or above and only counts up, a constant set from one of these, or a sum, product or remainder of them. Then it can be neither `NaN` nor `-0`, and integer arithmetic gives JavaScript's answer. Any other remainder is a `Double`, worked out as JavaScript does.
+
+```ts
+for (let i = 0; i < 2000; i++) {
+  const base = i % 12
+  rows.push(names[base] ?? '')
+}
+```
+
+Here `base` is an `Int`. With `let i = -1`, or a divisor held in a variable, it would be a `Double`.

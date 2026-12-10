@@ -1,6 +1,6 @@
 ---
 title: 'Storage'
-description: 'The stored(key, initial) API, supported values, ownership, restore and write behavior, and storage locations on the four native targets.'
+description: 'The stored(key, initial) API, supported values, ownership, restore and write behaviour, and storage locations on the four native targets.'
 ---
 
 # Storage
@@ -57,7 +57,7 @@ The compiler recognizes `stored` in the initializer of root component state. Eac
 
 Strings, booleans, numbers, typed records and lists of supported values can be stored. Record fields can themselves contain records or lists. The schema must form a finite tree. Updating a nested field, replacing a list, or assigning a new scalar changes the saved value.
 
-When the root state is created, the native backend reads the entry and decodes it with its current schema. A missing, unreadable or incompatible entry uses `initial`. After the UI observes an edit, Typewing encodes the new value as JSON and replaces the key’s file atomically. Each key is independent. Store fields together in one record when they need to change as a unit.
+When the root state is created, the native backend reads the entry and decodes it with its current schema. A missing, unreadable or incompatible entry uses `initial`. When the value changes, Typewing encodes it as JSON once for that change, not on every redraw, and writes it off the main thread: on a background queue on Apple targets and on a thread of its own on Compose. Writes are made in order. When several changes arrive before a write starts, only the latest is written. A read finds a value that is still waiting to be written. Each write replaces the key’s file atomically. An Apple app waits for its pending writes as it terminates, and Compose saves an unsaved value when the composable that owns it leaves. Each key is independent. Store fields together in one record when they need to change as a unit.
 
 ## Reset and schema changes
 

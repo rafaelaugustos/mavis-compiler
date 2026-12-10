@@ -70,7 +70,7 @@ useMotion((motion) => {
     </div>
     <p class="hero-command">
       <span aria-hidden="true">$</span>
-      <code>pnpm create @rafaelaugusto/create-typewing</code>
+      <code>pnpm create @rafaelaugusto/typewing</code>
     </p>
     <details class="hero-options">
       <summary>Vue for iOS and Android</summary>

@@ -36,6 +36,8 @@ private var tip: Double {
 Text(verbatim: "Tip \(tip.fixed(2)) at \(percent)%, on \(amount.text)")
 ```
 
+In the generated Swift, `amount` and `isValid` also keep their last value, since they parse and trim. `tip` is plain arithmetic and is worked out each time it is read. [Cached computed values](/guide/reactivity#cached-computed-values)
+
 ## Where Swift answers differently
 
 Swift's own functions answer differently at the edges, so a file that needs one of these ends with it, in an extension that is private to that file:

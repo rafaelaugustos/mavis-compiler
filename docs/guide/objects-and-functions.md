@@ -58,13 +58,13 @@ private func summary(_ count: Int) -> String {
 }
 ```
 
-It is a class and not a struct because a JavaScript object is shared by whatever holds it: `toggle` changes the todo that the list holds, not a copy. It is `@Observable` so that a view that read `todo.done` is drawn again when it changes, which is what a `ref` gives an object in Vue. `ref({ name: '' })` with no type written gets a class named after the ref.
+It is a class and not a struct because a JavaScript object is shared by whatever holds it: `toggle` changes the todo that the list holds, not a copy. It is `@Observable` so that a view that read `todo.done` is drawn again when it changes, which is what a `ref` gives an object in Vue. Each row that a `v-for` shows for an array of objects is a view of its own, so a change to one object draws only its row again. `ref({ name: '' })` with no type written gets a class named after the ref.
 
 TypeScript takes an object for any type that asks for no more than it has. A class is only taken as itself, so an object of one interface where another is expected is refused. So are optional fields, methods, and an interface that extends another.
 
 ## Interfaces that components share
 
-An interface that several components use goes in a `.ts` file that they import, and becomes a Swift file of its own:
+An interface that several components use goes in a `.ts` file that they import, and becomes a Swift file of its own in `Models/`, next to the components in `Views/`:
 
 ```ts
 // models.ts
@@ -93,7 +93,7 @@ const emit = defineEmits<{ archive: [message: Message] }>()
 ```
 
 ```swift
-// Message.swift
+// Models/Message.swift
 @Observable
 final class Message {
     var id: Int
@@ -101,7 +101,7 @@ final class Message {
     var isRead: Bool
 }
 
-// InboxRow.swift
+// Views/InboxRow.swift
 struct InboxRow: View {
     let message: Message
     var onArchive: (Message) -> Void = { _ in }

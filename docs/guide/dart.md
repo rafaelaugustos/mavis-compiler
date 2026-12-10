@@ -32,7 +32,7 @@ Edit `lib/app.dart`. Pub resolves `package:typewing` from `node_modules/@rafaela
 
 ## From Dart to native UI
 
-| Dart source                                       | Native behavior                                                                                                                              |
+| Dart source                                       | Native behaviour                                                                                                                             |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | An initialized component field                    | Local state. An event can assign a new value or update a model field.                                                                        |
 | A getter                                          | A value derived from current state or props.                                                                                                 |

@@ -255,9 +255,9 @@ conversion, also inside a comparison.
 
 ## A backend
 
-`@rafaelaugusto/typewing-compose` reads the same IR. `src/kotlin.ts` emits expressions and statements. `src/view.ts` maps layout and controls. `src/index.ts` emits composables, observable models and effects. `src/project.ts` adds the Android or desktop host and Gradle Wrapper. Foundation controls live in the Kotlin templates shipped with the backend. Shared watcher analysis lives in `packages/ir/src/trace.ts`.
+`@rafaelaugusto/typewing-compose` reads the same IR. `src/kotlin.ts` emits expressions and statements. `src/view.ts` maps layout and controls. `src/index.ts` emits composables with their state holders, observable models and effects. `src/layout.ts` names the package of each file: the app's own package for its entry, and `ui`, `model`, `designsystem`, `data` and `util` below it. `src/project.ts` adds the Android or desktop host and Gradle Wrapper. Foundation controls live in the Kotlin templates shipped with the backend. Shared watcher analysis lives in `packages/ir/src/trace.ts`.
 
-`@rafaelaugusto/typewing-swiftui` walks the IR and writes Swift, one file per component. `src/emit/` has one
+`@rafaelaugusto/typewing-swiftui` walks the IR and writes Swift, one file per component under `Views/` and one per shared model under `Models/`. `src/emit/` has one
 module per IR family (component, model, view, statement, expression, place, watcher, effect);
 `src/swift.ts` holds what is about Swift itself: names, keywords, literals, escaping.
 
@@ -270,12 +270,16 @@ An `App` is what the app is called, the component it opens on and its identifier
 then a project of the target instead of its views alone. For SwiftUI on mobile that is
 `<Name>.swiftpm`, a Swift package with an app for a product, which Xcode opens with no project
 file, and on desktop a package with an executable, which `swift run` runs. `src/emit/app.ts`
-writes the manifest and the `App` that shows the first component, and the views go under
-`Sources/` as they are written without an app. The compiler picks the component of the first file
+writes the manifest and the `App` that shows the first component in `Sources/App/`, and the
+`Views/`, `Models/`, `Support/` and `Resources/` folders go under `Sources/` as they are written
+without an app. The compiler picks the component of the first file
 it is given, and `describeApp` checks the name and the identifier that the command line was given.
 
 A computed value is a computed property, a `when` is an `if` in the view builder, an `each` is a
-`ForEach` and a watcher is an `onChange` on the root view. Where the IR is more general than
+`ForEach` and a watcher is an `onChange` on the root view. A computed value that goes through an
+array or calls a function keeps its last value in a `TwComputed` box (`src/emit/computed.ts`) and
+works it out again only when a state, prop or computed value it reads, or a field of an object it
+read, changes. Where the IR is more general than
 SwiftUI, the backend refuses: a `key` that is not the item, one of its fields or its position has
 no key path to become.
 
@@ -301,7 +305,9 @@ That is one of the helpers in `src/emit/support.ts`. Each is what JavaScript has
 have, or has with another answer at the edges: a number as text, `toFixed`, `Number()`,
 `Math.round`, `trim`, `includes`. An expression that is written with one says so on the `Site`, and
 the file ends with the helpers it asked for, private to it, so that the views of an app can each
-bring their own. A helper is only worth having where Swift's own function differs.
+bring their own. A helper is only worth having where Swift's own function differs. The runtime types an app
+shares, such as `TwComputed`, `TwPicture` and `TwAnchoredList`, are templates in
+`packages/swiftui/templates/`, each written once to `Support/` when a view uses it.
 `test/support.test.ts` compiles them and compares each with what Node gives over a table of values.
 
 A `screen` is written as what it holds followed by the modifiers that give its title and its
@@ -320,7 +326,7 @@ as what it holds, with children that fill across it, is given `fixedSize` on tha
 fill what the largest of them needs. So are layers, on both axes, unless they hold one view: it is
 then written with nothing to fill, since the layers are as large as it is.
 
-SwiftUI has to be told what an `onChange` depends on, and an effect does not say. `src/trace.ts`
+SwiftUI has to be told what an `onChange` depends on, and an effect does not say. `packages/ir/src/trace.ts`
 follows the body of an effect, through the functions it calls, and collects every state and field
 it could read and every one it could change. A variable that names an object which state holds is
 followed back to it, and the element of a `traverse` or a `fold` stands for every element of its array, so a

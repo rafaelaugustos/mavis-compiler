@@ -9,4 +9,4 @@ typewing build src/App.vue --app Notes --target compose --out android
 typewing build src/App.vue --app Notes --target compose --platform desktop --out desktop
 ```
 
-Omit `--app` to emit sources for an existing native project. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) shows how to run the workspace compiler.
+Omit `--app` to emit sources for an existing native project. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) covers the project creator and running the compiler with `pnpm dlx`, and [project layout](https://typewing.rafaelaugusto.dev/guide/project-layout) shows where each file is written.

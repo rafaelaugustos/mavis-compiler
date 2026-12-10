@@ -1,6 +1,6 @@
 ---
 title: 'Computed values, watchers and effects'
-description: 'computed becomes a computed property, and watch and watchEffect become onChange.'
+description: 'computed becomes a computed property, cached when it is worth it, and watch and watchEffect become onChange.'
 ---
 
 # Computed values, watchers and effects
@@ -42,9 +42,24 @@ var body: some View {
 }
 ```
 
+## Cached computed values
+
+A computed value that does more than compare, add or read a field, such as going through an array, calling a function or parsing a number, keeps its last value, as a Vue `computed` does. SwiftUI keeps it in a `TwComputed` box and works it out again only when a state, prop or computed value it reads changes, or a field of an object it read changes. An array counts as changed when it is replaced or edited, not when another view is drawn:
+
+```swift
+@State private var totalCache = TwComputed<Double>()
+private var total: Double {
+    totalCache.value(of: [TwSame(expenses)], observing: true) { expenses.reduce(0.0) { sum, expense in sum + expense.amount } }
+}
+```
+
+A computed value that only compares, adds or reads a field, as `isWinning` above, stays a plain computed property: working it out again costs less than checking whether it changed. Compose holds every `computed` in a `derivedStateOf`, which recomputes when a state it read changes.
+
 ## Watchers
 
 `watch` takes a ref, a computed value or a getter, and `{ immediate: true }` becomes `initial: true`. `onChange` hands its closure the previous value first, so the two names change places. An array is watched with `{ deep: true }`, which is the only way Vue sees a `push`.
+
+An immediate watcher, or an effect, that reads only the component's own state runs before the first frame, so the first frame already shows what it sets. Compose runs it in the state holder's `init`. There, one that raises an event, sends a request, changes what it reads or reads a value only known while the component is drawn waits for the first frame.
 
 ## Several sources
 

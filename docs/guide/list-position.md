@@ -33,7 +33,7 @@ ListView(initialAnchor: 'end', followEnd: true, scrollTo: pinned,
 
 :::
 
-| Option          | Behavior                                                                                                                                                                                |
+| Option          | Behaviour                                                                                                                                                                               |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `initialAnchor` | `start` (default) or `end`. The first nonempty layout opens at this edge.                                                                                                               |
 | `followEnd`     | When enabled, newly appended rows stay in view if the reader was within 24 points of the end. Scrolling up preserves the current reading position.                                      |

@@ -12,7 +12,7 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   head: [
-    ['link', { rel: 'icon', type: 'image/png', href: '/logo.png' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '64x64', href: '/favicon.png' }],
     ['meta', { name: 'theme-color', content: '#17753f' }],
     ['meta', { property: 'og:title', content: 'Typewing' }],
     ['meta', { property: 'og:description', content: description }],
@@ -35,6 +35,7 @@ export default defineConfig({
           { text: 'What Typewing is', link: '/guide/' },
           { text: 'Quick start', link: '/guide/quick-start' },
           { text: 'Native app projects', link: '/guide/app' },
+          { text: 'Project layout', link: '/guide/project-layout' },
           { text: 'Jetpack Compose and Desktop', link: '/guide/compose' },
           { text: 'The example app', link: '/guide/example' },
           { text: 'Reading list example', link: '/guide/reading-list' },

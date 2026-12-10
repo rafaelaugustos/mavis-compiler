@@ -14,7 +14,7 @@ From a built Typewing checkout with the Android SDK and a connected device, gene
 node examples/relay/android.mjs /tmp/relay-project
 cd /tmp/relay-project/Relay
 ./gradlew installDebug
-adb -s "$ANDROID_SERIAL" shell am start -n dev.typewing.relay/typewing.generated.TypewingActivity
+adb -s "$ANDROID_SERIAL" shell am start -n dev.typewing.relay/.MainActivity
 ```
 
 For measurements, build the release variant and sign it with a local test key. From the same Gradle directory, with the SDK build tools on your path, run the following commands.
@@ -60,13 +60,24 @@ The installed React Native and NitroUI React APK hashes match the three-way vide
 
 ## POCO M3 Pro 5G results
 
-Measured on December 9, 2026, on physical Android 16 hardware. The display ran at 90 Hz. Each app completed 12 cold launches and four scrolling trials. Running the original Relay image detector on the same recordings returned the same two visual endpoints in all 48 launches. Times are in milliseconds.
+Measured on December 9, 2026, on a POCO M3 Pro 5G (model `M2103K19PG`). The system reports Android 16 (`ro.build.version.release`). The build fingerprint recorded with it, `Redmi/camellia/camellia:13/TP1A.220624.014/V14.0.6.0.TKSMIXM`, is that of the stock Android 13 firmware. The display ran at 90 Hz. Each app completed 12 cold launches and four scrolling trials. Running the original Relay image detector on the same recordings returned the same two visual endpoints in all 48 launches.
 
-| App           | First visible title | Title at 80% contrast | Android initial display | Scroll frame p95 | Janky / rendered |
-| ------------- | ------------------: | --------------------: | ----------------------: | ---------------: | ---------------: |
-| React Native  |                 459 |                   560 |                     241 |               10 |        4 / 1,739 |
-| NitroUI React |                 371 |                   610 |                     213 |                7 |        0 / 1,594 |
-| NitroUI Vue   |                 429 |                   429 |                     386 |                7 |        0 / 1,595 |
-| ?             |                 430 |                   585 |                     264 |                8 |        0 / 1,561 |
+Each launch cell gives the median of the 12 launches, ± their sample standard deviation, and the fastest and slowest launch. Times are in milliseconds.
 
-Individual launches vary and the kernel start clock on this device has 10 ms ticks. On the optimized Vue build the first detected title also met the 80% contrast threshold. The three other builds fade in, so the ordering changes when the threshold changes. Each list’s scroll physics affect how many frames it renders. [Individual samples, APK hashes and device configuration](https://github.com/rafaelaugustos/typewing/blob/main/examples/relay/benchmarks/poco-android16.json)
+| App           | First visible title | Title at 80% contrast | Android initial display |
+| ------------- | ------------------- | --------------------- | ----------------------- |
+| React Native  | 459 ± 7 (449–473)   | 560 ± 10 (545–583)    | 241 ± 8 (229–262)       |
+| NitroUI React | 371 ± 13 (353–399)  | 610 ± 15 (589–645)    | 213 ± 10 (204–240)      |
+| NitroUI Vue   | 429 ± 19 (401–468)  | 429 ± 19 (401–468)    | 386 ± 18 (353–419)      |
+| Typewing      | 430 ± 11 (408–445)  | 585 ± 10 (564–600)    | 264 ± 10 (249–279)      |
+
+Typewing and NitroUI Vue show the first title at medians of 430 and 429 ms, and at means of 429 and 434 ms. Both differences are well inside the spread of either app, and the kernel start clock has 10 ms ticks. On this measure the two are tied. NitroUI React was faster than both in every launch. React Native was slower, with a median 29 ms above Typewing’s.
+
+| App           | Scroll frame p95, four trials | Median p95 | Janky / rendered |
+| ------------- | ----------------------------- | ---------: | ---------------: |
+| React Native  | 9, 11, 9, 11                  |         10 |        4 / 1,739 |
+| NitroUI React | 7, 7, 7, 7                    |          7 |        0 / 1,594 |
+| NitroUI Vue   | 7, 7, 7, 7                    |          7 |        0 / 1,595 |
+| Typewing      | 8, 8, 8, 11                   |          8 |        0 / 1,561 |
+
+On the optimized Vue build the first detected title also met the 80% contrast threshold. The three other builds fade in, so the ordering changes when the threshold changes. Each list’s scroll physics affect how many frames it renders. [Individual samples, APK hashes and device configuration](https://github.com/rafaelaugustos/typewing/blob/main/examples/relay/benchmarks/poco-android16.json)

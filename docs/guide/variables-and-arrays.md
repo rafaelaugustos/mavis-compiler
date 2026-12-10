@@ -55,6 +55,8 @@ private func clearDone() {
 }
 ```
 
+A computed value such as `visible` also keeps its last result until `todos`, `hideDone` or the `done` of a todo changes. [Cached computed values](/guide/reactivity#cached-computed-values)
+
 `filter`, `map`, `some`, `every` and `findIndex` take a function written in place that returns one expression. It may ask for the position as well as the element. A position that is not found is -1, as in JavaScript, and an object is looked for by which object it is.
 
 ## Counted loops and indexed reads
