@@ -230,6 +230,14 @@ function body(
     }
     for (const watched of node.watchers) watcher(watched, out, site)
     for (const ran of node.effects) effect(ran, node, out, site)
+    if (node.links) {
+      const { parameters, body: action } = node.links
+      const [url] = parameters
+      out.block('.onOpenURL { __mvURL in', () => {
+        if (url) out.line(`let ${local(url, site)} = __mvURL.absoluteString`)
+        statements(action, out, binding(site, parameters))
+      })
+    }
   }
   if (endsOpen(root)) out.indent(modifiers)
   else modifiers()

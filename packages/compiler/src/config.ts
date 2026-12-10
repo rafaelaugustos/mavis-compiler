@@ -5,11 +5,13 @@ import type { App, AppImage, Diagnostic, PlistValue } from '@rafaelaugusto/mavis
 export const CONFIG = 'mavis.json'
 
 /** What `mavis.json` adds to an app: what the stores show of it, and how it is signed. */
-export type AppConfig = Pick<App, 'version' | 'build' | 'icon' | 'splash' | 'apple'> & {
+export type AppConfig = Pick<App, 'version' | 'build' | 'icon' | 'splash' | 'apple' | 'links'> & {
   identifier?: string
 }
 
-const KEYS = new Set(['identifier', 'version', 'build', 'icon', 'splash', 'ios'])
+const KEYS = new Set(['identifier', 'version', 'build', 'icon', 'splash', 'ios', 'links'])
+const SCHEME = /^[a-z][a-z0-9+.-]*$/
+const DOMAIN = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -76,7 +78,7 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
       fail(key, `${key} is not a setting of ${CONFIG}: it takes ${[...KEYS].join(', ')}`)
   }
   const config: AppConfig = {}
-  const { identifier, version, build, icon, splash, ios } = read
+  const { identifier, version, build, icon, splash, ios, links } = read
   if (identifier !== undefined) {
     if (typeof identifier === 'string') config.identifier = identifier
     else fail('identifier', 'identifier is a string, as in com.example.shop')
@@ -172,6 +174,40 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
         }
       }
       config.apple = apple
+    }
+  }
+  if (links !== undefined) {
+    if (!isObject(links))
+      fail(
+        'links',
+        'links is an object, as in { "scheme": "shop", "domains": ["shop.example.com"] }',
+      )
+    else {
+      const opened: NonNullable<AppConfig['links']> = {}
+      for (const key of Object.keys(links)) {
+        if (key !== 'scheme' && key !== 'domains')
+          fail(key, `links takes a scheme and domains, and not ${key}`)
+      }
+      const { scheme, domains } = links
+      if (scheme !== undefined) {
+        if (typeof scheme === 'string' && SCHEME.test(scheme) && !/^https?$/.test(scheme))
+          opened.scheme = scheme
+        else
+          fail(
+            'scheme',
+            'scheme is the app\'s own, in lowercase letters, digits, +, - and ., as in "shop"',
+          )
+      }
+      if (domains !== undefined) {
+        if (
+          Array.isArray(domains) &&
+          domains.length &&
+          domains.every((d) => typeof d === 'string' && DOMAIN.test(d))
+        )
+          opened.domains = domains as string[]
+        else fail('domains', 'domains is a list of host names, as in ["shop.example.com"]')
+      }
+      config.links = opened
     }
   }
   return diagnostics.length ? { diagnostics } : { config, diagnostics }

@@ -320,6 +320,15 @@ function component(
     for (const capture of c.captures ?? [])
       out.line(`val ${name(capture.name)} = ${expr(capture.value, inside)}`)
     for (const [i, w] of watchers.entries()) watcher(i, w, w.early, out, inside)
+    if (c.links) {
+      const [url] = c.links.parameters
+      out.line(
+        `val __mvOnLink by rememberUpdatedState(mvLink@{ ${url ? name(url) : '_'}: String ->`,
+      )
+      out.indent(() => statements(c.links!.body, out, inside, 'mvLink'))
+      out.line('})')
+      out.line('LaunchedEffect(Unit) { for (__mvLink in MvLinks.opened) __mvOnLink(__mvLink) }')
+    }
     for (const e of effects) {
       const tr = e.trace
       const loc = { ...inside, span: e.span }
@@ -709,6 +718,8 @@ export const compose: ir.Backend = {
     const own = (layer: Layer, path: string, contents: string) =>
       files.push(support(base, layer, path, contents))
     own('designsystem', 'Controls.kt', template('MavisControls.kt'))
+    if (module.components.some((each) => each.links))
+      own('designsystem', 'Links.kt', template('MavisLinks.kt'))
     if (hasDestinations) {
       const androidBack =
         platform === 'mobile'

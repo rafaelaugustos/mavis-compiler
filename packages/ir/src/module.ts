@@ -3,7 +3,7 @@ import type { NativeRequirements } from './requirements.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Type } from './type.js'
-import type { View } from './view.js'
+import type { Handler, View } from './view.js'
 
 export const IR_VERSION = 21
 
@@ -50,6 +50,8 @@ export interface Component {
   effects: Effect[]
   /** Values captured by callbacks when the component renders. */
   captures?: { name: string; value: Expression }[]
+  /** What it does with a link that opens the app, given the whole URL: in the root alone. */
+  links?: Handler
   view: View
   span: Span
 }

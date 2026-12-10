@@ -1,7 +1,7 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { refuse, start, type Whole } from '../site.js'
 import { identifier } from '../swift.js'
-import { assetCatalog, isXcodeProject, launchEntries, xcodeProject } from './xcode.js'
+import { assetCatalog, isXcodeProject, launchEntries, linkEntries, xcodeProject } from './xcode.js'
 
 const SOURCES = 'Sources'
 
@@ -25,7 +25,11 @@ export function packaged(
   const catalog = isDesktop ? [] : assetCatalog(app)
   const started = { path: `App/${appName(app)}.swift`, contents: entry(app, root, whole) }
   if (isXcodeProject(app, whole.platform)) {
-    const entries = [ir.usageEntries(needed.permissions), launchEntries(app)].filter(Boolean)
+    const entries = [
+      ir.usageEntries(needed.permissions),
+      launchEntries(app),
+      linkEntries(app),
+    ].filter(Boolean)
     return xcodeProject(
       app,
       [started, ...sources, ...catalog],
@@ -35,7 +39,9 @@ export function packaged(
   }
   const additional = isDesktop
     ? undefined
-    : [beyondCapabilities(needed), launchEntries(app)].filter(Boolean).join('\n') || undefined
+    : [beyondCapabilities(needed), launchEntries(app), linkEntries(app)]
+        .filter(Boolean)
+        .join('\n') || undefined
   return [
     {
       path: 'Package.swift',

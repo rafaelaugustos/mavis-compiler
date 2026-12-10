@@ -69,6 +69,7 @@ export default defineConfig({
           { text: 'HTTP and typed JSON', link: '/guide/http' },
           { text: 'Forms and validation', link: '/guide/forms' },
           { text: 'Storage', link: '/guide/storage' },
+          { text: 'Links that open the app', link: '/guide/links' },
           { text: 'Views and state', link: '/guide/views' },
           { text: 'Conditions and lists', link: '/guide/conditions-and-lists' },
           { text: 'Transitions', link: '/guide/transitions' },

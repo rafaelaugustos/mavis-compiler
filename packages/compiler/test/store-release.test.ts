@@ -117,7 +117,7 @@ describe('mavis.json', () => {
     )
     expect(config).toBeUndefined()
     expect(diagnostics.map(({ span, message }) => `${span.start.line}: ${message}`)).toEqual([
-      '11: name is not a setting of mavis.json: it takes identifier, version, build, icon, splash, ios',
+      '11: name is not a setting of mavis.json: it takes identifier, version, build, icon, splash, ios, links',
       '2: version is one to three numbers with dots between them, as in "1.2.0"',
       '3: build is a whole number from 1, which grows with each upload',
       '4: The icon is a PNG of 1024 by 1024 pixels, and assets/small.png is 512 by 512',
@@ -130,6 +130,18 @@ describe('mavis.json', () => {
     ).toBe(
       'The App Store refuses an icon with transparency: save assets/clear.png without an alpha channel',
     )
+
+    expect(
+      configured({}, { links: { scheme: 'shop', domains: ['shop.example.com'] } }).config,
+    ).toEqual({ links: { scheme: 'shop', domains: ['shop.example.com'] } })
+    expect(
+      configured({}, { links: { scheme: 'https', domains: ['not a host'] } }).diagnostics.map(
+        ({ message }) => message,
+      ),
+    ).toEqual([
+      'scheme is the app\'s own, in lowercase letters, digits, +, - and ., as in "shop"',
+      'domains is a list of host names, as in ["shop.example.com"]',
+    ])
   })
 })
 

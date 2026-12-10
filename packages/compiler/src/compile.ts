@@ -6,6 +6,7 @@ import type {
   Backend,
   Diagnostic,
   Frontend,
+  Module,
   OutputFile,
   Platform,
 } from '@rafaelaugusto/mavis-compiler-ir'
@@ -86,7 +87,35 @@ export function compile({
     ({ span }) => resolve(root, span.file) === resolve(root, first),
   )
   if (!opened) throw new Error(`The app has no component to open on in ${first}`)
+  const misplaced = linkDiagnostics(lowered.module, opened, app)
+  if (misplaced.length) return { files: [], diagnostics: misplaced }
   return backend.emit(lowered.module, { ...options, app: { ...app, root: opened.name } })
+}
+
+/** onLink is in the component the app opens on, which lasts as long as the app, and has links. */
+function linkDiagnostics(
+  module: Module,
+  opened: Module['components'][number],
+  app: Omit<App, 'root'>,
+): Diagnostic[] {
+  const elsewhere = module.components.filter((each) => each.links && each !== opened)
+  return [
+    ...elsewhere.map((each) => ({
+      code: 'unsupported-link',
+      message: `onLink is called in ${opened.name}, the component the app opens on, and not in ${each.name}`,
+      span: each.span,
+    })),
+    ...(opened.links && !app.links?.scheme && !app.links?.domains?.length
+      ? [
+          {
+            code: 'unsupported-link',
+            message:
+              'Name the links that open the app in mavis.json, as "links": { "scheme": "shop" }',
+            span: opened.span,
+          },
+        ]
+      : []),
+  ]
 }
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/

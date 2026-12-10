@@ -15,7 +15,10 @@ import {
   supportedType,
   storedInitial,
   HTTP_MODULE,
+  LINKS_MODULE,
   STORAGE_MODULE,
+  isOnLink,
+  lowerLink,
   type Context,
   type PendingModel,
   type Signature,
@@ -101,6 +104,7 @@ function componentFunction(
         from === UI ||
         from === STORAGE_MODULE ||
         from === HTTP_MODULE ||
+        from === LINKS_MODULE ||
         c?.isTypeOnly ||
         (!c && sheets.has(from)) ||
         (c?.name && imports.has(c.name.text))
@@ -341,6 +345,7 @@ export function lowerComponent(
     scope?: HookScope
   }[] = []
   const effects: { call: ts.CallExpression; scope?: HookScope }[] = []
+  let link: { call: ts.CallExpression; scope?: HookScope } | undefined
 
   function signature(id: ts.Identifier, f: FunctionNode, written: ts.Node) {
     if (!f.body || f.typeParameters || f.asteriskToken)
@@ -485,6 +490,11 @@ export function lowerComponent(
       const hook = imported(s.expression.expression, c.checker)
       if (hook?.from === 'react' && hook.name === 'useEffect') {
         effects.push({ call: s.expression, scope })
+        continue
+      }
+      if (isOnLink(s.expression, c)) {
+        if (link) throw refuse(c, s, 'unsupported-link', 'A component calls onLink once')
+        link = { call: s.expression, scope }
         continue
       }
     }
@@ -712,6 +722,10 @@ export function lowerComponent(
         span: c.span(call),
       })
     })
+  if (link) {
+    const { call, scope: within } = link
+    out.links = inScope(within, () => lowerLink(call, c))
+  }
   const root = render(returned, imports, bindings, c)
   return { declared: out, root }
 }

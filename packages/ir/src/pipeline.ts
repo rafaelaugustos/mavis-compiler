@@ -49,6 +49,8 @@ export interface App {
   splash?: { image?: AppImage; background?: string }
   /** What Apple signs the app with: the team, and the entitlements of an Xcode project. */
   apple?: { team?: string; entitlements?: Readonly<Record<string, PlistValue>> }
+  /** The links that open it: URLs of its own scheme, and https URLs of domains it owns. */
+  links?: { scheme?: string; domains?: string[] }
 }
 
 /** A PNG of the app, as base64. */

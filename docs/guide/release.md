@@ -11,11 +11,11 @@ An app goes to TestFlight and to the internal testing of Google Play from the sa
   "build": 7,
   "icon": "assets/icon.png",
   "splash": { "image": "assets/logo.png", "background": "#0B1F33" },
+  "links": { "scheme": "shop", "domains": ["shop.example.com"] },
   "ios": {
     "team": "ABCDE12345",
     "entitlements": {
-      "aps-environment": "production",
-      "com.apple.developer.associated-domains": ["applinks:shop.example.com"]
+      "aps-environment": "production"
     }
   }
 }
@@ -28,6 +28,7 @@ An app goes to TestFlight and to the internal testing of Google Play from the sa
 | `build`            | A whole number that grows with each upload: `CFBundleVersion` and `versionCode`                                           |
 | `icon`             | A PNG of 1024 by 1024 pixels with no transparency, as the App Store asks                                                  |
 | `splash`           | An `image`, a PNG of any size, shown in the middle, and a `background` as `#RRGGBB`                                       |
+| `links`            | The [links that open the app](/guide/links): its own `scheme`, and the `domains` whose https links it opens               |
 | `ios.team`         | The ten letters and digits of the Apple developer team that signs the app                                                 |
 | `ios.entitlements` | The entitlements of the app, such as push, associated domains or Sign in with Apple, written as in a `.entitlements` file |
 

@@ -16,7 +16,10 @@ import {
   supportedType,
   storedInitial,
   HTTP_MODULE,
+  LINKS_MODULE,
   STORAGE_MODULE,
+  isOnLink,
+  lowerLink,
   type Context,
   type PendingModel,
   type Signature,
@@ -67,6 +70,7 @@ interface PendingFunction {
   declaration: ts.Node
 }
 
+const ONCE = 'A component calls onLink once'
 const TOP_LEVEL =
   'Only imports, types, props, events, models, refs, reactive objects, computed values, watchers and functions are supported at the top of a script'
 const DEFAULT = 'A default is a literal or an array of literals, for now'
@@ -102,6 +106,7 @@ export function lowerScript(
   const effects: { call: ts.CallExpression; scope?: Scope }[] = []
   /** The call of a composable whose declarations are being read. */
   let scope: Scope | undefined
+  let link: { call: ts.CallExpression; scope: Scope | undefined } | undefined
   const mark = (name: ts.Identifier, as: string) => {
     const symbol = checker.getSymbolAtLocation(name)
     if (scope && symbol) scope.names.set(symbol, as)
@@ -546,6 +551,11 @@ export function lowerScript(
   const declareEffect = (statement: ts.ExpressionStatement) => {
     const call = statement.expression
     if (ts.isCallExpression(call) && declareMacro(call)) return
+    if (isOnLink(call, context)) {
+      if (link) throw refuse(context, statement, 'unsupported-link', ONCE)
+      link = { call, scope }
+      return
+    }
     if (readsSlots(call)) throw refuse(context, statement, 'unsupported-slot', SLOTS)
     const called = ts.isCallExpression(call) ? importedFromVue(call.expression, checker) : undefined
     const calls = called === 'watch' ? watchers : called === 'watchEffect' ? effects : undefined
@@ -576,7 +586,7 @@ export function lowerScript(
         isComponent(statement) ||
         importsNatives(statement, context) ||
         (ts.isStringLiteral(statement.moduleSpecifier) &&
-          [STORAGE_MODULE, HTTP_MODULE].includes(statement.moduleSpecifier.text))
+          [STORAGE_MODULE, HTTP_MODULE, LINKS_MODULE].includes(statement.moduleSpecifier.text))
       if (isKnown || importsTypes(statement, checker)) return
       throw refuse(context, statement, 'unsupported-import', IMPORTS)
     }
@@ -720,6 +730,11 @@ export function lowerScript(
           inScope(scope, () => lowerWatchEffect(call, bindings, context)),
         ]) ?? [],
     ),
+    ...(link && {
+      links: recover(context.diagnostics, () =>
+        inScope(link!.scope, () => lowerLink(link!.call, context)),
+      ),
+    }),
   }
 }
 
