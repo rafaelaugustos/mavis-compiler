@@ -162,7 +162,9 @@ function changingFunctions(
           node.kind === 'assign' ||
           node.kind === 'append' ||
           node.kind === 'remove' ||
-          node.kind === 'sort'
+          node.kind === 'sort' ||
+          node.kind === 'put' ||
+          node.kind === 'delete'
         if (changes && node.target.kind !== 'local') changing.set(name, 'changes state')
       },
       expression(node) {

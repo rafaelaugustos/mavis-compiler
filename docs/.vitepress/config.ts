@@ -76,6 +76,7 @@ export default defineConfig({
           { text: 'Async functions and errors', link: '/guide/async-and-errors' },
           { text: 'Values shared between screens', link: '/guide/stores' },
           { text: 'Variables and arrays', link: '/guide/variables-and-arrays' },
+          { text: 'Records', link: '/guide/records' },
           { text: 'Components', link: '/guide/components' },
           { text: 'Inputs and disabled actions', link: '/guide/inputs' },
           { text: 'Tabs and navigation', link: '/guide/tabs' },

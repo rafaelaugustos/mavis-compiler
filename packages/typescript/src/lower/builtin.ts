@@ -76,7 +76,7 @@ export function lowerBuiltin(node: ts.CallExpression, context: Context): ir.Expr
 }
 
 /** Whether a name is the one that JavaScript gives, and not something an app declared under it. */
-function isGlobal(name: ts.Identifier, { program, checker }: Context): boolean {
+export function isGlobal(name: ts.Identifier, { program, checker }: Context): boolean {
   const declarations = checker.getSymbolAtLocation(name)?.declarations ?? []
   return (
     declarations.length > 0 &&
@@ -242,6 +242,19 @@ function lowerGlobal(name: string, node: ts.CallExpression, context: Context): i
   }
   if (name === 'isNaN' || name === 'Number.isNaN') {
     return { kind: 'isNaN', operand: number(), type: BOOLEAN }
+  }
+  if (name === 'Object.keys' || name === 'Object.values') {
+    const of = one()
+    if (of.type.kind !== 'map')
+      throw unsupported(`${name} takes a record, and this is ${describeType(of.type)}`)
+    const part = method as ir.RecordPart['part']
+    const element = part === 'keys' ? ({ kind: 'string' } as const) : of.type.value
+    return { kind: 'recordPart', part, of, type: { kind: 'array', element } }
+  }
+  if (name === 'Object.entries') {
+    throw unsupported(
+      'Object.entries goes in a for…of, as in for (const [key, value] of Object.entries(record)), for now',
+    )
   }
   if (name === 'Math.abs') return { kind: 'abs', operand: number(), type: DOUBLE }
   if (name === 'Math.max' || name === 'Math.min') {

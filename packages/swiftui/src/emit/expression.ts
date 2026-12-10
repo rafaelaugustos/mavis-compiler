@@ -164,7 +164,41 @@ export function expression(node: ir.Expression, site: Site): string {
     case 'sorted':
       site.needs.add('sort')
       return `${primary(node.of, site)}.${comparing('mvSorted', node.compare, site)}`
+    case 'record':
+      return record(node, site)
+    case 'lookup':
+      return `${primary(node.of, site)}[${expression(node.key, site)}]`
+    case 'hasKey':
+      return `${primary(node.of, site)}.has(${expression(node.key, site)})`
+    case 'recordPart':
+      return `${primary(node.of, site)}.${node.part}`
+    case 'at': {
+      site.needs.add('elementAt')
+      const index = expression(node.index, site)
+      const position = node.index.type.kind === 'integer' ? `Double(${index})` : index
+      return `${primary(node.of, site)}.mvElement(at: ${position})`
+    }
   }
+}
+
+/** A record written out: its keys in order, each spread record merged in where it is written. */
+function record(node: ir.RecordLiteral, site: Site): string {
+  const fresh = `${typeName(node.type)}()`
+  const pairs = node.entries.flatMap((entry) =>
+    'spread' in entry ? [] : [`(${expression(entry.key, site)}, ${expression(entry.value, site)})`],
+  )
+  if (pairs.length === node.entries.length) {
+    return pairs.length ? `${typeName(node.type)}([${pairs.join(', ')}])` : fresh
+  }
+  const [first, ...rest] = node.entries
+  const spreadFirst = first !== undefined && 'spread' in first
+  const start = spreadFirst ? primary(first.spread, site) : fresh
+  const steps = (spreadFirst ? rest : node.entries).map((entry) =>
+    'spread' in entry
+      ? `.merging(${expression(entry.spread, site)})`
+      : `.with(${expression(entry.key, site)}, ${expression(entry.value, site)})`,
+  )
+  return start + steps.join('')
 }
 
 /**
@@ -492,6 +526,11 @@ function isPrimary(node: ir.Expression): boolean {
     case 'split':
     case 'extremum':
     case 'sorted':
+    case 'record':
+    case 'lookup':
+    case 'hasKey':
+    case 'recordPart':
+    case 'at':
       return true
     case 'concat':
       return node.parts.length === 1

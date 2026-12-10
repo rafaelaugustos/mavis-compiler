@@ -9,12 +9,12 @@
 37:28 unsupported-expression: splice changes the array, so it is a statement of its own and gives nothing back, for now
 38:3 unsupported-statement: splice takes where to start and how many elements to take out, and puts none in, for now
 39:3 unsupported-statement: splice takes where to start and how many elements to take out, and puts none in, for now
-40:15 unsupported-expression: pop is not supported on an array yet
+40:28 unsupported-expression: pop takes an element out as a statement of its own, for now: read the element first, as in items.at(-1)
 41:20 unsupported-statement: push takes its values one by one, for now
 42:3 unsupported-assignment: Only component state, a variable and the fields of an object can be assigned
 46:3 unsupported-statement: A variable is declared with const or let, for now
 47:7 unsupported-statement: A variable is one name with a first value, for now
-48:9 unsupported-statement: Destructuring an array is not supported: read its elements as in array[index] ?? fallback
+48:10 unsupported-statement: The array may be shorter, so give head a value for then, as in [head = …]
 49:9 unsupported-statement: Destructuring takes the fields of an object, and this is an array: read what it needs one by one
 50:9 unsupported-type: The type null is not supported yet
 54:9 unsupported-sharing: An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in [...array]

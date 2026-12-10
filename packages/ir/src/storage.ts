@@ -11,6 +11,7 @@ export function modelsForType(type: Type, declarations: Model[]): Set<Model> {
   const found = new Set<Model>()
   function include(t: Type): void {
     if (t.kind === 'array') return include(t.element)
+    if (t.kind === 'map') return include(t.value)
     if (t.kind !== 'object') return
     const model = names.get(t.name)
     if (!model || found.has(model)) return
@@ -49,6 +50,7 @@ export function storagePlan(module: Module) {
       keys.add(key)
       function include(type: Type, ancestors: Set<Model>): void {
         if (type.kind === 'array') return include(type.element, ancestors)
+        if (type.kind === 'map') return include(type.value, ancestors)
         if (type.kind !== 'object') return
         const model = available.get(type.name)
         if (!model || ancestors.has(model)) {

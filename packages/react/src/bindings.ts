@@ -162,6 +162,11 @@ export class ReactBindings implements Bindings {
     }
     if (!ts.isObjectLiteralExpression(node) || !node.properties.some(ts.isSpreadAssignment))
       return undefined
+    const written = context.checker.getTypeAtLocation(node)
+    const isRecord =
+      context.checker.getIndexInfosOfType(written).length > 0 &&
+      context.checker.getPropertiesOfType(written).length === 0
+    if (isRecord) return undefined
     const [spread, ...overrides] = node.properties
     if (
       !spread ||

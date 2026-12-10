@@ -1,4 +1,4 @@
-import type { ArrayType, ObjectType, OptionalType, Type } from './type.js'
+import type { ArrayType, MapType, ObjectType, OptionalType, Type } from './type.js'
 
 export type Expression =
   | Literal
@@ -47,6 +47,56 @@ export type Expression =
   | TextEdit
   | Formatted
   | Fetch
+  | RecordLiteral
+  | Lookup
+  | HasKey
+  | RecordPart
+  | ElementAt
+
+/** A record written out, as `{}` or `{ tea: 4 }` where a `Record<string, T>` is expected. */
+export interface RecordLiteral {
+  kind: 'record'
+  entries: RecordEntry[]
+  type: MapType
+}
+
+/** A key and its value, or every key of another record, `...other`, in its order. */
+export type RecordEntry = { key: Expression; value: Expression } | { spread: Expression }
+
+/** The value of a key of a record, missing when the record has no such key: `record[key]`. */
+export interface Lookup {
+  kind: 'lookup'
+  of: Expression
+  key: Expression
+  type: OptionalType
+}
+
+/** Whether a record has a key: `key in record`. */
+export interface HasKey {
+  kind: 'hasKey'
+  of: Expression
+  key: Expression
+  type: { kind: 'boolean' }
+}
+
+/** The keys or the values of a record, in the order of its keys: `Object.keys`, `Object.values`. */
+export interface RecordPart {
+  kind: 'recordPart'
+  part: 'keys' | 'values'
+  of: Expression
+  type: ArrayType
+}
+
+/**
+ * An element of an array counted from its start, or from its end when the index is below zero,
+ * and missing when it falls outside: `at`.
+ */
+export interface ElementAt {
+  kind: 'at'
+  of: Expression
+  index: Expression
+  type: OptionalType
+}
 
 /** The elements of an array written one after another, as JavaScript's `join` writes them. */
 export interface Join {

@@ -18,6 +18,8 @@ function kotlinType(type: ir.Type): string {
       return name(type.name)
     case 'optional':
       return `${kotlinType(type.of)}?`
+    case 'map':
+      return `Map<String, ${kotlinType(type.value)}>`
   }
 }
 

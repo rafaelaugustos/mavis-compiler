@@ -24,6 +24,7 @@ const DO = '__mavisDo'
 const PRELUDE = `
 declare function ${EACH}<T>(source: readonly T[]): [T, number][]
 declare function ${EACH}(source: number): [number, number][]
+declare function ${EACH}<T>(source: Readonly<Record<string, T>>): [T, string][]
 declare function ${EACH}(source: unknown): [unknown, number][]
 type __MavisProp<C, K> = C extends { props: infer P }
   ? [Extract<keyof P, K>] extends [never] ? any : P[Extract<keyof P, K>]

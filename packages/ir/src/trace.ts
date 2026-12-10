@@ -157,6 +157,20 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           reads(node.start)
           reads(node.count)
           break
+        case 'put':
+          reads(node.target)
+          change(node.target, inside, isWatched)
+          reads(node.key)
+          reads(node.value)
+          break
+        case 'delete':
+          reads(node.target)
+          change(node.target, inside, isWatched)
+          reads(node.key)
+          break
+        case 'together':
+          run(node.tasks, inside, isWatched)
+          break
         case 'http':
           reads(node.url)
           if (node.query) reads(node.query)

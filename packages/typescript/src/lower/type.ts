@@ -35,8 +35,19 @@ export function supportedType(type: ts.Type, context: Typing): ir.Type | undefin
     const element = argument && supportedType(argument, context)
     return element && { kind: 'array', element }
   }
+  const record = recordValue(type, context)
+  if (record) return record.kind === 'optional' ? undefined : { kind: 'map', value: record }
   const model = models.of(type)
   return model && { kind: 'object', name: model.name }
+}
+
+/** The values of an object used as a dictionary, `Record<string, T>` or `{ [key: string]: T }`. */
+function recordValue(type: ts.Type, context: Typing): ir.Type | undefined {
+  const { checker } = context
+  if (checker.getPropertiesOfType(type).length) return undefined
+  const [info, ...others] = checker.getIndexInfosOfType(type)
+  if (!info || others.length || !(info.keyType.flags & ts.TypeFlags.String)) return undefined
+  return supportedType(info.type, context)
 }
 
 /** null, undefined or void: what a value that may be missing is when it is. */
@@ -61,6 +72,10 @@ export function commonType(first: ir.Type, second: ir.Type): ir.Type | undefined
   if (first.kind === 'array' && second.kind === 'array') {
     const element = commonType(first.element, second.element)
     return element && { kind: 'array', element }
+  }
+  if (first.kind === 'map' && second.kind === 'map') {
+    const value = commonType(first.value, second.value)
+    return value && { kind: 'map', value }
   }
   return ir.sameType(first, second) ? first : undefined
 }

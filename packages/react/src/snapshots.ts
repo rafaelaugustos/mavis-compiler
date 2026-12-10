@@ -78,7 +78,11 @@ export function snapshotHandlers(
         if (s.kind === 'call') calls.push(s)
         if (
           (s.kind === 'assign' && s.target.kind === 'member') ||
-          ((s.kind === 'append' || s.kind === 'remove' || s.kind === 'sort') &&
+          ((s.kind === 'append' ||
+            s.kind === 'remove' ||
+            s.kind === 'sort' ||
+            s.kind === 'put' ||
+            s.kind === 'delete') &&
             s.target.kind !== 'local')
         ) {
           diagnostics.push({

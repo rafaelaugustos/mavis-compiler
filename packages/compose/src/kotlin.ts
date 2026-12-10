@@ -71,6 +71,8 @@ export function type(t: ir.Type, ctx: Context): string {
       )
     case 'optional':
       return `${type(t.of, ctx)}?`
+    case 'map':
+      return `Map<String, ${type(t.value, ctx)}>`
   }
 }
 
@@ -334,7 +336,38 @@ export function expr(e: ir.Expression, ctx: Context): string {
       return `kotlin.comparisons.${e.method}Of(${e.operands.map(read).join(', ')})`
     case 'sorted':
       return needed(ctx, 'collections', `${read(e.of)}.mvSorted ${comparator(e.compare, ctx)}`)
+    case 'record':
+      return record(e, ctx)
+    case 'lookup':
+      return `${read(e.of)}[${read(e.key)}]`
+    case 'hasKey':
+      return `${read(e.of)}.containsKey(${read(e.key)})`
+    case 'recordPart':
+      return `${read(e.of)}.${e.part}.toList()`
+    case 'at':
+      return needed(ctx, 'collections', `${read(e.of)}.mvElementAt(${double(e.index)})`)
   }
+}
+
+/** A record written out: a map that keeps its keys in order, as `mapOf` and `+` do. */
+function record(e: ir.RecordLiteral, ctx: Context): string {
+  const read = (value: ir.Expression) => expr(value, ctx)
+  const made = `mapOf<String, ${type(e.type.value, ctx)}>`
+  const parts: string[] = []
+  let pairs: string[] = []
+  const close = () => {
+    if (pairs.length) parts.push(`${made}(${pairs.join(', ')})`)
+    pairs = []
+  }
+  for (const entry of e.entries) {
+    if ('spread' in entry) {
+      close()
+      parts.push(read(entry.spread))
+    } else pairs.push(`${read(entry.key)} to ${read(entry.value)}`)
+  }
+  close()
+  if (!parts.length) return `${made}()`
+  return parts.length === 1 ? parts[0]! : `(${parts.join(' + ')})`
 }
 
 /** Whether the first of two elements goes after the second; strings by their UTF-16 code units. */
@@ -417,6 +450,40 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
             : `${read(node.target)} = ${read(node.target)}.mvAppend(${read(node.value)})`,
         )
         break
+      case 'put':
+        out.line(
+          assigned(
+            node.target,
+            `${read(node.target)} + (${read(node.key)} to ${read(node.value)})`,
+            here,
+          ),
+        )
+        break
+      case 'delete':
+        out.line(assigned(node.target, `${read(node.target)} - ${read(node.key)}`, here))
+        break
+      case 'together': {
+        const { line, column } = node.span.start
+        const task = (position: number) => `mvTask${line}_${column}_${position}`
+        node.tasks.forEach((work, position) => {
+          if (work.kind === 'let')
+            out.line(`var ${task(position)}: ${type(work.type, ctx)}? = null`)
+        })
+        out.block('kotlinx.coroutines.coroutineScope {', () =>
+          node.tasks.forEach((work, position) =>
+            out.block('launch {', () => {
+              if (work.kind === 'let') out.line(`${task(position)} = ${read(work.value)}`)
+              else statements([work], out, here, label)
+            }),
+          ),
+        )
+        node.tasks.forEach((work, position) => {
+          if (work.kind !== 'let') return
+          const declared = `${work.mutable ? 'var' : 'val'} ${name(work.name)}: ${type(work.type, ctx)}`
+          out.line(`${declared} = ${task(position)} as ${type(work.type, ctx)}`)
+        })
+        break
+      }
       case 'remove':
         if (node.start.type.kind !== 'integer' || node.count.type.kind !== 'integer')
           reject(here, 'unsupported-position', 'Array positions and counts must be whole numbers')

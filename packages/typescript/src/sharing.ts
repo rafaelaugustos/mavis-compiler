@@ -3,10 +3,13 @@ import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 const MESSAGE =
   'An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in [...array]'
 
+const RECORD =
+  'A record that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in { ...record }'
+
 const ITERATED =
   'This loop could change the array it goes over, and JavaScript would go over the elements as they change: go over a copy, as in for (const item of [...items])'
 
-type Storing = ir.Let | ir.Assignment | ir.Append
+type Storing = ir.Let | ir.Assignment | ir.Append | ir.Put
 
 /**
  * In JavaScript two holders of one array see each other's changes, and an array of the IR is a
@@ -32,7 +35,12 @@ export function sharedArrays(components: ir.Component[]): ir.Diagnostic[] {
 
 /** The array that a statement changes in place, when it changes one. */
 function changes(node: ir.Statement): ir.Place | undefined {
-  const inPlace = node.kind === 'append' || node.kind === 'remove' || node.kind === 'sort'
+  const inPlace =
+    node.kind === 'append' ||
+    node.kind === 'remove' ||
+    node.kind === 'sort' ||
+    node.kind === 'put' ||
+    node.kind === 'delete'
   return inPlace ? node.target : undefined
 }
 
@@ -49,6 +57,8 @@ function fresh(component: ir.Component): (node: ir.Expression) => boolean {
       case 'slice':
       case 'sorted':
       case 'split':
+      case 'record':
+      case 'recordPart':
         return true
       case 'traverse':
         return node.method === 'filter' || node.method === 'map'
@@ -87,9 +97,11 @@ function fresh(component: ir.Component): (node: ir.Expression) => boolean {
 /** Where a component stores an array that was not made there. */
 function stored(component: ir.Component, isNew: (node: ir.Expression) => boolean): ir.Diagnostic[] {
   const handed = new Set(ir.bodies(component).flatMap((body) => handedOn(body, isNew)))
-  const shared = new Set<ir.Span>()
+  const shared = new Map<ir.Span, string>()
   const store = (value: ir.Expression, span: ir.Span) => {
-    if (value.type.kind === 'array' && !isNew(value)) shared.add(span)
+    if (isNew(value)) return
+    if (value.type.kind === 'array') shared.set(span, MESSAGE)
+    if (value.type.kind === 'map') shared.set(span, RECORD)
   }
   ir.visit(component, {
     statement(node) {
@@ -98,10 +110,12 @@ function stored(component: ir.Component, isNew: (node: ir.Expression) => boolean
     expression(node, span) {
       if (node.kind === 'array') node.elements.forEach((element) => store(element, span))
       if (node.kind === 'object') node.fields.forEach((field) => store(field.value, span))
+      if (node.kind === 'record')
+        node.entries.forEach((entry) => 'value' in entry && store(entry.value, span))
       if (node.kind === 'traverse' && node.method === 'map') store(node.body, span)
     },
   })
-  return [...shared].map((span) => ({ code: 'unsupported-sharing', message: MESSAGE, span }))
+  return [...shared].map(([span, message]) => ({ code: 'unsupported-sharing', message, span }))
 }
 
 /**
@@ -252,6 +266,7 @@ function stores(node: ir.Statement): node is Storing {
   return (
     node.kind === 'let' ||
     node.kind === 'append' ||
+    node.kind === 'put' ||
     (node.kind === 'assign' && node.operator === '=')
   )
 }

@@ -6,6 +6,7 @@ import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
  */
 export type Helper =
   | 'subscript'
+  | 'elementAt'
   | 'modulo'
   | 'splice'
   | 'trimmed'
@@ -157,6 +158,18 @@ const ARRAY: Helpers = [
       'func mvAt(_ index: Double) -> Element? {',
       '    guard let i = Int(exactly: index), indices.contains(i) else { return nil }',
       '    return self[i]',
+      '}',
+    ],
+  ],
+  [
+    'elementAt',
+    [
+      "/// JavaScript's `at(index)`: an index below zero counts from the end.",
+      'func mvElement(at index: Double) -> Element? {',
+      '    let whole = index.isNaN ? 0 : index.rounded(.towardZero)',
+      '    guard abs(whole) <= Double(count) else { return nil }',
+      '    let position = whole < 0 ? count + Int(whole) : Int(whole)',
+      '    return indices.contains(position) ? self[position] : nil',
       '}',
     ],
   ],

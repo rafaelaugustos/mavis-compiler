@@ -28,7 +28,7 @@ import type {
   Node,
   Slot,
 } from '@rafaelaugusto/mavis-compiler-ui'
-import type { TemplateScope } from './scope.js'
+import type { Loop, TemplateScope } from './scope.js'
 import type { Source } from './source.js'
 import type {
   TemplateBranch,
@@ -463,10 +463,61 @@ export function lowerTemplate(
     return [{ kind: 'sequence', count: source, type: { kind: 'array', element: type } }, type]
   }
 
+  /**
+   * `v-for="(value, key) in record"` goes over the keys, in order, and the value of each is a
+   * read of the record at its key.
+   */
+  const entries = (node: TemplateLoop, loop: Loop, source: ir.Expression): Each => {
+    if (source.type.kind !== 'map') throw unreadable(node.span)
+    if (!isRead(source)) {
+      throw refuse(
+        context,
+        loop.source,
+        'unsupported-loop',
+        'v-for over a record reads a state, a computed value or a prop, for now',
+      )
+    }
+    const keyName = loop.index?.text ?? `${loop.item.text}Key`
+    const key: ir.LocalReference = { kind: 'local', name: keyName, type: { kind: 'string' } }
+    if (loop.index) declareLocal(context, loop.index, key.type)
+    const value: ir.Unwrap = {
+      kind: 'unwrap',
+      value: {
+        kind: 'lookup',
+        of: source,
+        key,
+        type: { kind: 'optional', of: source.type.value },
+      },
+      type: source.type.value,
+    }
+    const symbol = context.checker.getSymbolAtLocation(loop.item)
+    if (symbol) (context.aliases ??= new Map()).set(symbol, value)
+    const names = [keyName, loop.item.text]
+    repeated.push(...names)
+    const children = nodes(node.body)
+    repeated.length -= names.length
+    return {
+      kind: 'each',
+      items: {
+        kind: 'recordPart',
+        part: 'keys',
+        of: source,
+        type: { kind: 'array', element: { kind: 'string' } },
+      },
+      item: keyName,
+      index: undefined,
+      key: node.key && lowerExpression(expression(node.key, node.span), context),
+      children,
+      span: node.span,
+    }
+  }
+
   const each = (node: TemplateLoop): Each => {
     const loop = scope.loop(embedded(node.source, node.span))
     if (!loop) throw unreadable(node.span)
-    const [items, element] = over(lowerExpression(loop.source, context), loop.source)
+    const source = lowerExpression(loop.source, context)
+    if (source.type.kind === 'map') return entries(node, loop, source)
+    const [items, element] = over(source, loop.source)
     const item = declareLocal(context, loop.item, element)
     const index = loop.index && declareLocal(context, loop.index, { kind: 'integer' })
     const names = index ? [item.name, index.name] : [item.name]
@@ -495,6 +546,17 @@ export function lowerTemplate(
     )
 
   return nodes([template])[0]
+}
+
+/** A value that reading again gives again: a state, a computed value, a prop or a field of one. */
+function isRead(node: ir.Expression): boolean {
+  if (node.kind === 'member') return isRead(node.of)
+  return (
+    node.kind === 'state' ||
+    node.kind === 'computed' ||
+    node.kind === 'prop' ||
+    node.kind === 'local'
+  )
 }
 
 /** How a template gives a model: `v-model` for `modelValue`, and `v-model:name` for another. */

@@ -37,7 +37,7 @@ function run(amount: number) {
   const gone = sizes.value.splice(0, 1)
   sizes.value.splice(0)
   sizes.value.splice(0, 1, 5)
-  sizes.value.pop()
+  const last = sizes.value.pop()
   sizes.value.push(...kept.value)
   amount = 2
 }

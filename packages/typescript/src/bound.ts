@@ -116,6 +116,18 @@ export function staleReads(component: ir.Component): ir.Diagnostic[] {
           reads(node.start)
           reads(node.count)
           break
+        case 'put':
+          reads(node.target)
+          reads(node.key)
+          reads(node.value)
+          break
+        case 'delete':
+          reads(node.target)
+          reads(node.key)
+          break
+        case 'together':
+          for (const name of run(node.tasks, assigned, writes, reading) ?? []) assigned.add(name)
+          break
         case 'call':
           node.arguments.forEach(reads)
           call(node.function, assigned, writes, node.span, reading)

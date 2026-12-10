@@ -17,6 +17,8 @@ export function codec(t: ir.Type, ctx: Context): string {
       return `${type(t, ctx)}.__mvCodec`
     case 'optional':
       return `MvCodecs.optional(${codec(t.of, ctx)})`
+    case 'map':
+      return `MvCodecs.record(${codec(t.value, ctx)})`
   }
 }
 

@@ -40,4 +40,8 @@ internal object MvCodecs {
         { values, strict -> JsonArray(values.map { item.encode(it, strict) }) },
         { json, strict -> json.jsonArray.map { item.decode(it, strict) } },
     )
+    fun <T> record(item: MvCodec<T>) = MvCodec<Map<String, T>>(
+        { values, strict -> JsonObject(values.mapValues { item.encode(it.value, strict) }) },
+        { json, strict -> json.jsonObject.mapValues { item.decode(it.value, strict) } },
+    )
 }

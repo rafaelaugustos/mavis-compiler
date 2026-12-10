@@ -16,7 +16,9 @@ import {
   lowerCondition,
   lowerExpression,
   literalArrayLength,
+  recordKey,
 } from './expression.js'
+import { isGlobal } from './builtin.js'
 import { lowerRequest } from './http.js'
 import { storeRead } from '../stores.js'
 import { conform, describeType, lowerType } from './type.js'
@@ -79,6 +81,7 @@ function lowerStatement(node: ts.Statement, context: Context): ir.Statement[] {
   if (ts.isExpressionStatement(node)) return [lowerEffect(node.expression, context)]
   if (ts.isForStatement(node)) return [countedLoop(node, context)]
   if (ts.isForOfStatement(node)) return [iteration(node, context)]
+  if (ts.isForInStatement(node)) return [keysLoop(node, context)]
   if (ts.isWhileStatement(node) || ts.isDoStatement(node)) return [whileLoop(node, context)]
   if (ts.isLabeledStatement(node)) {
     throw refuse(context, node.label, 'unsupported-statement', 'A label is not supported yet')
@@ -326,6 +329,8 @@ function iteration(node: ts.ForOfStatement, outer: Context): ir.Iteration {
       : undefined
   const pattern = declaration?.name
   const pair = pattern && ts.isArrayBindingPattern(pattern) ? pattern.elements : undefined
+  const record = pair && recordEntriesOf(node.expression, context)
+  if (record) return entriesLoop(node, pair, record, context)
   const entries = pair && entriesOf(node.expression)
   const [position, element] = pair?.length === 2 ? pair.map(plainName) : []
   const item = pattern && ts.isIdentifier(pattern) ? pattern : entries && element
@@ -360,6 +365,174 @@ function iteration(node: ts.ForOfStatement, outer: Context): ir.Iteration {
     of,
     item: bound.name,
     index: counted?.name,
+    body,
+    span: context.span(node),
+  }
+}
+
+/** The record of `Object.entries(record)`. */
+function recordEntriesOf(node: ts.Expression, context: Context): ts.Expression | undefined {
+  if (!ts.isCallExpression(node) || node.arguments.length !== 1) return undefined
+  const callee = node.expression
+  const isEntries =
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === 'entries' &&
+    ts.isIdentifier(callee.expression) &&
+    callee.expression.text === 'Object' &&
+    isGlobal(callee.expression, context)
+  return isEntries ? node.arguments[0] : undefined
+}
+
+/**
+ * `for (const [key, value] of Object.entries(record))` goes over the keys, in their order, and
+ * reads the value of each. The record is read again for each value, so the loop cannot change it.
+ */
+function entriesLoop(
+  node: ts.ForOfStatement,
+  pair: ts.NodeArray<ts.ArrayBindingElement>,
+  written: ts.Expression,
+  outer: Context,
+): ir.Iteration {
+  const context: Context = {
+    ...outer,
+    locals: new Map(outer.locals),
+    variables: new Map(outer.variables),
+  }
+  const [keyName, valueName] = pair.length === 2 ? pair.map(plainName) : []
+  if (!keyName || !valueName) {
+    throw refuse(
+      context,
+      node.initializer,
+      'unsupported-loop',
+      'Object.entries gives each key with its value, as in for (const [key, value] of Object.entries(record))',
+    )
+  }
+  const of = lowerExpression(written, context)
+  if (of.type.kind !== 'map') {
+    throw refuse(
+      context,
+      written,
+      'unsupported-loop',
+      `Object.entries takes a record, and this is ${describeType(of.type)}`,
+    )
+  }
+  if (!isRead(of)) {
+    throw refuse(
+      context,
+      written,
+      'unsupported-loop',
+      'Object.entries reads a state, a variable or a field of one, for now: give this record a name first',
+    )
+  }
+  const key = declareLocal(context, keyName, { kind: 'string' })
+  const value = declareLocal(context, valueName, of.type.value)
+  const found: ir.Lookup = {
+    kind: 'lookup',
+    of,
+    key,
+    type: { kind: 'optional', of: of.type.value },
+  }
+  const read: ir.Let = {
+    kind: 'let',
+    name: value.name,
+    type: value.type,
+    value: { kind: 'unwrap', value: found, type: of.type.value },
+    mutable: false,
+    span: context.span(valueName),
+  }
+  const body = lowerStatements(
+    ts.isBlock(node.statement) ? node.statement.statements : [node.statement],
+    context,
+  )
+  refuseChanging(of, body, written, 'Object.entries', context)
+  return {
+    kind: 'iterate',
+    of: {
+      kind: 'recordPart',
+      part: 'keys',
+      of,
+      type: { kind: 'array', element: { kind: 'string' } },
+    },
+    item: key.name,
+    index: undefined,
+    body: [read, ...body],
+    span: context.span(node),
+  }
+}
+
+function refuseChanging(
+  of: ir.Expression,
+  body: ir.Statement[],
+  node: ts.Node,
+  loop: string,
+  context: Context,
+): void {
+  const written = JSON.stringify(of)
+  let changes = false
+  ir.visitStatements(body, {
+    write(place) {
+      if (JSON.stringify(place) === written) changes = true
+    },
+  })
+  if (changes) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-loop',
+      `A loop over ${loop} cannot change the record it goes over: collect the changes, then make them after the loop`,
+    )
+  }
+}
+
+/** `for (const key in record)` goes over the keys of a record, in their order. */
+function keysLoop(node: ts.ForInStatement, outer: Context): ir.Iteration {
+  const context: Context = {
+    ...outer,
+    locals: new Map(outer.locals),
+    variables: new Map(outer.variables),
+  }
+  const list = node.initializer
+  const declaration =
+    ts.isVariableDeclarationList(list) &&
+    list.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const) &&
+    list.declarations.length === 1
+      ? list.declarations[0]
+      : undefined
+  const name = declaration && ts.isIdentifier(declaration.name) ? declaration.name : undefined
+  if (!name) {
+    throw refuse(
+      context,
+      list,
+      'unsupported-loop',
+      'for…in declares one name for the key, as in for (const key in record)',
+    )
+  }
+  const of = lowerExpression(node.expression, context)
+  if (of.type.kind !== 'map') {
+    throw refuse(
+      context,
+      node.expression,
+      'unsupported-loop',
+      of.type.kind === 'array'
+        ? 'for…in goes over the keys of a record: go over an array with for…of'
+        : `for…in goes over the keys of a record, and this is ${describeType(of.type)}`,
+    )
+  }
+  const key = declareLocal(context, name, { kind: 'string' })
+  const body = lowerStatements(
+    ts.isBlock(node.statement) ? node.statement.statements : [node.statement],
+    context,
+  )
+  return {
+    kind: 'iterate',
+    of: {
+      kind: 'recordPart',
+      part: 'keys',
+      of,
+      type: { kind: 'array', element: { kind: 'string' } },
+    },
+    item: key.name,
+    index: undefined,
     body,
     span: context.span(node),
   }
@@ -445,7 +618,9 @@ function lowerVariables(node: ts.VariableStatement, context: Context): ir.Statem
       recover(context.diagnostics, () =>
         ts.isObjectBindingPattern(declaration.name)
           ? destructure(declaration, declaration.name, context)
-          : [lowerVariable(declaration, context)],
+          : ts.isArrayBindingPattern(declaration.name)
+            ? positions(declaration, declaration.name, context)
+            : [lowerVariable(declaration, context)],
       ) ?? [],
   )
 }
@@ -479,6 +654,202 @@ function destructure(
     )
   }
   return fields(pattern, value, context)
+}
+
+/**
+ * `const [first, second = 0] = items` reads each position. JavaScript gives undefined past the
+ * end, so a position is given a value for then, unless the array is a fixed one that has it.
+ * `const [a, b] = await Promise.all([…])` waits for the calls together.
+ */
+function positions(
+  node: ts.VariableDeclaration,
+  pattern: ts.ArrayBindingPattern,
+  context: Context,
+): ir.Statement[] {
+  const { initializer } = node
+  if (!initializer) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-statement',
+      'A variable is one name with a first value, for now',
+    )
+  }
+  const together = parallelCalls(initializer, context)
+  if (together) return [lowerTogether(together, pattern, initializer, context)]
+  const unsupported = (at: ts.Node, message: string) =>
+    refuse(context, at, 'unsupported-statement', message)
+  const value = lowerExpression(initializer, context)
+  if (value.type.kind !== 'array') {
+    throw unsupported(
+      initializer,
+      `Destructuring with [ ] takes the elements of an array, and this is ${describeType(value.type)}`,
+    )
+  }
+  const element = value.type.element
+  const statements: ir.Statement[] = []
+  let of = value
+  if (!isRead(value)) {
+    const named = pattern.elements.flatMap((part) =>
+      ts.isBindingElement(part) && ts.isIdentifier(part.name) ? [part.name.text] : [],
+    )
+    const joined = named.map((part, position) =>
+      position ? part.charAt(0).toUpperCase() + part.slice(1) : part,
+    )
+    const name = freshName(joined.join('And') + 'Parts', node, context)
+    statements.push({
+      kind: 'let',
+      name,
+      type: value.type,
+      value,
+      mutable: false,
+      span: context.span(initializer),
+    })
+    of = { kind: 'local', name, type: value.type }
+  }
+  const length =
+    ts.isIdentifier(initializer) &&
+    literalArrayLength(context.checker.getSymbolAtLocation(initializer), context)
+  pattern.elements.forEach((part, position) => {
+    if (ts.isOmittedExpression(part)) return
+    if (part.dotDotDotToken) {
+      throw unsupported(part, 'Taking the rest of an array is not supported yet: use slice')
+    }
+    if (!ts.isIdentifier(part.name)) {
+      throw unsupported(part.name, 'Destructuring inside destructuring is not supported yet')
+    }
+    const known = typeof length === 'number' && position < length
+    if (!part.initializer && !known) {
+      throw unsupported(
+        part,
+        `The array may be shorter, so give ${part.name.text} a value for then, as in [${part.name.text} = …]`,
+      )
+    }
+    if (part.initializer && element.kind === 'optional') {
+      throw unsupported(
+        part.initializer,
+        'A value for a missing element of an array whose elements may be missing is not supported yet',
+      )
+    }
+    const index: ir.Literal = { kind: 'literal', value: position, type: { kind: 'double' } }
+    const fallback =
+      part.initializer &&
+      conform(
+        lowerExpression(part.initializer, context, element),
+        element,
+        part.initializer,
+        context,
+      )
+    const read: ir.Subscript = {
+      kind: 'subscript',
+      of,
+      index,
+      ...(fallback && { fallback }),
+      type: element,
+    }
+    statements.push(declareVariable(part.name, () => read, part, part, context))
+  })
+  return statements
+}
+
+/** A name no other declaration in reach has, for a value the code does not name. */
+function freshName(wanted: string, at: ts.Node, context: Context): string {
+  const taken = (name: string) =>
+    context.checker.resolveName(name, at, ts.SymbolFlags.Value, false) !== undefined
+  let name = wanted
+  for (let count = 2; taken(name); count++) name = `${wanted}${count}`
+  return name
+}
+
+/** The calls of `await Promise.all([…])`. */
+function parallelCalls(
+  node: ts.Expression,
+  context: Context,
+): ts.NodeArray<ts.Expression> | undefined {
+  while (ts.isParenthesizedExpression(node)) node = node.expression
+  if (!ts.isAwaitExpression(node)) return undefined
+  let call: ts.Expression = node.expression
+  while (ts.isParenthesizedExpression(call)) call = call.expression
+  if (!ts.isCallExpression(call)) return undefined
+  const callee = call.expression
+  const isAll =
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === 'all' &&
+    ts.isIdentifier(callee.expression) &&
+    callee.expression.text === 'Promise' &&
+    isGlobal(callee.expression, context)
+  if (!isAll) return undefined
+  const [list, extra] = call.arguments
+  if (
+    !list ||
+    extra ||
+    !ts.isArrayLiteralExpression(list) ||
+    list.elements.some(ts.isSpreadElement)
+  ) {
+    throw refuse(
+      context,
+      call,
+      'unsupported-expression',
+      'Promise.all takes the calls written in an array, as in Promise.all([loadUser(), loadOrders()])',
+    )
+  }
+  return list.elements
+}
+
+/** The calls start at once; each named one gives its result to its variable once all are done. */
+function lowerTogether(
+  calls: ts.NodeArray<ts.Expression>,
+  pattern: ts.ArrayBindingPattern | undefined,
+  node: ts.Node,
+  context: Context,
+): ir.Together {
+  const names = pattern?.elements ?? []
+  if (names.length > calls.length) {
+    throw refuse(
+      context,
+      names[calls.length]!,
+      'unsupported-statement',
+      'Promise.all gives one result for each call, and this names more',
+    )
+  }
+  const tasks = calls.map((call, position): ir.Together['tasks'][number] => {
+    const part = names[position]
+    if (part && !ts.isOmittedExpression(part)) {
+      if (part.dotDotDotToken || part.initializer || !ts.isIdentifier(part.name)) {
+        throw refuse(
+          context,
+          part,
+          'unsupported-statement',
+          'Each result of Promise.all is given a name of its own, as in const [user, orders] = …',
+        )
+      }
+      const written = part.name
+      return declareVariable(written, () => lowerTask(call, context), call, part, context)
+    }
+    let written = call
+    while (ts.isParenthesizedExpression(written)) written = written.expression
+    if (!ts.isCallExpression(written)) {
+      throw refuse(context, call, 'unsupported-statement', 'Promise.all takes calls to wait for')
+    }
+    const effect = awaitedEffect(awaitedCall(written, context), call, context)
+    if (effect.kind === 'send' || !effect.native) return effect
+    throw refuse(
+      context,
+      call,
+      'unsupported-statement',
+      'Promise.all takes requests and the async functions of the app, for now',
+    )
+  })
+  return { kind: 'together', tasks, span: context.span(node) }
+}
+
+function lowerTask(call: ts.Expression, context: Context): ir.Expression {
+  let written = call
+  while (ts.isParenthesizedExpression(written)) written = written.expression
+  if (!ts.isCallExpression(written)) {
+    throw refuse(context, call, 'unsupported-statement', 'Promise.all takes calls to wait for')
+  }
+  return lowerAwaited(written, context)
 }
 
 function isRead(node: ir.Expression): boolean {
@@ -611,6 +982,8 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
   if (ts.isParenthesizedExpression(node)) return lowerEffect(node.expression, context)
   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
     const operator = steps.get(node.operator)
+    if (operator && ts.isElementAccessExpression(node.operand))
+      refuseRecordStep(node.operand, context)
     if (operator) {
       const one: ir.Literal = { kind: 'literal', value: 1, type: { kind: 'double' } }
       return assign(lowerPlace(node.operand, context), operator, one, node, context)
@@ -618,6 +991,17 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
   }
   if (ts.isBinaryExpression(node) && isAssignment(node.operatorToken.kind)) {
     const operator = assignments.get(node.operatorToken.kind)
+    const record =
+      operator && ts.isElementAccessExpression(node.left)
+        ? recordPlace(node.left, context)
+        : undefined
+    if (record && ts.isElementAccessExpression(node.left)) {
+      if (operator !== '=') refuseRecordStep(node.left, context)
+      const key = recordKey(node.left.argumentExpression, context)
+      const { value: type } = record.type
+      const value = conform(lowerExpression(node.right, context, type), type, node.right, context)
+      return { kind: 'put', target: record.place, key, value, span: context.span(node) }
+    }
     if (operator) {
       const place = lowerPlace(node.left, context)
       const value = lowerExpression(node.right, context)
@@ -632,39 +1016,23 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     )
   }
   if (ts.isAwaitExpression(node)) {
-    const awaited = awaitedCall(node, context)
-    const span = context.span(node)
-    switch (awaited.kind) {
-      case 'fetch': {
-        const { type: _, ...request } = awaited.fetching
-        return { kind: 'send', ...request, span }
-      }
-      case 'function': {
-        const { called, call, shared } = awaited
-        return {
-          kind: 'call',
-          function: called.name,
-          ...(shared && { shared: true as const }),
-          awaited: true,
-          arguments: lowerArguments(call, called, context),
-          span,
-        }
-      }
-      case 'native': {
-        const { call, native, permission } = awaited
-        return {
-          kind: 'call',
-          function: native.name,
-          native: true,
-          awaited: true,
-          arguments:
-            permission === undefined
-              ? lowerArguments(call, native, context)
-              : [ir.text(permission)],
-          span,
-        }
-      }
+    const calls = parallelCalls(node, context)
+    if (calls) return lowerTogether(calls, undefined, node, context)
+    return awaitedEffect(awaitedCall(node, context), node, context)
+  }
+  if (ts.isDeleteExpression(node)) {
+    const removed = node.expression
+    const target = ts.isElementAccessExpression(removed) ? recordPlace(removed, context) : undefined
+    if (!target || !ts.isElementAccessExpression(removed)) {
+      throw refuse(
+        context,
+        node,
+        'unsupported-statement',
+        'delete takes a key out of a record, as in delete record[key]',
+      )
     }
+    const key = recordKey(removed.argumentExpression, context)
+    return { kind: 'delete', target: target.place, key, span: context.span(node) }
   }
   if (ts.isCallExpression(node)) {
     const request = lowerRequest(node, context)
@@ -699,6 +1067,77 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
     refuseCall(node, context)
   }
   throw unsupported(node, context)
+}
+
+/** What waiting for one call does, as a statement: a request, or a call of a function. */
+function awaitedEffect(
+  awaited: ReturnType<typeof awaitedCall>,
+  node: ts.Node,
+  context: Context,
+): ir.Call | ir.Send {
+  const span = context.span(node)
+  switch (awaited.kind) {
+    case 'fetch': {
+      const { type: _, ...request } = awaited.fetching
+      return { kind: 'send', ...request, span }
+    }
+    case 'function': {
+      const { called, call, shared } = awaited
+      return {
+        kind: 'call',
+        function: called.name,
+        ...(shared && { shared: true as const }),
+        awaited: true,
+        arguments: lowerArguments(call, called, context),
+        span,
+      }
+    }
+    case 'native': {
+      const { call, native, permission } = awaited
+      return {
+        kind: 'call',
+        function: native.name,
+        native: true,
+        awaited: true,
+        arguments:
+          permission === undefined ? lowerArguments(call, native, context) : [ir.text(permission)],
+        span,
+      }
+    }
+  }
+}
+
+/** The record that a key of is about to be changed in, when it is one. */
+function recordPlace(
+  node: ts.ElementAccessExpression,
+  context: Context,
+): { place: ir.Place; type: ir.MapType } | undefined {
+  const record = lowerExpression(node.expression, context)
+  if (record.type.kind !== 'map') return undefined
+  const place =
+    record.kind === 'state' || record.kind === 'member'
+      ? record
+      : variable(node.expression, context)
+  if (!place) {
+    throw refuse(
+      context,
+      node.expression,
+      'unsupported-statement',
+      'Only a record that a state, a variable or a field holds can be changed, for now',
+    )
+  }
+  return { place, type: record.type }
+}
+
+function refuseRecordStep(node: ts.ElementAccessExpression, context: Context): void {
+  if (lowerExpression(node.expression, context).type.kind !== 'map') return
+  const written = node.getText()
+  throw refuse(
+    context,
+    node,
+    'unsupported-statement',
+    `The record may not have the key, which JavaScript turns into NaN: write ${written} = (${written} ?? 0) + …`,
+  )
 }
 
 /** A call that cannot be made is refused for what is wrong with it, as it is anywhere else. */
@@ -751,6 +1190,15 @@ function lowerInPlace(node: ts.CallExpression, context: Context): ir.Statement |
     }
     const compare = lowerComparator(method, given, array.type.element, node, context)
     return { kind: 'sort', target, compare, span: context.span(node) }
+  }
+  if (method === 'pop' || method === 'shift') {
+    if (node.arguments.length) {
+      throw refuse(context, node, 'unsupported-statement', `${method} takes nothing`)
+    }
+    const at = method === 'pop' ? -1 : 0
+    const start: ir.Literal = { kind: 'literal', value: at, type: { kind: 'double' } }
+    const count: ir.Literal = { kind: 'literal', value: 1, type: { kind: 'double' } }
+    return { kind: 'remove', target, start, count, span: context.span(node) }
   }
   const values = node.arguments.map((argument) => {
     if (ts.isSpreadElement(argument)) {

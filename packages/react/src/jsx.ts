@@ -382,6 +382,63 @@ export function render(
       !e.questionDotToken &&
       !e.expression.questionDotToken
     ) {
+      const record = recordEntries(e.expression.expression)
+      if (record) {
+        const fn = inlineFunction(e.arguments[0]),
+          result = fn && soleResult(fn)
+        const [pair, ...others] = fn?.parameters ?? []
+        const names =
+          pair && ts.isArrayBindingPattern(pair.name)
+            ? pair.name.elements.map((part) =>
+                ts.isBindingElement(part) &&
+                ts.isIdentifier(part.name) &&
+                !part.initializer &&
+                !part.dotDotDotToken
+                  ? part.name
+                  : undefined,
+              )
+            : []
+        const [keyName, valueName] = names
+        const source = lowerExpression(record, c)
+        if (
+          source.type.kind !== 'map' ||
+          !result ||
+          others.length ||
+          e.arguments.length !== 1 ||
+          names.length !== 2 ||
+          !keyName ||
+          !valueName
+        )
+          return fail(
+            e,
+            'Render a record with Object.entries(record).map(([key, value]) => <View />)',
+            'unsupported-loop',
+          )
+        const key = declareLocal(c, keyName, { kind: 'string' })
+        const value: ir.Unwrap = {
+          kind: 'unwrap',
+          value: {
+            kind: 'lookup',
+            of: source,
+            key,
+            type: { kind: 'optional', of: source.type.value },
+          },
+          type: source.type.value,
+        }
+        const symbol = c.checker.getSymbolAtLocation(valueName)
+        if (symbol) (c.aliases ??= new Map()).set(symbol, value)
+        let id: ir.Expression | undefined
+        const children = nodes(result, (written) => {
+          id = written
+        })
+        const items: ir.RecordPart = {
+          kind: 'recordPart',
+          part: 'keys',
+          of: source,
+          type: { kind: 'array', element: { kind: 'string' } },
+        }
+        return [{ kind: 'each', items, item: key.name, index: undefined, key: id, children, span }]
+      }
       const items = lowerExpression(e.expression.expression, c)
       const fn = inlineFunction(e.arguments[0]),
         result = fn && soleResult(fn)
@@ -411,6 +468,16 @@ export function render(
       return [{ kind: 'each', items, item: params[0]!, index: params[1], key: id, children, span }]
     }
     return fail(e, 'Render a Mavis Compiler component, a conditional, or a mapped list')
+  }
+  const recordEntries = (node: ts.Expression): ts.Expression | undefined => {
+    if (!ts.isCallExpression(node) || node.arguments.length !== 1) return undefined
+    const callee = node.expression
+    const isEntries =
+      ts.isPropertyAccessExpression(callee) &&
+      callee.name.text === 'entries' &&
+      ts.isIdentifier(callee.expression) &&
+      callee.expression.text === 'Object'
+    return isEntries ? node.arguments[0] : undefined
   }
   const roots = nodes(expression)
   if (roots.length !== 1) return fail(expression, 'A component must return one root view')

@@ -344,7 +344,7 @@ function run(amount: number) {
     expect(refusals(source)).toEqual([
       '3:3 unsupported-statement',
       '4:7 unsupported-statement',
-      '5:9 unsupported-statement',
+      '5:10 unsupported-statement',
       '6:9 unsupported-type',
       '7:3 unsupported-assignment',
     ])
@@ -820,7 +820,7 @@ function run() {
     expect(refusals(source)).toEqual([
       '5:24 unsupported-loop',
       '6:8 unsupported-loop',
-      '7:3 unsupported-statement',
+      '7:22 unsupported-loop',
       '11:8 unsupported-loop',
     ])
   })
@@ -867,7 +867,7 @@ function run() {
     expect(refusals(source)).toEqual([
       '7:18 unsupported-statement',
       '8:18 unsupported-statement',
-      '9:9 unsupported-statement',
+      '9:10 unsupported-statement',
       '10:9 unsupported-statement',
       '11:20 unsupported-statement',
     ])
