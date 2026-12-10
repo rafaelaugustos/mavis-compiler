@@ -80,6 +80,9 @@ export function gridLayout(element: ElementReader): ir.Stack | ir.Layers | undef
         `A child of a ${element.tag} with ${track}s cannot be under v-if or v-for yet`,
       )
     }
+    if (child.kind === 'slot') {
+      return misplaced(child, `A ${element.tag} with ${track}s cannot hold a slot yet`)
+    }
     const cell = child.attributes.find(({ name }) => name === at)
     const written = cell?.value.kind === 'literal' ? String(cell.value.value) : ''
     const position = cell ? (/^\d+$/.test(written) ? Number(written) : NaN) : 0

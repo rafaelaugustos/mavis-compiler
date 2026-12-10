@@ -21,6 +21,8 @@ export interface Component {
   name: string
   props: Prop[]
   events: Event[]
+  /** The slots that its view shows, in the order they are first written. */
+  slots?: SlotDeclaration[]
   /** The kinds of object that only this component knows. None is named like one of the module. */
   models: Model[]
   state: State[]
@@ -50,6 +52,14 @@ export interface Prop {
    * statements, so a target may show the new value at once or once the place has it.
    */
   bound?: true
+  span: Span
+}
+
+/** Views that whoever shows a component may give it, for each `slot` of that name in its view. */
+export interface SlotDeclaration {
+  name: string
+  /** Whether a `slot` of that name has views of its own for when it is given nothing. */
+  fallback: boolean
   span: Span
 }
 

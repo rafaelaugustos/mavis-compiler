@@ -95,6 +95,7 @@ function shown(node: ir.View): ir.Expression[] {
         ...(node.scrollTrigger ? [node.scrollTrigger] : []),
       ]
     case 'form':
+    case 'slot':
       return []
     case 'instance':
       return [

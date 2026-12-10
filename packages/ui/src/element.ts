@@ -4,7 +4,7 @@ import type * as ir from '@rafaelaugusto/typewing-ir'
  * What a template says, before any of its tags is given a meaning. A tag that names another
  * component already has one.
  */
-export type Node = Element | Instance | When | Each
+export type Node = Element | Instance | Slot | When | Each
 
 export interface Element {
   kind: 'element'
@@ -25,8 +25,19 @@ export interface Instance {
   kind: 'instance'
   shown: ir.Instance
   attributes: Attribute[]
+  /** What it is given for its slots, laid out in the room that each slot has in its component. */
+  slots?: Given[]
   span: ir.Span
 }
+
+/** What a template gives one slot of a component that it shows. */
+export interface Given {
+  slot: string
+  children: Node[]
+  span: ir.Span
+}
+
+export type Slot = Omit<ir.Slot, 'fallback'> & { fallback: Node[] }
 
 export interface Model {
   /** Missing when it was refused, so the element is not told that it has no `v-model`. */

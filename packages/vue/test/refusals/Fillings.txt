@@ -1,0 +1,13 @@
+12:7 unsupported-slot: useSlots and defineSlots are not supported yet: a component has the slots that its template shows
+13:1 unsupported-slot: useSlots and defineSlots are not supported yet: a component has the slots that its template shows
+19:7 unknown-slot: Frame has no aside slot
+22:7 unsupported-slot: The footer slot of Frame shows its fallback when what it is given shows nothing, and this can show nothing, which is not supported yet
+27:7 unsupported-slot: The footer slot of Frame shows its fallback when what it is given shows nothing, and this can show nothing, which is not supported yet
+32:7 unsupported-slot: What is given to Frame here shows Frame again, which is not supported yet
+35:7 unsupported-slot: A <template #name> fills a slot of the component that holds it, and <Stack> is no component
+41:5 unsupported-page: Page owns a screen. Show it directly in Navigation or Sheet
+parts/slots/Bare.vue:2:3 unsupported-slot: A slot cannot be the root of its component yet: put it in a layout
+parts/slots/Page.vue:4:7 unsupported-slot: A component whose root is a Screen, a Navigation or Tabs cannot have a slot yet
+parts/slots/Scrolled.vue:4:7 unsupported-slot: A slot is placed among the children of a Column, a Row, a Stack, a Box, a Grid without tracks or a Pressable for now
+parts/slots/Split.vue:5:7 unsupported-slot: The default slot is laid out for the room it has at parts/slots/Split.vue:3:5, and it has another here: a slot is shown in one kind of place for now
+parts/slots/Tracked.vue:3:5 unsupported-grid: A Grid with columns cannot hold a slot yet

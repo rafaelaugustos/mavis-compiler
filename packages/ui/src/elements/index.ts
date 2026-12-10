@@ -1,5 +1,5 @@
 import type * as ir from '@rafaelaugusto/typewing-ir'
-import type { Node } from '../element.js'
+import type { Given, Node } from '../element.js'
 import type { Sheet } from '../style/sheet.js'
 import { datePicker, nativeList, picker } from './collections.js'
 import { button, pressable } from './button.js'
@@ -60,6 +60,13 @@ export interface Placing {
   isRoot: boolean
   /** Told of every component that is shown, since its views are laid out for the room it has. */
   shows(instance: ir.Instance, room: Room, screenSlot: boolean | 'tab'): void
+  /**
+   * Told of what a component that is shown is given for a slot. Its views go into `into` once the
+   * room that the slot has in that component is known.
+   */
+  gives(component: string, given: Given, into: ir.View[]): void
+  /** Told of every slot that is placed, with the room that it has. */
+  places(slot: ir.Slot, room: Room): void
 }
 
 export function resolveView(
@@ -71,6 +78,11 @@ export function resolveView(
   const all = (nodes: Node[]) => nodes.flatMap((child) => resolveView(child, inside) ?? [])
   if (node.kind === 'when') return { ...node, then: all(node.then), else: all(node.else) }
   if (node.kind === 'each') return { ...node, children: all(node.children) }
+  if (node.kind === 'slot') {
+    const slot: ir.Slot = { ...node, fallback: all(node.fallback) }
+    placing.places(slot, placing.room)
+    return slot
+  }
   if (node.kind === 'instance') {
     for (const { name, span } of node.attributes) {
       placing.diagnostics.push({
@@ -79,8 +91,18 @@ export function resolveView(
         span,
       })
     }
-    placing.shows(node.shown, placing.room, screenSlot)
-    return node.shown
+    const given = (node.slots ?? []).map((content) => ({
+      content,
+      filled: { slot: content.slot, children: [] as ir.View[], span: content.span },
+    }))
+    const shown: ir.Instance = given.length
+      ? { ...node.shown, slots: given.map(({ filled }) => filled) }
+      : node.shown
+    placing.shows(shown, placing.room, screenSlot)
+    for (const { content, filled } of given) {
+      placing.gives(shown.component, content, filled.children)
+    }
+    return shown
   }
 
   const definition = definitions.get(node.tag)

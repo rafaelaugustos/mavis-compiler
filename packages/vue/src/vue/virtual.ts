@@ -153,6 +153,9 @@ export function buildVirtualModule(
         shown(node, component)
       }
       node.children.forEach(write)
+      for (const content of node.slots ?? []) content.body.forEach(write)
+    } else if (node.kind === 'slot') {
+      node.fallback.forEach(write)
     } else if (node.kind === 'condition') {
       for (const branch of node.branches) {
         if (branch.condition) embed(';(', branch.condition, ')\n')
