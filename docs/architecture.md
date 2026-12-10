@@ -54,6 +54,9 @@ listed there.
   another with an `instance` view that names it, gives a value for each of its `props` and a
   handler for the `events` it listens to. A component reads a `prop` and never assigns it, and an
   `emit` statement raises one of its events with the values the event declares.
+- **Slots belong to who fills them.** A `slot` view shows what an instance gives for it in `slots`,
+  or its `fallback`. A component lists its `slots`. What an instance gives reads the state of the
+  component that holds the instance, and is laid out in the room of the `slot` it fills.
 - **Four kinds of names.** An expression reads `state`, a `computed` value, a `prop` or a `local`.
   A local is bound by what surrounds the expression: the item and the position of an `each` or of
   a `traverse`, the new and the previous value of a watcher, the parameter of a function or of a
@@ -153,6 +156,13 @@ their meaning in a second pass, each component after the ones that show it: a dr
 script declares and what the template says, and it is finished once the room is known. A component
 that nothing shows has the screen. One that is shown in rooms that differ would need a view for
 each, and is refused.
+
+What a component is given for a slot waits until the room of that slot is known, and a component
+that it shows waits with it. A slot shown in rooms that differ is refused as a component is. So is
+a slot whose room depends on more than the layout around it: one at the root of its component, or
+in a view that holds a single view or rows of its own. A backend that decides how a layout hugs
+from its children asks the same question of every filling of a slot among them (`viewAnswers` in
+`packages/ir/src/slots.ts`), and refuses when the answers differ.
 
 ### Several components
 
@@ -284,6 +294,12 @@ initializer Swift writes for the struct takes the props and whichever handlers a
 `instance` calls it, with a handler as a closure: `change` is `onChange`. An effect that raises an
 event is refused, since it runs for a superset of what it reads and would raise the event more
 often than the source does.
+
+A slot is a type parameter of the view, held as `content` for the default slot and by its name
+otherwise, and an optional when it has a fallback. The view then writes its own initializer, with a
+`@ViewBuilder` closure for each slot, and an extension where the slots that some instance leaves
+out are `EmptyView`. In Compose, a slot is a composable lambda after the modifier, the default one
+last, and it takes the scope of the layout around the slot only when what it is given needs it.
 
 A model is an `@Observable final class`, nested in the view that declares it or in a file of its
 own when the module does: a class because the IR's objects are shared, observable because a view

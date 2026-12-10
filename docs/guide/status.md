@@ -23,6 +23,7 @@ Vue, React and Dart compile to SwiftUI for iOS and macOS and to Compose for Andr
 | Strings                    | `trim`, `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `.length`, `String(value)`, `toString()`                                                                                    |
 | Numbers                    | `Number(text)`, `isNaN`, `Number.isNaN`, `toFixed(digits)`, `Math.round`, `Math.floor`, `Math.ceil`, `Math.trunc`, `Math.abs`                                                                           |
 | Template                   | Static attributes, `:attribute`, `@event`, `v-model`, `v-if`, `v-else-if`, `v-else`, `v-show`, `v-for` over an array or a number, `<template>`                                                          |
+| Slots                      | In Vue, [`<slot>`, named slots and fallbacks](/guide/components#slots), filled between a component's tags and by `<template #name>`, and given on to another component                                  |
 | Elements                   | `Column`, `Row`, `Stack`, `Box`, `Grid`, `Text` and `Button` with text children or `:text`, `Input` and `Toggle` with `v-model`                                                                         |
 | Screens                    | Typed `Navigation` paths, app-defined screens with Back, `Screen`, `Toolbar`, `Action`, `Scroll` and semantic icons                                                                                     |
 | Native lists               | [Keyed lazy rows, initial alignment, explicit scroll and conditional end-follow](/guide/list-position) in `List` (`ListView` in Dart)                                                                   |
@@ -40,6 +41,6 @@ The website tracks the repository. The npm `0.2.0` release predates storage, Lis
 
 ## Refused
 
-Everything else is refused, including `while`, `for…of`, destructuring, the array, string and number methods not listed (`find`, `slice`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, slots, optional props, imports other than Vue's, Typewing's storage marker, components and types, and the styles [listed above](/guide/layout-and-style).
+Everything else is refused, including `while`, `for…of`, destructuring, the array, string and number methods not listed (`find`, `slice`, `sort`, `pop`, `split`, `replace`, `parseFloat` and `Math.max` among them), `v-for` over an object, `reactive`, scoped slots, optional props, imports other than Vue's, Typewing's storage marker, components and types, and the styles [listed above](/guide/layout-and-style).
 
 See [platform behaviour](/guide/differences) for host-specific details.

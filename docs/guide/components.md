@@ -95,6 +95,107 @@ A handler is statements, a function written in place, or the name of a function 
 
 `build` follows imports, so `Checklist.vue` alone brings `ChecklistItem.vue` with it. Compile the components of an app together: `position` is an `Int` because every `:position` that is given is one, and what `toggle` hands over is typed by every `emit`.
 
+## Slots
+
+A component shows what it is given with `<slot />`. A named slot is `<slot name="footer" />`. What is between the tags of a slot is its fallback, which shows when nothing is given for it:
+
+```vue
+<template>
+  <Column class="panel" spacing="8">
+    <Text class="title" :text="title" />
+    <slot />
+    <Row spacing="8">
+      <slot name="footer">
+        <Text text="Nothing to do" />
+      </slot>
+    </Row>
+  </Column>
+</template>
+```
+
+The component that shows it puts views between its tags, and the views for a named slot in a `<template #footer>`. These views belong to that component: they read its state and call its functions.
+
+```vue
+<Panel title="Tasks">
+  <Row v-for="task in tasks" :key="task.id" spacing="8">
+    <Toggle v-model="task.done" />
+    <Text :text="task.title" />
+  </Row>
+  <template #footer>
+    <Button text="Clear done" @click="clear()" />
+  </template>
+</Panel>
+```
+
+In SwiftUI, each slot is a type the view is generic over, built by a `@ViewBuilder` closure as in SwiftUI's own containers. A slot with a fallback is optional. Where a slot is left out, an extension gives an initializer without it:
+
+```swift
+struct Panel<Content: View, Footer: View>: View {
+    let title: String
+    let content: Content
+    let footer: Footer?
+
+    init(title: String, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.title = title
+        self.content = content()
+        self.footer = footer()
+    }
+}
+
+extension Panel where Footer == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+        self.footer = nil
+    }
+}
+```
+
+```swift
+Panel(title: "Tasks") {
+    ForEach(tasks, id: \.id) { task in
+        HStack(spacing: 8) {
+            Toggle(isOn: Bindable(task).done) {}
+                .labelsHidden()
+            Text(verbatim: task.title)
+                .lineLimit(1)
+        }
+    }
+} footer: {
+    Button {
+        clear()
+    } label: {
+        Text(verbatim: "Clear done")
+    }
+}
+```
+
+In Compose, each slot is a composable lambda. The default one comes last, so that it can trail the call. A slot with a fallback is `null` until it is given:
+
+```kotlin
+@Composable
+fun Panel(
+    title: String,
+    __twModifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+)
+```
+
+What a slot is given is laid out in the room that the slot has, as if it were written there. In a `Row`, a `Text` is as wide as its words. In Compose, the lambda runs in the `ColumnScope`, `RowScope` or `BoxScope` of the layout around the slot when what it is given aligns itself there.
+
+A slot can be under a `v-if` or a `v-for`, and a component can show it more than once in the same kind of place. Each place has its own copy of what is given, as in Vue. A component can also give a slot of its own on to a component that it shows.
+
+These are refused:
+
+- Scoped slots, where a slot hands values to what fills it: `<slot :item="item" />` and `<template #row="{ item }">`. So are `$slots`, `useSlots()` and `defineSlots()`.
+- A slot named by an expression, and a `<template #name>` under `v-if` or `v-for`.
+- A slot that is not among the children of a `Column`, a `Row`, a `Stack`, a `Box`, a `Grid` without rows or columns, or a `Pressable`. That includes a slot at the root of its component, and a slot in a component whose root is a `Screen`, a `Navigation` or `Tabs`.
+- A slot shown in two kinds of places, such as in a `Column` and in a `Row`: what it is given is laid out once.
+- What can show nothing, such as a `v-for` or a `v-if` without `v-else`, given to a slot with a fallback. Vue would show the fallback then.
+- What shows the component it is given to again.
+- A layout that is only as large as what it holds, when some of what its slot is given fills it and some does not.
+
 ## What a prop can be
 
-Props and events are declared with their types. An object is a prop, or the value of an event, when its interface is in [a file that both components import](/guide/objects-and-functions). A prop that may be missing, a default, slots and `v-model` on a component are refused for now. So is a `watchEffect` that raises an event: it would raise it again whenever anything it could read changes, which is more often than Vue does. A `watch` raises it exactly when its source changes.
+Props and events are declared with their types. An object is a prop, or the value of an event, when its interface is in [a file that both components import](/guide/objects-and-functions). A prop that may be missing, a default and `v-model` on a component are refused for now. So is a `watchEffect` that raises an event: it would raise it again whenever anything it could read changes, which is more often than Vue does. A `watch` raises it exactly when its source changes.
