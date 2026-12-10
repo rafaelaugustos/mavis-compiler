@@ -257,6 +257,29 @@ class Shop extends Component {
     ).toContain('object MvPurchases')
   })
 
+  it('reads the width of the window as Vue and React do', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'mail.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Mail extends Component {
+  bool get wide => windowWidth() >= 700;
+
+  @override
+  View build() => Text(wide ? 'Side by side' : 'Stacked');
+}
+`,
+    )
+    const result = compile({ root, files: ['mail.dart'], target: 'compose' })
+    expect(result.diagnostics).toEqual([])
+    expect(result.files.find(({ path }) => path.endsWith('ui/Mail.kt'))!.contents).toContain(
+      'windowWidth() >= 700',
+    )
+    expect(
+      result.files.find(({ path }) => path.endsWith('platform/MavisWindow.kt'))!.contents,
+    ).toContain('fun MvMeasured(')
+  })
+
   it('keeps a socket open as Vue and React do', { timeout: 120_000 }, () => {
     writeFileSync(
       join(root, 'chat.dart'),

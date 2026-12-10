@@ -317,7 +317,7 @@ extension Expressions on Lower {
   }) {
     final name = n.methodName.name;
     if (isBuiltIn(n)) {
-      final later = name != 'cancelNotification' && name != 'reportError';
+      final later = !settledBuiltIns.contains(name);
       if (!awaited && later)
         fail(
           n,

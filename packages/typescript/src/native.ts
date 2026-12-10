@@ -17,6 +17,9 @@ const REQUEST_PERMISSION = 'requestPermission'
  */
 export const FIREBASE_MESSAGING = 'com.google.firebase:firebase-messaging:25.0.2'
 
+/** The built-ins that give their result at once, and are not awaited. */
+const SETTLED = new Set([ir.CANCEL_NOTIFICATION, ir.REPORT_ERROR, ir.WINDOW_WIDTH])
+
 /** What sells in an Android app: Google Play Billing. */
 export const PLAY_BILLING = 'com.android.billingclient:billing:8.3.0'
 
@@ -45,6 +48,7 @@ const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 
     parameters: [{ name: 'reason', type: { kind: 'string' } }],
     result: ir.optional({ kind: 'string' }),
   },
+  [ir.WINDOW_WIDTH]: { parameters: [], result: { kind: 'double' } },
   [ir.PRODUCT_PRICE]: {
     parameters: [{ name: 'productId', type: { kind: 'string' } }],
     result: ir.optional({ kind: 'string' }),
@@ -193,7 +197,7 @@ export class Natives {
       kind: 'function',
       name,
       builtIn: true,
-      ...(name !== ir.CANCEL_NOTIFICATION && name !== ir.REPORT_ERROR && { async: true as const }),
+      ...(!SETTLED.has(name) && { async: true as const }),
       ...BUILT_INS[name]!,
       span: this.typing(node.getSourceFile()).span(node),
     }

@@ -45,8 +45,7 @@ class NativeTable {
           'kind': 'function',
           'name': name,
           'builtIn': true,
-          if (name != 'cancelNotification' && name != 'reportError')
-            'async': true,
+          if (!settledBuiltIns.contains(name)) 'async': true,
           'parameters': switch (name) {
             'requestPermission' => [
               {'name': 'permission', 'type': string},
@@ -89,6 +88,7 @@ class NativeTable {
           },
           if (name != 'cancelNotification' && name != 'reportError')
             'result': switch (name) {
+              'windowWidth' => {'kind': 'double'},
               'requestPermission' ||
               'scheduleNotification' ||
               'purchase' ||
@@ -410,7 +410,11 @@ bool isBuiltIn(Expression n) =>
       'purchase',
       'isPurchased',
       'restorePurchases',
+      'windowWidth',
     }.contains(n.methodName.name);
+
+/// The built-ins that give their result at once, and are not awaited.
+const settledBuiltIns = {'cancelNotification', 'reportError', 'windowWidth'};
 
 /// What selling in the app asks of Android: Google Play Billing.
 void askedPurchases(Unit unit, MethodInvocation n, NativeTable natives) {

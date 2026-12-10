@@ -694,6 +694,10 @@ external Future<bool> scheduleNotification(
   String? link,
 ]);
 
+/// The width of the window the app shows, in points on iOS and macOS and in dp
+/// on Android. A view that reads it shows again as it changes.
+external double windowWidth();
+
 /// The price of a product of the App Store or Google Play, as the person's
 /// store writes it, or null when the store has no such product for the app.
 external Future<String?> productPrice(String productId);

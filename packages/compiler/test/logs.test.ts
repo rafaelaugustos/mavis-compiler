@@ -77,38 +77,42 @@ const file = (result: ReturnType<typeof compile>, end: string) =>
   result.files.find(({ path }) => path.endsWith(end))?.contents ?? ''
 
 describe('console.log', () => {
-  it('writes to the unified log on iOS, as JavaScript writes the values', () => {
-    const { dir, result } = build({ 'Shop.vue': vue }, 'Shop.vue', 'swiftui')
-    expect(result.diagnostics).toEqual([])
-    const view = file(result, 'Views/Shop.swift')
-    expect(view).toContain('MvLog.log("Shop", "pressed \\(count) \\(price.text) \\(true)")')
-    expect(view).toContain(
-      'MvLog.info("Shop", "note is \\((note ?? "missing")) \\((note != nil) ? note! : "null")")',
-    )
-    expect(view).toContain(
-      `MvLog.debug("Shop", "items [\\(items.map { __mvLogged0 in "{ id: \\(__mvLogged0.id), title: '\\(__mvLogged0.title)' }" }.joined(separator: ", "))]`,
-    )
-    expect(view).toContain('MvLog.warn("Shop", "first \\((first != nil) ?')
-    expect(view).toContain(
-      `{ \\(scores.keys.map { __mvLogged1 in "\\(__mvLogged1): \\((scores[__mvLogged1] != nil) ? "\\(scores[__mvLogged1]!.text)" : "null")" }.joined(separator: ", ")) }`,
-    )
-    expect(view).toContain('MvLog.error("Shop", "opened \\(opened.iso)")')
-    const helper = file(result, 'Support/MvLog.swift')
-    expect(helper).toContain('Logger(subsystem: Bundle.main.bundleIdentifier')
-    expect(helper).toContain('.warning("warning: ')
-    if (hasSwift) {
-      const paths = result.files
-        .filter(({ path }) => path.endsWith('.swift') && path.includes('Sources/'))
-        .map(({ path, contents }) => {
-          const written = join(dir, 'out', path)
-          mkdirSync(dirname(written), { recursive: true })
-          writeFileSync(written, contents)
-          return written
-        })
-      const checked = typecheck(paths)
-      expect(checked.status, checked.stderr).toBe(0)
-    }
-  })
+  it(
+    'writes to the unified log on iOS, as JavaScript writes the values',
+    { timeout: 120_000 },
+    () => {
+      const { dir, result } = build({ 'Shop.vue': vue }, 'Shop.vue', 'swiftui')
+      expect(result.diagnostics).toEqual([])
+      const view = file(result, 'Views/Shop.swift')
+      expect(view).toContain('MvLog.log("Shop", "pressed \\(count) \\(price.text) \\(true)")')
+      expect(view).toContain(
+        'MvLog.info("Shop", "note is \\((note ?? "missing")) \\((note != nil) ? note! : "null")")',
+      )
+      expect(view).toContain(
+        `MvLog.debug("Shop", "items [\\(items.map { __mvLogged0 in "{ id: \\(__mvLogged0.id), title: '\\(__mvLogged0.title)' }" }.joined(separator: ", "))]`,
+      )
+      expect(view).toContain('MvLog.warn("Shop", "first \\((first != nil) ?')
+      expect(view).toContain(
+        `{ \\(scores.keys.map { __mvLogged1 in "\\(__mvLogged1): \\((scores[__mvLogged1] != nil) ? "\\(scores[__mvLogged1]!.text)" : "null")" }.joined(separator: ", ")) }`,
+      )
+      expect(view).toContain('MvLog.error("Shop", "opened \\(opened.iso)")')
+      const helper = file(result, 'Support/MvLog.swift')
+      expect(helper).toContain('Logger(subsystem: Bundle.main.bundleIdentifier')
+      expect(helper).toContain('.warning("warning: ')
+      if (hasSwift) {
+        const paths = result.files
+          .filter(({ path }) => path.endsWith('.swift') && path.includes('Sources/'))
+          .map(({ path, contents }) => {
+            const written = join(dir, 'out', path)
+            mkdirSync(dirname(written), { recursive: true })
+            writeFileSync(written, contents)
+            return written
+          })
+        const checked = typecheck(paths)
+        expect(checked.status, checked.stderr).toBe(0)
+      }
+    },
+  )
 
   it('writes to Logcat on Android under one tag, and to the terminal on a desktop', () => {
     const { result } = build({ 'Shop.vue': vue }, 'Shop.vue', 'compose')

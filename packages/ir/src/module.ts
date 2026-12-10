@@ -192,6 +192,14 @@ export function asksForPhotos(natives: readonly Native[] | undefined): boolean {
 }
 
 /** Whether a module asks for a token of push notifications. */
+export const WINDOW_WIDTH = 'windowWidth'
+
+/** Whether a module reads the width of the window, which the root of the app then measures. */
+export const measuresWindow = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) => native.kind === 'function' && native.builtIn && native.name === WINDOW_WIDTH,
+  ) ?? false
+
 export const PRODUCT_PRICE = 'productPrice'
 export const PURCHASE = 'purchase'
 export const IS_PURCHASED = 'isPurchased'

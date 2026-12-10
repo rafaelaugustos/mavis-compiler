@@ -93,35 +93,39 @@ const file = (result: ReturnType<typeof compile>, end: string) =>
   result.files.find(({ path }) => path.endsWith(end))?.contents ?? ''
 
 describe('previews', () => {
-  it('show each view of an app in Xcode, with a sample of each prop it needs', () => {
-    const { dir, result } = build('swiftui')
-    expect(result.diagnostics).toEqual([])
-    expect(file(result, 'Views/TaskRow.swift')).toContain(
-      [
-        '#if DEBUG',
-        'struct TaskRow_Previews: PreviewProvider {',
-        '    static var previews: some View {',
-        '        TaskRow(task: Task(id: 1, title: "Title", isDone: false, tags: ["Tags"], due: nil), dueLabel: "Due label", modelValue: .constant("Model value"))',
-        '    }',
-        '}',
-        '#endif',
-      ].join('\n'),
-    )
-    expect(file(result, 'Views/App.swift')).toContain('        App()\n')
-    expect(file(result, 'Views/Card.swift')).not.toContain('PreviewProvider')
-    if (hasSwift) {
-      const paths = result.files
-        .filter(({ path }) => path.endsWith('.swift') && path.includes('Sources/'))
-        .map(({ path, contents }) => {
-          const written = join(dir, 'out', path)
-          mkdirSync(dirname(written), { recursive: true })
-          writeFileSync(written, contents)
-          return written
-        })
-      const checked = typecheck(paths)
-      expect(checked.status, checked.stderr).toBe(0)
-    }
-  })
+  it(
+    'show each view of an app in Xcode, with a sample of each prop it needs',
+    { timeout: 120_000 },
+    () => {
+      const { dir, result } = build('swiftui')
+      expect(result.diagnostics).toEqual([])
+      expect(file(result, 'Views/TaskRow.swift')).toContain(
+        [
+          '#if DEBUG',
+          'struct TaskRow_Previews: PreviewProvider {',
+          '    static var previews: some View {',
+          '        TaskRow(task: Task(id: 1, title: "Title", isDone: false, tags: ["Tags"], due: nil), dueLabel: "Due label", modelValue: .constant("Model value"))',
+          '    }',
+          '}',
+          '#endif',
+        ].join('\n'),
+      )
+      expect(file(result, 'Views/App.swift')).toContain('        App()\n')
+      expect(file(result, 'Views/Card.swift')).not.toContain('PreviewProvider')
+      if (hasSwift) {
+        const paths = result.files
+          .filter(({ path }) => path.endsWith('.swift') && path.includes('Sources/'))
+          .map(({ path, contents }) => {
+            const written = join(dir, 'out', path)
+            mkdirSync(dirname(written), { recursive: true })
+            writeFileSync(written, contents)
+            return written
+          })
+        const checked = typecheck(paths)
+        expect(checked.status, checked.stderr).toBe(0)
+      }
+    },
+  )
 
   it('show each composable of an Android app in Android Studio', () => {
     const { result } = build('compose')

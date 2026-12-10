@@ -109,6 +109,14 @@ export function takePhoto(reason: string): Promise<string | null> {
 }
 
 /**
+ * The width of the window the app shows, in points on iOS and macOS and in dp on Android. A view
+ * that reads it shows again as it changes, as when an iPad turns or shares its screen.
+ */
+export function windowWidth(): number {
+  return 390
+}
+
+/**
  * The price of a product of the App Store or Google Play, as the person's store writes it, as in
  * `R$ 9,90`, or null when the store has no such product for the app.
  */

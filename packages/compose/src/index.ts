@@ -723,6 +723,14 @@ export const compose: ir.Backend = {
           platform === 'mobile' ? 'MavisPhotosAndroid.kt' : 'MavisPhotosDesktop.kt',
         ).replace(/^package mavis\.generated$/m, `package ${base}.platform`),
       })
+    if (ir.measuresWindow(module.natives))
+      files.push({
+        path: 'platform/MavisWindow.kt',
+        contents: template('MavisWindow.kt').replace(
+          /^package mavis\.generated$/m,
+          `package ${base}.platform`,
+        ),
+      })
     if (ir.sells(module.natives))
       files.push({
         path: 'platform/MavisPurchases.kt',

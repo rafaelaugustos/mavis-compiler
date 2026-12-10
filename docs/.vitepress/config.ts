@@ -100,6 +100,7 @@ export default defineConfig({
         text: 'Looking native',
         items: [
           { text: 'Layout and style', link: '/guide/layout-and-style' },
+          { text: 'Adaptive layouts', link: '/guide/adaptive-layouts' },
           { text: 'Themes and dark mode', link: '/guide/themes' },
           { text: 'Translations', link: '/guide/translations' },
           { text: 'Photos and uploads', link: '/guide/photos' },

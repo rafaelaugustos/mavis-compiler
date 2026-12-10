@@ -258,6 +258,8 @@ export function packaged(
   const firebase = pushes && app.push?.firebase && firebaseValues(app.push.firebase, app.identifier)
   const notifies = pushes || (android && has('platform/MavisNotifications.kt'))
   const auths = android && has('platform/MavisAuth.kt')
+  const measures = has('platform/MavisWindow.kt')
+  const shown = (root: string) => (measures ? `MvMeasured { ${root}() }` : `${root}()`)
   const schemes = (needed.androidSchemes ?? [])
     .map(
       (scheme) => `
@@ -347,7 +349,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
-${root}\nimport ${base}.designsystem.MvTheme${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${auths ? `\nimport ${base}.platform.MvAuth` : ''}${places
+${root}\nimport ${base}.designsystem.MvTheme${measures ? `\nimport ${base}.platform.MvMeasured` : ''}${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${auths ? `\nimport ${base}.platform.MvAuth` : ''}${places
             .filter((line) => !line.endsWith('mvUserCache'))
             .map((line) => '\n' + line)
             .join('')}
@@ -361,7 +363,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge()
                 onDispose {}
             }
-            MvTheme { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
+            MvTheme { Box(Modifier.safeDrawingPadding()) { ${shown(name(app.root))} } }
         }
     }${
       opens || auths
@@ -392,7 +394,7 @@ class MainActivity : ComponentActivity() {
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-${root}\nimport ${base}.designsystem.MvTheme${places
+${root}\nimport ${base}.designsystem.MvTheme${measures ? `\nimport ${base}.platform.MvMeasured` : ''}${places
             .filter((line) => !line.endsWith('MvFiles'))
             .map((line) => '\n' + line)
             .join('')}
@@ -408,11 +410,11 @@ ${
           : ''
       }${caches ? `\n    MvOffline.directory = mvUserCache(${quote(app.identifier)})` : ''}
     application {
-        Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${name(app.root)}() } }
+        Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${shown(name(app.root))} } }
     }
 }`
     : `fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${name(app.root)}() } }
+    Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { MvTheme { ${shown(name(app.root))} } }
 }`
 }
 `,

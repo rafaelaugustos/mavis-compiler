@@ -63,6 +63,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'Choose and take photos, and upload them as multipart',
   },
+  'adaptive-layouts': {
+    status: 'new',
+    release: '0.5.0',
+    what: 'windowWidth for iPad, tablet and desktop layouts',
+  },
   purchases: {
     status: 'new',
     release: '0.5.0',
