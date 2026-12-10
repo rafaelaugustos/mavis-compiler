@@ -71,6 +71,7 @@ function manifest(choices: Choices, version: string): string {
     ...Object.fromEntries(
       platforms.map((platform) => [BUILDS[platform].script, start(choices, platform)]),
     ),
+    ...(platforms.some(isRun) && { devices: 'mavis-compiler devices' }),
   }
   const devDependencies = {
     '@rafaelaugusto/mavis-compiler': `^${version}`,
@@ -117,7 +118,7 @@ ${manager} install
 ${framework === 'dart' ? 'dart pub get\n' : ''}${runs.join('\n')}
 \`\`\`
 
-It starts at \`${FRAMEWORKS[framework].entry}\`. While you work, keep \`${run(manager, 'dev')}\` running: it writes \`${BUILDS[first!].out}/\` again each time a source file is saved, and only the files that changed${isRun(first!) ? ', then builds the app and opens it again on the simulator or device' : ''}${watches.length ? `. ${watches.slice(0, -1).join(', ')} and ${watches.at(-1)} do the same for each destination` : ''}.${platforms.includes('mobile') ? `\n\nTo work in Xcode, open \`ios/${appName(name)}.swiftpm\`. Choose the simulator, or an Android serial or emulator, with \`${manager === 'npm' ? 'npm run ios -- ' : `${manager} ios `}--device "iPhone 17"\`.` : ''}
+It starts at \`${FRAMEWORKS[framework].entry}\`. While you work, keep \`${run(manager, 'dev')}\` running: it writes \`${BUILDS[first!].out}/\` again each time a source file is saved, and only the files that changed${isRun(first!) ? ', then builds the app and opens it again on the simulator or device' : ''}${watches.length ? `. ${watches.slice(0, -1).join(', ')} and ${watches.at(-1)} do the same for each destination` : ''}.${platforms.some(isRun) ? `\n\nChoose where the app opens with \`--device\`, by its name or a part of it, as \`${manager === 'npm' ? 'npm run dev -- ' : `${manager} dev `}--device "17 pro"\`: a simulator, ${platforms.includes('mobile') ? 'an iPhone connected to the Mac, which runs the app signed by the team of `mavis.json`, ' : ''}an Android device or an emulator. \`${run(manager, 'devices')}\` lists them.` : ''}${platforms.includes('mobile') ? `\n\nTo work in Xcode, open \`ios/${appName(name)}.swiftpm\`.` : ''}
 
 ${written} ${platforms.length > 1 ? 'are' : 'is'} written again by every build, so what is changed there by hand is lost: change the source.
 

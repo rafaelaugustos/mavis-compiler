@@ -41,7 +41,9 @@ With `--watch`, every save that changes the generated files builds the app again
 | `swiftui` | The iOS simulator already open, or else the first iPhone of the newest iOS, which is started   | A Mac with Xcode                       |
 | `compose` | The Android device or emulator already connected, or else the first emulator, which is started | The Android SDK, and JDK 17 for Gradle |
 
-`--device` chooses where: a simulator by name or identifier, as in `--device "iPhone 17"`, or an Android device by serial or an emulator by name. The Android SDK is found through `ANDROID_HOME`, or where Android Studio installs it. Xcode keeps what it builds in `<out>/.build/xcode`, and Gradle in the project's `build` folder.
+`--device` chooses where, by a name, a part of it, or an identifier: a simulator, as in `--device "17 pro"`; an iPhone or iPad connected to the Mac, which runs the app signed by the `ios.team` of `mavis.json`; or an Android device, by its serial or model, or an emulator, which is started unless it runs. When a part of a name could be several, the build says which. `mavis-compiler devices` lists what `--device` can name, and a new project runs it as `pnpm devices`; `pnpm dev --device "17 pro"` gives it to the dev script.
+
+On an iPhone, what the app logs shows in the Console app of the Mac, and flows play only on a simulator. The Android SDK is found through `ANDROID_HOME`, or where Android Studio installs it. Xcode keeps what it builds in `<out>/.build/xcode`, and Gradle in the project's `build` folder.
 
 `--run` opens apps built for `--platform mobile`. A desktop app runs with `swift run` or `./gradlew run`.
 

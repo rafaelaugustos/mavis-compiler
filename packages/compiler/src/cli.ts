@@ -6,13 +6,14 @@ import { describeApp, type CompileOptions, type Target } from './compile.js'
 import { formatDiagnostic } from './report.js'
 import { readConfig } from './config.js'
 import { readFlow, type Flow } from './flows.js'
-import { release, runner } from './run.js'
+import { deviceList, release, runner } from './run.js'
 import { schedule, watchSources } from './watch.js'
 import { build, RECORDS, type Written } from './write.js'
 
 const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ... --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
                       [--app <Name>] [--id <identifier>] [--watch] [--run] [--device <name>] [--flow <flow.json>]...
                       [--release]
+       mavis-compiler devices
 
   --out       where generated source files or an app are written
   --target    swiftui (default) or compose (Android and Compose Desktop)
@@ -23,8 +24,10 @@ const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ...
   --run       build the app with Xcode or Gradle, install it and open it on an iOS simulator or an
               Android device or emulator; with --watch, again on every change, showing what the
               app logs
-  --device    the simulator, device or emulator to run on, by name or serial; by default the one
-              already open, or else the first one, which is started
+  --device    the simulator, iPhone, Android device or emulator to run on, by name, a part of its
+              name or its serial, as --device "16 pro"; by default the simulator or emulator already
+              open, or else the first one, which is started. An iPhone runs an app signed by the
+              team of mavis.json. mavis-compiler devices lists what it can name
   --flow      after --run, play a flow of steps on the app, installed afresh for each one: on an
               iOS simulator through XCUITest, on Android through adb. Give it once for each flow
   --release   build what a store takes: an .ipa for App Store Connect or an .aab for Google Play
@@ -73,6 +76,15 @@ if (values.help) {
   process.exit(0)
 }
 const [command, ...files] = positionals
+if (command === 'devices' && files.length === 0) {
+  const lines = await deviceList()
+  console.log(
+    lines.length
+      ? `${lines.join('\n')}\n\nGive one to --run with --device, as in --device "${lines[1]?.trim().replace(/ \(.*$/, '') ?? ''}"`
+      : 'No simulator, device or emulator is set up',
+  )
+  process.exit(0)
+}
 const target = values.target ?? 'swiftui'
 if (target !== 'swiftui' && target !== 'compose') fail('--target must be swiftui or compose')
 const platform = values.platform ?? 'mobile'
@@ -187,7 +199,7 @@ async function run(): Promise<boolean> {
   if (isOpened && !isChanged) return true
   const opener = runner({
     out: resolve(root, out),
-    app,
+    app: { ...app, team: app.apple?.team },
     target: built,
     device: values.device,
     say,
