@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { kotlinPackage } from '@rafaelaugusto/mavis-compiler-compose'
 import type { Target } from './compile.js'
 
@@ -21,6 +21,8 @@ export interface Machine {
   start(command: string, args: readonly string[]): void
   sleep(ms: number): Promise<void>
   exists(path: string): boolean
+  write(path: string, contents: string): void
+  list(directory: string): string[]
   env: NodeJS.ProcessEnv
   platform: NodeJS.Platform
   home: string
@@ -48,6 +50,11 @@ export const MACHINE: Machine = {
   },
   sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
   exists: existsSync,
+  write(path, contents) {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, contents)
+  },
+  list: (directory) => (existsSync(directory) ? readdirSync(directory) : []),
   env: process.env,
   platform: process.platform,
   home: homedir(),
@@ -174,8 +181,19 @@ export function runner(options: RunOptions, machine: Machine = MACHINE): Runner 
   return options.target === 'swiftui' ? onSimulator(options, machine) : onAndroid(options, machine)
 }
 
+/**
+ * Where Xcode builds an app: the folder of its Xcode project, when it has entitlements, or else
+ * its Swift package. Both name their scheme after the app.
+ */
+function xcode(out: string, name: string, machine: Machine): { cwd: string; args: string[] } {
+  const folder = resolve(out, name)
+  if (machine.exists(join(folder, `${name}.xcodeproj`))) {
+    return { cwd: folder, args: ['-project', `${name}.xcodeproj`, '-scheme', name] }
+  }
+  return { cwd: resolve(out, `${name}.swiftpm`), args: ['-scheme', name] }
+}
+
 function onSimulator({ out, app, device, say }: RunOptions, machine: Machine): Runner {
-  const project = resolve(out, `${app.name}.swiftpm`)
   const derived = resolve(out, '.build', 'xcode')
   const built = join(derived, 'Build', 'Products', 'Debug-iphonesimulator', `${app.name}.app`)
   const xcrun = (...args: string[]) => machine.exec('xcrun', args)
@@ -206,11 +224,11 @@ function onSimulator({ out, app, device, say }: RunOptions, machine: Machine): R
       }
       await machine.exec('open', ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', chosen.udid])
       say(`Building ${app.name} for ${chosen.name}…`)
+      const project = xcode(out, app.name, machine)
       const compiled = await machine.exec(
         'xcodebuild',
         [
-          '-scheme',
-          app.name,
+          ...project.args,
           '-destination',
           `platform=iOS Simulator,id=${chosen.udid}`,
           '-derivedDataPath',
@@ -218,7 +236,7 @@ function onSimulator({ out, app, device, say }: RunOptions, machine: Machine): R
           '-quiet',
           'build',
         ],
-        { cwd: project },
+        { cwd: project.cwd },
       )
       if (compiled.code !== 0) {
         say(`Xcode could not build ${app.name}:\n${failure(compiled.output)}`)
@@ -337,4 +355,137 @@ function onAndroid({ out, app, device, say }: RunOptions, machine: Machine): Run
       return true
     },
   }
+}
+
+export interface ReleaseOptions {
+  out: string
+  app: { name: string; identifier: string; team?: string }
+  target: Target
+  say(line: string): void
+}
+
+/** The keys of App Store Connect that xcodebuild signs and uploads with, when they are given. */
+function storeKey(env: NodeJS.ProcessEnv): string[] {
+  const { MAVIS_ASC_KEY_PATH: path, MAVIS_ASC_KEY_ID: key, MAVIS_ASC_ISSUER_ID: issuer } = env
+  if (!path || !key || !issuer) return []
+  return [
+    '-authenticationKeyPath',
+    path,
+    '-authenticationKeyID',
+    key,
+    '-authenticationKeyIssuerID',
+    issuer,
+  ]
+}
+
+/**
+ * Builds what a store takes: an `.ipa` signed for App Store Connect, which TestFlight gives to its
+ * testers, or an `.aab` for Google Play, signed with the upload key when one is given.
+ */
+export async function release(
+  { out, app, target, say }: ReleaseOptions,
+  machine: Machine = MACHINE,
+): Promise<boolean> {
+  const started = performance.now()
+  if (target === 'compose') {
+    const project = resolve(out, app.name)
+    const home = androidHome(machine)
+    const env = { ...machine.env, ...(home && { ANDROID_HOME: home }) }
+    say(`Building ${app.name} for Google Play…`)
+    const built =
+      machine.platform === 'win32'
+        ? await machine.exec('cmd.exe', ['/d', '/s', '/c', 'gradlew.bat', 'bundleRelease', '-q'], {
+            cwd: project,
+            env,
+          })
+        : await machine.exec('./gradlew', ['bundleRelease', '-q'], { cwd: project, env })
+    if (built.code !== 0) {
+      say(`Gradle could not build ${app.name}:\n${failure(built.output)}`)
+      return false
+    }
+    const folder = join(project, 'build', 'outputs', 'bundle', 'release')
+    const bundle = machine.list(folder).find((name) => name.endsWith('.aab'))
+    if (!bundle) {
+      say(`Gradle built ${app.name}, and wrote no .aab in ${folder}`)
+      return false
+    }
+    say(`Wrote ${join(folder, bundle)} in ${seconds(started)}`)
+    return true
+  }
+  if (machine.platform !== 'darwin') {
+    say('An iOS app is built on a Mac')
+    return false
+  }
+  if (!app.team) {
+    say('The App Store takes an app signed by a team: give "ios": { "team": "…" } in mavis.json')
+    return false
+  }
+  const project = xcode(out, app.name, machine)
+  const folder = resolve(out, '.build', 'release')
+  const archive = join(folder, `${app.name}.xcarchive`)
+  const options = join(folder, 'ExportOptions.plist')
+  const exported = resolve(out, 'release')
+  const key = storeKey(machine.env)
+  say(`Archiving ${app.name} for the App Store…`)
+  const archived = await machine.exec(
+    'xcodebuild',
+    [
+      'archive',
+      ...project.args,
+      '-destination',
+      'generic/platform=iOS',
+      '-archivePath',
+      archive,
+      '-derivedDataPath',
+      resolve(out, '.build', 'xcode-release'),
+      '-allowProvisioningUpdates',
+      ...key,
+      '-quiet',
+    ],
+    { cwd: project.cwd },
+  )
+  if (archived.code !== 0) {
+    say(`Xcode could not archive ${app.name}:\n${failure(archived.output)}`)
+    return false
+  }
+  machine.write(
+    options,
+    `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>destination</key>
+    <string>export</string>
+    <key>method</key>
+    <string>app-store-connect</string>
+    <key>signingStyle</key>
+    <string>automatic</string>
+    <key>teamID</key>
+    <string>${app.team}</string>
+</dict>
+</plist>
+`,
+  )
+  const signed = await machine.exec(
+    'xcodebuild',
+    [
+      '-exportArchive',
+      '-archivePath',
+      archive,
+      '-exportPath',
+      exported,
+      '-exportOptionsPlist',
+      options,
+      '-allowProvisioningUpdates',
+      ...key,
+      '-quiet',
+    ],
+    { cwd: project.cwd },
+  )
+  if (signed.code !== 0) {
+    say(`Xcode could not sign ${app.name} for the App Store:\n${failure(signed.output)}`)
+    return false
+  }
+  say(`Wrote ${join(exported, `${app.name}.ipa`)} in ${seconds(started)}`)
+  return true
 }

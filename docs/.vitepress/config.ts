@@ -49,6 +49,7 @@ export default defineConfig({
           { text: 'Quick start', link: '/guide/quick-start' },
           { text: 'Editor support', link: '/guide/editor' },
           { text: 'Native app projects', link: '/guide/app' },
+          { text: 'Releasing to the stores', link: '/guide/release' },
           { text: 'Project layout', link: '/guide/project-layout' },
           { text: 'Jetpack Compose and Desktop', link: '/guide/compose' },
           { text: 'The example app', link: '/guide/example' },

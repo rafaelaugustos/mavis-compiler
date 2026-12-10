@@ -1,6 +1,7 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { refuse, start, type Whole } from '../site.js'
 import { identifier } from '../swift.js'
+import { assetCatalog, isXcodeProject, launchEntries, xcodeProject } from './xcode.js'
 
 const SOURCES = 'Sources'
 
@@ -21,21 +22,35 @@ export function packaged(
   const resources = whole.assets?.size ? ', resources: [.process("Resources")]' : ''
   const folder = isDesktop ? app.name : `${app.name}.swiftpm`
   const needed = whole.requirements ?? ir.mergeRequirements([], [], 'swift')
+  const catalog = isDesktop ? [] : assetCatalog(app)
+  const started = { path: `App/${appName(app)}.swift`, contents: entry(app, root, whole) }
+  if (isXcodeProject(app, whole.platform)) {
+    const entries = [ir.usageEntries(needed.permissions), launchEntries(app)].filter(Boolean)
+    return xcodeProject(
+      app,
+      [started, ...sources, ...catalog],
+      plist(entries.join('\n')),
+      needed.swiftPackages,
+    )
+  }
+  const additional = isDesktop
+    ? undefined
+    : [beyondCapabilities(needed), launchEntries(app)].filter(Boolean).join('\n') || undefined
   return [
     {
       path: 'Package.swift',
       contents: isDesktop
         ? desktopManifest(app, resources, needed)
-        : manifest(app, resources, needed),
+        : manifest(app, resources, needed, additional !== undefined),
     },
     ...(isDesktop && needed.permissions.length
       ? [{ path: 'Info.plist', contents: infoPlist(app, needed) }]
       : []),
-    ...(!isDesktop && beyondCapabilities(needed)
-      ? [{ path: ADDITIONAL_PLIST, contents: plist(beyondCapabilities(needed)!) }]
-      : []),
-    { path: `${SOURCES}/App/${appName(app)}.swift`, contents: entry(app, root, whole) },
-    ...sources.map((file) => ({ ...file, path: `${SOURCES}/${file.path}` })),
+    ...(additional ? [{ path: ADDITIONAL_PLIST, contents: plist(additional) }] : []),
+    ...[started, ...sources, ...catalog].map((file) => ({
+      ...file,
+      path: `${SOURCES}/${file.path}`,
+    })),
   ].map((file) => ({ ...file, path: `${folder}/${file.path}` }))
 }
 
@@ -100,6 +115,7 @@ function manifest(
   app: ir.App,
   resources: string,
   needed: Omit<ir.NativeRequirements, 'span'>,
+  isAdditional: boolean,
 ): string {
   const out = new ir.Writer()
   out.line('// swift-tools-version: 5.9')
@@ -120,8 +136,10 @@ function manifest(
         out.line(`name: "${app.name}",`)
         out.line('targets: ["AppModule"],')
         out.line(`bundleIdentifier: "${app.identifier}",`)
-        out.line('displayVersion: "1.0",')
-        out.line('bundleVersion: "1",')
+        if (app.apple?.team) out.line(`teamIdentifier: "${app.apple.team}",`)
+        out.line(`displayVersion: "${app.version ?? '1.0'}",`)
+        out.line(`bundleVersion: "${app.build ?? 1}",`)
+        if (app.icon) out.line('appIcon: .asset("AppIcon"),')
         out.line('supportedDeviceFamilies: [.phone, .pad],')
         out.line('supportedInterfaceOrientations: [')
         out.indent(() => {
@@ -130,17 +148,16 @@ function manifest(
           out.line('.landscapeLeft,')
           out.line('.portraitUpsideDown(.when(deviceFamilies: [.pad])),')
         })
-        out.line(needed.permissions.length ? '],' : ']')
+        out.line(needed.permissions.length || isAdditional ? '],' : ']')
         if (needed.permissions.length) {
           out.line('capabilities: [')
           out.indent(() => {
             for (const { name, reason } of needed.permissions)
               out.line(`.${CAPABILITIES[name]}(purposeString: ${swiftString(reason)}),`)
           })
-          out.line(beyondCapabilities(needed) ? '],' : ']')
-          if (beyondCapabilities(needed))
-            out.line(`additionalInfoPlistContentFilePath: "${ADDITIONAL_PLIST}"`)
+          out.line(isAdditional ? '],' : ']')
         }
+        if (isAdditional) out.line(`additionalInfoPlistContentFilePath: "${ADDITIONAL_PLIST}"`)
       })
       out.line('),')
     })

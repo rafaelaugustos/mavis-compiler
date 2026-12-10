@@ -14,6 +14,7 @@ import {
 import { nativeFiles } from './emit/native.js'
 import { storageSource } from './emit/storage.js'
 import { packaged } from './emit/app.js'
+import { isXcodeProject } from './emit/xcode.js'
 import { permissionsSource } from './emit/permissions.js'
 import { component } from './emit/component.js'
 import { sharedModel } from './emit/model.js'
@@ -126,7 +127,7 @@ export const swiftui: Backend = {
         path: `Support/${helper}.swift`,
         contents: contents.replace(
           '/* asset bundle */',
-          app && assets?.size ? 'Bundle.module' : 'Bundle.main',
+          app && assets?.size && !isXcodeProject(app, platform) ? 'Bundle.module' : 'Bundle.main',
         ),
       })
     }

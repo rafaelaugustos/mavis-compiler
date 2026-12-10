@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { describeApp, type CompileOptions } from './compile.js'
+import { describeApp, type CompileOptions, type Target } from './compile.js'
 import { formatDiagnostic } from './report.js'
-import { runner, type Runner } from './run.js'
+import { readConfig } from './config.js'
+import { release, runner } from './run.js'
 import { schedule, watchSources } from './watch.js'
 import { build, RECORDS, type Written } from './write.js'
 
 const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ... --out <directory> [--target swiftui|compose] [--platform mobile|desktop]
-                      [--app <Name>] [--id <identifier>] [--watch] [--run] [--device <name>]
+                      [--app <Name>] [--id <identifier>] [--watch] [--run] [--device <name>] [--release]
 
   --out       where generated source files or an app are written
   --target    swiftui (default) or compose (Android and Compose Desktop)
@@ -20,6 +21,10 @@ const USAGE = `Usage: mavis-compiler build <file.vue | file.tsx | file.dart> ...
               Android device or emulator; with --watch, again on every change
   --device    the simulator, device or emulator to run on, by name or serial; by default the one
               already open, or else the first one, which is started
+  --release   build what a store takes: an .ipa for App Store Connect or an .aab for Google Play
+
+An app takes its version, build, icon, splash, Apple team and entitlements from mavis.json, at the
+root of the project.
 
 A build writes only the files whose contents changed. It removes the files its last run wrote that
 it no longer generates, as recorded in <out>/${RECORDS}. A build with errors writes nothing.
@@ -53,6 +58,7 @@ const { values, positionals } = parseArgs({
     watch: { type: 'boolean', short: 'w' },
     run: { type: 'boolean', short: 'r' },
     device: { type: 'string' },
+    release: { type: 'boolean' },
   },
 })
 if (values.help) {
@@ -75,35 +81,39 @@ if (values.run && platform !== 'mobile') {
   fail('--run opens the app on an iOS simulator or an Android device: build for --platform mobile')
 }
 if (values.device !== undefined && !values.run) fail('--device is where --run opens the app')
-
-function described(name: string): CompileOptions['app'] {
-  try {
-    return describeApp(name, values.id)
-  } catch (error) {
-    fail(error instanceof Error ? error.message : String(error))
-  }
+if (values.release && !values.app) fail('--release builds an app: give --app its name')
+if (values.release && platform !== 'mobile') {
+  fail('--release builds an app for the App Store or Google Play: build for --platform mobile')
+}
+if (values.release && (values.watch || values.run)) {
+  fail('--release builds once: leave out --watch and --run')
 }
 
+const built: Target = target
 const root = process.cwd()
 const options: CompileOptions = {
   root,
   files: files.map((file) => resolve(root, file)),
-  app: values.app === undefined ? undefined : described(values.app),
   platform,
   target,
 }
 const watching = values.watch === true
-const opener: Runner | undefined =
-  values.run && options.app
-    ? runner({
-        out: resolve(root, out),
-        app: options.app,
-        target,
-        device: values.device,
-        say: (line) => console.log(`${stamp()}${line}`),
-      })
-    : undefined
 let isOpened = false
+
+/** The app as it is asked for, and as mavis.json describes it, which is read again each build. */
+function described(): CompileOptions['app'] | false {
+  if (values.app === undefined) return undefined
+  const { config, diagnostics } = readConfig(root)
+  for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
+  if (diagnostics.length) return false
+  const { identifier, ...store } = config ?? {}
+  try {
+    return { ...describeApp(values.app, values.id ?? identifier), ...store }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return false
+  }
+}
 
 const stamp = (): string => (watching ? `[${new Date().toTimeString().slice(0, 8)}] ` : '')
 const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`
@@ -117,7 +127,12 @@ function summary(written: Written): string {
 
 async function run(): Promise<boolean> {
   const started = performance.now()
-  const { diagnostics, written } = build(options, out)
+  const app = described()
+  if (app === false) {
+    console.error(`${stamp()}Failed: mavis.json or the app's name is not right`)
+    return false
+  }
+  const { diagnostics, written } = build({ ...options, app }, out)
   const took = `${Math.round(performance.now() - started)} ms`
   for (const diagnostic of diagnostics) console.error(formatDiagnostic(diagnostic))
   if (!written) {
@@ -128,9 +143,21 @@ async function run(): Promise<boolean> {
     for (const path of written[kind]) console.log(`${kind} ${join(out, path)}`)
   }
   console.log(`${stamp()}Built ${out} in ${took}: ${summary(written)}`)
-  if (!opener) return true
+  const say = (line: string) => console.log(`${stamp()}${line}`)
+  if (app && values.release) {
+    const team = app.apple?.team
+    return release({ out: resolve(root, out), app: { ...app, team }, target: built, say })
+  }
+  if (!app || !values.run) return true
   const isChanged = written.created.length + written.changed.length + written.removed.length > 0
   if (isOpened && !isChanged) return true
+  const opener = runner({
+    out: resolve(root, out),
+    app,
+    target: built,
+    device: values.device,
+    say,
+  })
   isOpened = await opener.run()
   return isOpened
 }

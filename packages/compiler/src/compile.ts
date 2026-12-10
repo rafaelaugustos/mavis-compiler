@@ -29,7 +29,7 @@ export interface CompileOptions {
   root: string
   files: string[]
   /** Makes an app that opens on the component of the first file, instead of its views alone. */
-  app?: Pick<App, 'name' | 'identifier'>
+  app?: Omit<App, 'root'>
   /** Where the views are to run. Mobile, when it is not said. */
   platform?: Platform
   frontend?: Frontend

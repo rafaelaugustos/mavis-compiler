@@ -76,6 +76,12 @@ describe('isSource', () => {
     expect(isSource('apps/ios/cover.png', ['apps/ios'])).toBe(false)
     expect(isSource('apps/cover.png', ['apps/ios'])).toBe(true)
   })
+
+  it('builds again when mavis.json at the root changes, and not for other JSON', () => {
+    expect(isSource('mavis.json')).toBe(true)
+    expect(isSource('package.json')).toBe(false)
+    expect(isSource('apps/mavis.json')).toBe(false)
+  })
 })
 
 describe('schedule', () => {

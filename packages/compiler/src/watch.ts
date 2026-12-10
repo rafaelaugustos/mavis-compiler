@@ -24,6 +24,7 @@ const parts = (path: string): string[] =>
 /** Whether a path under the root, as `fs.watch` names it, is a file that a build can read. */
 export function isSource(path: string, skipped: readonly string[] = []): boolean {
   const names = parts(path)
+  if (names.length === 1 && names[0] === 'mavis.json') return true
   if (names.some((name) => SKIPPED.has(name))) return false
   for (const directory of skipped.map(parts)) {
     if (directory.length > 0 && directory.every((name, index) => names[index] === name)) {

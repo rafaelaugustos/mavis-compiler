@@ -36,6 +36,12 @@ const androidBuild = (app: App, base: string, extra: string) => `plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
 }
 
+/** The upload key of Google Play, from MAVIS_UPLOAD_* or from mavis.upload.* in gradle.properties. */
+fun upload(name: String): String? =
+    providers.environmentVariable("MAVIS_UPLOAD_" + name.uppercase())
+        .orElse(providers.gradleProperty("mavis.upload." + name.lowercase()))
+        .orNull
+
 android {
     namespace = ${quote(base)}
     compileSdk = 36
@@ -43,14 +49,25 @@ android {
         applicationId = ${quote(app.identifier)}
         minSdk = 23
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = ${app.build ?? 1}
+        versionName = ${quote(app.version ?? '1.0')}
+    }
+    signingConfigs {
+        upload("keystore")?.let { keystore ->
+            create("upload") {
+                storeFile = file(keystore)
+                storePassword = upload("store_password")
+                keyAlias = upload("key_alias")
+                keyPassword = upload("key_password") ?: upload("store_password")
+            }
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
         }
     }
     buildFeatures { compose = true }
@@ -214,7 +231,7 @@ export function packaged(
         {
           path: 'src/main/AndroidManifest.xml',
           contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${declared}
-    <application android:label="${app.name}" android:theme="@android:style/Theme.Material.Light.NoActionBar">${metadata}
+    <application android:label="${app.name}"${app.icon ? ' android:icon="@mipmap/ic_launcher"' : ''} android:theme="${app.splash ? '@style/MavisTheme' : '@android:style/Theme.Material.Light.NoActionBar'}">${metadata}
         <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -229,6 +246,7 @@ export function packaged(
           path: 'src/main/baseline-prof.txt',
           contents: baselineProfile(base),
         },
+        ...storeResources(app),
         {
           path: src + 'MainActivity.kt',
           contents: `package ${base}
@@ -309,4 +327,87 @@ rootProject.name = ${quote(app.name)}
 function baselineProfile(base: string): string {
   const classes = folder(base)
   return `HSPL${classes}/**->**(**)**\nL${classes}/**;\n`
+}
+
+const RESOURCES = 'src/main/res/'
+const NAMESPACE = 'xmlns:android="http://schemas.android.com/apk/res/android"'
+
+/**
+ * The icon and what shows while the app starts. The icon is adaptive from Android 8: the image
+ * fills the part that every launcher shows, on white. From Android 12 the app starts on the
+ * color of the splash, with its image in the middle.
+ */
+function storeResources(app: App): OutputFile[] {
+  const files: OutputFile[] = []
+  const colors: string[] = []
+  if (app.icon) {
+    files.push(
+      {
+        path: RESOURCES + 'drawable-nodpi/mavis_icon.png',
+        contents: app.icon.contents,
+        encoding: 'base64',
+      },
+      {
+        path: RESOURCES + 'mipmap/ic_launcher.xml',
+        contents: `<bitmap ${NAMESPACE} android:src="@drawable/mavis_icon" />\n`,
+      },
+      {
+        path: RESOURCES + 'mipmap-anydpi-v26/ic_launcher.xml',
+        contents: `<adaptive-icon ${NAMESPACE}>
+    <background android:drawable="@color/mavis_icon_background" />
+    <foreground>
+        <inset android:drawable="@drawable/mavis_icon" android:inset="16.7%" />
+    </foreground>
+</adaptive-icon>
+`,
+      },
+    )
+    colors.push('<color name="mavis_icon_background">#FFFFFF</color>')
+  }
+  const { splash } = app
+  if (splash) {
+    if (splash.image) {
+      files.push(
+        {
+          path: RESOURCES + 'drawable-nodpi/mavis_splash_image.png',
+          contents: splash.image.contents,
+          encoding: 'base64',
+        },
+        {
+          path: RESOURCES + 'drawable/mavis_splash.xml',
+          contents: `<inset ${NAMESPACE} android:drawable="@drawable/mavis_splash_image" android:inset="16.7%" />\n`,
+        },
+      )
+    }
+    if (splash.background)
+      colors.push(`<color name="mavis_splash_background">${splash.background}</color>`)
+    const parent = 'parent="@android:style/Theme.Material.Light.NoActionBar"'
+    const items = [
+      ...(splash.background
+        ? [
+            '<item name="android:windowSplashScreenBackground">@color/mavis_splash_background</item>',
+          ]
+        : []),
+      ...(splash.image
+        ? ['<item name="android:windowSplashScreenAnimatedIcon">@drawable/mavis_splash</item>']
+        : []),
+    ]
+    files.push(
+      {
+        path: RESOURCES + 'values/themes.xml',
+        contents: `<resources>\n    <style name="MavisTheme" ${parent} />\n</resources>\n`,
+      },
+      {
+        path: RESOURCES + 'values-v31/themes.xml',
+        contents: `<resources>\n    <style name="MavisTheme" ${parent}>\n${items.map((item) => `        ${item}\n`).join('')}    </style>\n</resources>\n`,
+      },
+    )
+  }
+  if (colors.length) {
+    files.push({
+      path: RESOURCES + 'values/colors.xml',
+      contents: `<resources>\n${colors.map((color) => `    ${color}\n`).join('')}</resources>\n`,
+    })
+  }
+  return files
 }
