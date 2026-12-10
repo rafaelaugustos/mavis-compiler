@@ -5,7 +5,8 @@ type Doing = 'starts an HTTP request' | 'changes state' | 'raises an event' | 'r
 /**
  * A computed value, what a view shows and the function given to an array method are read as
  * often as a target sees fit, so nothing they call can change state or raise an event. Vue asks
- * the same of a computed value and of a template.
+ * the same of a computed value and of a template. A function that compares elements to sort them
+ * is called as often as the sort needs, which differs between targets.
  */
 export function changingReads(
   component: ir.Component,
@@ -46,8 +47,14 @@ export function changingReads(
     view(node) {
       for (const read of shown(node)) check(read, node.span)
     },
+    statement(node) {
+      if (node.kind === 'sort' && node.compare) check(node.compare.body, node.span)
+    },
     expression(node, span) {
-      if (node.kind === 'traverse' || node.kind === 'fold') check(node.body, span)
+      if (node.kind === 'traverse' || node.kind === 'fold' || node.kind === 'find') {
+        check(node.body, span)
+      }
+      if (node.kind === 'sorted' && node.compare) check(node.compare.body, span)
     },
   })
   return [...found.values()]
@@ -147,7 +154,11 @@ function changingFunctions(
         if (node.kind === 'call') called.add(node.function)
         if (node.kind === 'http') changing.set(name, 'starts an HTTP request')
         if (node.kind === 'emit') changing.set(name, changing.get(name) ?? 'raises an event')
-        const changes = node.kind === 'assign' || node.kind === 'append' || node.kind === 'remove'
+        const changes =
+          node.kind === 'assign' ||
+          node.kind === 'append' ||
+          node.kind === 'remove' ||
+          node.kind === 'sort'
         if (changes && node.target.kind !== 'local') changing.set(name, 'changes state')
       },
       expression(node) {

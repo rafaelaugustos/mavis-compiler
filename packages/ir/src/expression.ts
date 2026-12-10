@@ -34,6 +34,11 @@ export type Expression =
   | IsNaN
   | Rounding
   | Magnitude
+  | Find
+  | Slice
+  | Split
+  | Extremum
+  | Sorted
 
 export interface Literal {
   kind: 'literal'
@@ -318,4 +323,82 @@ export interface Magnitude {
   kind: 'abs'
   operand: Expression
   type: Type
+}
+
+/**
+ * JavaScript's `find`, or `findLast`, followed by `??`: the first element that the function
+ * accepts, or the last one, and `fallback` when it accepts none. The fallback is worked out only
+ * then.
+ */
+export interface Find {
+  kind: 'find'
+  method: 'find' | 'findLast'
+  of: Expression
+  /** The local that holds the element. */
+  item: string
+  /** The local that holds the element's position, counted from 0. */
+  index: string | undefined
+  /** Whether the function accepts the element. */
+  body: Expression
+  fallback: Expression
+  type: Type
+}
+
+/**
+ * The elements of an array, or the UTF-16 code units of a string, from `start` up to `end`, as
+ * JavaScript's `slice` takes them: a fraction is dropped, a position below zero counts from the
+ * end, NaN is 0, and what falls outside is left out. Without an `end`, it goes to the last one.
+ */
+export interface Slice {
+  kind: 'slice'
+  of: Expression
+  start: Expression
+  end: Expression | undefined
+  type: Type
+}
+
+/**
+ * A string cut at every place where `separator` is, as JavaScript's `split` cuts it: an empty
+ * string gives one empty string, and two separators side by side give an empty one between them.
+ */
+export interface Split {
+  kind: 'split'
+  of: Expression
+  /** Never empty. */
+  separator: string
+  type: ArrayType
+}
+
+/**
+ * The largest or the smallest of two numbers or more, as JavaScript's `Math.max` and `Math.min`
+ * give it: NaN when any of them is NaN, and 0 above -0.
+ */
+export interface Extremum {
+  kind: 'extremum'
+  method: 'max' | 'min'
+  operands: Expression[]
+  type: Type
+}
+
+/**
+ * How two elements of an array go in order: the first after the second when `body` is above
+ * zero. Below zero, zero and NaN keep them as they are.
+ */
+export interface Comparator {
+  first: string
+  second: string
+  /** A number. */
+  body: Expression
+}
+
+/**
+ * A new array with the elements of one in order, as JavaScript's `toSorted` gives it. Elements
+ * that compare as equal keep their order. Without a comparator, the elements are strings, ordered
+ * by their UTF-16 code units.
+ */
+export interface Sorted {
+  kind: 'sorted'
+  of: Expression
+  compare: Comparator | undefined
+  type: ArrayType
 }

@@ -98,6 +98,16 @@ export function operands(node: Expression): Expression[] {
     case 'round':
     case 'abs':
       return [node.operand]
+    case 'find':
+      return [node.of, node.body, node.fallback]
+    case 'slice':
+      return [node.of, node.start, ...(node.end ? [node.end] : [])]
+    case 'split':
+      return [node.of]
+    case 'extremum':
+      return node.operands
+    case 'sorted':
+      return [node.of, ...(node.compare ? [node.compare.body] : [])]
   }
 }
 
@@ -237,6 +247,14 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.condition)
         visitStatements(node.body, visitor)
         visitStatements([node.step], visitor)
+        break
+      case 'iterate':
+        read(node.of)
+        visitStatements(node.body, visitor)
+        break
+      case 'sort':
+        read(node.target)
+        if (node.compare) read(node.compare.body)
         break
       case 'let':
         read(node.value)

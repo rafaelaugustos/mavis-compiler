@@ -59,7 +59,14 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
   const reading = (node: ir.Expression, names: Names, isWatched: boolean): void => {
     if (node.kind === 'local') return
     if (node.kind === 'invoke') enter(node.function, isWatched)
-    if (node.kind === 'traverse' || node.kind === 'fold') return traversing(node, names, isWatched)
+    if (
+      node.kind === 'traverse' ||
+      node.kind === 'fold' ||
+      node.kind === 'find' ||
+      node.kind === 'sorted'
+    ) {
+      return traversing(node, names, isWatched)
+    }
     fields(node)
     const located = locate(node, names)
     if (located) {
@@ -74,18 +81,27 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
   }
 
   /** The element stands for all of them, when they are objects of an array that state holds. */
-  const traversing = (node: ir.Traversal | ir.Fold, names: Names, isWatched: boolean) => {
+  const traversing = (
+    node: ir.Traversal | ir.Fold | ir.Find | ir.Sorted,
+    names: Names,
+    isWatched: boolean,
+  ) => {
     reading(node.of, names, isWatched)
     if (node.kind === 'fold') reading(node.initial, names, isWatched)
-    const inside = new Map(names)
+    if (node.kind === 'find') reading(node.fallback, names, isWatched)
+    if (node.kind === 'sorted') {
+      if (node.compare) comparing(node.of, node.compare, names, isWatched)
+      return
+    }
     const others = node.kind === 'fold' ? node.total : node.index
-    inside.delete(node.item)
+    const inside = itemsOf(node.of, [node.item], names)
     if (others !== undefined) inside.delete(others)
-    const array = elements(node.of, names)
-    const type = node.of.type.kind === 'array' ? node.of.type.element : undefined
-    if (array && type?.kind === 'object') inside.set(node.item, element(array, node.item, type))
     reading(node.body, inside, isWatched)
   }
+
+  /** Both elements that a comparator is given stand for all of them. */
+  const comparing = (of: ir.Expression, compare: ir.Comparator, names: Names, isWatched: boolean) =>
+    reading(compare.body, itemsOf(of, [compare.first, compare.second], names), isWatched)
 
   const change = (place: ir.Place, names: Names, isWatched: boolean) => {
     if (place.kind === 'local') return
@@ -155,6 +171,18 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           node.arguments.forEach(reads)
           raised ??= node.event
           break
+        case 'sort':
+          reads(node.target)
+          change(node.target, inside, isWatched)
+          if (node.compare) comparing(node.target, node.compare, inside, isWatched)
+          break
+        case 'iterate': {
+          reads(node.of)
+          const nested = itemsOf(node.of, [node.item], inside)
+          if (node.index !== undefined) nested.delete(node.index)
+          run(node.body, nested, isWatched)
+          break
+        }
         case 'loop': {
           reads(node.variable.value)
           const nested = new Map(inside)
@@ -195,10 +223,28 @@ function locate(node: ir.Expression, names: Names): Located | undefined {
     : undefined
 }
 
-/** The array whose elements a traversal goes through. Filtering one leaves elements of its own. */
+/**
+ * The array whose elements a traversal goes through. Filtering, slicing or sorting one leaves
+ * elements of its own.
+ */
 function elements(node: ir.Expression, names: Names): Located | undefined {
-  const isFiltered = node.kind === 'traverse' && node.method === 'filter'
-  return isFiltered ? elements(node.of, names) : locate(node, names)
+  const isOwn =
+    (node.kind === 'traverse' && node.method === 'filter') ||
+    node.kind === 'slice' ||
+    node.kind === 'sorted'
+  return isOwn ? elements(node.of, names) : locate(node, names)
+}
+
+/** The names in reach inside a function given elements of an array, each standing for them all. */
+function itemsOf(of: ir.Expression, items: string[], names: Names): Map<string, Located> {
+  const inside = new Map(names)
+  const array = elements(of, names)
+  const type = of.type.kind === 'array' ? of.type.element : undefined
+  for (const item of items) {
+    inside.delete(item)
+    if (array && type?.kind === 'object') inside.set(item, element(array, item, type))
+  }
+  return inside
 }
 
 /** From outside, what is read on each element is read on every one of them. */

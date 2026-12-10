@@ -17,6 +17,10 @@ const HELPERS: Helper[] = [
   'fixed',
   'parsing',
   'roundedHalfUp',
+  'slice',
+  'sort',
+  'split',
+  'extremum',
 ]
 
 const NUMBERS = [
@@ -170,6 +174,73 @@ const SPLICED: [number, number][] = [
   [1, -3],
 ]
 
+const SLICED: [number, number | undefined][] = [
+  [0, undefined],
+  [1, undefined],
+  [-1, undefined],
+  [-9, undefined],
+  [9, undefined],
+  [1, 3],
+  [1, -1],
+  [-3, -1],
+  [2, 1],
+  [0.9, 2.9],
+  [-1.5, undefined],
+  [NaN, NaN],
+  [NaN, 2],
+  [-Infinity, Infinity],
+  [Infinity, undefined],
+  [-0, -0],
+  [0, 1e20],
+]
+
+const SPLIT: [string, string][] = [
+  ['', ','],
+  ['a,b,,c', ','],
+  [',a,', ','],
+  ['aaa', 'aa'],
+  ['aaaa', 'aa'],
+  ['a, b, c', ', '],
+  ['abc', 'abc'],
+  ['abc', 'x'],
+  ['e\u0301,é', ','],
+  ['e\u0301', 'e'],
+  ['😀x😀', 'x'],
+  ['😀😀', '😀'],
+  ['a\r\nb', '\n'],
+]
+
+const EXTREMA: number[][] = [
+  [1, 2],
+  [2, 1, 3],
+  [-0, 0],
+  [0, -0],
+  [-0, -0],
+  [NaN, 1],
+  [1, NaN],
+  [Infinity, -Infinity],
+  [-1.5, -2.5, -1.25],
+  [1e308, 5e-324],
+]
+
+const STABLE = [2.5, 1.5, 2.1, 1.2, 0.5, 2, 1, 0.75, 2.25]
+
+const ORDERED = [
+  '～',
+  '😀',
+  'é',
+  'e\u0301',
+  'e',
+  'a',
+  'B',
+  '',
+  'Z',
+  'ab',
+  'a\u0000',
+  '\uFF61',
+  '\u{10000}',
+]
+
 function double(value: number): string {
   const bits = new BigUint64Array(new Float64Array([value]).buffer)[0]!
   return `Double(bitPattern: 0x${bits.toString(16)})`
@@ -209,6 +280,56 @@ it.skipIf(!hasSwift)('gives what JavaScript gives', { timeout: 120_000 }, () => 
     )
     expected.push(`[${left.join(', ')}]`)
   }
+  for (const [start, end] of SLICED) {
+    const sliced = [1, 2, 3, 4].slice(start, end)
+    const until = end === undefined ? '' : `, ${double(end)}`
+    check(`[1, 2, 3, 4].twSlice(${double(start)}${until})`, `[${sliced.join(', ')}]`)
+  }
+  for (const [text, separator] of SPLIT) {
+    const parts = text.split(separator)
+    const swift = `${string(text)}.twSplit(${string(separator)})`
+    check(
+      `"\\(${swift}.count): " + ${swift}.map { $0${UNITS} }.joined(separator: "|")`,
+      `${parts.length}: ${parts.map(units).join('|')}`,
+    )
+  }
+  for (const values of EXTREMA) {
+    const listed = values.map(double).join(', ')
+    for (const [name, swift] of [
+      ['max', 'twMax'],
+      ['min', 'twMin'],
+    ] as const) {
+      const value = Math[name](...values)
+      check(`(1 / ${swift}(${listed})).text`, String(1 / value))
+      check(`${swift}(${listed}).text`, String(value))
+    }
+  }
+  const floor = (a: number, b: number) => Math.floor(a) - Math.floor(b)
+  const stable = STABLE.map(double).join(', ')
+  check(
+    `[${stable}].twSorted(after: { a, b in a.rounded(.down) - b.rounded(.down) > 0 }).map { $0.text }`,
+    `[${STABLE.toSorted(floor)
+      .map((value) => `"${value}"`)
+      .join(', ')}]`,
+  )
+  check(
+    `[${stable}].twSorted(after: { _, _ in Double.nan > 0 }).map { $0.text }`,
+    `[${STABLE.toSorted(() => NaN)
+      .map((value) => `"${value}"`)
+      .join(', ')}]`,
+  )
+  lines.push(
+    `    do { var sizes = [${stable}]; sizes.twSort(after: { a, b in b - a > 0 }); print(sizes.map { $0.text }) }`,
+  )
+  expected.push(
+    `[${STABLE.toSorted((a, b) => b - a)
+      .map((value) => `"${value}"`)
+      .join(', ')}]`,
+  )
+  check(
+    `[${ORDERED.map(string).join(', ')}].twSorted(after: { $1.utf16.lexicographicallyPrecedes($0.utf16) }).map { $0${UNITS} }.joined(separator: "|")`,
+    ORDERED.toSorted().map(units).join('|'),
+  )
   out.line()
   out.line('@main struct Main {')
   out.line('    static func main() {')

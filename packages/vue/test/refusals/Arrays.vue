@@ -14,7 +14,7 @@ const count = ref(0)
 const total = computed(() => sizes.value.reduce((sum, size) => sum + size))
 const spread = computed(() => sizes.value.reduce((sum, size, at) => sum + size * at, 0))
 const copied = computed(() => sizes.value.reduce((all, size) => [...all, size], kept.value))
-const rest = computed(() => sizes.value.slice(1))
+const rest = computed(() => sizes.value.join(', '))
 const fresh = computed(() => sizes.value.map((size) => size + bump()))
 
 function bump(): number {
@@ -57,6 +57,18 @@ function share() {
   made.push(3)
   const copy = [...sizes.value]
   kept.value = copy
+}
+
+function loops(todo: Todo) {
+  for (const size of sizes.value) sizes.value.push(size)
+  for (const size of kept.value) {
+    if (size > 1) break
+  }
+  for (const letter of todo.title) count.value++
+  const big = sizes.value.find((size) => size > 1)
+  const ordered = sizes.value.toSorted()
+  const same = sizes.value.sort((a, b) => a - b)
+  const { title = 'None' } = todo
 }
 </script>
 

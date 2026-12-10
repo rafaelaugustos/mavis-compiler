@@ -117,7 +117,84 @@ export function expression(node: ir.Expression, site: Site): string {
       return rounding(node, site)
     case 'abs':
       return `abs(${expression(node.operand, before(site, false))})`
+    case 'find':
+      return find(node, site)
+    case 'slice':
+      return slice(node, site)
+    case 'split':
+      if (node.separator === '') {
+        refuse(site, 'unsupported-split', 'An empty separator cuts a string into UTF-16 code units')
+      }
+      site.needs.add('split')
+      return `${primary(node.of, site)}.twSplit("${escaped(node.separator)}")`
+    case 'extremum':
+      return extremum(node, site)
+    case 'sorted':
+      site.needs.add('sort')
+      return `${primary(node.of, site)}.${comparing('twSorted', node.compare, site)}`
   }
+}
+
+/**
+ * The element that `find` or `findLast` gives, or the fallback. A function that takes the
+ * position gets it from `enumerated`, which is gone through backwards for `findLast`.
+ */
+function find(node: ir.Find, site: Site): string {
+  const names = [node.index, node.item].flatMap((name) =>
+    name === undefined ? [] : [local(name, site)],
+  )
+  const inner = before(site, false)
+  const inside = before(binding(site, [node.item, node.index]), false)
+  const closure = `{ ${names.join(', ')} in ${expression(node.body, inside)} }`
+  const of = primary(node.of, inner)
+  const isLast = node.method === 'findLast'
+  const found =
+    node.index === undefined
+      ? `${of}.${isLast ? 'last' : 'first'} ${closure}`
+      : `${of}.enumerated()${isLast ? '.reversed()' : ''}.first ${closure}?.element`
+  return `(${found} ?? ${primary(node.fallback, inner)})`
+}
+
+/** Positions are numbers that may have a fraction, as JavaScript's are. */
+function slice(node: ir.Slice, site: Site): string {
+  if (node.of.type.kind === 'string') {
+    refuse(
+      site,
+      'unsupported-slice',
+      'slice on a string can cut a character that takes two UTF-16 code units in half, which a Swift string cannot hold',
+    )
+    return '""'
+  }
+  site.needs.add('slice')
+  const inner = before(site, false)
+  const positions = [node.start, ...(node.end ? [node.end] : [])].map((position) =>
+    position.type.kind === 'integer'
+      ? `Double(${expression(position, inner)})`
+      : expression(position, inner),
+  )
+  return `${primary(node.of, site)}.twSlice(${positions.join(', ')})`
+}
+
+/** Swift's own `max` and `min` are JavaScript's for integers, which are never NaN or -0. */
+function extremum(node: ir.Extremum, site: Site): string {
+  const operands = node.operands.map((operand) => expression(operand, before(site, false)))
+  if (node.type.kind === 'integer') return `Swift.${node.method}(${operands.join(', ')})`
+  site.needs.add('extremum')
+  return `tw${node.method === 'max' ? 'Max' : 'Min'}(${operands.join(', ')})`
+}
+
+/**
+ * A sort that is told whether the first of two elements goes after the second. Without a
+ * comparator, strings go in the order of their UTF-16 code units.
+ */
+export function comparing(method: string, compare: ir.Comparator | undefined, site: Site): string {
+  let closure = '{ $1.utf16.lexicographicallyPrecedes($0.utf16) }'
+  if (compare) {
+    const names = [compare.first, compare.second].map((name) => local(name, site))
+    const inside = before(binding(site, [compare.first, compare.second]), false)
+    closure = `{ ${names.join(', ')} in ${primary(compare.body, inside)} > 0 }`
+  }
+  return site.beforeBrace ? `${method}(after: ${closure})` : `${method} ${closure}`
 }
 
 /** Without a locale, a case is the one that Unicode gives every language, as in JavaScript. */
@@ -289,6 +366,11 @@ function isPrimary(node: ir.Expression): boolean {
     case 'match':
     case 'round':
     case 'fold':
+    case 'find':
+    case 'slice':
+    case 'split':
+    case 'extremum':
+    case 'sorted':
       return true
     case 'concat':
       return node.parts.length === 1

@@ -14,6 +14,10 @@ export type Helper =
   | 'fixed'
   | 'parsing'
   | 'roundedHalfUp'
+  | 'slice'
+  | 'sort'
+  | 'split'
+  | 'extremum'
   | 'glass'
   | 'glassGroup'
   | 'routePath'
@@ -54,6 +58,10 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
       out.line('return r >= 0 ? r : (b > 0 ? r + b : r - b)')
     })
   }
+  if (needed.has('extremum')) {
+    out.line()
+    EXTREMA.forEach((line) => out.line(line))
+  }
   if (needed.has('routePath')) {
     out.line()
     ROUTE_PATH.forEach((line) => out.line(line))
@@ -63,6 +71,28 @@ export function support(asked: ReadonlySet<Helper>, out: Writer): void {
     GLASS_GROUP.forEach((line) => out.line(line))
   }
 }
+
+const EXTREMA = [
+  "/// JavaScript's `Math.max`: NaN when any number is NaN, and 0 above -0.",
+  'private func twMax(_ values: Double...) -> Double {',
+  '    var largest = -Double.infinity',
+  '    for value in values {',
+  '        if value.isNaN { return .nan }',
+  '        if value > largest || (value == 0 && largest == 0 && value.sign == .plus) { largest = value }',
+  '    }',
+  '    return largest',
+  '}',
+  '',
+  "/// JavaScript's `Math.min`: NaN when any number is NaN, and -0 below 0.",
+  'private func twMin(_ values: Double...) -> Double {',
+  '    var smallest = Double.infinity',
+  '    for value in values {',
+  '        if value.isNaN { return .nan }',
+  '        if value < smallest || (value == 0 && smallest == 0 && value.sign == .minus) { smallest = value }',
+  '    }',
+  '    return smallest',
+  '}',
+]
 
 // NavigationStack needs Hashable entries. A model keeps its identity when its fields change.
 const ROUTE_PATH = [
@@ -103,6 +133,58 @@ const ARRAY: Helpers = [
       '}',
     ],
   ],
+  [
+    'slice',
+    [
+      "/// JavaScript's `slice(start, end)`: a fraction is dropped, a position below zero counts from",
+      '/// the end, and what falls outside the array is left out.',
+      'func twSlice(_ start: Double, _ end: Double = .infinity) -> [Element] {',
+      '    func position(_ value: Double) -> Int {',
+      '        let whole = value.isNaN ? 0 : value.rounded(.towardZero)',
+      '        return Int(whole < 0 ? Swift.max(Double(count) + whole, 0) : Swift.min(whole, Double(count)))',
+      '    }',
+      '    let first = position(start), last = position(end)',
+      '    return first < last ? Array(self[first..<last]) : []',
+      '}',
+    ],
+  ],
+  [
+    'sort',
+    [
+      "/// JavaScript's `toSorted`, merged in runs: elements that compare as equal keep their order,",
+      '/// and a comparison that contradicts itself still ends.',
+      'func twSorted(after: (Element, Element) -> Bool) -> [Element] {',
+      '    var items = self, merged = self',
+      '    var width = 1',
+      '    while width < items.count {',
+      '        var start = 0',
+      '        while start < items.count {',
+      '            let middle = Swift.min(start + width, items.count)',
+      '            let end = Swift.min(start + 2 * width, items.count)',
+      '            var left = start, right = middle',
+      '            for at in start..<end {',
+      '                if right < end && (left == middle || after(items[left], items[right])) {',
+      '                    merged[at] = items[right]',
+      '                    right += 1',
+      '                } else {',
+      '                    merged[at] = items[left]',
+      '                    left += 1',
+      '                }',
+      '            }',
+      '            start = end',
+      '        }',
+      '        Swift.swap(&items, &merged)',
+      '        width *= 2',
+      '    }',
+      '    return items',
+      '}',
+      '',
+      "/// JavaScript's `sort`, in place.",
+      'mutating func twSort(after: (Element, Element) -> Bool) {',
+      '    self = twSorted(after: after)',
+      '}',
+    ],
+  ],
 ]
 
 const STRING: Helpers = [
@@ -124,6 +206,28 @@ const STRING: Helpers = [
       "/// JavaScript's `includes`: every string has the empty one in it.",
       'func includes(_ other: String) -> Bool {',
       '    other.isEmpty || contains(other)',
+      '}',
+    ],
+  ],
+  [
+    'split',
+    [
+      "/// JavaScript's `split` with a separator that is not empty, which is looked for among the",
+      '/// UTF-16 code units: Swift would compare characters, and take an accent as part of a letter.',
+      'func twSplit(_ separator: String) -> [String] {',
+      '    let units = Array(utf16), part = Array(separator.utf16)',
+      '    var pieces: [String] = [], start = 0, at = 0',
+      '    while at + part.count <= units.count {',
+      '        if units[at..<at + part.count].elementsEqual(part) {',
+      '            pieces.append(String(decoding: units[start..<at], as: UTF16.self))',
+      '            at += part.count',
+      '            start = at',
+      '        } else {',
+      '            at += 1',
+      '        }',
+      '    }',
+      '    pieces.append(String(decoding: units[start...], as: UTF16.self))',
+      '    return pieces',
       '}',
     ],
   ],
