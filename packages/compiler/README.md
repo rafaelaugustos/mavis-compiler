@@ -10,3 +10,5 @@ typewing build src/App.vue --app Notes --target compose --platform desktop --out
 ```
 
 Omit `--app` to emit sources for an existing native project. The [quick start](https://typewing.rafaelaugusto.dev/guide/quick-start) shows how to run the workspace compiler.
+
+In a Vue project, reference `@rafaelaugusto/typewing/vue` so the editor completes and checks Typewing elements. See [editor support](https://typewing.rafaelaugusto.dev/guide/editor).

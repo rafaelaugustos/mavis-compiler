@@ -37,6 +37,8 @@ In your project, create a native screen at `src/Hello.vue`. You can also try thi
 </template>
 ```
 
+To have your editor complete and check these elements, follow [Editor support](/guide/editor).
+
 From the directory containing `src`, generate an iOS app with the published compiler:
 
 ```sh

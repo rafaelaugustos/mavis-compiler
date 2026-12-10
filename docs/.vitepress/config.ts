@@ -34,6 +34,7 @@ export default defineConfig({
         items: [
           { text: 'What Typewing is', link: '/guide/' },
           { text: 'Quick start', link: '/guide/quick-start' },
+          { text: 'Editor support', link: '/guide/editor' },
           { text: 'Native app projects', link: '/guide/app' },
           { text: 'Jetpack Compose and Desktop', link: '/guide/compose' },
           { text: 'The example app', link: '/guide/example' },
