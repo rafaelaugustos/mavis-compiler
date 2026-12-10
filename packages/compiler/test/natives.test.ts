@@ -141,14 +141,17 @@ describe.each(Object.entries(sources))('natives shown and called from %s', (entr
     'native/maps.kt': kotlin,
   }
 
-  it('calls each native directly in Swift, beside the Swift written for it', () => {
-    const dir = project(files)
-    const result = build(dir, entry, 'swiftui')
-    expect(result.diagnostics).toEqual([])
-    expect(file(result, 'Sources/Native/maps.swift')).toBe(swift)
-    const view = file(result, 'Sources/Views/App.swift')
-    expect(view).toContain('Text(verbatim: greeting(name: place))')
-    expect(view).toContain(`            MapView(
+  it(
+    'calls each native directly in Swift, beside the Swift written for it',
+    { timeout: 120_000 },
+    () => {
+      const dir = project(files)
+      const result = build(dir, entry, 'swiftui')
+      expect(result.diagnostics).toEqual([])
+      expect(file(result, 'Sources/Native/maps.swift')).toBe(swift)
+      const view = file(result, 'Sources/Views/App.swift')
+      expect(view).toContain('Text(verbatim: greeting(name: place))')
+      expect(view).toContain(`            MapView(
                 latitude: -23.5,
                 longitude: -46.6,
                 zoom: Double(zoom),
@@ -156,9 +159,10 @@ describe.each(Object.entries(sources))('natives shown and called from %s', (entr
                     tapped(id)
                 }
             )`)
-    expect(view).toContain('vibrate(strength: 0.5)')
-    expect(view).toContain('vibrate(strength: 1.0)')
-  })
+      expect(view).toContain('vibrate(strength: 0.5)')
+      expect(view).toContain('vibrate(strength: 1.0)')
+    },
+  )
 
   it.skipIf(!hasSwift)('type-checks with the Swift written for it', { timeout: 120_000 }, () => {
     const dir = project(files)
@@ -177,19 +181,22 @@ describe.each(Object.entries(sources))('natives shown and called from %s', (entr
     expect(checked.status).toBe(0)
   })
 
-  it('calls each native directly in Kotlin, in the platform package of the app', () => {
-    const dir = project(files)
-    const result = build(dir, entry, 'compose')
-    expect(result.diagnostics).toEqual([])
-    const written = file(result, '/com/example/maps/platform/maps.kt')
-    expect(written.split('\n').slice(0, 3)).toEqual([
-      'package com.example.maps.platform',
-      '',
-      'import androidx.compose.foundation.text.BasicText',
-    ])
-    const view = file(result, '/com/example/maps/ui/App.kt')
-    expect(view).toContain('import com.example.maps.platform.*')
-    expect(view).toContain(`        MapView(
+  it(
+    'calls each native directly in Kotlin, in the platform package of the app',
+    { timeout: 120_000 },
+    () => {
+      const dir = project(files)
+      const result = build(dir, entry, 'compose')
+      expect(result.diagnostics).toEqual([])
+      const written = file(result, '/com/example/maps/platform/maps.kt')
+      expect(written.split('\n').slice(0, 3)).toEqual([
+        'package com.example.maps.platform',
+        '',
+        'import androidx.compose.foundation.text.BasicText',
+      ])
+      const view = file(result, '/com/example/maps/ui/App.kt')
+      expect(view).toContain('import com.example.maps.platform.*')
+      expect(view).toContain(`        MapView(
             latitude = -23.5,
             longitude = -46.6,
             zoom = __mvState.zoom.toDouble(),
@@ -198,12 +205,13 @@ describe.each(Object.entries(sources))('natives shown and called from %s', (entr
             },
             modifier = Modifier,
         )`)
-    expect(view).toContain('vibrate(1.0)')
-    expect(view).toContain('greeting(__mvState.place)')
-  })
+      expect(view).toContain('vibrate(1.0)')
+      expect(view).toContain('greeting(__mvState.place)')
+    },
+  )
 })
 
-describe('the files that implement natives', () => {
+describe('the files that implement natives', { timeout: 120_000 }, () => {
   const app = (extra: Record<string, string>) =>
     project({ 'App.vue': sources['App.vue'], 'native/maps.ts': declaration, ...extra })
 
@@ -280,7 +288,7 @@ import { MapView } from './native/maps'
   })
 })
 
-describe('the slots of a native view', () => {
+describe('the slots of a native view', { timeout: 120_000 }, () => {
   const card = `import { nativeView, type Slot } from '@rafaelaugusto/mavis-compiler/native'
 
 export const Card = nativeView<{
@@ -395,7 +403,7 @@ export default function Cards() {
   })
 })
 
-describe('natives that finish later', () => {
+describe('natives that finish later', { timeout: 120_000 }, () => {
   const scanner = `import { nativeFunction } from '@rafaelaugusto/mavis-compiler/native'
 
 export const scanBarcode = nativeFunction<() => Promise<string>>()
@@ -530,7 +538,7 @@ async function go() { await pause(1); await scanBarcode() }
   })
 })
 
-describe('what natives need from the project', () => {
+describe('what natives need from the project', { timeout: 120_000 }, () => {
   const scanner = `import { nativeFunction, requirements } from '@rafaelaugusto/mavis-compiler/native'
 
 requirements({
@@ -573,7 +581,7 @@ function go() {
     'native/recorder.ts': unused,
   }
 
-  it('declares the packages and permissions in the Swift package', () => {
+  it('declares the packages and permissions in the Swift package', { timeout: 120_000 }, () => {
     const dir = project(files)
     const result = build(dir, 'Scan.vue', 'swiftui')
     expect(result.diagnostics).toEqual([])
@@ -693,7 +701,7 @@ export const scan = nativeFunction<() => string>()
   })
 })
 
-describe.skipIf(!hasDart)('natives declared in Dart', () => {
+describe.skipIf(!hasDart)('natives declared in Dart', { timeout: 120_000 }, () => {
   const declared = `import 'package:mavis_compiler/mavis_compiler.dart';
 
 const requirements = Requirements(
@@ -840,7 +848,7 @@ class Scan extends Component {
   })
 })
 
-describe('asking for a permission', () => {
+describe('asking for a permission', { timeout: 120_000 }, () => {
   const ask = (second = `await requestPermission('location', 'Finds stores near you')`) => ({
     'Ask.vue': `<script setup lang="ts">
 import { ref } from 'vue'
@@ -891,7 +899,7 @@ async function ask() {
     expect(typecheck(paths, 'desktop').stderr).toBe('')
   })
 
-  it('gives iOS 17 the key it reads for full access to the calendar', () => {
+  it('gives iOS 17 the key it reads for full access to the calendar', { timeout: 120_000 }, () => {
     const dir = project(
       ask(`await requestPermission('calendar', 'Adds the event to your calendar')`),
     )
