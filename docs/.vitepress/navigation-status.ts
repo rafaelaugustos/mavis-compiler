@@ -21,6 +21,12 @@ const marks: Record<string, { status: Status; since: string; what: string }> = {
   pressable: { status: 'new', since: '0.2.0', what: 'Pressable' },
   'list-position': { status: 'new', since: '0.2.0', what: 'List anchors and scroll position' },
   images: { status: 'new', since: '0.2.0', what: 'Bundled and URI images' },
+  editor: { status: 'new', since: '0.2.0', what: 'Completion and checks in Vue editors' },
+  components: {
+    status: 'updated',
+    since: '0.2.0',
+    what: 'Slots, defaults, v-model on a component and reactive',
+  },
   screens: {
     status: 'updated',
     since: '0.2.0',
@@ -30,7 +36,12 @@ const marks: Record<string, { status: Status; since: string; what: string }> = {
   'variables-and-arrays': {
     status: 'updated',
     since: '0.2.0',
-    what: 'Counted loops and indexed reads',
+    what: 'for…of, destructuring, find, slice, sort and counted loops',
+  },
+  'strings-and-numbers': {
+    status: 'updated',
+    since: '0.2.0',
+    what: 'split, Math.max and Math.min',
   },
   numbers: { status: 'updated', since: '0.2.0', what: 'Remainder' },
   'layout-and-style': {
@@ -46,7 +57,7 @@ const marks: Record<string, { status: Status; since: string; what: string }> = {
   status: {
     status: 'updated',
     since: '0.2.0',
-    what: 'Lists, tabs, search, HTTP, forms and storage',
+    what: 'What reaches npm with 0.3.0',
   },
 }
 

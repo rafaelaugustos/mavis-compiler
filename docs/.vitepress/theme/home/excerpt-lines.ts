@@ -35,25 +35,26 @@ export function through(file: string, start: string, ending: string): string {
 
 export function nativeExcerpts(swift: string, kotlin: string) {
   const s = (start: string, count = 1) => lines(swift, start, count)
+  const computed = (name: string) =>
+    swift.includes(`private var ${name}Cache`)
+      ? s(`private var ${name}Cache`, 4)
+      : s(`private var ${name}:`, 3)
   const k = (start: string, count = 1) => lines(kotlin, start, count)
   return {
     swift: {
       bar: block(swift, '.navigationTitle(Text(verbatim: "Expenses"))', '.toolbar {'),
       list: block(swift, 'ForEach(shown'),
       filter: [
-        s('private var shown', 3),
+        computed('shown'),
         s('Toggle(isOn:', swift.includes('Toggle(isOn: Binding') ? 4 : 2),
       ].join('\n\n'),
       form: [
         s('TextField(text:', swift.includes('TextField(text: Binding') ? 11 : 7),
         s('.glass(cornerRadius: 26)'),
       ].join('\n\n'),
-      totals: [
-        s('private var total', 3),
-        s('total.fixed(2)'),
-        s('`open`.fixed(2)'),
-        s('.glass()'),
-      ].join('\n\n'),
+      totals: [computed('total'), s('total.fixed(2)'), s('`open`.fixed(2)'), s('.glass()')].join(
+        '\n\n',
+      ),
     },
     kotlin: {
       bar: block(kotlin, 'Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)'),

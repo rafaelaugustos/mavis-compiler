@@ -7,7 +7,7 @@ description: 'The stored(key, initial) API, supported values, ownership, restore
 
 Use `stored(key, initial)` to keep a state value when someone closes and reopens the app. A theme preference needs only one string. The same API can persist a typed record or a small collection.
 
-Storage is available in the repository after npm `0.2.0`. [Release and feature status](/guide/status)
+Storage reaches npm with `0.3.0`. [Release and feature status](/guide/status)
 
 ## Declaration
 

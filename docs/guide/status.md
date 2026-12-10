@@ -40,7 +40,7 @@ Vue, React and Dart compile to SwiftUI for iOS and macOS and to Compose for Andr
 | Glass                      | `Glass` and `GlassGroup` with a native Apple material and a Compose translucent fallback                                                                                                                |
 | Styles                     | `<style scoped>` with rules for classes and tags, and the same properties as attributes: size, alignment, margin, padding, colors, corners, font                                                        |
 
-The website tracks the repository. The npm `0.2.0` release predates what the sidebar marks New or Updated: typed navigation paths, `List`, tabs, search, `Picker`, `Alert`, `Sheet`, `TextArea`, `DatePicker`, `Pressable`, images, HTTP, forms, storage, counted loops and the current project layout. The [quick start](/guide/quick-start) uses the public release.
+The website tracks the repository. What the sidebar marks New or Updated reaches npm with `0.3.0`, and `0.2.0` predates it: typed navigation paths, `List`, tabs, search, `Picker`, `Alert`, `Sheet`, `TextArea`, `DatePicker`, `Pressable`, images, HTTP, forms, storage, counted loops, `for…of`, finding and sorting, slots, defaults, `v-model` on a component, `reactive`, editor types, `--watch` and the current project layout. The [quick start](/guide/quick-start) uses the public release.
 
 ## Refused
 

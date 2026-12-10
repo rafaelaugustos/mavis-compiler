@@ -82,4 +82,4 @@ Release builds run R8 with code and resource shrinking (`isMinifyEnabled`, `isSh
 
 ## Regenerating
 
-The CLI writes each file and leaves other files in place. A generated file replaces the previous version at the same path. Delete a project that an earlier, flat layout produced before regenerating it. Otherwise the old `Sources/Expenses.swift` and the new `Sources/Views/Expenses.swift` declare the same type twice.
+The CLI writes only the files that changed and removes the ones its last build generated and this one does not. A project that Typewing 0.2 generated in one flat folder is moved over on its first build: the old `Sources/Expenses.swift` would declare the same type as the new `Sources/Views/Expenses.swift`, so the CLI removes the flat files that Typewing wrote, and keeps any other file. [Building again](/guide/app#building-again)
