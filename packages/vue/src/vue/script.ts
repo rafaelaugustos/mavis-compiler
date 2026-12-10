@@ -345,6 +345,26 @@ export function lowerScript(
     const { name, initializer } = declaration
     if (!as && initializer && ts.isCallExpression(initializer) && declareMacro(initializer)) return
     if (readsSlots(initializer)) throw refuse(context, declaration, 'unsupported-slot', SLOTS)
+    if (!as && ts.isIdentifier(name) && initializer && context.stores?.instance(name)) return
+    const refs = !as && initializer ? context.stores?.refsOf(initializer) : undefined
+    if (refs && ts.isObjectBindingPattern(name)) {
+      for (const element of name.elements) {
+        const given = (element.propertyName ?? element.name) as ts.Identifier
+        const kept =
+          ts.isIdentifier(element.name) && !element.dotDotDotToken && !element.initializer
+            ? context.stores?.givenRef(refs, given.text)
+            : undefined
+        if (!kept || !ts.isIdentifier(element.name))
+          throw refuse(
+            context,
+            element,
+            'unsupported-store',
+            'storeToRefs gives the refs and computed values that the store returns, by name',
+          )
+        bindings.declareStore(element.name, kept)
+      }
+      return
+    }
     if (
       ts.isObjectBindingPattern(name) &&
       initializer &&
@@ -587,7 +607,7 @@ export function lowerScript(
         isComponent(statement) ||
         importsNatives(statement, context) ||
         (ts.isStringLiteral(statement.moduleSpecifier) &&
-          [STORAGE_MODULE, HTTP_MODULE, LINKS_MODULE, I18N_MODULE].includes(
+          [STORAGE_MODULE, HTTP_MODULE, LINKS_MODULE, I18N_MODULE, 'pinia'].includes(
             statement.moduleSpecifier.text,
           ))
       if (isKnown || importsTypes(statement, checker)) return
@@ -812,7 +832,8 @@ function importsNatives({ importClause }: ts.ImportDeclaration, context: Context
         context.natives?.of(element.name) !== undefined ||
         context.shared?.of(element.name) !== undefined ||
         context.shared?.composable(element.name) !== undefined ||
-        context.stores?.of(element.name) !== undefined,
+        context.stores?.of(element.name) !== undefined ||
+        context.stores?.hook(element.name) !== undefined,
     )
   )
 }

@@ -109,7 +109,8 @@ export class SharedFunctions {
 
   /** A function declared in a `.ts` file of the app, which is not a component or a native. */
   private declarationOf(node: ts.Node): ts.FunctionDeclaration | undefined {
-    const declaration = declaredSymbol(node, this.checker)?.valueDeclaration
+    const member = ts.isPropertyAccessExpression(node) ? this.stores?.member(node) : undefined
+    const declaration = member ?? declaredSymbol(node, this.checker)?.valueDeclaration
     if (!declaration || !ts.isFunctionDeclaration(declaration) || !declaration.name)
       return undefined
     const source = declaration.getSourceFile()

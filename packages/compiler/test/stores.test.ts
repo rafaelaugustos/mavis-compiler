@@ -83,6 +83,58 @@ const label = computed(() => 'Total: ' + total.value + ' for ' + items.value.len
 `,
 }
 
+const pinia: Record<string, string> = {
+  'item.ts': item,
+  'stores/cart.ts': `import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import type { Item } from '../item'
+
+export const useCartStore = defineStore('cart', () => {
+  const items = ref<Item[]>([])
+  const total = computed(() => items.value.reduce((sum, item) => sum + item.price, 0))
+
+  function add(item: Item) {
+    items.value.push(item)
+  }
+
+  function clear() {
+    items.value = []
+  }
+
+  return { items, total, add, clear }
+})
+`,
+  'App.vue': `<script setup lang="ts">
+import { useCartStore } from './stores/cart'
+import Summary from './Summary.vue'
+
+const cart = useCartStore()
+</script>
+
+<template>
+  <Column>
+    <Text :text="'Items: ' + cart.items.length" />
+    <Button text="Add" @click="cart.add({ name: 'Tea', price: 4 })" />
+    <Button text="Clear" @click="cart.clear" />
+    <Summary />
+  </Column>
+</template>
+`,
+  'Summary.vue': `<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useCartStore } from './stores/cart'
+
+const { items, total } = storeToRefs(useCartStore())
+const label = computed(() => 'Total: ' + total.value + ' for ' + items.value.length)
+</script>
+
+<template>
+  <Text :text="label" />
+</template>
+`,
+}
+
 const react: Record<string, string> = {
   'item.ts': item,
   'cart.tsx': `import { createContext, useContext, useState, type ReactNode } from 'react'
@@ -157,6 +209,7 @@ export default function Summary() {
 
 describe.each([
   { name: 'a Vue store', files: vue, entry: 'App.vue', shows: 'App.swift' },
+  { name: 'a Pinia store', files: pinia, entry: 'App.vue', shows: 'App.swift' },
   { name: 'a React context', files: react, entry: 'App.tsx', shows: 'Shop.swift' },
 ])('state that every screen shares, in $name', ({ files, entry, shows }) => {
   it('is one observable object for the whole app in Swift', () => {
@@ -284,5 +337,33 @@ export let label = 'Count'
       'App.vue: count cannot be read: the file that declares it is refused',
       'counter.ts: A .ts file that holds state declares refs, computed values, functions and types, for now',
     ])
+  })
+
+  it('takes a Pinia store written as a setup store', () => {
+    const result = build(
+      project({
+        'App.vue': `<script setup lang="ts">
+import { useCounterStore } from './counter'
+
+const counter = useCounterStore()
+</script>
+
+<template>
+  <Text :text="'Count: ' + counter.count" />
+</template>
+`,
+        'counter.ts': `import { defineStore } from 'pinia'
+
+export const useCounterStore = defineStore('counter', {
+  state: () => ({ count: 0 }),
+})
+`,
+      }),
+      'App.vue',
+      'swiftui',
+    )
+    expect(result.diagnostics.map(({ span, message }) => `${span.file}: ${message}`)).toContain(
+      "counter.ts: A Pinia store is a setup store that declares refs, computed values and functions, and returns them, as in defineStore('cart', () => { const items = ref([]); return { items } })",
+    )
   })
 })

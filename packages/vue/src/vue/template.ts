@@ -81,7 +81,10 @@ export function lowerTemplate(
     const [only] = block.statements
     if (only && block.statements.length === 1 && ts.isExpressionStatement(only)) {
       const written = only.expression
-      const named = ts.isIdentifier(written) && namedFunction(written, context)
+      const isName =
+        ts.isIdentifier(written) ||
+        (ts.isPropertyAccessExpression(written) && context.stores?.member(written) !== undefined)
+      const named = isName && namedFunction(written, context)
       if (named) return [byName(named, only)]
       if (ts.isArrowFunction(written) || ts.isFunctionExpression(written)) return inline(written)
     }
