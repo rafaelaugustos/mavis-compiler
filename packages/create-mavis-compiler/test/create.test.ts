@@ -161,8 +161,11 @@ describe('a project', () => {
     const mobile = project(choices(), '1.2.3')
     expect(JSON.parse(file(mobile, 'package.json')).scripts).toEqual({
       build: `${build} ios --app MyApp`,
+      dev: `${build} ios --app MyApp --watch`,
       ios: `${build} ios --app MyApp && open ios/MyApp.swiftpm`,
     })
+    expect(file(mobile, 'README.md')).toContain('keep `pnpm dev` running')
+    expect(file(mobile, 'README.md')).not.toContain('dev:')
     expect(file(mobile, '.gitignore').split('\n')).toContain('ios/')
     expect(file(mobile, '.gitignore')).not.toContain('macos/')
     expect(file(mobile, 'README.md')).not.toContain('mac')
@@ -171,12 +174,16 @@ describe('a project', () => {
     const desktop = `${build} macos --app MyApp --platform desktop`
     expect(JSON.parse(file(both, 'package.json')).scripts).toEqual({
       build: `${build} ios --app MyApp && ${desktop}`,
+      dev: `${build} ios --app MyApp --watch`,
+      'dev:ios': `${build} ios --app MyApp --watch`,
+      'dev:mac': `${desktop} --watch`,
       ios: `${build} ios --app MyApp && open ios/MyApp.swiftpm`,
       mac: `${desktop} && swift run --package-path macos/MyApp`,
     })
     expect(file(both, '.gitignore').split('\n')).toEqual(expect.arrayContaining(['ios/', 'macos/']))
     expect(file(both, 'README.md')).toContain('pnpm ios')
     expect(file(both, 'README.md')).toContain('pnpm mac')
+    expect(file(both, 'README.md')).toContain('`pnpm dev:ios` and `pnpm dev:mac` do the same')
   })
 })
 
@@ -215,7 +222,11 @@ describe('the creator', () => {
       'src',
       'tsconfig.json',
     ])
-    expect(Object.keys(read(join(cwd, 'notes/package.json')).scripts)).toEqual(['build', 'ios'])
+    expect(Object.keys(read(join(cwd, 'notes/package.json')).scripts)).toEqual([
+      'build',
+      'dev',
+      'ios',
+    ])
     expect(said.out).toEqual(['notes is ready', 'cd notes', 'pnpm install', 'pnpm ios'])
     expect(said.installs).toEqual([])
   })
@@ -379,6 +390,9 @@ describe('the creator', () => {
     ])
     expect(Object.keys(read(join(cwd, 'notes/package.json')).scripts)).toEqual([
       'build',
+      'dev',
+      'dev:ios',
+      'dev:mac',
       'ios',
       'mac',
     ])

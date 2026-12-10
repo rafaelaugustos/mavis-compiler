@@ -21,7 +21,7 @@ pnpm install
 pnpm ios
 ```
 
-The iOS script generates `ios/MyApp.swiftpm` and opens Xcode. Edit **`src/App.vue`**. Use `pnpm ios` to regenerate and reopen it, or `pnpm android` to install and launch the Android version on a connected device or emulator. `pnpm build` generates projects for all the destinations you selected.
+The iOS script generates `ios/MyApp.swiftpm` and opens Xcode. Edit **`src/App.vue`**. Use `pnpm ios` to regenerate and reopen it, or `pnpm android` to install and launch the Android version on a connected device or emulator. `pnpm build` generates projects for all the destinations you selected. While you work, keep `pnpm dev` running: it writes the project again each time you save, and only the files that changed, so Xcode or Android Studio picks up the change on the next run. With several destinations, `pnpm dev:ios`, `pnpm dev:android` and the others watch one each.
 
 To use another package manager, pass `--package-manager npm`, `yarn` or `bun`. Without pnpm, start the creator with `npm create @rafaelaugusto/mavis-compiler@latest my-app -- --package-manager npm`. The creator also accepts `--framework react` (entry `src/App.tsx`) and `--framework dart` (entry `lib/app.dart`). Dart needs Dart SDK 3.10 or later in the 3.x series and `dart pub get` in the project.
 

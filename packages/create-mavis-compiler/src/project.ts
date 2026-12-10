@@ -56,8 +56,14 @@ function start(name: string, platform: Platform): string {
 
 function manifest(choices: Choices, version: string): string {
   const { name, platforms, framework } = choices
+  const watch = (platform: Platform) => `${build(choices, platform)} --watch`
   const scripts = {
     build: platforms.map((platform) => build(choices, platform)).join(' && '),
+    dev: watch(platforms[0]!),
+    ...(platforms.length > 1 &&
+      Object.fromEntries(
+        platforms.map((platform) => [`dev:${BUILDS[platform].script}`, watch(platform)]),
+      )),
     ...Object.fromEntries(
       platforms.map((platform) => [
         BUILDS[platform].script,
@@ -87,6 +93,11 @@ function readme(choices: Choices): string {
   const runs = platforms.map(
     (platform, index) => `${scripts[index]!.padEnd(width)}   # ${RUNS[platform]}`,
   )
+  const [first] = platforms
+  const watches =
+    platforms.length > 1
+      ? platforms.map((platform) => `\`${run(manager, `dev:${BUILDS[platform].script}`)}\``)
+      : []
   const written = platforms.map((platform) => `\`${BUILDS[platform].out}/\``).join(' and ')
   const composeRequirements =
     platforms.includes('android') || platforms.includes('compose-desktop')
@@ -105,7 +116,9 @@ ${manager} install
 ${framework === 'dart' ? 'dart pub get\n' : ''}${runs.join('\n')}
 \`\`\`
 
-It starts at \`${FRAMEWORKS[framework].entry}\`. ${written} ${platforms.length > 1 ? 'are' : 'is'} written again by every build, so what is changed there by hand is lost: change the source.
+It starts at \`${FRAMEWORKS[framework].entry}\`. While you work, keep \`${run(manager, 'dev')}\` running: it writes \`${BUILDS[first!].out}/\` again each time a source file is saved, and only the files that changed${watches.length ? `. ${watches.slice(0, -1).join(', ')} and ${watches.at(-1)} do the same for each destination` : ''}.
+
+${written} ${platforms.length > 1 ? 'are' : 'is'} written again by every build, so what is changed there by hand is lost: change the source.
 
 When Mavis Compiler does not translate something, the build stops and says where:
 
