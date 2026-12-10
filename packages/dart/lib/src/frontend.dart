@@ -3,6 +3,7 @@ import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/analysis/session.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
@@ -10,6 +11,7 @@ import 'package:analyzer/diagnostic/diagnostic.dart' show Severity;
 import 'package:path/path.dart' as p;
 
 part 'expressions.dart';
+part 'natives.dart';
 part 'statements.dart';
 part 'views.dart';
 
@@ -62,14 +64,52 @@ bool isComponent(ClassDeclaration c) =>
     fromVocabulary(c.extendsClause?.superclass.element) &&
     c.extendsClause!.superclass.name.lexeme == 'Component';
 
+Json dartType(
+  Unit unit,
+  Map<String, ClassDeclaration> classes,
+  DartType? t,
+  AstNode site, {
+  bool iterable = false,
+}) {
+  if (t is InterfaceType && t.nullabilitySuffix == NullabilitySuffix.none) {
+    if (t.isDartCoreBool) return boolean;
+    if (t.isDartCoreString) return string;
+    if (t.isDartCoreInt) return integer;
+    if (t.isDartCoreDouble) return decimal;
+    if (t.isDartCoreList || (iterable && t.isDartCoreIterable))
+      return {
+        'kind': 'array',
+        'element': dartType(unit, classes, t.typeArguments.single, site),
+      };
+    final name = t.element.name;
+    final declared = classes[name];
+    if (declared != null && !isComponent(declared) && !isNativeView(declared))
+      return {'kind': 'object', 'name': name};
+  }
+  return unit.refuse(
+    site,
+    'Unsupported Dart type $t. Use bool, int, double, String, List<T> or a plain model.',
+    'unsupported-type',
+  );
+}
+
+String eventOf(Unit unit, String field, AstNode site) {
+  if (!RegExp(r'^on[A-Z]').hasMatch(field))
+    unit.refuse(site, 'Name event callbacks onEvent, for example onSave.');
+  return field[2].toLowerCase() + field.substring(3);
+}
+
 /// Resolve the reachable libraries once, then lower children before their parents.
 Future<Json> lowerApp(String root, List<String> files) async {
   final entries = files.map((f) => p.normalize(p.join(root, f))).toList();
   final diagnostics = <Json>[], drafts = <Json>[], models = <Json>[];
+  final natives = NativeTable(), reached = <Json>[], requirements = <Json>[];
   Json output() => {
     'diagnostics': diagnostics,
     'drafts': drafts,
     'models': models,
+    'natives': reached,
+    'requirements': requirements,
   };
   final missing = entries.where((f) => !File(f).existsSync());
   for (final file in missing) {
@@ -140,19 +180,33 @@ Future<Json> lowerApp(String root, List<String> files) async {
       if (File(child).existsSync()) await read(child, session);
     }
     for (final c in result.unit.declarations) {
+      if (c is FunctionDeclaration && c.externalKeyword != null) {
+        final name = c.name.lexeme;
+        if (names.containsKey(name) || natives.has(name))
+          unit.refuse(c, 'The app already declares $name.', 'duplicate-native');
+        natives.functions[name] = (unit, c);
+        continue;
+      }
+      if (c is TopLevelVariableDeclaration &&
+          c.variables.variables.length == 1 &&
+          c.variables.variables.single.name.lexeme == 'requirements') {
+        natives.requirements[unit] = c;
+        continue;
+      }
       if (c is! ClassDeclaration || c.body is! BlockClassBody)
         unit.refuse(
           c,
-          'Declare components and plain model classes in Dart source files.',
+          'Declare components, plain model classes and natives in Dart source files.',
         );
       final name = className(c);
-      if (names.containsKey(name))
+      if (names.containsKey(name) || natives.has(name))
         unit.refuse(
           c,
           'The app already declares a class named $name.',
           'duplicate-component',
         );
       names[name] = c;
+      if (isNativeView(c)) natives.views[name] = (unit, c);
     }
     active.remove(file);
     units[file] = unit;
@@ -176,7 +230,8 @@ Future<Json> lowerApp(String root, List<String> files) async {
         );
       }
       for (final c in classes) {
-        final lower = Lower(unit, c, names);
+        if (isNativeView(c)) continue;
+        final lower = Lower(unit, c, names, natives);
         lower.checkClass();
         declarations.add(lower);
       }
@@ -188,6 +243,8 @@ Future<Json> lowerApp(String root, List<String> files) async {
         models.add(lower.model());
       }
     }
+    reached.addAll(natives.lower(names));
+    requirements.addAll(natives.required());
   } on Refusal catch (e) {
     diagnostics.add(e.diagnostic);
   } finally {
@@ -201,7 +258,11 @@ class Lower {
   final localDeclarations = <Element, Json>{};
   final ClassDeclaration owner;
   final Map<String, ClassDeclaration> classes;
-  Lower(this.unit, this.owner, this.classes);
+  final NativeTable natives;
+
+  /// Whether the method being lowered is async, which is where natives are awaited.
+  bool awaits = false;
+  Lower(this.unit, this.owner, this.classes, this.natives);
   Json span(AstNode node) => unit.span(node);
   Never fail(
     AstNode node,
@@ -221,24 +282,8 @@ class Lower {
 
   DartType? fieldType(VariableDeclaration v) =>
       v.declaredFragment?.element.type;
-  Json type(DartType? t, AstNode site, {bool iterable = false}) {
-    if (t is InterfaceType && t.nullabilitySuffix == NullabilitySuffix.none) {
-      if (t.isDartCoreBool) return boolean;
-      if (t.isDartCoreString) return string;
-      if (t.isDartCoreInt) return integer;
-      if (t.isDartCoreDouble) return decimal;
-      if (t.isDartCoreList || (iterable && t.isDartCoreIterable))
-        return {'kind': 'array', 'element': type(t.typeArguments.single, site)};
-      final name = t.element.name;
-      if (classes.containsKey(name) && !isComponent(classes[name]!))
-        return {'kind': 'object', 'name': name};
-    }
-    return fail(
-      site,
-      'Unsupported Dart type $t. Use bool, int, double, String, List<T> or a plain model.',
-      'unsupported-type',
-    );
-  }
+  Json type(DartType? t, AstNode site, {bool iterable = false}) =>
+      dartType(unit, classes, t, site, iterable: iterable);
 
   void checkClass() {
     if (owner.namePart is! NameWithTypeParameters ||
@@ -314,7 +359,6 @@ class Lower {
           member.isSetter ||
           member.isOperator ||
           member.typeParameters != null ||
-          member.body.isAsynchronous ||
           member.body.isGenerator) {
         fail(
           member,
@@ -324,11 +368,7 @@ class Lower {
     }
   }
 
-  String eventName(String field, AstNode site) {
-    if (!RegExp(r'^on[A-Z]').hasMatch(field))
-      fail(site, 'Name event callbacks onEvent, for example onSave.');
-    return field[2].toLowerCase() + field.substring(3);
-  }
+  String eventName(String field, AstNode site) => eventOf(unit, field, site);
 
   Json model() => {
     'name': className(owner),
@@ -452,14 +492,27 @@ class Lower {
           'span': span(m),
         });
       } else {
-        final hasResult = rt is! VoidType;
+        final isAsync = m.body.isAsynchronous;
+        if (isAsync &&
+            (rt is! InterfaceType ||
+                !rt.isDartAsyncFuture ||
+                rt.typeArguments.single is! VoidType))
+          fail(
+            m,
+            'An async method awaits natives and gives nothing back, for now.',
+            'unsupported-function',
+          );
+        final hasResult = !isAsync && rt is! VoidType;
+        awaits = isAsync;
         functions.add({
           'name': name,
+          if (isAsync) 'async': true,
           'parameters': params(m.parameters),
           if (hasResult) 'result': type(rt, m),
-          'body': body(m.body, returns: hasResult),
+          'body': body(m.body, returns: hasResult, asynchronous: isAsync),
           'span': span(m),
         });
+        awaits = false;
       }
     }
     return {

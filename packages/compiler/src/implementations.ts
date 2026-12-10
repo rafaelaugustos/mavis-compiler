@@ -14,7 +14,7 @@ export function nativeSources(module: Module, root: string): Map<string, NativeS
   const found = new Map<string, NativeSources>()
   for (const { span } of module.natives ?? []) {
     if (found.has(span.file)) continue
-    const stem = span.file.replace(/\.tsx?$/, '')
+    const stem = span.file.replace(/\.(tsx?|dart)$/, '')
     const sources: NativeSources = {}
     for (const [kind, extension] of Object.entries(EXTENSIONS) as [keyof NativeSources, string][]) {
       const path = stem + extension

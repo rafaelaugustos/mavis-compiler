@@ -140,6 +140,10 @@ extension Expressions on Lower {
         'type': t(),
       };
     }
+    if (n is AwaitExpression)
+      return nativeCall(awaitedCall(n), awaited: true, value: true);
+    if (n is MethodInvocation && natives.function(n.methodName.element) != null)
+      return nativeCall(n, awaited: false, value: true);
     if (n is MethodInvocation) return invocation(n);
     return fail(
       n,
@@ -225,6 +229,74 @@ extension Expressions on Lower {
     if (ty == 'double' && s == 'isNaN')
       return {'kind': 'isNaN', 'operand': of, 'type': boolean};
     return fail(name, 'Unsupported property $s.');
+  }
+
+  /// The call to a native that finishes later, which is all that is awaited.
+  MethodInvocation awaitedCall(AwaitExpression n) {
+    var call = n.expression;
+    while (call is ParenthesizedExpression) call = call.expression;
+    final native = call is MethodInvocation
+        ? natives.function(call.methodName.element)
+        : null;
+    if (native == null ||
+        !native.$2.declaredFragment!.element.returnType.isDartAsyncFuture)
+      fail(
+        n,
+        'Only a call to a native function that finishes later is awaited, for now.',
+        'unsupported-expression',
+      );
+    if (!awaits)
+      fail(n, 'await is written in an async method.', 'unsupported-expression');
+    return call as MethodInvocation;
+  }
+
+  /// A call to a native function, as a value or as a statement.
+  Json nativeCall(
+    MethodInvocation n, {
+    required bool awaited,
+    bool value = false,
+  }) {
+    final name = n.methodName.name;
+    var returned = natives
+        .function(n.methodName.element)!
+        .$2
+        .declaredFragment!
+        .element
+        .returnType;
+    if (returned.isDartAsyncFuture) {
+      if (!awaited)
+        fail(
+          n,
+          '$name finishes later: await it in an async method.',
+          'unsupported-expression',
+        );
+      returned = (returned as InterfaceType).typeArguments.single;
+    }
+    natives.used.add(name);
+    final arguments = [for (final a in n.argumentList.arguments) expr(a)];
+    if (!value)
+      return {
+        'kind': 'call',
+        'function': name,
+        'native': true,
+        if (awaited) 'awaited': true,
+        'arguments': arguments,
+        'span': span(n),
+      };
+    if (returned is VoidType)
+      fail(
+        n,
+        '$name gives nothing back to use here.',
+        'unsupported-expression',
+      );
+    return {
+      'kind': 'invoke',
+      'function': name,
+      'native': true,
+      if (awaited) 'awaited': true,
+      'arguments': arguments,
+      'type': type(returned, n),
+    };
   }
 
   Json invocation(MethodInvocation n) {

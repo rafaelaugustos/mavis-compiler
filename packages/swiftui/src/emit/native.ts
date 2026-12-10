@@ -65,7 +65,7 @@ export function nativeFiles(
     if (!source) {
       diagnostics.push({
         code: 'missing-native',
-        message: `${file.replace(/\.tsx?$/, '.swift')} was not found: it writes ${declared.map(({ name }) => name).join(', ')} in Swift`,
+        message: `${file.replace(/\.(tsx?|dart)$/, '.swift')} was not found: it writes ${declared.map(({ name }) => name).join(', ')} in Swift`,
         span: first!.span,
       })
       continue

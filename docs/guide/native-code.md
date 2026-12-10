@@ -1,11 +1,11 @@
 ---
 title: 'Native code'
-description: 'Views and functions written by hand in Swift and Kotlin, declared once in TypeScript and called directly from Vue and React components.'
+description: 'Views and functions written by hand in Swift and Kotlin, declared once and called directly from Vue, React and Dart components.'
 ---
 
 # Native code
 
-Some things are better written for each platform: a map, the camera, haptics, a vendor SDK. Declare such a view or function once in TypeScript, write it in Swift and in Kotlin beside the declaration, and use it from your components like anything else. The generated code calls it directly. There is no bridge, and nothing runs in JavaScript.
+Some things are better written for each platform: a map, the camera, haptics, a vendor SDK. Declare such a view or function once, in TypeScript or in Dart, write it in Swift and in Kotlin beside the declaration, and use it from your components like anything else. The generated code calls it directly. There is no bridge, and nothing runs in JavaScript.
 
 ## Declaring
 
@@ -26,6 +26,28 @@ export const greeting = nativeFunction<(name: string) => string>()
 ```
 
 A prop named `on` and an event, as `onPinTap`, is a callback. The view calls it, and the component that shows the view listens to it as an event. A prop marked `?` may be left out, and the native code has its own default for it.
+
+In Dart, a native view is a class that extends `NativeView`, and a native function is an `external` one. A nullable field may be left out:
+
+```dart [lib/native/maps.dart]
+import 'package:mavis_compiler/mavis_compiler.dart';
+
+class MapView extends NativeView {
+  final double latitude;
+  final double longitude;
+  final double? zoom;
+  final void Function(String id)? onPinTap;
+  const MapView({
+    required this.latitude,
+    required this.longitude,
+    this.zoom,
+    this.onPinTap,
+  });
+}
+
+external void vibrate(double strength);
+external String greeting(String name);
+```
 
 ## Using
 
@@ -68,6 +90,28 @@ export default function Places() {
       <MapView latitude={-23.5} longitude={-46.6} onPinTap={tapped} />
     </Column>
   )
+}
+```
+
+```dart [Dart]
+import 'package:mavis_compiler/mavis_compiler.dart';
+import 'native/maps.dart';
+
+class Places extends Component {
+  String place = '';
+
+  void tapped(String id) {
+    place = id;
+    vibrate(1);
+  }
+
+  @override
+  View build() => Column(
+    children: [
+      Text(greeting(place)),
+      MapView(latitude: -23.5, longitude: -46.6, onPinTap: tapped),
+    ],
+  );
 }
 ```
 
@@ -165,6 +209,16 @@ A native function that gives a `Promise` finishes later, as a scan or a request 
 export const scanBarcode = nativeFunction<() => Promise<string>>()
 ```
 
+In Dart, it is an `external` function that gives a `Future`, awaited in an `async` method that gives a `Future<void>`:
+
+```dart
+external Future<String> scanBarcode();
+
+Future<void> scan() async {
+  code = await scanBarcode();
+}
+```
+
 ::: code-group
 
 ```vue [Vue]
@@ -232,6 +286,17 @@ A native view can show views that it is given, where it chooses. A prop of the `
 import { nativeView, type Slot } from '@rafaelaugusto/mavis-compiler/native'
 
 export const Card = nativeView<{ title: string; header?: Slot; children?: Slot }>()
+```
+
+In Dart, a `View` field is a slot, and `List<View> children` is the default one:
+
+```dart
+class Card extends NativeView {
+  final String title;
+  final View header;
+  final List<View> children;
+  const Card({required this.title, required this.header, required this.children});
+}
 ```
 
 ::: code-group
@@ -321,6 +386,25 @@ requirements({
 export const scanBarcode = nativeFunction<() => Promise<string>>()
 ```
 
+In Dart, the file declares a `requirements` constant, with the same parts as named arguments:
+
+```dart [lib/native/scanner.dart]
+const requirements = Requirements(
+  permissions: Permissions(camera: 'Scans the barcode of a product'),
+  swiftPackages: [
+    SwiftPackage(
+      url: 'https://github.com/googlemaps/ios-maps-sdk',
+      from: '10.0.0',
+      products: ['GoogleMaps'],
+    ),
+  ],
+  kotlinDependencies: ['org.jetbrains.kotlinx:kotlinx-datetime:0.6.1'],
+  androidDependencies: ['com.google.maps.android:maps-compose:6.4.1'],
+  androidPermissions: ['android.permission.VIBRATE'],
+  androidMetadata: {'com.google.android.geo.API_KEY': 'your key'},
+);
+```
+
 Every build writes them into the project it generates, so they are kept from one build to the next:
 
 | Asked for     | iPhone and iPad                                          | Mac      | Android                                                | Desktop                    |
@@ -364,5 +448,4 @@ Swift and Kotlin check the rest when the app is built.
 
 - A native view sizes itself in its own code, or by what holds it.
 - A Swift package is taken from a version up to the next major one, and a Gradle library comes from Google's repository or Maven Central.
-- Natives are declared and used from Vue and React. Dart comes later.
 - A native is named as a component is, so no component of the app may share its name.

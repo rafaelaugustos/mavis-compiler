@@ -40,13 +40,16 @@ extension Views on Lower {
         handlers = <Json>[],
         attributes = <Json>[],
         events = <Json>[],
-        children = <Json>[];
+        children = <Json>[],
+        slots = <Json>[];
     final native = fromVocabulary(n.constructorName.element);
     final child = classes[name];
+    final handWritten = child != null && isNativeView(child);
     if (child == owner)
       fail(n, 'A component cannot show itself.', 'unsupported-import');
-    if (!native && (child == null || !isComponent(child)))
+    if (!native && !handWritten && (child == null || !isComponent(child)))
       fail(n, '$name is not a Mavis Compiler component.');
+    if (handWritten) natives.used.add(name);
     final args = <String, Expression>{};
     for (final a in n.argumentList.arguments) {
       if (a is NamedExpression) {
@@ -79,6 +82,24 @@ extension Views on Lower {
           continue;
         }
         final ft = fieldType(field);
+        if (handWritten && isDefaultSlot(k, ft)) {
+          if (v is! ListLiteral)
+            fail(v, 'Write children as a Dart collection literal.');
+          slots.add({
+            'slot': 'default',
+            'children': [for (final e in v.elements) ...views(e)],
+            'span': span(v),
+          });
+          continue;
+        }
+        if (handWritten && isSlotType(ft)) {
+          slots.add({
+            'slot': k,
+            'children': [view(v)],
+            'span': span(v),
+          });
+          continue;
+        }
         if (ft is FunctionType) {
           final callback = handler(v, [
             for (final param in ft.formalParameters) type(param.type, v),
@@ -153,6 +174,7 @@ extension Views on Lower {
           'span': span(n),
         },
         'attributes': attributes,
+        if (slots.isNotEmpty) 'slots': slots,
         'span': span(n),
       };
     return {

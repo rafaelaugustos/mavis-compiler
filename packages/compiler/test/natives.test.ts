@@ -8,6 +8,7 @@ import {
   typecheck,
   typecheckManifest,
 } from '../../../test/support/swift.js'
+import { hasDart } from '../../../test/support/dart.js'
 import { compile, type Target } from '../src/compile.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -688,6 +689,153 @@ export const scan = nativeFunction<() => string>()
       'invalid-requirement: A dependency is written as group:artifact:version',
       'invalid-requirement: Its version is written as 1.2.3',
       'invalid-requirement: requirements is written as an object',
+    ])
+  })
+})
+
+describe.skipIf(!hasDart)('natives declared in Dart', () => {
+  const declared = `import 'package:mavis_compiler/mavis_compiler.dart';
+
+const requirements = Requirements(
+  permissions: Permissions(camera: 'Scans the barcode of a product'),
+  swiftPackages: [
+    SwiftPackage(
+      url: 'https://github.com/apple/swift-collections',
+      from: '1.1.0',
+      products: ['Collections'],
+    ),
+  ],
+  androidPermissions: ['android.permission.VIBRATE'],
+);
+
+external Future<String> scanBarcode();
+external void vibrate(double strength);
+
+class MapView extends NativeView {
+  final double latitude;
+  final double? zoom;
+  final void Function(String id)? onPinTap;
+  const MapView({required this.latitude, this.zoom, this.onPinTap});
+}
+
+class Card extends NativeView {
+  final String title;
+  final View header;
+  final List<View> children;
+  const Card({required this.title, required this.header, required this.children});
+}
+`
+  const swiftNatives = `import SwiftUI
+
+func scanBarcode() async -> String { "" }
+func vibrate(strength: Double) {}
+
+struct MapView: View {
+    let latitude: Double
+    var zoom: Double = 12
+    var onPinTap: ((String) -> Void)? = nil
+    var body: some View { Text("\\(latitude)").onTapGesture { onPinTap?("pin") } }
+}
+
+struct Card<Header: View, Content: View>: View {
+    let title: String
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let content: () -> Content
+    var body: some View { VStack { header(); Text(title); content() } }
+}
+`
+  const scan = `import 'package:mavis_compiler/mavis_compiler.dart';
+import 'native/scanner.dart';
+
+class Scan extends Component {
+  String code = '';
+
+  Future<void> scan() async {
+    final found = await scanBarcode();
+    code = found;
+  }
+
+  void buzz() {
+    vibrate(1);
+  }
+
+  @override
+  View build() => Column(
+    children: [
+      MapView(latitude: 1.5, onPinTap: (id) => code = id),
+      Card(title: 'Title', header: Text('Header'), children: [Text(code)]),
+      Button('Scan', onClick: scan),
+      Button('Buzz', onClick: buzz),
+    ],
+  );
+}
+`
+
+  it('shows and calls them as Vue and React do', { timeout: 120_000 }, () => {
+    const dir = project({
+      'scan.dart': scan,
+      'native/scanner.dart': declared,
+      'native/scanner.swift': swiftNatives,
+      'native/scanner.kt': '',
+    })
+    const result = build(dir, 'scan.dart', 'swiftui')
+    expect(result.diagnostics).toEqual([])
+    const view = file(result, 'Sources/Views/Scan.swift')
+    expect(view).toContain(`    private func scan() {
+        Task {
+            let found = await scanBarcode()
+            code = found
+        }
+    }`)
+    expect(view).toContain('vibrate(strength: 1.0)')
+    expect(view).toContain(`            MapView(
+                latitude: 1.5,
+                onPinTap: { id in`)
+    expect(view).toContain(`            Card(
+                title: "Title",
+                header: {`)
+    const manifest = file(result, 'Package.swift')
+    expect(manifest).toContain('.camera(purposeString: "Scans the barcode of a product"),')
+    expect(manifest).toContain('.product(name: "Collections", package: "swift-collections")')
+    expect(file(result, 'Sources/Native/scanner.swift')).toBe(swiftNatives)
+    if (!hasSwift) return
+    const out = join(dir, 'out')
+    const paths = result.files
+      .filter(({ path }) => path.endsWith('.swift') && path.includes('/Sources/'))
+      .map(({ path, contents }) => {
+        const written = join(out, path)
+        mkdirSync(dirname(written), { recursive: true })
+        writeFileSync(written, contents)
+        return written
+      })
+    expect(typecheck(paths).stderr).toBe('')
+  })
+
+  it('says what a Dart declaration of a native cannot be', { timeout: 120_000 }, () => {
+    const refused = (natives: string, component = scan) => {
+      const dir = project({ 'scan.dart': component, 'native/scanner.dart': natives })
+      return build(dir, 'scan.dart', 'swiftui').diagnostics.map(
+        ({ code, message }) => `${code}: ${message}`,
+      )
+    }
+    expect(
+      refused(
+        declared,
+        scan
+          .replace('final found = await scanBarcode();', "final found = '';")
+          .replace('vibrate(1);', 'scanBarcode();'),
+      ),
+    ).toEqual(['unsupported-expression: scanBarcode finishes later: await it in an async method.'])
+    expect(
+      refused(
+        declared.replace(
+          "androidPermissions: ['android.permission.VIBRATE']",
+          "androidDependencies: ['play-services']",
+        ),
+      ),
+    ).toEqual(['invalid-requirement: A dependency is written as group:artifact:version'])
+    expect(refused(declared.replace('  const Card({', '  void tap() {}\n  const Card({'))).toEqual([
+      'invalid-native: A native view declares final fields and a constructor that takes them.',
     ])
   })
 })

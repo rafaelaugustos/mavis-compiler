@@ -66,7 +66,7 @@ export function nativeFiles(
     const source = (platform === 'desktop' ? found?.desktop : found?.android) ?? found?.kotlin
     const [first] = declared
     if (!source) {
-      const stem = file.replace(/\.tsx?$/, '')
+      const stem = file.replace(/\.(tsx?|dart)$/, '')
       const own = platform === 'desktop' ? 'desktop' : 'android'
       diagnostics.push({
         code: 'missing-native',
