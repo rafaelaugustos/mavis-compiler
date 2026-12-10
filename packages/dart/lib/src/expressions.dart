@@ -326,6 +326,7 @@ extension Expressions on Lower {
         );
       natives.builtIns.putIfAbsent(name, () => span(n));
       if (name == 'takePhoto') askedCamera(unit, n, natives);
+      if (name == 'requestPushToken') askedPush(unit, n, natives);
       if (name == 'scheduleNotification' || name == 'cancelNotification')
         askedNotifications(unit, n, natives);
       if (const {

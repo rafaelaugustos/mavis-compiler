@@ -694,6 +694,10 @@ external Future<bool> scheduleNotification(
   String? link,
 ]);
 
+/// Asks to show notifications, and gives the token that a server sends push
+/// notifications to, or null when the person does not allow them.
+external Future<String?> requestPushToken();
+
 /// The width of the window the app shows, in points on iOS and macOS and in dp
 /// on Android. A view that reads it shows again as it changes.
 external double windowWidth();

@@ -50,6 +50,26 @@ export default function Notifications() {
 }
 ```
 
+```dart [Dart]
+import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Inbox extends Component {
+  String token = '';
+
+  Future<void> turnOn() async {
+    token = await requestPushToken() ?? '';
+  }
+
+  @override
+  View build() => Column(
+    children: [
+      Button('Turn on notifications', onClick: turnOn),
+      Text(token),
+    ],
+  );
+}
+```
+
 :::
 
 Send the token to your server, as [HTTP](/guide/http) sends anything, and ask for it again each time the app starts: either service may change it. An APNs token is hexadecimal digits, 64 of them on a phone. An FCM token has letters, digits, `-`, `_` and a `:`, which tells the server where to send it.

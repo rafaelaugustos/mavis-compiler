@@ -411,7 +411,25 @@ bool isBuiltIn(Expression n) =>
       'isPurchased',
       'restorePurchases',
       'windowWidth',
+      'requestPushToken',
     }.contains(n.methodName.name);
+
+/// What a push token asks of Android: Firebase Cloud Messaging, and showing
+/// notifications from Android 13.
+void askedPush(Unit unit, MethodInvocation n, NativeTable natives) {
+  natives.asked.add({
+    'permissions': <Json>[],
+    'swiftPackages': <Json>[],
+    'dependencies': {
+      'android': ['com.google.firebase:firebase-messaging:25.0.2'],
+      'desktop': <String>[],
+    },
+    'repositories': <String>[],
+    'androidPermissions': ['android.permission.POST_NOTIFICATIONS'],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+}
 
 /// The built-ins that give their result at once, and are not awaited.
 const settledBuiltIns = {'cancelNotification', 'reportError', 'windowWidth'};

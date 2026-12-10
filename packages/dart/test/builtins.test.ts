@@ -257,6 +257,35 @@ class Shop extends Component {
     ).toContain('object MvPurchases')
   })
 
+  it('asks for a push token as Vue and React do', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'inbox.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Inbox extends Component {
+  String token = '';
+
+  Future<void> register() async {
+    token = await requestPushToken() ?? 'Not allowed';
+  }
+
+  @override
+  View build() => Column(
+    children: [
+      Text(token),
+      Button('Register', onClick: register),
+    ],
+  );
+}
+`,
+    )
+    const result = compile({ root, files: ['inbox.dart'], target: 'compose' })
+    expect(result.diagnostics).toEqual([])
+    expect(result.files.find(({ path }) => path.endsWith('ui/Inbox.kt'))!.contents).toContain(
+      'requestPushToken()',
+    )
+  })
+
   it('reads the width of the window as Vue and React do', { timeout: 120_000 }, () => {
     writeFileSync(
       join(root, 'mail.dart'),
