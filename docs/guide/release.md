@@ -36,6 +36,7 @@ An app goes to TestFlight and to the internal testing of Google Play from the sa
 | `sentry`           | The `dsn` of a [Sentry project](/guide/sentry) that crashes and `reportError` go to, and its `environment`       |
 | `ios.team`         | The ten letters and digits of the Apple developer team that signs the app                                        |
 | `ios.entitlements` | More entitlements of the app, such as Sign in with Apple, written as in a `.entitlements` file                   |
+| `ios.storekit`     | The StoreKit configuration that [flows on a simulator buy from](/guide/purchases#testing-on-a-simulator)         |
 
 Every setting can be left out. A build reads `mavis.json` again each time, and `--watch` builds again when it changes. A mistake is said where its setting is written:
 

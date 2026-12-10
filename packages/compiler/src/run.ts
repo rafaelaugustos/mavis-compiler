@@ -91,7 +91,7 @@ export const MACHINE: Machine = {
 export interface RunOptions {
   /** Where the build writes the app. */
   out: string
-  app: { name: string; identifier: string; team?: string }
+  app: { name: string; identifier: string; team?: string; storekit?: string }
   target: Target
   /**
    * A simulator or an iPhone by name or identifier, or an Android device by serial or model or an
@@ -505,6 +505,8 @@ function onSimulator({ out, app, device, say }: RunOptions, machine: Machine): R
               ...machine.env,
               TEST_RUNNER_MAVIS_APP: app.identifier,
               TEST_RUNNER_MAVIS_FLOW: flow,
+              TEST_RUNNER_MAVIS_STOREKIT: app.storekit ?? '',
+              TEST_RUNNER_MAVIS_APP_PATH: built,
             },
           },
         )

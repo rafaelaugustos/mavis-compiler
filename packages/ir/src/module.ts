@@ -192,6 +192,20 @@ export function asksForPhotos(natives: readonly Native[] | undefined): boolean {
 }
 
 /** Whether a module asks for a token of push notifications. */
+export const PRODUCT_PRICE = 'productPrice'
+export const PURCHASE = 'purchase'
+export const IS_PURCHASED = 'isPurchased'
+export const RESTORE_PURCHASES = 'restorePurchases'
+
+/** Whether a module sells in the app, which each target writes the store of. */
+export const sells = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) =>
+      native.kind === 'function' &&
+      native.builtIn &&
+      [PRODUCT_PRICE, PURCHASE, IS_PURCHASED, RESTORE_PURCHASES].includes(native.name),
+  ) ?? false
+
 /** The built-in that sends an error to the Sentry project of the app. */
 export const REPORT_ERROR = 'reportError'
 

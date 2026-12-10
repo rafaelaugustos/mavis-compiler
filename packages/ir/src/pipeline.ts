@@ -60,7 +60,12 @@ export interface App {
   /** What shows while the app starts: an image on a color, as in `#0B1F33`. */
   splash?: { image?: AppImage; background?: string }
   /** What Apple signs the app with: the team, and the entitlements of an Xcode project. */
-  apple?: { team?: string; entitlements?: Readonly<Record<string, PlistValue>> }
+  apple?: {
+    team?: string
+    entitlements?: Readonly<Record<string, PlistValue>>
+    /** The StoreKit configuration that flows on a simulator buy the products of, from the root. */
+    storekit?: string
+  }
   /** The links that open it: URLs of its own scheme, and https URLs of domains it owns. */
   links?: { scheme?: string; domains?: string[] }
   /** Push notifications, when the app asks for a token: Android registers with this Firebase project. */

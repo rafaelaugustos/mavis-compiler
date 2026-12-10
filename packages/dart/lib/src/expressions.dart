@@ -334,6 +334,13 @@ extension Expressions on Lower {
         'signInWithGoogle',
       }.contains(name))
         askedSignIn(unit, n, natives);
+      if (const {
+        'productPrice',
+        'purchase',
+        'isPurchased',
+        'restorePurchases',
+      }.contains(name))
+        askedPurchases(unit, n, natives);
       final arguments = switch (name) {
         'requestPermission' => [
           literal(askedPermission(unit, n, natives), string),
@@ -349,6 +356,9 @@ extension Expressions on Lower {
         'takePhoto' ||
         'cancelNotification' ||
         'reportError' ||
+        'productPrice' ||
+        'purchase' ||
+        'isPurchased' ||
         'authenticate' ||
         'signInWithGoogle' => [
           for (final argument in n.argumentList.arguments) expr(argument),

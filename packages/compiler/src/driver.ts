@@ -15,11 +15,13 @@ struct MavisDriverApp: App {
 }
 `
 
-const FLOW = `import XCTest
+const FLOW = `import StoreKitTest
+import XCTest
 
 /// Plays the steps of the flow that MAVIS_FLOW gives on the app that MAVIS_APP names.
 final class Flow: XCTestCase {
     private var app: XCUIApplication!
+    private var store: SKTestSession?
     private let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     func testFlow() throws {
@@ -28,6 +30,16 @@ final class Flow: XCTestCase {
         let written = try XCTUnwrap(environment["MAVIS_FLOW"], "MAVIS-FAIL 0 No flow to play")
         let read = try JSONSerialization.jsonObject(with: Data(written.utf8))
         let steps = try XCTUnwrap(read as? [[String: Any]], "MAVIS-FAIL 0 The flow has no steps")
+        if let products = environment["MAVIS_STOREKIT"], !products.isEmpty {
+            let configuration = (NSClassFromString("XCTestConfiguration") as AnyObject?)?
+                .value(forKey: "activeTestConfiguration") as? NSObject
+            configuration?.setValue(environment["MAVIS_APP_PATH"], forKey: "targetApplicationPath")
+            configuration?.setValue(identifier, forKey: "targetApplicationBundleID")
+            let session = try SKTestSession(contentsOf: URL(fileURLWithPath: products))
+            session.disableDialogs = true
+            session.clearTransactions()
+            store = session
+        }
         app = XCUIApplication(bundleIdentifier: identifier)
         app.launch()
         for (index, step) in steps.enumerated() {

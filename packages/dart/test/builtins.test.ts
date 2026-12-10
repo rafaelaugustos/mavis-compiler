@@ -221,6 +221,42 @@ class Auth extends Component {
     ).toContain('object MvAuth')
   })
 
+  it('sells in the app and reports errors as Vue and React do', { timeout: 120_000 }, () => {
+    writeFileSync(
+      join(root, 'shop.dart'),
+      `import 'package:mavis_compiler/mavis_compiler.dart';
+
+class Shop extends Component {
+  String status = '';
+
+  Future<void> buy() async {
+    final price = await productPrice('pro') ?? 'None';
+    final bought = await purchase('coins', true);
+    status = bought && await isPurchased('pro') ? price : 'No';
+    if (!await restorePurchases()) reportError('Store unavailable');
+  }
+
+  @override
+  View build() => Column(
+    children: [
+      Text(status),
+      Button('Buy', onClick: buy),
+    ],
+  );
+}
+`,
+    )
+    const result = compile({ root, files: ['shop.dart'], target: 'compose' })
+    expect(result.diagnostics).toEqual([])
+    const view = result.files.find(({ path }) => path.endsWith('ui/Shop.kt'))!.contents
+    expect(view).toContain('productPrice("pro")')
+    expect(view).toContain('purchase("coins", true)')
+    expect(view).toContain('reportError("Store unavailable")')
+    expect(
+      result.files.find(({ path }) => path.endsWith('platform/MavisPurchases.kt'))!.contents,
+    ).toContain('object MvPurchases')
+  })
+
   it('keeps a socket open as Vue and React do', { timeout: 120_000 }, () => {
     writeFileSync(
       join(root, 'chat.dart'),

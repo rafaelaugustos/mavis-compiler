@@ -70,6 +70,13 @@ class NativeTable {
             'reportError' => [
               {'name': 'message', 'type': string},
             ],
+            'productPrice' || 'isPurchased' => [
+              {'name': 'productId', 'type': string},
+            ],
+            'purchase' => [
+              {'name': 'productId', 'type': string},
+              {'name': 'consume', 'type': boolean},
+            ],
             'authenticate' => [
               {'name': 'url', 'type': string},
               {'name': 'callbackScheme', 'type': string},
@@ -82,7 +89,11 @@ class NativeTable {
           },
           if (name != 'cancelNotification' && name != 'reportError')
             'result': switch (name) {
-              'requestPermission' || 'scheduleNotification' => boolean,
+              'requestPermission' ||
+              'scheduleNotification' ||
+              'purchase' ||
+              'isPurchased' ||
+              'restorePurchases' => boolean,
               _ => photo,
             },
           'span': span,
@@ -395,7 +406,27 @@ bool isBuiltIn(Expression n) =>
       'signInWithApple',
       'signInWithGoogle',
       'reportError',
+      'productPrice',
+      'purchase',
+      'isPurchased',
+      'restorePurchases',
     }.contains(n.methodName.name);
+
+/// What selling in the app asks of Android: Google Play Billing.
+void askedPurchases(Unit unit, MethodInvocation n, NativeTable natives) {
+  natives.asked.add({
+    'permissions': <Json>[],
+    'swiftPackages': <Json>[],
+    'dependencies': {
+      'android': ['com.android.billingclient:billing:8.3.0'],
+      'desktop': <String>[],
+    },
+    'repositories': <String>[],
+    'androidPermissions': <String>[],
+    'androidMetadata': <Json>[],
+    'span': unit.span(n),
+  });
+}
 
 /// What signing in asks of Android: the browser's Custom Tabs and the scheme
 /// the page comes back to, or Credential Manager for Google.

@@ -694,6 +694,21 @@ external Future<bool> scheduleNotification(
   String? link,
 ]);
 
+/// The price of a product of the App Store or Google Play, as the person's
+/// store writes it, or null when the store has no such product for the app.
+external Future<String?> productPrice(String productId);
+
+/// Buys a product of the store, and gives whether it was bought. A product
+/// bought again and again, as coins, is consumed.
+external Future<bool> purchase(String productId, [bool consume = false]);
+
+/// Whether the person owns a product, or a subscription of it is active.
+external Future<bool> isPurchased(String productId);
+
+/// Brings back what the person bought on another device, and gives whether
+/// the store answered.
+external Future<bool> restorePurchases();
+
 /// Sends an error to the Sentry project that `mavis.json` names. Crashes are
 /// sent without it, the next time the app opens.
 external void reportError(String message);

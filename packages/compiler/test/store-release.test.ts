@@ -104,7 +104,7 @@ describe('mavis.json', () => {
     })
   })
 
-  it('reads the Sentry project, and says what is wrong with it', () => {
+  it('reads the Sentry project and the StoreKit configuration, and says what is wrong', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mavis-sentry-config-'))
     try {
       writeFileSync(
@@ -115,6 +115,19 @@ describe('mavis.json', () => {
         dsn: 'https://key@o1.ingest.sentry.io/2',
         environment: 'qa',
       })
+      writeFileSync(join(dir, 'Products.storekit'), '{}')
+      writeFileSync(
+        join(dir, 'mavis.json'),
+        JSON.stringify({ ios: { storekit: 'Products.storekit' } }),
+      )
+      expect(readConfig(dir).config?.apple).toEqual({ storekit: 'Products.storekit' })
+      writeFileSync(
+        join(dir, 'mavis.json'),
+        JSON.stringify({ ios: { storekit: 'Missing.storekit' } }),
+      )
+      expect(readConfig(dir).diagnostics.map(({ message }) => message)).toEqual([
+        'Missing.storekit cannot be read',
+      ])
       writeFileSync(join(dir, 'mavis.json'), JSON.stringify({ sentry: { dsn: 'o1.sentry.io' } }))
       expect(readConfig(dir).diagnostics.map(({ message }) => message)).toEqual([
         'dsn is the DSN of the Sentry project, as in https://key@o1.ingest.sentry.io/2',

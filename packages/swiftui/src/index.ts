@@ -14,6 +14,7 @@ import {
   notifies,
   signsIn,
   reportsErrors,
+  sells,
   asksForPhotos,
   flatTexts,
   Writer,
@@ -97,6 +98,7 @@ export const swiftui: Backend = {
     if (asksForNotifications(module.natives)) native.add('MvNotifications')
     if (signsIn(module.natives).size) native.add('MvSignIn')
     if (reportsErrors(module.natives)) native.add('MvSentry')
+    if (sells(module.natives)) native.add('MvPurchases')
     if (sources.some((source) => /\bMvSocket\(/.test(source.contents))) native.add('MvSocket')
     if (sources.some((source) => /\bMvI18n\b/.test(source.contents))) {
       native.add('MvI18n')

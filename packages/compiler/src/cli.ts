@@ -199,7 +199,11 @@ async function run(): Promise<boolean> {
   if (isOpened && !isChanged) return true
   const opener = runner({
     out: resolve(root, out),
-    app: { ...app, team: app.apple?.team },
+    app: {
+      ...app,
+      team: app.apple?.team,
+      ...(app.apple?.storekit && { storekit: resolve(root, app.apple.storekit) }),
+    },
     target: built,
     device: values.device,
     say,

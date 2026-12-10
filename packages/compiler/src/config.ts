@@ -236,8 +236,8 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
     else {
       const apple: NonNullable<AppConfig['apple']> = {}
       for (const key of Object.keys(ios)) {
-        if (key !== 'team' && key !== 'entitlements')
-          fail(key, `ios takes a team and entitlements, and not ${key}`)
+        if (key !== 'team' && key !== 'entitlements' && key !== 'storekit')
+          fail(key, `ios takes a team, entitlements and storekit, and not ${key}`)
       }
       if (ios.team !== undefined) {
         if (typeof ios.team === 'string' && /^[A-Z0-9]{10}$/.test(ios.team)) apple.team = ios.team
@@ -256,6 +256,16 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
             'entitlements is an object of strings, whole numbers, booleans, arrays and objects',
           )
         }
+      }
+      if (ios.storekit !== undefined) {
+        if (typeof ios.storekit !== 'string' || !ios.storekit.endsWith('.storekit'))
+          fail(
+            'storekit',
+            'storekit is the path of a StoreKit configuration of Xcode, as in "Products.storekit"',
+          )
+        else if (!existsSync(resolve(root, ios.storekit)))
+          fail('storekit', `${ios.storekit} cannot be read`)
+        else apple.storekit = ios.storekit
       }
       config.apple = apple
     }

@@ -17,6 +17,9 @@ const REQUEST_PERMISSION = 'requestPermission'
  */
 export const FIREBASE_MESSAGING = 'com.google.firebase:firebase-messaging:25.0.2'
 
+/** What sells in an Android app: Google Play Billing. */
+export const PLAY_BILLING = 'com.android.billingclient:billing:8.3.0'
+
 /** What opens the page of a sign in on Android: a Custom Tab of the browser. */
 export const CUSTOM_TABS = 'androidx.browser:browser:1.8.0'
 
@@ -42,6 +45,22 @@ const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 
     parameters: [{ name: 'reason', type: { kind: 'string' } }],
     result: ir.optional({ kind: 'string' }),
   },
+  [ir.PRODUCT_PRICE]: {
+    parameters: [{ name: 'productId', type: { kind: 'string' } }],
+    result: ir.optional({ kind: 'string' }),
+  },
+  [ir.PURCHASE]: {
+    parameters: [
+      { name: 'productId', type: { kind: 'string' } },
+      { name: 'consume', type: { kind: 'boolean' } },
+    ],
+    result: { kind: 'boolean' },
+  },
+  [ir.IS_PURCHASED]: {
+    parameters: [{ name: 'productId', type: { kind: 'string' } }],
+    result: { kind: 'boolean' },
+  },
+  [ir.RESTORE_PURCHASES]: { parameters: [], result: { kind: 'boolean' } },
   [ir.REPORT_ERROR]: {
     parameters: [{ name: 'message', type: { kind: 'string' } }],
     result: undefined,
@@ -179,6 +198,16 @@ export class Natives {
       span: this.typing(node.getSourceFile()).span(node),
     }
     this.named.set(name, native)
+    if ([ir.PRODUCT_PRICE, ir.PURCHASE, ir.IS_PURCHASED, ir.RESTORE_PURCHASES].includes(name))
+      this.asked.push({
+        permissions: [],
+        swiftPackages: [],
+        dependencies: { android: [PLAY_BILLING], desktop: [] },
+        repositories: [],
+        androidPermissions: [],
+        androidMetadata: [],
+        span: native.span,
+      })
     if (name === ir.SIGN_IN_WITH_GOOGLE)
       this.asked.push({
         permissions: [],

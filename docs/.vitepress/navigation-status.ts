@@ -63,6 +63,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.5.0',
     what: 'Choose and take photos, and upload them as multipart',
   },
+  purchases: {
+    status: 'new',
+    release: '0.5.0',
+    what: 'StoreKit 2 and Google Play Billing',
+  },
   sentry: {
     status: 'new',
     release: '0.5.0',

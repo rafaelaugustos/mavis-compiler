@@ -109,6 +109,35 @@ export function takePhoto(reason: string): Promise<string | null> {
 }
 
 /**
+ * The price of a product of the App Store or Google Play, as the person's store writes it, as in
+ * `R$ 9,90`, or null when the store has no such product for the app.
+ */
+export function productPrice(productId: string): Promise<string | null> {
+  void productId
+  return Promise.resolve(null)
+}
+
+/**
+ * Buys a product of the store: the store shows what it costs and asks the person, and this
+ * resolves whether it was bought. A product that is bought again and again, as coins, is consumed.
+ */
+export function purchase(productId: string, consume?: boolean): Promise<boolean> {
+  void [productId, consume]
+  return Promise.resolve(false)
+}
+
+/** Whether the person owns a product, or a subscription of it is active, on this store account. */
+export function isPurchased(productId: string): Promise<boolean> {
+  void productId
+  return Promise.resolve(false)
+}
+
+/** Brings back what the person bought on another device: it resolves whether the store answered. */
+export function restorePurchases(): Promise<boolean> {
+  return Promise.resolve(false)
+}
+
+/**
  * Sends an error to the Sentry project that `mavis.json` names, with what the app did before it.
  * Crashes are sent without it, the next time the app opens.
  */

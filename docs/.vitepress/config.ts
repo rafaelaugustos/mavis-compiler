@@ -107,6 +107,7 @@ export default defineConfig({
           { text: 'Local notifications', link: '/guide/notifications' },
           { text: 'Sign in', link: '/guide/sign-in' },
           { text: 'Crash reports', link: '/guide/sentry' },
+          { text: 'In-app purchases', link: '/guide/purchases' },
           { text: 'Screens and bars', link: '/guide/screens' },
           { text: 'Liquid Glass', link: '/guide/glass' },
         ],
