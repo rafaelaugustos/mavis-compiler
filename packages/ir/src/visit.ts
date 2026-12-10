@@ -395,6 +395,10 @@ export function visitViews(nodes: View[], visitor: Visitor): void {
       case 'instance':
         for (const { value } of node.props) read(value)
         for (const { body } of node.handlers) visitStatements(body, visitor)
+        for (const content of node.slots ?? []) visitViews(content.children, visitor)
+        break
+      case 'slot':
+        visitViews(node.fallback, visitor)
         break
       case 'when':
         read(node.condition)

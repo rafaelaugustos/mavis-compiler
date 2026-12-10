@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/typewing-ir'
 import { acceptsTextChildren } from '@rafaelaugusto/typewing-ui'
 import type { AuthoredFile, Range } from '@rafaelaugusto/typewing-typescript'
 import {
@@ -11,7 +11,7 @@ import {
   type TemplateChildNode,
 } from '@vue/compiler-dom'
 
-export type TemplateNode = TemplateElement | TemplateCondition | TemplateLoop
+export type TemplateNode = TemplateElement | TemplateCondition | TemplateLoop | TemplateSlot
 
 export interface TemplateElement {
   kind: 'element'
@@ -19,6 +19,23 @@ export interface TemplateElement {
   props: TemplateProp[]
   caption?: (string | Range)[]
   children: TemplateNode[]
+  /** What its `<template #name>` children give the slots of the component it is. */
+  slots?: TemplateContent[]
+  span: ir.Span
+}
+
+/** A `<template #name>` inside the tag of a component: what it gives the slot of that name. */
+export interface TemplateContent {
+  slot: string
+  body: TemplateNode[]
+  span: ir.Span
+}
+
+/** A `<slot>`, with what it shows when it is given nothing. */
+export interface TemplateSlot {
+  kind: 'slot'
+  name: string
+  fallback: TemplateNode[]
   span: ir.Span
 }
 
@@ -26,6 +43,8 @@ export interface TemplateElement {
 export interface TemplateCondition {
   kind: 'condition'
   branches: TemplateBranch[]
+  /** Whether it is a `v-show`, which keeps its element and only hides it. */
+  isShow?: true
   span: ir.Span
 }
 
@@ -68,6 +87,8 @@ type Prop = ElementNode['props'][number]
 
 const CONDITIONS = ['if', 'else-if', 'else']
 const NAME = /^[A-Za-z_$][\w$]*$/
+const SLOT_NAME = /^[A-Za-z][\w-]*$/
+const SCOPED = 'A slot that hands values to what fills it (a scoped slot) is not supported yet'
 
 /** The template's structure, read before any of its expressions is typed. */
 export function readTemplate(
@@ -84,6 +105,9 @@ export function readTemplate(
   const written = (expression: ExpressionNode | undefined): Range | undefined => {
     if (!expression || expression.loc.source.trim() === '') return undefined
     const { source, start, end } = expression.loc
+    if (/\$slots\b/.test(source)) {
+      report('unsupported-slot', '$slots is not supported yet', expression.loc)
+    }
     return {
       start: start.offset + source.length - source.trimStart().length,
       end: end.offset - (source.length - source.trimEnd().length),
@@ -92,6 +116,13 @@ export function readTemplate(
 
   const prop = (directive: DirectiveNode): WrittenProp | undefined => {
     const { name, arg } = directive
+    if (name === 'slot') {
+      const message = directive.exp
+        ? SCOPED
+        : 'A slot is given what a component holds between its tags, or a <template #name> there'
+      report('unsupported-slot', message, directive.loc)
+      return undefined
+    }
     const kind = name === 'bind' ? 'bound' : name === 'on' ? 'event' : undefined
     const isPlain = arg?.type === NodeTypes.SIMPLE_EXPRESSION && arg.isStatic
     const expression = written(directive.exp)
@@ -140,18 +171,98 @@ export function readTemplate(
     if (caption.length && attributes.some((attribute) => attribute.name === 'text')) {
       report('invalid-template', 'Give the label as children or with text, once', node.loc)
     }
+    const filling = node.children.filter(isFilling)
+    const loose = node.children.filter((child) => !isFilling(child))
+    const slots = filling.flatMap((template) => content(template) ?? [])
+    const inside = holdsText ? [] : children(loose)
+    const named = new Set<string>()
+    for (const { slot, span: at } of slots) {
+      const twice = named.has(slot) || (slot === ir.DEFAULT_SLOT && inside.length > 0)
+      if (twice) {
+        diagnostics.push({
+          code: 'duplicate-slot',
+          message: `The ${slot} slot is given twice`,
+          span: at,
+        })
+      }
+      named.add(slot)
+    }
     return {
       kind: 'element',
       tag: node.tag,
       props: attributes,
       ...(caption.length ? { caption } : {}),
-      children: holdsText ? [] : children(node.children),
+      children: inside,
+      ...(slots.length ? { slots } : {}),
       span: span(node.loc),
     }
   }
 
+  /** `<template #footer>` in the tag of a component, which gives the footer slot what it holds. */
+  const content = (template: ElementNode): TemplateContent | undefined => {
+    const [given] = directives(template.props, ['slot'])
+    if (!given) return undefined
+    let isRead = true
+    for (const other of template.props.filter((candidate) => candidate !== given)) {
+      const isStructural =
+        other.type === NodeTypes.DIRECTIVE && [...CONDITIONS, 'for'].includes(other.name)
+      report(
+        'unsupported-slot',
+        isStructural
+          ? 'A slot cannot be given under v-if or v-for yet'
+          : `${spelled(other)} is not supported on a <template> that fills a slot`,
+        other.loc,
+      )
+      isRead = false
+    }
+    const { arg } = given
+    if (given.exp) {
+      report('unsupported-slot', SCOPED, given.loc)
+      return undefined
+    }
+    if (arg && (arg.type !== NodeTypes.SIMPLE_EXPRESSION || !arg.isStatic)) {
+      report('unsupported-slot', 'A slot is given by its name, as in #footer, for now', given.loc)
+      return undefined
+    }
+    const slot = arg?.content ?? ir.DEFAULT_SLOT
+    const body = children(template.children)
+    return isRead ? { slot, body, span: span(template.loc) } : undefined
+  }
+
+  /** `<slot name="footer">`, with what it holds for when it is given nothing. */
+  const outlet = (node: ElementNode, props: Prop[]): TemplateSlot => {
+    let name: string = ir.DEFAULT_SLOT
+    for (const candidate of props) {
+      if (candidate.type === NodeTypes.ATTRIBUTE && candidate.name === 'name') {
+        name = candidate.value?.content ?? ''
+        if (!SLOT_NAME.test(name)) {
+          report('unsupported-slot', `${name || 'An empty name'} cannot name a slot`, candidate.loc)
+        }
+        continue
+      }
+      const isBound =
+        candidate.type === NodeTypes.ATTRIBUTE ||
+        (candidate.name === 'bind' && candidate.arg?.type === NodeTypes.SIMPLE_EXPRESSION)
+      const isNamed =
+        candidate.type === NodeTypes.DIRECTIVE &&
+        candidate.arg?.type === NodeTypes.SIMPLE_EXPRESSION &&
+        candidate.arg.content === 'name'
+      report(
+        isBound ? 'unsupported-slot' : 'unsupported-directive',
+        isNamed
+          ? 'A slot is named with a constant, as in name="footer", for now'
+          : isBound
+            ? SCOPED
+            : `${spelled(candidate)} is not supported on a slot`,
+        candidate.loc,
+      )
+    }
+    return { kind: 'slot', name, fallback: children(node.children), span: span(node.loc) }
+  }
+
   /** Hidden elements are removed from layout on both native targets. */
   const shown = (node: ElementNode, props: Prop[]): TemplateNode => {
+    if (node.tag === 'slot') return outlet(node, props)
     const [show] = directives(props, ['show'])
     if (!show) return element(node, props)
     const inner = element(
@@ -164,7 +275,7 @@ export function readTemplate(
       return inner
     }
     const branch = { condition, body: [inner], span: inner.span }
-    return { kind: 'condition', branches: [branch], span: inner.span }
+    return { kind: 'condition', branches: [branch], isShow: true, span: inner.span }
   }
 
   /** What a `v-if` or a `v-for` applies to: its element, or all that its `<template>` wraps. */
@@ -287,6 +398,15 @@ function directives(props: Prop[], names: string[]): DirectiveNode[] {
   return props.filter(
     (candidate): candidate is DirectiveNode =>
       candidate.type === NodeTypes.DIRECTIVE && names.includes(candidate.name),
+  )
+}
+
+/** A `<template>` that gives a slot what it holds, as `<template #footer>` does. */
+function isFilling(node: TemplateChildNode): node is ElementNode {
+  return (
+    node.type === NodeTypes.ELEMENT &&
+    node.tag === 'template' &&
+    directives(node.props, ['slot']).length > 0
   )
 }
 

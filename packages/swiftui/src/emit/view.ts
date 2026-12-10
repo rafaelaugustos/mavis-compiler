@@ -1,11 +1,12 @@
 import { http } from './http.js'
 import * as ir from '@rafaelaugusto/typewing-ir'
 import { at, binding, refuse, type Site } from '../site.js'
-import { escaped, handlerName, identifier, local, typeName } from '../swift.js'
+import { escaped, handlerName, identifier, local, owned, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/typewing-ir'
 import { branches } from './branch.js'
 import { expression, primary, range } from './expression.js'
 import { projected } from './place.js'
+import { slotHolder, slotMember } from './slot.js'
 import { statements } from './statement.js'
 import { alone, color, isBoxed, modifiers } from './style.js'
 
@@ -343,6 +344,20 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     case 'instance':
       instance(node, out, site, !!barVisibility)
       break
+    case 'slot': {
+      const name = slotMember(node.name)
+      const kept = owned(name, site)
+      if (node.fallback.length === 0) {
+        out.line(kept)
+        break
+      }
+      out.line(`if let ${name}${kept === name ? '' : ` = ${kept}`} {`)
+      out.indent(() => out.line(name))
+      out.line('} else {')
+      out.indent(() => views(node.fallback))
+      out.line('}')
+      break
+    }
     case 'when':
       branches(
         node,
@@ -372,7 +387,7 @@ function onDesktop(site: Site, modifier: string): string[] {
 
 /** Whether a view ends on a line that a modifier is indented under, not on what closes it. */
 export function endsOpen(node: ir.View): boolean {
-  if (node.kind === 'instance') return node.handlers.length === 0
+  if (node.kind === 'instance') return node.handlers.length === 0 && !node.slots?.length
   if (node.kind === 'screen') return endsOpen(node.content)
   if (isBoxed(node) && node.style.glassSpacing !== undefined) return false
   return node.kind === 'text' || node.kind === 'toggle' || node.kind === 'image'
@@ -527,7 +542,9 @@ export function pushedParameter(component: ir.Component): string {
 
 /**
  * The view of another component, given its props and its handlers in the order that view declares
- * them. With handlers it takes one line for each thing it is given.
+ * them. With handlers it takes one line for each thing it is given. What it is given for its slots
+ * are closures that build views, the default one trailing as the content of SwiftUI's own
+ * containers is, and each laid out as what holds the slot lays out its children.
  */
 function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): void {
   const shown = site.components.get(node.component)
@@ -546,13 +563,31 @@ function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): 
     const handler = node.handlers.find((candidate) => candidate.event === event.name)
     return handler ? [{ event, handler }] : []
   })
-  if (handlers.length === 0) {
-    out.line(`${name}(${props.join(', ')})`)
+  const order = (slot: string) =>
+    slot === ir.DEFAULT_SLOT ? -1 : (shown.slots ?? []).findIndex(({ name }) => name === slot)
+  const given = (node.slots ?? []).toSorted((one, other) => order(one.slot) - order(other.slot))
+  const content = (filled: ir.SlotContent) => () => {
+    const inside = { ...site, within: slotHolder(shown.name, filled.slot, site) }
+    for (const child of filled.children) view(child, out, inside)
+  }
+  const [first] = given
+  const trailing = first?.slot === ir.DEFAULT_SLOT ? given : []
+  const labeled = trailing.length > 0 ? [] : given
+  const closures = (call: string) => {
+    trailing.forEach((filled, position) => {
+      out.line(position === 0 ? `${call} {` : `} ${slotMember(filled.slot)}: {`)
+      out.indent(content(filled))
+    })
+    out.line(trailing.length > 0 ? '}' : call)
+  }
+  if (handlers.length + labeled.length === 0) {
+    closures(props.length > 0 || trailing.length === 0 ? `${name}(${props.join(', ')})` : name)
     return
   }
   out.line(`${name}(`)
   out.indent(() => {
     for (const prop of props) out.line(`${prop},`)
+    const count = handlers.length + labeled.length
     handlers.forEach(({ event, handler }, position) => {
       const named = event.parameters.map((_, at) => {
         const parameter = handler.parameters[at]
@@ -560,10 +595,15 @@ function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): 
       })
       out.line(`${handlerName(event.name)}: {${named.length > 0 ? ` ${named.join(', ')} in` : ''}`)
       out.indent(() => statements(handler.body, out, binding(site, handler.parameters)))
-      out.line(position === handlers.length - 1 ? '}' : '},')
+      out.line(position === count - 1 ? '}' : '},')
+    })
+    labeled.forEach((filled, position) => {
+      out.line(`${slotMember(filled.slot)}: {`)
+      out.indent(content(filled))
+      out.line(handlers.length + position === count - 1 ? '}' : '},')
     })
   })
-  out.line(')')
+  closures(')')
 }
 
 function quoted(written: string): string {

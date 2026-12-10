@@ -3,7 +3,7 @@ import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Color, Placement, Style } from './style.js'
 
-export type View = Boxed | Screen | Navigation | Tabs | Instance | When | Each
+export type View = Boxed | Screen | Navigation | Tabs | Instance | Slot | When | Each
 
 /** A view that takes up room of its own, with a `style` that says how. */
 export type Boxed =
@@ -349,6 +349,32 @@ export interface Instance {
   component: string
   props: Argument[]
   handlers: Handler[]
+  /** What it is given for its slots. A slot that is not given shows its fallback. */
+  slots?: SlotContent[]
+  span: Span
+}
+
+/**
+ * The views given to one slot of a component that is shown. They read and change what the
+ * component that gives them holds, and they are laid out in the room that the slot has.
+ */
+export interface SlotContent {
+  slot: string
+  children: View[]
+  span: Span
+}
+
+/** The slot that what is written between the tags of a component fills. */
+export const DEFAULT_SLOT = 'default'
+
+/**
+ * Where a component shows the views that whoever shows it gives one of its slots, each in the room
+ * the slot has here. Its own `fallback` is shown when it is given nothing.
+ */
+export interface Slot {
+  kind: 'slot'
+  name: string
+  fallback: View[]
   span: Span
 }
 

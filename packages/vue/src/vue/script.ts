@@ -58,6 +58,17 @@ interface PendingFunction {
 const TOP_LEVEL =
   'Only imports, types, props, events, refs, computed values, watchers and functions are supported at the top of a script'
 const IMPORTS = 'Only vue, components in .vue files and types can be imported for now'
+const SLOTS =
+  'useSlots and defineSlots are not supported yet: a component has the slots that its template shows'
+
+function readsSlots(node: ts.Node | undefined): boolean {
+  return (
+    node !== undefined &&
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    ['useSlots', 'defineSlots'].includes(node.expression.text)
+  )
+}
 
 export function lowerScript(
   statements: readonly ts.Statement[],
@@ -210,6 +221,7 @@ export function lowerScript(
   const declareVariable = (declaration: ts.VariableDeclaration) => {
     const { name, initializer } = declaration
     if (initializer && ts.isCallExpression(initializer) && declareMacro(initializer)) return
+    if (readsSlots(initializer)) throw refuse(context, declaration, 'unsupported-slot', SLOTS)
     if (!ts.isIdentifier(name) || !initializer) {
       throw refuse(context, declaration, 'unsupported-declaration', TOP_LEVEL)
     }
@@ -241,6 +253,7 @@ export function lowerScript(
   const declareEffect = (statement: ts.ExpressionStatement) => {
     const call = statement.expression
     if (ts.isCallExpression(call) && declareMacro(call)) return
+    if (readsSlots(call)) throw refuse(context, statement, 'unsupported-slot', SLOTS)
     const called = ts.isCallExpression(call) ? importedFromVue(call.expression, checker) : undefined
     const calls = called === 'watch' ? watchers : called === 'watchEffect' ? effects : undefined
     if (!calls || !ts.isCallExpression(call)) {

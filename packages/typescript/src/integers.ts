@@ -338,6 +338,12 @@ class Narrowing {
           handler.parameters.map((name, position) => bind(name, handed(handler.event, position))),
         ).statements(handler.body),
       })),
+      ...(node.slots && {
+        slots: node.slots.map((content) => ({
+          ...content,
+          children: this.views(content.children),
+        })),
+      }),
     }
   }
 
@@ -532,6 +538,8 @@ class Narrowing {
         return { ...node, on: this.control(node.on) }
       case 'instance':
         return this.instance(node)
+      case 'slot':
+        return { ...node, fallback: this.views(node.fallback) }
       case 'when':
         return {
           ...node,

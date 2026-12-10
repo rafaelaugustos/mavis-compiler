@@ -21,23 +21,27 @@ import type {
   Each,
   Element,
   Event,
+  Given,
   Instance,
   Model,
   Node,
+  Slot,
 } from '@rafaelaugusto/typewing-ui'
 import type { TemplateScope } from './scope.js'
 import type { Source } from './source.js'
 import type {
   TemplateBranch,
+  TemplateContent,
   TemplateElement,
   TemplateLoop,
   TemplateNode,
+  TemplateSlot,
   WrittenProp,
 } from './template-tree.js'
 import { camelize, componentNamed } from './virtual.js'
 
 /** What a component has to say for another to show it. */
-export type Shown = Pick<ir.Component, 'name' | 'props' | 'events'>
+export type Shown = Pick<ir.Component, 'name' | 'props' | 'events' | 'slots'>
 
 /** The components a script imports, by the name it gives each. None for one that was refused. */
 export type Imported = ReadonlyMap<string, Shown | undefined>
@@ -231,7 +235,6 @@ export function lowerTemplate(
     }
     const written = new Set(node.props.map((prop) => camelize(prop.name)))
     const missing = shown.props.filter(({ name }) => !written.has(name)).map(({ name }) => name)
-    const [child] = node.children
     if (missing.length > 0) {
       context.diagnostics.push({
         code: 'missing-prop',
@@ -239,20 +242,73 @@ export function lowerTemplate(
         span: node.span,
       })
     }
-    if (child || node.caption) {
+    if (node.caption) {
       context.diagnostics.push({
         code: 'unexpected-children',
-        message: `${shown.name} cannot be given children yet`,
-        span: child?.span ?? node.span,
+        message: `${shown.name} cannot be given text between its tags yet`,
+        span: node.span,
       })
     }
+    const slots = filled(node, shown)
     return {
       kind: 'instance',
       shown: { kind: 'instance', component: shown.name, props, handlers, span: node.span },
       attributes,
+      ...(slots.length ? { slots } : {}),
       span: node.span,
     }
   }
+
+  /**
+   * What the tag of a component gives its slots: the default one what is between the tags, and
+   * each other one what a `<template #name>` holds. A slot given nothing shows its fallback.
+   */
+  const filled = (node: TemplateElement, shown: Shown): Given[] => {
+    const [first] = node.children
+    const last = node.children.at(-1)
+    const between: TemplateContent[] =
+      first && last
+        ? [
+            {
+              slot: ir.DEFAULT_SLOT,
+              body: node.children,
+              span: { ...first.span, end: last.span.end },
+            },
+          ]
+        : []
+    return [...between, ...(node.slots ?? [])].flatMap(({ slot, body, span }) => {
+      const declared = shown.slots?.find(({ name }) => name === slot)
+      if (!declared) {
+        context.diagnostics.push({
+          code: 'unknown-slot',
+          message:
+            slot === ir.DEFAULT_SLOT
+              ? `${shown.name} has no slot for what is written between its tags`
+              : `${shown.name} has no ${slot} slot`,
+          span,
+        })
+        return []
+      }
+      if (declared.fallback && !body.some(alwaysShows)) {
+        context.diagnostics.push({
+          code: 'unsupported-slot',
+          message: `The ${slot} slot of ${shown.name} shows its fallback when what it is given shows nothing, and this can show nothing, which is not supported yet`,
+          span,
+        })
+        return []
+      }
+      const children = nodes(body)
+      return children.length > 0 ? [{ slot, children, span }] : []
+    })
+  }
+
+  /** A `<slot>` of this component, which shows what it is given or else its fallback. */
+  const outlet = (node: TemplateSlot): Slot => ({
+    kind: 'slot',
+    name: node.name,
+    fallback: nodes(node.fallback),
+    span: node.span,
+  })
 
   /** A tag that the script imported a component under is that component, and no element. */
   const tagged = (node: TemplateElement): Node[] => {
@@ -265,6 +321,13 @@ export function lowerTemplate(
   const element = (node: TemplateElement): Element => {
     const attributes: Attribute[] = []
     const events: Event[] = []
+    for (const { span } of node.slots ?? []) {
+      context.diagnostics.push({
+        code: 'unsupported-slot',
+        message: `A <template #name> fills a slot of the component that holds it, and <${node.tag}> is no component`,
+        span,
+      })
+    }
     if (node.caption) {
       const caption = node.caption
       recover(context.diagnostics, () => {
@@ -357,11 +420,62 @@ export function lowerTemplate(
       (node) =>
         recover(context.diagnostics, () => {
           if (node.kind === 'element') return tagged(node)
+          if (node.kind === 'slot') return [outlet(node)]
           return node.kind === 'condition' ? when(node.branches) : [each(node)]
         }) ?? [],
     )
 
   return nodes([template])[0]
+}
+
+/**
+ * Whether a node always shows something, which Vue asks of what a slot is given before it shows
+ * that instead of the fallback: an element or a component does, and so does a condition that does
+ * in every branch. A repetition may have nothing to repeat, and a slot may be given nothing.
+ */
+function alwaysShows(node: TemplateNode): boolean {
+  switch (node.kind) {
+    case 'element':
+      return true
+    case 'condition':
+      return (
+        node.isShow === true ||
+        (node.branches.at(-1)?.condition === undefined &&
+          node.branches.every(({ body }) => body.some(alwaysShows)))
+      )
+    case 'loop':
+    case 'slot':
+      return false
+  }
+}
+
+/** The slots that a template shows, in the order they are first written. */
+export function slotsOf(template: TemplateNode): ir.SlotDeclaration[] {
+  const found: ir.SlotDeclaration[] = []
+  const walk = (node: TemplateNode): void => {
+    switch (node.kind) {
+      case 'slot': {
+        const known = found.find(({ name }) => name === node.name)
+        const fallback = node.fallback.length > 0
+        if (known) known.fallback ||= fallback
+        else found.push({ name: node.name, fallback, span: node.span })
+        node.fallback.forEach(walk)
+        break
+      }
+      case 'element':
+        node.children.forEach(walk)
+        for (const content of node.slots ?? []) content.body.forEach(walk)
+        break
+      case 'condition':
+        for (const branch of node.branches) branch.body.forEach(walk)
+        break
+      case 'loop':
+        node.body.forEach(walk)
+        break
+    }
+  }
+  walk(template)
+  return found
 }
 
 function mentions(node: ts.Node, symbol: ts.Symbol, checker: ts.TypeChecker): boolean {

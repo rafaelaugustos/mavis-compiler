@@ -12,7 +12,8 @@ import {
   type Context,
   type Helper,
 } from './kotlin.js'
-import { view } from './view.js'
+import { scoped, view } from './view.js'
+import { slotSignature } from './slots.js'
 import { codec, modelCodec } from './storage.js'
 import { packaged } from './project.js'
 
@@ -145,6 +146,10 @@ function component(
     params.forEach((p) => out.line(`${name(p.name)}: ${p.type}${p.fallback},`))
     out.line('__twModifier: Modifier = Modifier,')
     if (pushed) out.line('__twBack: (() -> Unit)? = null,')
+    const given = slotSignature(c, components, ctx, (views, parent) =>
+      scoped(views, parent, components),
+    )
+    for (const slot of given) out.line(`${slot},`)
   })
   out.line(') {')
   const inside = { ...ctx, owner: '__twState', components }
