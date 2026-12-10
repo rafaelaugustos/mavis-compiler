@@ -13,13 +13,14 @@ import {
   Refusal,
   declareShared,
   Models,
+  Natives,
   recover,
   type ModulePaths,
   type Project,
   type SharedModel,
   type Typing,
 } from '@rafaelaugusto/mavis-compiler-typescript'
-import type ts from 'typescript'
+import ts from 'typescript'
 import {
   resolveView,
   sameRoom,
@@ -170,6 +171,7 @@ export interface LoweredApp {
   components: Lowered[]
   /** The models of the files that the components import their types from. */
   shared: SharedModel[]
+  natives: Natives
 }
 
 /**
@@ -184,6 +186,8 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
   }))
   const project = createProject(modules, { ...adapter.options, ...paths.options })
   const models = new Models(project.checker)
+  const natives = new Natives(root, project.checker, models)
+  project.natives = natives
   const written = new Set(modules.map(({ path }) => path))
   const shared = declareShared(typeFiles(root, project, models, written))
   const byPath = new Map(units.map((unit) => [unit.path, unit]))
@@ -200,13 +204,20 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
       const shown = byPath.get(path)
       return [local, shown && draft(shown)] as const
     })
-    const imported = new Map(
-      shows.map(([local, shown]) => [local, shown?.isWhole ? shown.declared : undefined]),
-    )
+    const views = nativeViews(project, adapter.modulePath(unit.path), natives)
+    const imported = new Map([
+      ...shows.map(
+        ([local, shown]) => [local, shown?.isWhole ? shown.declared : undefined] as const,
+      ),
+      ...views,
+    ])
     const found = recover(diagnostics, () =>
       source.draft(name, project, models, imported, diagnostics),
     )
-    const isWhole = diagnostics.length === 0 && shows.every(([, shown]) => shown?.isWhole)
+    const isWhole =
+      diagnostics.length === 0 &&
+      shows.every(([, shown]) => shown?.isWhole) &&
+      views.every(([, view]) => view)
     const kept = found && {
       ...found,
       unit,
@@ -236,7 +247,29 @@ function lowerApp(root: string, units: Unit[], adapter: Adapter, paths: ModulePa
       return component ? [[each.unit, { component, isWhole: whole.has(each) }] as const] : []
     }),
   )
-  return { components: units.flatMap((unit) => lowered.get(unit) ?? []), shared }
+  return { components: units.flatMap((unit) => lowered.get(unit) ?? []), shared, natives }
+}
+
+/** The native views that a component imports, by the name it gives each. None for a refused one. */
+function nativeViews(
+  project: Project,
+  path: string,
+  natives: Natives,
+): [string, Shown | undefined][] {
+  const source = project.program.getSourceFile(path)
+  if (!source) return []
+  return source.statements.flatMap((statement) => {
+    const bindings = ts.isImportDeclaration(statement) && statement.importClause?.namedBindings
+    if (!bindings || !ts.isNamedImports(bindings)) return []
+    return bindings.elements.flatMap((element): [string, Shown | undefined][] => {
+      if (element.isTypeOnly) return []
+      const native = natives.of(element.name)
+      if (native === null) return [[element.name.text, undefined]]
+      if (native?.kind !== 'view') return []
+      const { name, props, events } = native
+      return [[element.name.text, { name, props, events }]]
+    })
+  })
 }
 
 interface Drafted extends LayoutDraft {
@@ -452,6 +485,22 @@ function typeFiles(
     })
 }
 
+/** A native is named in the generated code as a component is, so no component may share its name. */
+function homonyms(natives: ir.Native[], components: ir.Component[]): ir.Diagnostic[] {
+  const named = new Map(components.map((component) => [component.name, component]))
+  return natives.flatMap((native) => {
+    const component = named.get(native.name)
+    if (!component) return []
+    return [
+      {
+        code: 'duplicate-component',
+        message: `${component.span.file} is already the component named ${native.name}`,
+        span: native.span,
+      },
+    ]
+  })
+}
+
 function componentName(file: AuthoredFile): string {
   const base = file.path.slice(file.path.lastIndexOf('/') + 1).replace(/\.(vue|tsx)$/, '')
   const name = base
@@ -472,7 +521,7 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
     lower({ root, files }) {
       const paths = modulePaths(resolve(root, files[0] ?? '.'))
       const units = readApp(root, files, adapter, paths)
-      const { components: lowered, shared } = lowerApp(root, units, adapter, paths)
+      const { components: lowered, shared, natives } = lowerApp(root, units, adapter, paths)
       const all = lowered.map(({ component }) => component)
       const used = reached(shared, all)
       const found = [
@@ -486,14 +535,20 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
           ),
         ),
         ...used.flatMap((model) => model.diagnostics).sort(ir.byPosition),
+        ...[...natives.diagnostics, ...homonyms(natives.all, all)].sort(ir.byPosition),
       ]
       const refused = new Set(diagnostics.map(({ span }) => span.file))
       const components = lowered.flatMap(({ component, isWhole }) =>
         isWhole && !refused.has(component.span.file) ? [component] : [],
       )
       const models = used.flatMap((model) => (model.diagnostics.length > 0 ? [] : [model.model]))
+      const reachedNatives = natives.all
       return {
-        module: { version: ir.IR_VERSION, ...narrowIntegers({ models, components }) },
+        module: {
+          version: ir.IR_VERSION,
+          ...narrowIntegers({ models, components }),
+          ...(reachedNatives.length > 0 && { natives: reachedNatives }),
+        },
         diagnostics,
       }
     },

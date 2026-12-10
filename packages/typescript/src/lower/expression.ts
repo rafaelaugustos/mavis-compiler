@@ -1,5 +1,6 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
+import { nativeCalled } from '../native.js'
 import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
@@ -736,6 +737,24 @@ function lowerSearch(
 }
 
 function lowerInvocation(node: ts.CallExpression, context: Context): ir.Expression {
+  const native = nativeCalled(node, context)
+  if (native) {
+    if (!native.result) {
+      throw refuse(
+        context,
+        node,
+        'unsupported-expression',
+        `${native.name} gives nothing back to use here`,
+      )
+    }
+    return {
+      kind: 'invoke',
+      function: native.name,
+      native: true,
+      arguments: lowerArguments(node, native, context),
+      type: native.result,
+    }
+  }
   const called = context.bindings.function(node.expression)
   if (!called) {
     throw refuse(

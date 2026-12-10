@@ -91,7 +91,9 @@ export function expression(node: ir.Expression, site: Site): string {
     case 'member':
       return `${primary(node.of, site)}.${identifier(node.name)}`
     case 'invoke':
-      return invocation(node.function, node.arguments, site)
+      return node.native
+        ? nativeCall(node.function, node.arguments, site)
+        : invocation(node.function, node.arguments, site)
     case 'length':
       return `${primary(node.of, site)}.${node.of.type.kind === 'string' ? 'utf16.count' : 'count'}`
     case 'interpolation':
@@ -229,6 +231,17 @@ const ROUNDINGS: Record<Exclude<ir.RoundingMethod, 'round'>, string> = {
   floor: '.down',
   ceil: '.up',
   trunc: '.towardZero',
+}
+
+/** A native function is a function of the module, whose arguments are labeled as it names them. */
+export function nativeCall(name: string, values: ir.Expression[], site: Site): string {
+  const native = site.natives?.get(name)
+  const labels = native?.kind === 'function' ? native.parameters.map((p) => p.name) : []
+  const given = values.map((value, position) => {
+    const label = labels[position]
+    return `${label === undefined ? '' : `${identifier(label)}: `}${expression(value, site)}`
+  })
+  return `${identifier(name)}(${given.join(', ')})`
 }
 
 export function invocation(name: string, values: ir.Expression[], site: Site): string {

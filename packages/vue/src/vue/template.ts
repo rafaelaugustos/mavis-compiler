@@ -272,7 +272,7 @@ export function lowerTemplate(
     }
     const written = new Set(node.props.map((prop) => camelize(prop.name)))
     const missing = shown.props
-      .filter((prop) => !written.has(prop.name) && !prop.default)
+      .filter((prop) => !written.has(prop.name) && !prop.default && !prop.optional)
       .map(({ name, bound }) => (bound ? modelDirective(name) : name))
     if (missing.length > 0) {
       context.diagnostics.push({
@@ -360,7 +360,7 @@ export function lowerTemplate(
   /** A tag that the script imported a component under is that component, and no element. */
   const tagged = (node: TemplateElement): Node[] => {
     const name = componentNamed(node.tag, outline)
-    if (name === undefined) return [element(node)]
+    if (name === undefined || !imported.has(name)) return [element(node)]
     const shown = imported.get(name)
     return shown ? [instance(node, shown)] : []
   }

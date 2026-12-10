@@ -370,6 +370,7 @@ export function lowerScript(
       const isKnown =
         isVueModule(statement.moduleSpecifier) ||
         isComponent(statement) ||
+        importsNatives(statement, context) ||
         (ts.isStringLiteral(statement.moduleSpecifier) &&
           [STORAGE_MODULE, HTTP_MODULE].includes(statement.moduleSpecifier.text))
       if (isKnown || importsTypes(statement, checker)) return
@@ -552,6 +553,17 @@ function isComponent({ importClause, moduleSpecifier }: ts.ImportDeclaration): b
   const names = importClause?.name && !importClause.namedBindings && !importClause.isTypeOnly
   return (
     Boolean(names) && ts.isStringLiteral(moduleSpecifier) && moduleSpecifier.text.endsWith('.vue')
+  )
+}
+
+/** `import { MapView } from './native/maps'`, which brings natives and maybe types. */
+function importsNatives({ importClause }: ts.ImportDeclaration, context: Context): boolean {
+  const bindings = importClause?.namedBindings
+  if (!importClause || importClause.name || !bindings || !ts.isNamedImports(bindings)) return false
+  const natives = bindings.elements.filter((element) => !element.isTypeOnly)
+  return (
+    natives.length > 0 &&
+    natives.every((element) => context.natives?.of(element.name) !== undefined)
   )
 }
 

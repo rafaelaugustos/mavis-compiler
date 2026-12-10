@@ -8,6 +8,10 @@
       "types": "./dist/http.d.ts",
       "default": "./dist/http.js"
     },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "default": "./dist/native.js"
+    },
     "./storage": {
       "types": "./dist/storage.d.ts",
       "default": "./dist/storage.js"

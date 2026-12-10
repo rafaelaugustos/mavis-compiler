@@ -566,7 +566,58 @@ export function pushedParameter(component: ir.Component): string {
  * are closures that build views, the default one trailing as the content of SwiftUI's own
  * containers is, and each laid out as what holds the slot lays out its children.
  */
+/**
+ * A native view is made by the memberwise initializer of its struct, so what it is given follows
+ * the order in which its declaration writes its props and callbacks.
+ */
+function nativeView(node: ir.Instance, native: ir.NativeView, out: Writer, site: Site): void {
+  type Given =
+    | { span: ir.Span; kind: 'prop'; text: string }
+    | { span: ir.Span; kind: 'event'; event: ir.Event; handler: ir.Handler }
+  const given: Given[] = [
+    ...native.props.flatMap((prop): Given[] => {
+      const argument = node.props.find(({ name }) => name === prop.name)
+      if (!argument) return []
+      const text = `${identifier(prop.name)}: ${expression(argument.value, site)}`
+      return [{ span: prop.span, kind: 'prop', text }]
+    }),
+    ...native.events.flatMap((event): Given[] => {
+      const handler = node.handlers.find((candidate) => candidate.event === event.name)
+      return handler ? [{ span: event.span, kind: 'event', event, handler }] : []
+    }),
+  ].sort(ir.byPosition)
+  const name = identifier(native.name)
+  if (given.every((each) => each.kind === 'prop')) {
+    out.line(`${name}(${given.map((each) => each.text).join(', ')})`)
+    return
+  }
+  out.line(`${name}(`)
+  out.indent(() =>
+    given.forEach((each, position) => {
+      const end = position === given.length - 1 ? '' : ','
+      if (each.kind === 'prop') {
+        out.line(each.text + end)
+        return
+      }
+      const { event, handler } = each
+      const named = event.parameters.map((_, at) => {
+        const parameter = handler.parameters[at]
+        return parameter === undefined ? '_' : local(parameter, site)
+      })
+      out.line(`${handlerName(event.name)}: {${named.length > 0 ? ` ${named.join(', ')} in` : ''}`)
+      out.indent(() => statements(handler.body, out, binding(site, handler.parameters)))
+      out.line(`}${end}`)
+    }),
+  )
+  out.line(')')
+}
+
 function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): void {
+  const native = site.natives?.get(node.component)
+  if (native?.kind === 'view') {
+    nativeView(node, native, out, site)
+    return
+  }
   const shown = site.components.get(node.component)
   if (!shown) {
     refuse(site, 'unknown-component', `${node.component} is not a component of this module`)

@@ -198,6 +198,30 @@ export function view(
   const read = (e: ir.Expression) => expr(e, ctx)
   const children = (list: ir.View[], inside: Parent, backAction?: BackAction) =>
     list.forEach((child) => view(child, out, ctx, inside, 'Modifier', backAction))
+  /** A native composable takes a modifier, as a composable should, after what it is given. */
+  const nativeView = (node: ir.Instance, native: ir.NativeView, modifier: string) => {
+    out.line(`${name(native.name)}(`)
+    out.indent(() => {
+      for (const prop of native.props) {
+        const given = node.props.find((argument) => argument.name === prop.name)
+        if (given) out.line(`${name(prop.name)} = ${read(given.value)},`)
+      }
+      for (const event of native.events) {
+        const handler = node.handlers.find((candidate) => candidate.event === event.name)
+        if (!handler) continue
+        const args = event.parameters.map((_, i) =>
+          handler.parameters[i] ? name(handler.parameters[i]!) : '_',
+        )
+        out.line(
+          `${name(eventName(event.name))} = mvHandler@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`,
+        )
+        out.indent(() => statements(handler.body, out, ctx, 'mvHandler'))
+        out.line('},')
+      }
+      out.line(`modifier = ${modifier},`)
+    })
+    out.line(')')
+  }
   const natural = node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx) : ''
   const m =
     'style' in node
@@ -478,6 +502,11 @@ export function view(
       break
     }
     case 'instance': {
+      const native = scope.natives?.get(node.component)
+      if (native?.kind === 'view') {
+        nativeView(node, native, base)
+        break
+      }
       const target = scope.components.get(node.component)!
       const root = target.view
       const parentModifier = 'style' in root ? base + inParent(root.style, parent) : base

@@ -6,6 +6,8 @@ const SOURCES = new Set([
   '.ts',
   '.tsx',
   '.dart',
+  '.swift',
+  '.kt',
   '.css',
   '.png',
   '.jpg',

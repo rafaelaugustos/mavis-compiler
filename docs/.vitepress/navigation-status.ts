@@ -12,6 +12,11 @@ const marks: Record<string, { status: Status; release: string; what: string }> =
     release: '0.3.0',
     what: 'Generated files in Apple’s and Google’s project structure',
   },
+  'native-code': {
+    status: 'new',
+    release: '0.4.0',
+    what: 'Views and functions written in Swift and Kotlin',
+  },
   http: { status: 'new', release: '0.3.0', what: 'Typed JSON with Request and request()' },
   forms: { status: 'new', release: '0.3.0', what: 'Form, Section, Progress and input options' },
   storage: { status: 'new', release: '0.3.0', what: 'stored(key, initial)' },

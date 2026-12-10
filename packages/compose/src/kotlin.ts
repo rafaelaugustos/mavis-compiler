@@ -9,6 +9,8 @@ export interface Context {
   span: ir.Span
   builders?: ReadonlySet<ir.Statement>
   owner: string
+  /** What the module shows or calls that is written in Kotlin by hand. */
+  natives?: ReadonlyMap<string, ir.Native>
   /** The values of a file that are made once, by what they are written as. */
   constants?: Map<string, string>
 }
@@ -117,7 +119,7 @@ export function expr(e: ir.Expression, ctx: Context): string {
     case 'member':
       return `${read(e.of)}.${name(e.name)}`
     case 'invoke':
-      return `${ctx.owner}.${name(e.function)}(${e.arguments.map(read).join(', ')})`
+      return `${e.native ? '' : `${ctx.owner}.`}${name(e.function)}(${e.arguments.map(read).join(', ')})`
     case 'subscript':
       if (e.fallback)
         return needed(
@@ -367,7 +369,9 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
         )
         break
       case 'call':
-        out.line(`${ctx.owner}.${name(node.function)}(${node.arguments.map(read).join(', ')})`)
+        out.line(
+          `${node.native ? '' : `${ctx.owner}.`}${name(node.function)}(${node.arguments.map(read).join(', ')})`,
+        )
         break
       case 'return':
         out.line(`return${label ? '@' + label : ''}${node.value ? ' ' + read(node.value) : ''}`)

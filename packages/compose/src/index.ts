@@ -18,6 +18,7 @@ import { slotSignature } from './slots.js'
 import { codec, modelCodec } from './storage.js'
 import { packaged } from './project.js'
 import { kotlinPackage, VIEWS_PACKAGE, type Layer } from './layout.js'
+import { nativeFiles } from './native.js'
 
 const COMPOSE_IMPORTS = `import androidx.compose.runtime.*
 import androidx.compose.foundation.*
@@ -461,7 +462,7 @@ function holderName(component: string, taken: Set<string>): string {
 
 export const compose: ir.Backend = {
   name: 'compose',
-  emit(module, { app, platform = 'mobile', assets } = {}) {
+  emit(module, { app, platform = 'mobile', assets, natives } = {}) {
     const storage = ir.serializationPlan(module)
     const writtenFields = app ? ir.writtenModelFields(module) : undefined
     const diagnostics: ir.Diagnostic[] = [...storage.diagnostics]
@@ -539,10 +540,12 @@ export const compose: ir.Backend = {
       ...reserved,
       ...module.components.flatMap((c) => c.models.map((m) => m.name)),
     ])
+    const handWritten = new Map((module.natives ?? []).map((native) => [native.name, native]))
     const written: { c: ir.Component; body: string }[] = []
     for (const c of module.components) {
       const ctx: Context = {
         assets,
+        natives: handWritten,
         component: c,
         helpers,
         diagnostics,
@@ -575,7 +578,16 @@ export const compose: ir.Backend = {
       'designsystem',
       ...(data ? (['data'] as const) : []),
       ...(helpers.size ? (['util'] as const) : []),
+      ...(handWritten.size ? (['platform'] as const) : []),
     ]
+    files.push(
+      ...nativeFiles(
+        module.natives ?? [],
+        natives,
+        { platform, base, models: module.models.length > 0 },
+        diagnostics,
+      ),
+    )
     for (const { c, body } of written)
       files.push({
         path: `ui/${c.name}.kt`,

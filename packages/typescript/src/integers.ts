@@ -318,7 +318,9 @@ class Narrowing {
     return value
   }
 
-  private arguments(name: string, values: ir.Expression[]): ir.Expression[] {
+  /** A native takes a number as a double, as its declaration says. */
+  private arguments(name: string, values: ir.Expression[], native?: true): ir.Expression[] {
+    if (native) return values.map((value) => this.widen(value))
     const declared = this.whole.functions.find((declaration) => declaration.name === name)
     return values.map((value, position) => {
       const parameter = declared?.parameters[position]
@@ -357,7 +359,7 @@ class Narrowing {
       ...node,
       props: node.props.map((prop) => ({
         ...prop,
-        value: shown ? this.given(prop.name, prop.value, shown.name) : this.retype(prop.value),
+        value: shown ? this.given(prop.name, prop.value, shown.name) : this.widen(prop.value),
       })),
       ...(node.bound && {
         bound: node.bound.map((argument) => ({
@@ -683,7 +685,7 @@ class Narrowing {
           })),
         }
       case 'call':
-        return { ...node, arguments: this.arguments(node.function, node.arguments) }
+        return { ...node, arguments: this.arguments(node.function, node.arguments, node.native) }
       case 'emit':
         return { ...node, arguments: this.raised(node.event, node.arguments) }
       case 'loop': {
@@ -848,7 +850,7 @@ class Narrowing {
       case 'member':
         return { ...node, of: this.retype(node.of) }
       case 'invoke':
-        return { ...node, arguments: this.arguments(node.function, node.arguments) }
+        return { ...node, arguments: this.arguments(node.function, node.arguments, node.native) }
       case 'object':
         return {
           ...node,
@@ -947,7 +949,11 @@ class Narrowing {
       case 'member':
         return { ...node, of: this.retype(node.of), type }
       case 'invoke':
-        return { ...node, arguments: this.arguments(node.function, node.arguments), type }
+        return {
+          ...node,
+          arguments: this.arguments(node.function, node.arguments, node.native),
+          type,
+        }
       case 'arithmetic':
         return {
           ...node,

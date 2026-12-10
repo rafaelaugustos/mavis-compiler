@@ -1,0 +1,191 @@
+---
+title: 'Native code'
+description: 'Views and functions written by hand in Swift and Kotlin, declared once in TypeScript and called directly from Vue and React components.'
+---
+
+# Native code
+
+Some things are better written for each platform: a map, the camera, haptics, a vendor SDK. Declare such a view or function once in TypeScript, write it in Swift and in Kotlin beside the declaration, and use it from your components like anything else. The generated code calls it directly. There is no bridge, and nothing runs in JavaScript.
+
+## Declaring
+
+A declaration file exports what `nativeView` and `nativeFunction` make, each typed by its props or by its signature:
+
+```ts [src/native/maps.ts]
+import { nativeFunction, nativeView } from '@rafaelaugusto/mavis-compiler/native'
+
+export const MapView = nativeView<{
+  latitude: number
+  longitude: number
+  zoom?: number
+  onPinTap?: (id: string) => void
+}>()
+
+export const vibrate = nativeFunction<(strength: number) => void>()
+export const greeting = nativeFunction<(name: string) => string>()
+```
+
+A prop named `on` and an event, as `onPinTap`, is a callback. The view calls it, and the component that shows the view listens to it as an event. A prop marked `?` may be left out, and the native code has its own default for it.
+
+## Using
+
+::: code-group
+
+```vue [Vue]
+<script setup lang="ts">
+import { ref } from 'vue'
+import { MapView, greeting, vibrate } from './native/maps'
+
+const place = ref('')
+function tapped(id: string) {
+  place.value = id
+  vibrate(1)
+}
+</script>
+
+<template>
+  <Column>
+    <Text>{{ greeting(place) }}</Text>
+    <MapView :latitude="-23.5" :longitude="-46.6" @pin-tap="tapped" />
+  </Column>
+</template>
+```
+
+```tsx [React]
+import { useState } from 'react'
+import { Column, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
+import { MapView, greeting, vibrate } from './native/maps'
+
+export default function Places() {
+  const [place, setPlace] = useState('')
+  function tapped(id: string) {
+    setPlace(id)
+    vibrate(1)
+  }
+  return (
+    <Column>
+      <Text>{greeting(place)}</Text>
+      <MapView latitude={-23.5} longitude={-46.6} onPinTap={tapped} />
+    </Column>
+  )
+}
+```
+
+:::
+
+TypeScript checks what is given against the declaration, in a template as in TSX. A string for `latitude`, or a handler that takes a number from `onPinTap`, is an error at its line. A required prop that is left out is one too.
+
+## Writing it in Swift
+
+`src/native/maps.swift`, beside the declaration, implements every native that the declaration file declares:
+
+```swift [src/native/maps.swift]
+import MapKit
+import SwiftUI
+
+struct MapView: View {
+    let latitude: Double
+    let longitude: Double
+    var zoom: Double = 12
+    var onPinTap: ((String) -> Void)? = nil
+
+    var body: some View {
+        Map(initialPosition: .region(MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            span: MKCoordinateSpan(latitudeDelta: 1 / zoom, longitudeDelta: 1 / zoom)
+        )))
+        .onTapGesture { onPinTap?("center") }
+    }
+}
+
+func vibrate(strength: Double) {
+    #if os(iOS)
+    UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: strength)
+    #endif
+}
+
+func greeting(name: String) -> String {
+    name.isEmpty ? "Tap the map" : "You tapped \(name)"
+}
+```
+
+A native view is a `View` struct, which the generated code makes with its memberwise initializer: declare its properties in the order that the TypeScript type writes them. A callback is an optional closure that is `nil` by default. A native function is a function of the module, with its parameters labeled as the declaration names them. The generated view calls them as they are:
+
+```swift
+MapView(
+    latitude: -23.5,
+    longitude: -46.6,
+    onPinTap: { id in
+        tapped(id)
+    }
+)
+```
+
+The same file serves iOS and macOS. Use `#if os(iOS)` where they differ.
+
+## Writing it in Kotlin
+
+`src/native/maps.kt` serves Android and the desktop. A `maps.android.kt` or a `maps.desktop.kt` is taken over it on that platform.
+
+```kotlin [src/native/maps.kt]
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun MapView(
+    latitude: Double,
+    longitude: Double,
+    zoom: Double? = null,
+    onPinTap: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxWidth().height(240.dp).clickable { onPinTap?.invoke("center") }) {
+        BasicText("$latitude, $longitude at zoom ${zoom ?: 12.0}")
+    }
+}
+
+fun vibrate(strength: Double) {}
+
+fun greeting(name: String): String = if (name.isEmpty()) "Tap the map" else "You tapped $name"
+```
+
+A native view is a composable that takes `modifier: Modifier = Modifier`, as composables do: the generated code gives it the modifier of the place it is shown in. Arguments are named, so their order does not matter. The file goes into the app's `platform` package, which sees the app's models. A `package` line of its own is replaced.
+
+## Types that cross
+
+| TypeScript                     | Swift            | Kotlin           |
+| ------------------------------ | ---------------- | ---------------- |
+| `number`                       | `Double`         | `Double`         |
+| `string`                       | `String`         | `String`         |
+| `boolean`                      | `Bool`           | `Boolean`        |
+| `T[]`                          | `[T]`            | `List<T>`        |
+| A model interface              | Its class        | Its class        |
+| `onEvent?: (value: A) => void` | `((A) -> Void)?` | `((A) -> Unit)?` |
+
+A number is always a `Double` on its way across. A state that the app keeps as a whole number is converted where it is given, as `Double(zoom)` in Swift and `zoom.toDouble()` in Kotlin.
+
+## What a build checks
+
+Each build copies the Swift file to `Sources/Native/` and the Kotlin file to the `platform` package. Change them beside the declaration, not in the generated project. With `--watch`, saving a `.swift` or a `.kt` file builds again.
+
+Before that, the build checks that the file of the target exists and that it declares each native, as `struct MapView` or `func greeting(` in Swift, or `fun MapView(` in Kotlin. When one is missing, the error says what to write:
+
+```
+src/native/maps.ts:11:14: error: src/native/maps.swift has no greeting: write func greeting(name: String) -> String [missing-native]
+```
+
+Swift and Kotlin check the rest when the app is built.
+
+## Limits
+
+- A native function gives its result at once. For something that finishes later, such as a scan, use a native view with a callback.
+- A native view takes no slots. It sizes itself in its own code, or by what holds it.
+- A native can use what the platform's SDK has, such as MapKit, AVFoundation or the Android framework. Declaring packages and permissions for the generated project is not supported yet.
+- Natives are declared and used from Vue and React. Dart comes later.
+- A native is named as a component is, so no component of the app may share its name.

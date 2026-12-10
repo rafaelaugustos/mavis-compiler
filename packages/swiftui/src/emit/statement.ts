@@ -4,7 +4,7 @@ import { at, before, binding, refuse, type Site } from '../site.js'
 import { handlerName, local, owned, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { branches } from './branch.js'
-import { comparing, expression, invocation, primary } from './expression.js'
+import { comparing, expression, invocation, nativeCall, primary } from './expression.js'
 
 /** Stops at a `return`: Swift would read a statement on the next line as what is returned. */
 export function statements(body: ir.Statement[], out: Writer, site: Site): void {
@@ -66,6 +66,12 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
       http(node, out, site)
       break
     case 'call': {
+      if (node.native) {
+        const native = site.natives?.get(node.function)
+        const call = nativeCall(node.function, node.arguments, site)
+        out.line(native?.kind === 'function' && native.result ? `_ = ${call}` : call)
+        break
+      }
       const call = invocation(node.function, node.arguments, site)
       out.line(site.results.has(node.function) ? `_ = ${call}` : call)
       break

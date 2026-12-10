@@ -1,6 +1,7 @@
 import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type ts from 'typescript'
 import { Refusal } from '../refusal.js'
+import type { Natives } from '../native.js'
 import type { Models } from './models.js'
 
 export type Signature = Pick<ir.FunctionDeclaration, 'name' | 'parameters' | 'result'>
@@ -37,6 +38,8 @@ export interface Context {
   /** The type of what the function being lowered gives back, when it gives anything. */
   result?: ir.Type | undefined
   diagnostics: ir.Diagnostic[]
+  /** What the names of the app stand for when they are natives. */
+  natives?: Natives | undefined
   span(node: ts.Node): ir.Span
 }
 

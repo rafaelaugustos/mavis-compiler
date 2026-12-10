@@ -10,6 +10,7 @@ import {
   type Diagnostic,
   type OutputFile,
 } from '@rafaelaugusto/mavis-compiler-ir'
+import { nativeFiles } from './emit/native.js'
 import { storageSource } from './emit/storage.js'
 import { packaged } from './emit/app.js'
 import { component } from './emit/component.js'
@@ -19,7 +20,7 @@ import type { Whole } from './site.js'
 
 export const swiftui: Backend = {
   name: 'swiftui',
-  emit(module, { platform = 'mobile', app, assets } = {}) {
+  emit(module, { platform = 'mobile', app, assets, natives } = {}) {
     const storage = serializationPlan(module)
     const diagnostics: Diagnostic[] = [...storage.diagnostics]
     if (storage.enabled) {
@@ -39,6 +40,7 @@ export const swiftui: Backend = {
     const whole: Whole = {
       components: new Map(module.components.map((node) => [node.name, node])),
       models: new Map(module.models.map((node) => [node.name, node])),
+      natives: new Map((module.natives ?? []).map((node) => [node.name, node])),
       diagnostics,
       platform,
       storedModels: storage.models,
@@ -55,6 +57,7 @@ export const swiftui: Backend = {
         path: `Views/${node.name}.swift`,
         contents: component(node, whole, pushed.has(node.name)),
       })),
+      ...nativeFiles(module.natives ?? [], natives, diagnostics),
     ]
     const native = new Set<string>()
     if (

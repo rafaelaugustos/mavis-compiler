@@ -94,7 +94,8 @@ function componentFunction(
           const sym = context.checker.getSymbolAtLocation(e.name)
           return (
             e.isTypeOnly ||
-            (sym && !(context.checker.getAliasedSymbol(sym).flags & ts.SymbolFlags.Value))
+            (sym && !(context.checker.getAliasedSymbol(sym).flags & ts.SymbolFlags.Value)) ||
+            context.natives?.of(e.name) !== undefined
           )
         })
       )

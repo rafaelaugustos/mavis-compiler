@@ -5,6 +5,7 @@ import type {
   Component,
   Diagnostic,
   Model,
+  Native,
   Platform,
   Span,
 } from '@rafaelaugusto/mavis-compiler-ir'
@@ -21,6 +22,8 @@ export interface Site {
   components: ReadonlyMap<string, Component>
   /** The models of the module, each of which is a class of its own next to the views. */
   models: ReadonlyMap<string, Model>
+  /** What the module shows or calls that is written in Swift by hand. */
+  natives?: ReadonlyMap<string, Native>
   assets?: ImageAssets
   writtenFields?: ReadonlySet<Field>
   storedModels?: ReadonlySet<Model>
@@ -42,7 +45,14 @@ export interface Site {
 /** What every file of a module is written against. */
 export type Whole = Pick<
   Site,
-  'components' | 'models' | 'diagnostics' | 'platform' | 'storedModels' | 'writtenFields' | 'assets'
+  | 'components'
+  | 'models'
+  | 'natives'
+  | 'diagnostics'
+  | 'platform'
+  | 'storedModels'
+  | 'writtenFields'
+  | 'assets'
 >
 
 /** Where a file starts, with nothing bound yet. */

@@ -93,6 +93,8 @@ export interface Sort {
 export interface Call {
   kind: 'call'
   function: string
+  /** Whether the function is a native one, which each target implements by hand. */
+  native?: true
   arguments: Expression[]
   span: Span
 }

@@ -173,10 +173,14 @@ export function buildVirtualModule(
 }
 
 /** The name a script gave the component that a tag means: `TodoRow` for `<todo-row>` too. */
-export function componentNamed(tag: string, { components }: Outline): string | undefined {
+export function componentNamed(tag: string, { components, natives }: Outline): string | undefined {
   const camel = camelize(tag)
   const pascal = camel.charAt(0).toUpperCase() + camel.slice(1)
-  return components.find(({ name }) => name === tag || name === pascal)?.name
+  const names = [
+    ...components.map(({ name }) => name),
+    ...natives.filter((name) => /^[A-Z]/.test(name)),
+  ]
+  return names.find((name) => name === tag || name === pascal)
 }
 
 /** `item-removed` as a script spells it, `itemRemoved`. */

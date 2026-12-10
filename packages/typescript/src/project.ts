@@ -2,6 +2,7 @@ import { statSync } from 'node:fs'
 import { dirname, isAbsolute, resolve } from 'node:path'
 import type { Diagnostic, Span } from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
+import type { Natives } from './native.js'
 import type { Range } from './origin.js'
 
 export interface VirtualFile {
@@ -12,6 +13,8 @@ export interface VirtualFile {
 export interface Project {
   program: ts.Program
   checker: ts.TypeChecker
+  /** What the names of the app stand for when they are natives. */
+  natives?: Natives
 }
 
 const options: ts.CompilerOptions = {

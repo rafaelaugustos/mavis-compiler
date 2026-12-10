@@ -3,8 +3,9 @@
  * package holds where it starts, `ui` its composables and the state holders behind them, `model`
  * the classes of its data, and `data` what reads and writes that data outside the app. What the
  * composables are drawn with is `designsystem`, and the functions their expressions call `util`.
+ * What the app writes in Kotlin by hand, its natives, is `platform`.
  */
-export type Layer = 'ui' | 'model' | 'designsystem' | 'data' | 'util'
+export type Layer = 'ui' | 'model' | 'designsystem' | 'data' | 'util' | 'platform'
 
 /** The package of views written without an app, which the project they are copied into keeps. */
 export const VIEWS_PACKAGE = 'mavis.generated'
