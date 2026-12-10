@@ -106,13 +106,15 @@ function stored(component: ir.Component, isNew: (node: ir.Expression) => boolean
 
 /**
  * What a change in place may reach: a variable of the body, a state, a field of every object of
- * a model, or, for an event, whatever the component that shows this one holds.
+ * a model, or, for an event or a model given by a parent, whatever the component that shows
+ * this one holds.
  */
 type Reach = `local ${string}` | `state ${string}` | `field ${string}` | 'event'
 
 function reach(place: ir.Place): Reach {
   if (place.kind === 'local') return `local ${place.name}`
   if (place.kind === 'state') return `state ${place.name}`
+  if (place.kind === 'prop') return 'event'
   return `field ${place.of.type.kind === 'object' ? place.of.type.name : ''}.${place.name}`
 }
 

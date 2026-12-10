@@ -118,16 +118,17 @@ for (const [filename, source] of Object.entries(sources)) {
           if (target === 'compose') {
             expect(contents).toContain('.twSorted {')
             expect(contents).toContain('.withIndex()')
-            expect(file('TypewingCollections.kt')).toContain('internal fun <T> List<T>.twSlice(')
+            expect(file('util/Collections.kt')).toContain('internal fun <T> List<T>.twSlice(')
             continue
           }
           expect(contents).toContain('.twSorted(after:')
           expect(contents).toContain('.enumerated()')
           if (!hasSwift) continue
           const main = join(dir, 'main.swift')
+          const support = generated.files.filter(({ path }) => path.startsWith('Support/'))
           writeFileSync(
             main,
-            contents +
+            [...support.map((helper) => helper.contents), contents].join('\n') +
               '\nextension Chores { func probe() -> String { sample() } }\nprint(Chores().probe())\n',
           )
           const run = spawnSync('xcrun', ['--sdk', 'macosx', 'swift', main], {

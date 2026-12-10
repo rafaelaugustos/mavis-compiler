@@ -2,7 +2,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
-import typewing.generated.Booking
+import com.example.booking.ui.Booking
 
 class BookingTest {
     @get:Rule val ui = createComposeRule()

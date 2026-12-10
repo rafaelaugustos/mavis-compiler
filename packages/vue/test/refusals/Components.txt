@@ -4,7 +4,7 @@
 18:20 duplicate-prop: label is given twice
 19:48 unknown-event: Row has no gone event
 20:10 unknown-prop: Row has no model for v-model
-21:48 unexpected-children: Row cannot be given children yet
+21:48 unknown-slot: Row has no slot for what is written between its tags
 28:7 unsupported-handler: $event is count in Row, or else event, and a v-for already uses both names here: write the handler as a function that names the value
 30:57 unsupported-handler: An event is answered with statements, a function written here or a function of the script, for now
 31:57 unsupported-handler: A handler cannot be async yet

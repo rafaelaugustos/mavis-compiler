@@ -214,7 +214,7 @@ describe('typewing build --watch', () => {
     async () => {
       const root = mkdtempSync(join(repository, 'node_modules/.typewing-watch-'))
       const source = join(root, 'src/Counter.vue')
-      const view = join(root, 'out/Counter.swift')
+      const view = join(root, 'out/Views/Counter.swift')
       const counter = readFileSync(join(repository, 'fixtures/counter/vue/Counter.vue'), 'utf8')
       mkdirSync(join(root, 'src'))
       writeFileSync(source, counter)
@@ -243,7 +243,7 @@ describe('typewing build --watch', () => {
       const edit = (contents: string) => () => writeFileSync(source, contents)
       try {
         await wait(() => stdout.includes('Watching for changes'))
-        expect(stdout).toContain(`created ${join('out', 'Counter.swift')}`)
+        expect(stdout).toContain(`created ${join('out', 'Views', 'Counter.swift')}`)
         expect(readFileSync(view, 'utf8')).toContain('Count: ')
 
         await wait(shows('Total: '), edit(counter.replace('Count:', 'Total:')))

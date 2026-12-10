@@ -3,8 +3,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
-import typewing.generated.Board
-import typewing.generated.Panel
+import com.example.board.ui.Board
+import com.example.board.ui.Panel
 
 class SlotsTest {
     @get:Rule val ui = createComposeRule()
