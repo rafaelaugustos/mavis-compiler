@@ -1,6 +1,6 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
-import { nativeCalled } from '../native.js'
+import { nativeAwaited, nativeCalled } from '../native.js'
 import { recover } from '../refusal.js'
 import { declareLocal, refuse, type Context, type Emission } from './context.js'
 import {
@@ -455,6 +455,17 @@ function lowerEffect(node: ts.Expression, context: Context): ir.Statement {
       'unsupported-operator',
       `The operator ${node.operatorToken.getText()} is not supported yet`,
     )
+  }
+  if (ts.isAwaitExpression(node)) {
+    const { call, native } = nativeAwaited(node, context)
+    return {
+      kind: 'call',
+      function: native.name,
+      native: true,
+      awaited: true,
+      arguments: lowerArguments(call, native, context),
+      span: context.span(node),
+    }
   }
   if (ts.isCallExpression(node)) {
     const request = lowerRequest(node, context)

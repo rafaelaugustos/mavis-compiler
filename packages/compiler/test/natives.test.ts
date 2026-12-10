@@ -252,8 +252,7 @@ export const badView = nativeView<{ title: string }>()
       ({ code, message }) => `${code}: ${message}`,
     )
     expect(messages).toEqual([
-      'refused-native: scan cannot be called: its declaration is refused',
-      'unsupported-native: A native function gives its result at once for now: a native view hands one over later through a callback',
+      'unsupported-expression: scan finishes later: await it in an async function',
       'unsupported-name: badView cannot name a native view: it has to start with a capital letter',
     ])
   })
@@ -387,5 +386,140 @@ export default function Cards() {
     expect(view).toContain(`            header = {},
             content = {},
             modifier = Modifier,`)
+  })
+})
+
+describe('natives that finish later', () => {
+  const scanner = `import { nativeFunction } from '@rafaelaugusto/mavis-compiler/native'
+
+export const scanBarcode = nativeFunction<() => Promise<string>>()
+export const pause = nativeFunction<(seconds: number) => Promise<void>>()
+`
+  const scannerSwift = `import Foundation
+
+func scanBarcode() async -> String { "7891234567890" }
+
+func pause(seconds: Double) async {}
+`
+  const scannerKotlin = `suspend fun scanBarcode(): String = "7891234567890"
+
+suspend fun pause(seconds: Double) {}
+`
+  const scan = {
+    'Scan.vue': `<script setup lang="ts">
+import { ref } from 'vue'
+import { pause, scanBarcode } from './native/scanner'
+const code = ref('')
+const busy = ref(false)
+async function scan() {
+  busy.value = true
+  await pause(0.5)
+  const found = await scanBarcode()
+  if (found === '') {
+    busy.value = false
+    return
+  }
+  code.value = 'Code ' + found
+  busy.value = false
+}
+</script>
+<template>
+  <Column>
+    <Text>{{ busy ? 'Scanning' : code }}</Text>
+    <Button @click="scan()">Scan</Button>
+  </Column>
+</template>`,
+  }
+  const files = {
+    ...scan,
+    'native/scanner.ts': scanner,
+    'native/scanner.swift': scannerSwift,
+    'native/scanner.kt': scannerKotlin,
+  }
+
+  it('runs an async function in a task that awaits them in Swift', { timeout: 120_000 }, () => {
+    const dir = project(files)
+    const result = build(dir, 'Scan.vue', 'swiftui')
+    expect(result.diagnostics).toEqual([])
+    expect(file(result, 'Sources/Views/Scan.swift')).toContain(`    private func scan() {
+        Task {
+            busy = true
+            await pause(seconds: 0.5)
+            let found = await scanBarcode()
+            if found == "" {
+                busy = false
+                return
+            }
+            code = "Code \\(found)"
+            busy = false
+        }
+    }`)
+    if (!hasSwift) return
+    const out = join(dir, 'out')
+    const paths = result.files
+      .filter(({ path }) => path.endsWith('.swift') && path.includes('/Sources/'))
+      .map(({ path, contents }) => {
+        const written = join(out, path)
+        mkdirSync(dirname(written), { recursive: true })
+        writeFileSync(written, contents)
+        return written
+      })
+    expect(typecheck(paths).stderr).toBe('')
+  })
+
+  it('launches an async function in the scope of its composable in Kotlin', () => {
+    const dir = project(files)
+    const result = build(dir, 'Scan.vue', 'compose')
+    expect(result.diagnostics).toEqual([])
+    const view = file(result, '/ui/Scan.kt')
+    expect(view).toContain('import kotlinx.coroutines.launch')
+    expect(view).toContain('    private val __mvScope: kotlinx.coroutines.CoroutineScope,')
+    expect(view).toContain(`    fun scan() {
+        __mvScope.launch mvAsync@{
+            this@ScanState.busy = true
+            pause(0.5)
+            val found: String = scanBarcode()
+            if ((found == "")) {
+                this@ScanState.busy = false
+                return@mvAsync
+            }`)
+    expect(view).toContain('val __mvScope = rememberCoroutineScope()')
+  })
+
+  it('says how to write them, and where they are awaited', () => {
+    const dir = project({
+      'Scan.vue': `<script setup lang="ts">
+import { scanBarcode } from './native/scanner'
+function now() { scanBarcode() }
+async function value(): Promise<string> { return await scanBarcode() }
+async function local() { await now() }
+</script>
+<template><Button @click="now()">Go</Button></template>`,
+      'native/scanner.ts': scanner,
+    })
+    const messages = build(dir, 'Scan.vue', 'swiftui').diagnostics.map(({ message }) => message)
+    expect(messages).toEqual([
+      'scanBarcode finishes later: await it in an async function',
+      'An async function awaits natives and gives nothing back, for now',
+      'Only a call to a native function that finishes later is awaited, for now',
+    ])
+    writeFileSync(join(dir, 'native/scanner.swift'), '')
+    writeFileSync(join(dir, 'native/scanner.kt'), '')
+    writeFileSync(
+      join(dir, 'Scan.vue'),
+      `<script setup lang="ts">
+import { pause, scanBarcode } from './native/scanner'
+async function go() { await pause(1); await scanBarcode() }
+</script>
+<template><Button @click="go()">Go</Button></template>`,
+    )
+    expect(build(dir, 'Scan.vue', 'swiftui').diagnostics.map(({ message }) => message)).toEqual([
+      'native/scanner.swift has no scanBarcode: write func scanBarcode() async -> String',
+      'native/scanner.swift has no pause: write func pause(seconds: Double) async',
+    ])
+    expect(build(dir, 'Scan.vue', 'compose').diagnostics.map(({ message }) => message)).toEqual([
+      'native/scanner.kt has no scanBarcode: write suspend fun scanBarcode(): String',
+      'native/scanner.kt has no pause: write suspend fun pause(seconds: Double)',
+    ])
   })
 })

@@ -171,9 +171,10 @@ function declared(node: ir.FunctionDeclaration, out: Writer, site: Site): void {
     site,
     node.parameters.map(({ name }) => name),
   )
-  out.block(`private func ${member(node.name, site)}(${parameters.join(', ')})${result} {`, () =>
-    statements(node.body, out, inside),
-  )
+  out.block(`private func ${member(node.name, site)}(${parameters.join(', ')})${result} {`, () => {
+    if (!node.async) return statements(node.body, out, inside)
+    out.block('Task {', () => statements(node.body, out, inside))
+  })
 }
 
 /**

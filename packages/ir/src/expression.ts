@@ -237,6 +237,8 @@ export interface Invocation {
   function: string
   /** Whether the function is a native one, which each target implements by hand. */
   native?: true
+  /** Whether it is awaited: a native that finishes later, in an async function. */
+  awaited?: true
   arguments: Expression[]
   type: Type
 }

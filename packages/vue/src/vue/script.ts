@@ -20,6 +20,7 @@ import {
   type Context,
   type PendingModel,
   type Signature,
+  isAsyncFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
@@ -121,15 +122,15 @@ export function lowerScript(
   }
 
   const declareFunction = (name: ts.Identifier, node: FunctionNode, declaration: ts.Node) => {
-    const isAsync = node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
-    if (!node.body || node.asteriskToken || isAsync || node.typeParameters) {
+    if (!node.body || node.asteriskToken || node.typeParameters) {
       throw refuse(
         context,
         declaration,
         'unsupported-function',
-        'Async functions, generators and generic functions are not supported yet',
+        'Generators and generic functions are not supported yet',
       )
     }
+    const isAsync = isAsyncFunction(node, context)
     const parameters = node.parameters.map((parameter): ir.Parameter => {
       const written = parameter.name
       const isPlain =
@@ -147,7 +148,12 @@ export function lowerScript(
         type: lowerType(checker.getTypeAtLocation(written), written, context),
       }
     })
-    const signature = { name: name.text, parameters, result: resultOf(node, name) }
+    const signature = {
+      name: name.text,
+      parameters,
+      result: isAsync ? undefined : resultOf(node, name),
+      ...(isAsync && { async: true as const }),
+    }
     bindings.declareFunction(name, signature)
     functions.push({ signature, node, body: node.body, declaration })
   }
@@ -463,7 +469,7 @@ export function lowerScript(
     })
     return {
       ...signature,
-      body: lowerBody(body, { ...context, result: signature.result }),
+      body: lowerBody(body, { ...context, result: signature.result, async: signature.async }),
       span: context.span(declaration),
     }
   }

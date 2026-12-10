@@ -1,6 +1,6 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
-import { nativeCalled } from '../native.js'
+import { nativeAwaited, nativeCalled } from '../native.js'
 import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
@@ -122,6 +122,25 @@ export function lowerExpression(
   if (ts.isObjectLiteralExpression(node))
     return lowerObject(node, context, expected?.kind === 'object' ? expected : undefined)
   if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
+  if (ts.isAwaitExpression(node)) {
+    const { call, native } = nativeAwaited(node, context)
+    if (!native.result) {
+      throw refuse(
+        context,
+        node,
+        'unsupported-expression',
+        `${native.name} gives nothing back to use here`,
+      )
+    }
+    return {
+      kind: 'invoke',
+      function: native.name,
+      native: true,
+      awaited: true,
+      arguments: lowerArguments(call, native, context),
+      type: native.result,
+    }
+  }
   if (ts.isCallExpression(node)) return lowerCall(node, context)
   if (ts.isIdentifier(node)) {
     throw refuse(

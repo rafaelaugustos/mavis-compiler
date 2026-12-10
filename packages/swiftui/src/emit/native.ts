@@ -18,7 +18,8 @@ export function swiftSignature(native: ir.Native): string {
       ({ name, type }) => `${identifier(name)}: ${typeName(type)}`,
     )
     const result = native.result ? ` -> ${typeName(native.result)}` : ''
-    return `func ${identifier(native.name)}(${parameters.join(', ')})${result}`
+    const later = native.async ? ' async' : ''
+    return `func ${identifier(native.name)}(${parameters.join(', ')})${later}${result}`
   }
   const members = [
     ...native.props.map(({ name, type, optional, span }) => ({

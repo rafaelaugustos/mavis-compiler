@@ -110,6 +110,11 @@ export interface Computed {
 
 export interface FunctionDeclaration {
   name: string
+  /**
+   * Whether it waits for natives that finish later. It runs on its own once it is called, and
+   * whoever calls it goes on at once.
+   */
+  async?: true
   parameters: Parameter[]
   /** The type of what it gives back, when it gives anything. */
   result: Type | undefined
@@ -142,6 +147,8 @@ export interface NativeView {
 export interface NativeFunction {
   kind: 'function'
   name: string
+  /** Whether it finishes later, so that it is awaited in an async function. */
+  async?: true
   parameters: Parameter[]
   result: Type | undefined
   span: Span

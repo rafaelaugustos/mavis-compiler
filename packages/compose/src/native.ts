@@ -24,7 +24,7 @@ export function kotlinSignature(native: ir.Native): string {
   if (native.kind === 'function') {
     const parameters = native.parameters.map((p) => `${name(p.name)}: ${kotlinType(p.type)}`)
     const result = native.result ? `: ${kotlinType(native.result)}` : ''
-    return `fun ${name(native.name)}(${parameters.join(', ')})${result}`
+    return `${native.async ? 'suspend ' : ''}fun ${name(native.name)}(${parameters.join(', ')})${result}`
   }
   const members = [
     ...native.props.map(({ name: prop, type, optional, span }) => ({

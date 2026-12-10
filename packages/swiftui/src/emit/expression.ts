@@ -91,9 +91,8 @@ export function expression(node: ir.Expression, site: Site): string {
     case 'member':
       return `${primary(node.of, site)}.${identifier(node.name)}`
     case 'invoke':
-      return node.native
-        ? nativeCall(node.function, node.arguments, site)
-        : invocation(node.function, node.arguments, site)
+      if (!node.native) return invocation(node.function, node.arguments, site)
+      return `${node.awaited ? 'await ' : ''}${nativeCall(node.function, node.arguments, site)}`
     case 'length':
       return `${primary(node.of, site)}.${node.of.type.kind === 'string' ? 'utf16.count' : 'count'}`
     case 'interpolation':
@@ -358,6 +357,8 @@ function isPrimary(node: ir.Expression): boolean {
       return true
     case 'literal':
       return typeof node.value !== 'number' || node.value >= 0
+    case 'invoke':
+      return !node.awaited
     case 'state':
     case 'computed':
     case 'prop':
@@ -367,7 +368,6 @@ function isPrimary(node: ir.Expression): boolean {
     case 'sequence':
     case 'object':
     case 'member':
-    case 'invoke':
     case 'length':
     case 'interpolation':
     case 'convert':

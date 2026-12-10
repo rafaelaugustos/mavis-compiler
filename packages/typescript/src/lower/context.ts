@@ -4,7 +4,7 @@ import { Refusal } from '../refusal.js'
 import type { Natives } from '../native.js'
 import type { Models } from './models.js'
 
-export type Signature = Pick<ir.FunctionDeclaration, 'name' | 'parameters' | 'result'>
+export type Signature = Pick<ir.FunctionDeclaration, 'name' | 'parameters' | 'result' | 'async'>
 
 export type Held = ir.StateReference | ir.ComputedReference | ir.PropReference
 
@@ -40,6 +40,8 @@ export interface Context {
   diagnostics: ir.Diagnostic[]
   /** What the names of the app stand for when they are natives. */
   natives?: Natives | undefined
+  /** Whether the function being lowered is async, which is where natives are awaited. */
+  async?: boolean | undefined
   span(node: ts.Node): ir.Span
 }
 

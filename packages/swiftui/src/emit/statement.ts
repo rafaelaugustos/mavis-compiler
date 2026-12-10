@@ -68,7 +68,7 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
     case 'call': {
       if (node.native) {
         const native = site.natives?.get(node.function)
-        const call = nativeCall(node.function, node.arguments, site)
+        const call = `${node.awaited ? 'await ' : ''}${nativeCall(node.function, node.arguments, site)}`
         out.line(native?.kind === 'function' && native.result ? `_ = ${call}` : call)
         break
       }

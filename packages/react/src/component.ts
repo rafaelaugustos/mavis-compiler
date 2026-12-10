@@ -19,6 +19,7 @@ import {
   type Context,
   type PendingModel,
   type Signature,
+  isAsyncFunction,
 } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import { ReactBindings, imported, UI } from './bindings.js'
@@ -291,8 +292,9 @@ export function lowerComponent(
   const effects: ts.CallExpression[] = []
 
   function signature(id: ts.Identifier, f: FunctionNode, written: ts.Node) {
-    if (!f.body || f.typeParameters || f.asteriskToken || has(f, ts.SyntaxKind.AsyncKeyword))
-      throw refuse(c, f, 'unsupported-function', 'Use a synchronous function with a body')
+    if (!f.body || f.typeParameters || f.asteriskToken)
+      throw refuse(c, f, 'unsupported-function', 'Use a function with a body')
+    const isAsync = isAsyncFunction(f, c)
     const parameters = f.parameters.map((p) => {
       if (!ts.isIdentifier(p.name) || p.dotDotDotToken || p.questionToken || p.initializer)
         throw refuse(c, p, 'unsupported-function', 'A function takes named required parameters')
@@ -302,7 +304,8 @@ export function lowerComponent(
     const sig = {
       name: memberName(id),
       parameters,
-      result: ret.flags & ts.TypeFlags.Void ? undefined : lowerType(ret, id, c),
+      result: isAsync || ret.flags & ts.TypeFlags.Void ? undefined : lowerType(ret, id, c),
+      ...(isAsync && { async: true as const }),
     }
     functions.push({ sig, fn: f, written })
     bindings.functions.set(bindings.symbol(id)!, sig)
@@ -456,7 +459,7 @@ export function lowerComponent(
     )
     out.functions.push({
       ...sig,
-      body: lowerBody(f.body!, { ...c, result: sig.result }),
+      body: lowerBody(f.body!, { ...c, result: sig.result, async: sig.async }),
       span: c.span(written),
     })
   }

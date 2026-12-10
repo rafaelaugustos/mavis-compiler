@@ -173,7 +173,7 @@ export class Natives {
     type: ts.Type,
     node: ts.Node,
     typing: Typing,
-  ): Pick<ir.NativeFunction, 'parameters' | 'result'> {
+  ): Pick<ir.NativeFunction, 'parameters' | 'result' | 'async'> {
     const [signature, ...overloads] = type.getCallSignatures()
     if (!signature || overloads.length) {
       throw refuse(
@@ -203,18 +203,13 @@ export class Natives {
       const held = this.checker.getTypeOfSymbolAtLocation(parameter, written)
       return { name: parameter.name, type: lowerType(held, written, typing) }
     })
-    const given = signature.getReturnType()
+    const returned = signature.getReturnType()
+    const isAsync = returned.getSymbol()?.name === 'Promise'
+    const given = isAsync ? (this.checker.getAwaitedType(returned) ?? returned) : returned
+    const later = isAsync ? { async: true as const } : {}
     if (given.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined))
-      return { parameters, result: undefined }
-    if (given.getSymbol()?.name === 'Promise') {
-      throw refuse(
-        typing,
-        node,
-        'unsupported-native',
-        'A native function gives its result at once for now: a native view hands one over later through a callback',
-      )
-    }
-    return { parameters, result: lowerType(given, node, typing) }
+      return { parameters, result: undefined, ...later }
+    return { parameters, result: lowerType(given, node, typing), ...later }
   }
 }
 
@@ -222,6 +217,7 @@ export class Natives {
 export function nativeCalled(
   node: ts.CallExpression,
   context: Pick<Context, 'natives' | 'span'>,
+  awaited = false,
 ): ir.NativeFunction | undefined {
   const native = context.natives?.of(node.expression)
   if (native === undefined) return undefined
@@ -241,5 +237,56 @@ export function nativeCalled(
       `${native.name} is a native view: show it among the views`,
     )
   }
+  if (native.async && !awaited) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-expression',
+      `${native.name} finishes later: await it in an async function`,
+    )
+  }
   return native
+}
+
+/** Whether a function is async, which it may be to await natives, giving nothing back. */
+export function isAsyncFunction(
+  node: ts.FunctionLikeDeclaration,
+  context: Pick<Context, 'checker' | 'span'>,
+): boolean {
+  const isAsync = ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)
+  if (!isAsync) return false
+  const signature = context.checker.getSignatureFromDeclaration(node)
+  const returned = signature && context.checker.getReturnTypeOfSignature(signature)
+  const given = returned && context.checker.getAwaitedType(returned)
+  if (!given || !(given.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined))) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-function',
+      'An async function awaits natives and gives nothing back, for now',
+    )
+  }
+  return true
+}
+
+/** The native function that an awaited call calls, where natives are awaited. */
+export function nativeAwaited(
+  node: ts.AwaitExpression,
+  context: Pick<Context, 'natives' | 'span' | 'async'>,
+): { call: ts.CallExpression; native: ir.NativeFunction } {
+  let call: ts.Expression = node.expression
+  while (ts.isParenthesizedExpression(call)) call = call.expression
+  const native = ts.isCallExpression(call) ? nativeCalled(call, context, true) : undefined
+  if (!native || !ts.isCallExpression(call) || !native.async) {
+    throw refuse(
+      context,
+      node,
+      'unsupported-expression',
+      'Only a call to a native function that finishes later is awaited, for now',
+    )
+  }
+  if (!context.async) {
+    throw refuse(context, node, 'unsupported-expression', 'await is written in an async function')
+  }
+  return { call, native }
 }

@@ -157,6 +157,73 @@ fun greeting(name: String): String = if (name.isEmpty()) "Tap the map" else "You
 
 A native view is a composable that takes `modifier: Modifier = Modifier`, as composables do: the generated code gives it the modifier of the place it is shown in. Arguments are named, so their order does not matter. The file goes into the app's `platform` package, which sees the app's models. A `package` line of its own is replaced.
 
+## Natives that finish later
+
+A native function that gives a `Promise` finishes later, as a scan or a request to a vendor SDK does. Await it in an async function of the component, which gives nothing back:
+
+```ts [src/native/scanner.ts]
+export const scanBarcode = nativeFunction<() => Promise<string>>()
+```
+
+::: code-group
+
+```vue [Vue]
+<script setup lang="ts">
+import { ref } from 'vue'
+import { scanBarcode } from './native/scanner'
+
+const code = ref('')
+const busy = ref(false)
+async function scan() {
+  busy.value = true
+  code.value = await scanBarcode()
+  busy.value = false
+}
+</script>
+```
+
+```tsx [React]
+async function scan() {
+  setBusy(true)
+  setCode(await scanBarcode())
+  setBusy(false)
+}
+```
+
+:::
+
+Swift writes it as an `async` function and Kotlin as a `suspend` one. The async function of the component runs in a task, on the main thread, from where it is called, and whoever calls it goes on at once:
+
+::: code-group
+
+```swift [Swift]
+func scanBarcode() async -> String { … }
+
+private func scan() {
+    Task {
+        busy = true
+        code = await scanBarcode()
+        busy = false
+    }
+}
+```
+
+```kotlin [Kotlin]
+suspend fun scanBarcode(): String { … }
+
+fun scan() {
+    __mvScope.launch mvAsync@{
+        this@ScanState.busy = true
+        this@ScanState.code = scanBarcode()
+        this@ScanState.busy = false
+    }
+}
+```
+
+:::
+
+The coroutine runs in the scope of the composable, so it stops when the composable leaves the screen. Only natives are awaited, and only in an async function. A native that finishes later and is called without `await` is refused.
+
 ## Slots
 
 A native view can show views that it is given, where it chooses. A prop of the `Slot` type is a slot: `children` is what is written between the tags, and any other name is a named slot.
@@ -251,7 +318,6 @@ Swift and Kotlin check the rest when the app is built.
 
 ## Limits
 
-- A native function gives its result at once. For something that finishes later, such as a scan, use a native view with a callback.
 - A native view sizes itself in its own code, or by what holds it.
 - A native can use what the platform's SDK has, such as MapKit, AVFoundation or the Android framework. Declaring packages and permissions for the generated project is not supported yet.
 - Natives are declared and used from Vue and React. Dart comes later.
