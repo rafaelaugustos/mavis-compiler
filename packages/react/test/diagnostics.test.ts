@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, expect, it } from 'vitest'
-import { compile } from '@rafaelaugusto/typewing'
+import { compile } from '@rafaelaugusto/mavis-compiler'
 
 const modules = fileURLToPath(new URL('../../../node_modules', import.meta.url))
 const roots: string[] = []
 
 function project(files: Record<string, string>) {
-  const root = mkdtempSync(join(tmpdir(), 'typewing-tsx-'))
+  const root = mkdtempSync(join(tmpdir(), 'mavis-tsx-'))
   roots.push(root)
   symlinkSync(modules, join(root, 'node_modules'))
   for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text)
@@ -22,7 +22,7 @@ afterEach(() => {
 
 const imports = [
   "import { useState, useRef, useEffect, useMemo, useReducer } from 'react'",
-  "import { Text, Input, Column } from '@rafaelaugusto/typewing-react/ui'",
+  "import { Text, Input, Column } from '@rafaelaugusto/mavis-compiler-react/ui'",
 ].join('\n')
 
 it.each([
@@ -66,7 +66,7 @@ export default function App() {
   const [count, setCount] = R.useState(0)
   return <Child count={count} onSelect={setCount} />
 }`,
-    'Child.tsx': `import { Button as Press } from '@rafaelaugusto/typewing-react/ui'
+    'Child.tsx': `import { Button as Press } from '@rafaelaugusto/mavis-compiler-react/ui'
 import { useState } from 'react'
 interface Props { count: number; onSelect: (amount: number) => void }
 export default ({count: current, onSelect: select}: Props) => {
@@ -84,7 +84,7 @@ export default ({count: current, onSelect: select}: Props) => {
 function navigationProject(screen: string, argument = 'id') {
   return project({
     'App.tsx': `import { useState } from 'react'
-import { Navigation } from '@rafaelaugusto/typewing-react/ui'
+import { Navigation } from '@rafaelaugusto/mavis-compiler-react/ui'
 import Page from './Page'
 export default function App() {
   const [path, setPath] = useState<string[]>([])
@@ -93,7 +93,7 @@ export default function App() {
     {path.map(id => <Page key={id} title={${argument}} />)}
   </Navigation>
 }`,
-    'Page.tsx': `import { Screen, Text } from '@rafaelaugusto/typewing-react/ui'
+    'Page.tsx': `import { Screen, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
 interface Props { title: string }
 export default function Page({title}: Props) { return ${screen} }`,
   })
@@ -103,13 +103,13 @@ it('shows the same app screen at the root and as a pushed destination with nativ
   const root = navigationProject('<Screen toolbarHidden><Text>{title}</Text></Screen>')
   const swift = compile({ root, files: ['App.tsx'] })
   expect(swift.diagnostics).toEqual([])
-  const app = swift.files.find((file) => file.path === 'App.swift')!.contents
+  const app = swift.files.find((file) => file.path === 'Views/App.swift')!.contents
   expect(app).toContain('Page(title: "Home")')
-  expect(app).toContain('Page(__twPushed: true, title: id)')
+  expect(app).toContain('Page(__mvPushed: true, title: id)')
   const compose = compile({ root, files: ['App.tsx'], target: 'compose' })
   expect(compose.diagnostics).toEqual([])
-  const kotlin = compose.files.find((file) => file.path === 'App.kt')!.contents
-  expect(kotlin.match(/__twBack = __twBack/g)).toHaveLength(1)
+  const kotlin = compose.files.find((file) => file.path === 'ui/App.kt')!.contents
+  expect(kotlin.match(/__mvBack = __mvBack/g)).toHaveLength(1)
 })
 
 it('diagnoses an imported layout used as a screen and a destination with the wrong prop type', () => {

@@ -1,4 +1,4 @@
-import type { Diagnostic, Span } from '@rafaelaugusto/typewing-ir'
+import type { Diagnostic, Span } from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import type { Range } from './origin.js'
 
@@ -13,7 +13,7 @@ export interface Project {
 }
 
 const options: ts.CompilerOptions = {
-  target: ts.ScriptTarget.ES2022,
+  target: ts.ScriptTarget.ES2023,
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   strict: true,

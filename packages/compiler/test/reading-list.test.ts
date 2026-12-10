@@ -5,18 +5,16 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import * as ir from '@rafaelaugusto/typewing-ir'
-import { vueFrontend } from '@rafaelaugusto/typewing-vue'
-import { reactFrontend } from '@rafaelaugusto/typewing-react'
-import { dartFrontend } from '@rafaelaugusto/typewing-dart'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
+import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
+import { dartFrontend } from '@rafaelaugusto/mavis-compiler-dart'
+import { hasDart } from '../../../test/support/dart.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { compile, describeApp, targets } from '../src/compile.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const examples = join(root, 'examples/reading-list')
-const haveDart =
-  existsSync(join(root, '.dart_tool/package_config.json')) &&
-  spawnSync('dart', ['--version']).status === 0
 const sources = [
   [vueFrontend, 'vue/ReadingList.vue'],
   [reactFrontend, 'react/ReadingList.tsx'],
@@ -24,7 +22,7 @@ const sources = [
 ] as const
 
 for (const [frontend, entry] of sources) {
-  it.skipIf(frontend === dartFrontend && !haveDart)(
+  it.skipIf(frontend === dartFrontend && !hasDart)(
     `builds the persistent reading list from ${entry} for all four destinations`,
     { timeout: 120_000 },
     () => {
@@ -65,11 +63,11 @@ for (const [frontend, entry] of sources) {
           'SwiftUI.Picker(',
           '.alert(',
           '.sheet(',
-          'TypewingStorage.read(',
+          'MavisStorage.read(',
         ])
           expect(source).toContain(native)
         if (hasSwift) {
-          const dir = mkdtempSync(join(tmpdir(), 'typewing-reading-'))
+          const dir = mkdtempSync(join(tmpdir(), 'mavis-reading-'))
           try {
             const paths = swift.files
               .filter((f) => f.path.includes('/Sources/'))
@@ -90,14 +88,14 @@ for (const [frontend, entry] of sources) {
         for (const native of [
           'LazyColumn(',
           'key = {',
-          'TwPicker(',
-          'TwAlert(',
-          'TwSheet(',
-          'TwPersist(',
+          'MvPicker(',
+          'MvAlert(',
+          'MvSheet(',
+          'MvPersist(',
         ])
           expect(screen).toContain(native)
         expect(
-          kotlin.files.find((f) => f.path.endsWith('/TypewingPresentations.kt'))!.contents,
+          kotlin.files.find((f) => f.path.endsWith('/designsystem/Presentations.kt'))!.contents,
         ).toContain(platform === 'mobile' ? 'ModalBottomSheet(' : 'Dialog(onDismissRequest')
         expect(kotlin.files.find((f) => f.path.endsWith('/build.gradle.kts'))!.contents).toContain(
           'kotlinx-serialization-json',
@@ -113,18 +111,16 @@ describe('native storage', () => {
     { timeout: 120_000 },
     () => {
       const { module } = vueFrontend.lower({ root, files: [join(examples, 'vue/ReadingList.vue')] })
-      const identifier = 'dev.typewing.tests.' + randomUUID()
+      const identifier = 'dev.mavis.tests.' + randomUUID()
       const app = { ...describeApp('ReadingList', identifier), root: 'ReadingList' }
-      const dir = mkdtempSync(join(tmpdir(), 'typewing-storage-'))
+      const dir = mkdtempSync(join(tmpdir(), 'mavis-storage-'))
       try {
         const built = targets.swiftui.emit(module, { platform: 'desktop', app })
-        const paths = ['TwJSONField.swift', 'TypewingStorage.swift', 'Book.swift'].map(
-          (filename) => {
-            const path = join(dir, filename)
-            writeFileSync(path, built.files.find((f) => basename(f.path) === filename)!.contents)
-            return path
-          },
-        )
+        const paths = ['MvJSONField.swift', 'MavisStorage.swift', 'Book.swift'].map((filename) => {
+          const path = join(dir, filename)
+          writeFileSync(path, built.files.find((f) => basename(f.path) === filename)!.contents)
+          return path
+        })
         const binary = join(dir, 'probe')
         const main = fileURLToPath(
           new URL('../../swiftui/test/native/StorageProbe.swift', import.meta.url),
@@ -178,12 +174,12 @@ it.each([
     'unsupported-page',
   ],
 ] as const)('rejects %s in %s with %s', { timeout: 30_000 }, (code, template, diagnostic) => {
-  const dir = mkdtempSync(join(root, 'node_modules/.typewing-reading-'))
+  const dir = mkdtempSync(join(root, 'node_modules/.mavis-reading-'))
   try {
     const entry = join(dir, 'Sample.vue')
     writeFileSync(
       entry,
-      `<script setup lang="ts">\nimport { ref } from 'vue'\nimport { stored as persist } from '@rafaelaugusto/typewing/storage'\n${code}\n</script>\n<template>${template}</template>`,
+      `<script setup lang="ts">\nimport { ref } from 'vue'\nimport { stored as persist } from '@rafaelaugusto/mavis-compiler/storage'\n${code}\n</script>\n<template>${template}</template>`,
     )
     const result = compile({ root: dir, files: [entry] })
     expect(result.files).toEqual([])
@@ -202,7 +198,7 @@ it(
   'presents an imported screen from the app that owns its stored model tree',
   { timeout: 30_000 },
   () => {
-    const dir = mkdtempSync(join(root, 'node_modules/.typewing-sheet-'))
+    const dir = mkdtempSync(join(root, 'node_modules/.mavis-sheet-'))
     try {
       const entry = join(dir, 'Library.vue')
       const child = join(dir, 'Details.vue')
@@ -210,7 +206,7 @@ it(
         entry,
         `<script setup lang="ts">
 import { ref } from 'vue'
-import { stored } from '@rafaelaugusto/typewing/storage'
+import { stored } from '@rafaelaugusto/mavis-compiler/storage'
 import Details from './Details.vue'
 interface Book { title: string }
 interface Shelf { name: string; books: Book[] }
@@ -230,17 +226,17 @@ const emit = defineEmits<{ close: [] }>()
       for (const target of ['swiftui', 'compose'] as const) {
         const result = compile({ root: dir, files: [entry], target })
         expect(result.diagnostics).toEqual([])
-        const file = result.files.find((f) => f.path.startsWith('Library.'))!
+        const file = result.files.find((f) => /^(Views|ui)\/Library\./.test(f.path))!
         expect(file.contents).toContain('Details(')
         expect(file.contents).toContain(
-          target === 'swiftui' ? 'decode([Book].self' : 'TwCodecs.list(Library_Book.__twCodec)',
+          target === 'swiftui' ? 'decode([Book].self' : 'MvCodecs.list(Library_Book.__mvCodec)',
         )
       }
       writeFileSync(
         child,
         `<script setup lang="ts">
 import { ref } from 'vue'
-import { stored } from '@rafaelaugusto/typewing/storage'
+import { stored } from '@rafaelaugusto/mavis-compiler/storage'
 defineProps<{ title: string }>()
 defineEmits<{ close: [] }>()
 const childState = ref(stored('detail', ''))

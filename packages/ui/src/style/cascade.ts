@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type { Attribute, Element } from '../element.js'
 import { PROPERTIES, type Declared } from './declared.js'
 import { CODE, type Sheet } from './sheet.js'

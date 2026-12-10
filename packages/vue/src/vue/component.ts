@@ -1,19 +1,20 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   Models,
   typeErrors,
   type Context,
   type Project,
   type Range,
-} from '@rafaelaugusto/typewing-typescript'
-import type { Node } from '@rafaelaugusto/typewing-ui'
+} from '@rafaelaugusto/mavis-compiler-typescript'
+import type { Node } from '@rafaelaugusto/mavis-compiler-ui'
 import { ComponentBindings } from './bindings.js'
 import { lowerScript, type Script } from './script.js'
 import { TemplateScope } from './scope.js'
 import type { Source } from './source.js'
-import { lowerTemplate, type Imported } from './template.js'
+import { lowerTemplate, slotsOf, type Imported } from './template.js'
 
 export interface VueComponent extends Script {
+  slots: ir.SlotDeclaration[]
   root: Node
 }
 
@@ -60,5 +61,5 @@ export function lowerSource(
     context,
   )
   const root = lowerTemplate(source, scope, context, imported)
-  return root && { ...script, root }
+  return root && { ...script, slots: slotsOf(source.template), root }
 }

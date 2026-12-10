@@ -30,9 +30,10 @@ describe('imports', () => {
     const followed = compile({ root: fixture.root, files: entry })
     expect(followed.diagnostics).toEqual([])
     expect(followed.files.map(({ path }) => path)).toEqual([
-      'Checklist.swift',
-      'ChecklistItem.swift',
-      'ChecklistSummary.swift',
+      'Views/Checklist.swift',
+      'Views/ChecklistItem.swift',
+      'Views/ChecklistSummary.swift',
+      'Support/MvComputed.swift',
     ])
     expect(followed.files).toEqual(whole.files)
   })
@@ -53,7 +54,7 @@ describe('an app', () => {
       app: describeApp('Packing'),
     })
     expect(diagnostics).toEqual([])
-    const entry = files.find(({ path }) => path === 'Packing.swiftpm/Sources/PackingApp.swift')!
+    const entry = files.find(({ path }) => path === 'Packing.swiftpm/Sources/App/PackingApp.swift')!
     expect(entry.contents).toContain('            Checklist()\n')
   })
 
@@ -67,7 +68,7 @@ describe('an app', () => {
     expect(diagnostics).toEqual([])
     expect(files.map(({ path }) => path).slice(0, 2)).toEqual([
       'Packing/Package.swift',
-      'Packing/Sources/PackingApp.swift',
+      'Packing/Sources/App/PackingApp.swift',
     ])
   })
 

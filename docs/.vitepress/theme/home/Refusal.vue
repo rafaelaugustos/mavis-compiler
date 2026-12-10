@@ -31,9 +31,9 @@ useMotion((motion) =>
       <p class="band-kicker">Refusals instead of guesses</p>
       <h2 id="refusal-title">It stops where it is not sure.</h2>
       <p>
-        Typewing translates a subset, and today that subset is small. Code outside it stops the
-        build at its line, and an attribute it does not know is never dropped: a view that silently
-        loses its letter spacing is a different view.
+        Mavis Compiler translates a subset, and today that subset is small. Code outside it stops
+        the build at its line, and an attribute it does not know is never dropped: a view that
+        silently loses its letter spacing is a different view.
       </p>
       <a class="band-link" :href="withBase('/guide/refusals')">How a refusal reads</a>
     </header>

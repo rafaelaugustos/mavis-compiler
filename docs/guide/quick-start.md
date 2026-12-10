@@ -1,13 +1,13 @@
 # Quick start
 
-Install Node.js 22 or later and pnpm. You write the screens in Vue, React or Dart. Typewing reads an entry file and its imports and generates a native project for each destination you choose.
+Install Node.js 22 or later and pnpm. You write the screens in Vue, React or Dart. Mavis Compiler reads an entry file and its imports and generates a native project for each destination you choose.
 
 ## Start a new Vue app
 
 From the parent directory, start the project creator:
 
 ```sh
-pnpm create @rafaelaugusto/create-typewing
+pnpm create @rafaelaugusto/mavis-compiler
 ```
 
 Choose the project name, Vue, React or Dart, and the destinations in the prompts. The creator prints the commands for your project. With Vue, your first screen is `src/App.vue`.
@@ -15,7 +15,7 @@ Choose the project name, Vue, React or Dart, and the destinations in the prompts
 To create a Vue app named `my-app` for iOS and Android with those choices already filled in:
 
 ```sh
-pnpm create @rafaelaugusto/typewing my-app --framework vue --platforms mobile,android --yes
+pnpm create @rafaelaugusto/mavis-compiler my-app --framework vue --platforms mobile,android --yes
 cd my-app
 pnpm install
 pnpm ios
@@ -23,7 +23,7 @@ pnpm ios
 
 The iOS script generates `ios/MyApp.swiftpm` and opens Xcode. Edit **`src/App.vue`**. Use `pnpm ios` to regenerate and reopen it, or `pnpm android` to install and launch the Android version on a connected device or emulator. `pnpm build` generates projects for all the destinations you selected.
 
-To use another package manager, pass `--package-manager npm`, `yarn` or `bun`. The creator also accepts `--framework react` (entry `src/App.tsx`) and `--framework dart` (entry `lib/app.dart`). Dart needs Dart SDK 3.10 or later in the 3.x series and `dart pub get` in the project.
+To use another package manager, pass `--package-manager npm`, `yarn` or `bun`. Without pnpm, start the creator with `npm create @rafaelaugusto/mavis-compiler@latest my-app -- --package-manager npm`. The creator also accepts `--framework react` (entry `src/App.tsx`) and `--framework dart` (entry `lib/app.dart`). Dart needs Dart SDK 3.10 or later in the 3.x series and `dart pub get` in the project.
 
 ## Add a native screen to an existing Vue project
 
@@ -32,27 +32,29 @@ In your project, create a native screen at `src/Hello.vue`. You can also try thi
 ```vue
 <template>
   <Screen>
-    <Text>Hello, Typewing</Text>
+    <Text>Hello, Mavis Compiler</Text>
   </Screen>
 </template>
 ```
 
+To have your editor complete and check these elements, follow [Editor support](/guide/editor).
+
 From the directory containing `src`, generate an iOS app with the published compiler:
 
 ```sh
-pnpm dlx @rafaelaugusto/typewing build src/Hello.vue --app Hello --out ios
+pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --out ios
 open ios/Hello.swiftpm
 ```
 
-In Xcode, choose an iPhone simulator and press **Run**. Edit `src/Hello.vue` and run the build command again to update the generated files. To build for Android from the same screen:
+In Xcode, choose an iPhone simulator and press **Run**. Edit `src/Hello.vue` and run the build command again to update the generated files, or add `--watch` to rebuild on every save. To build for Android from the same screen:
 
 ```sh
-pnpm dlx @rafaelaugusto/typewing build src/Hello.vue --app Hello --target compose --out android
+pnpm dlx @rafaelaugusto/mavis-compiler build src/Hello.vue --app Hello --target compose --out android
 ```
 
-Open `android/Hello` in Android Studio, select an emulator or device and press **Run**. The compiler runs once per destination. `--app` gives the project a name and `--out` chooses its output directory. Running `pnpm dlx @rafaelaugusto/typewing` (or `npx @rafaelaugusto/typewing`) alone prints command usage.
+Open `android/Hello` in Android Studio, select an emulator or device and press **Run**. The compiler runs once per destination. `--app` gives the project a name and `--out` chooses its output directory. Running `pnpm dlx @rafaelaugusto/mavis-compiler` (or `npx @rafaelaugusto/mavis-compiler`) alone prints command usage.
 
-Your other Vue screens can stay in the same repository. A screen you send to Typewing uses its native elements and the supported Vue features, including `ref`, `computed`, `v-if` and `@click`. Port HTML layouts and browser-specific behaviour in the screens you want to ship natively. [Native components](/guide/native-components) · [Supported language features](/guide/status)
+Your other Vue screens can stay in the same repository. A screen you send to Mavis Compiler uses its native elements and the supported Vue features, including `ref`, `computed`, `v-if` and `@click`. Port HTML layouts and browser-specific behaviour in the screens you want to ship natively. [Native components](/guide/native-components) · [Supported language features](/guide/status)
 
 ## Destinations and tools
 

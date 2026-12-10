@@ -1,4 +1,4 @@
-import 'package:typewing/typewing.dart';
+import 'package:mavis_compiler/mavis_compiler.dart';
 import 'models.dart';
 
 @Stylesheet('expense_row.css')

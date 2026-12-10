@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compile } from '@rafaelaugusto/typewing'
-import type { Platform } from '@rafaelaugusto/typewing-ir'
+import { compile } from '@rafaelaugusto/mavis-compiler'
+import type { Platform } from '@rafaelaugusto/mavis-compiler-ir'
 import { expect, it } from 'vitest'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 
@@ -18,10 +18,11 @@ it.skipIf(!hasSwift).each<Platform>(['mobile', 'desktop'])(
       files: ['examples/expenses/react/Expenses.tsx', 'packages/react/test/native/StateProbe.tsx'],
     })
     expect(diagnostics).toEqual([])
-    const dir = mkdtempSync(join(tmpdir(), 'typewing-react-swift-'))
+    const dir = mkdtempSync(join(tmpdir(), 'mavis-react-swift-'))
     try {
       const paths = files.map((file) => {
         const path = join(dir, file.path)
+        mkdirSync(dirname(path), { recursive: true })
         writeFileSync(path, file.contents)
         return path
       })

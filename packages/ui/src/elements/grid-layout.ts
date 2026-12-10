@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type { Node } from '../element.js'
 import type { ElementReader } from './reader.js'
 import type { Offer, Room } from './room.js'
@@ -79,6 +79,9 @@ export function gridLayout(element: ElementReader): ir.Stack | ir.Layers | undef
         child,
         `A child of a ${element.tag} with ${track}s cannot be under v-if or v-for yet`,
       )
+    }
+    if (child.kind === 'slot') {
+      return misplaced(child, `A ${element.tag} with ${track}s cannot hold a slot yet`)
     }
     const cell = child.attributes.find(({ name }) => name === at)
     const written = cell?.value.kind === 'literal' ? String(cell.value.value) : ''

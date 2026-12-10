@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
 type Kind = Exclude<ir.Type['kind'], 'array' | 'object'>
 
@@ -366,6 +366,50 @@ export function round(method: ir.RoundingMethod, operand: ir.Expression): ir.Rou
 
 export function abs(operand: ir.Expression, kind: Kind = 'double'): ir.Magnitude {
   return { kind: 'abs', operand, type: { kind } }
+}
+
+type Finding = Pick<ir.Find, 'of' | 'item' | 'body' | 'fallback'> & Partial<Pick<ir.Find, 'index'>>
+
+export function find(method: ir.Find['method'], { index, ...parts }: Finding): ir.Find {
+  const type = parts.of.type.kind === 'array' ? parts.of.type.element : parts.fallback.type
+  return { kind: 'find', method, index, ...parts, type }
+}
+
+export function slice(of: ir.Expression, start: ir.Expression, end?: ir.Expression): ir.Slice {
+  return { kind: 'slice', of, start, end, type: of.type }
+}
+
+export function split(of: ir.Expression, separator: string): ir.Split {
+  return { kind: 'split', of, separator, type: arrayOf('string') }
+}
+
+export function extremum(
+  method: ir.Extremum['method'],
+  operands: ir.Expression[],
+  kind: Kind = 'double',
+): ir.Extremum {
+  return { kind: 'extremum', method, operands, type: { kind } }
+}
+
+export function comparator(first: string, second: string, body: ir.Expression): ir.Comparator {
+  return { first, second, body }
+}
+
+export function sorted(of: ir.Expression, compare?: ir.Comparator): ir.Sorted {
+  return { kind: 'sorted', of, compare, type: of.type as ir.ArrayType }
+}
+
+export function sort(target: ir.Place, compare?: ir.Comparator): ir.Sort {
+  return { kind: 'sort', target, compare, span }
+}
+
+export function iterate(
+  of: ir.Expression,
+  item: string,
+  body: ir.Statement[],
+  index?: string,
+): ir.Iteration {
+  return { kind: 'iterate', of, item, index, body, span }
 }
 
 export function styled<T extends ir.Boxed>(view: T, style: ir.Style): T {

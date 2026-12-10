@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { request } from '@rafaelaugusto/typewing/http'
+import { request } from '@rafaelaugusto/mavis-compiler/http'
 import {
   Navigation,
   Screen,
@@ -14,7 +14,7 @@ import {
   Image,
   TextArea,
   Button,
-} from '@rafaelaugusto/typewing-react/ui'
+} from '@rafaelaugusto/mavis-compiler-react/ui'
 interface Message {
   id: string
   text: string

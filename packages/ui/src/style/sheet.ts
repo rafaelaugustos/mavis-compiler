@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import postcss, { CssSyntaxError, type ChildNode, type Declaration } from 'postcss'
 import { PROPERTIES, type Declared } from './declared.js'
 

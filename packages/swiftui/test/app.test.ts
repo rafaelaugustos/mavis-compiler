@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { describe, expect, it } from 'vitest'
 import {
   accept,
@@ -38,9 +38,9 @@ describe('an app', () => {
     expect(diagnostics).toEqual([])
     expect(files.map(({ path }) => path)).toEqual([
       'Notes.swiftpm/Package.swift',
-      'Notes.swiftpm/Sources/NotesApp.swift',
-      'Notes.swiftpm/Sources/Home.swift',
-      'Notes.swiftpm/Sources/Row.swift',
+      'Notes.swiftpm/Sources/App/NotesApp.swift',
+      'Notes.swiftpm/Sources/Views/Home.swift',
+      'Notes.swiftpm/Sources/Views/Row.swift',
     ])
     const [manifest, entry] = files.map(({ contents }) => contents)
     expect(manifest).toContain('name: "Notes",')
@@ -67,8 +67,8 @@ describe('an app', () => {
     expect(diagnostics).toEqual([])
     expect(files.map(({ path }) => path)).toEqual([
       'Notes/Package.swift',
-      'Notes/Sources/NotesApp.swift',
-      'Notes/Sources/Home.swift',
+      'Notes/Sources/App/NotesApp.swift',
+      'Notes/Sources/Views/Home.swift',
     ])
     const [manifest, entry] = files.map(({ contents }) => contents)
     expect(manifest).toContain('platforms: [.macOS(.v14)],')

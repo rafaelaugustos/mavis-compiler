@@ -1,27 +1,28 @@
 import { defineConfig } from 'vitepress'
 import { withStatus } from './navigation-status'
 
-const repository = 'https://github.com/rafaelaugustos/typewing'
+const repository = 'https://github.com/rafaelaugustos/mavis-compiler'
 const description =
   'Compile Vue, React and Dart components to SwiftUI for Apple and Compose for Android and desktop.'
 
 export default defineConfig({
-  title: 'Typewing',
+  title: 'Mavis Compiler',
   description,
   lang: 'en',
   cleanUrls: true,
   lastUpdated: true,
   head: [
-    ['link', { rel: 'icon', type: 'image/png', href: '/logo.png' }],
-    ['meta', { name: 'theme-color', content: '#17753f' }],
-    ['meta', { property: 'og:title', content: 'Typewing' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '64x64', href: '/favicon.png' }],
+    ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
+    ['meta', { name: 'theme-color', content: '#f2c55c' }],
+    ['meta', { property: 'og:title', content: 'Mavis Compiler' }],
     ['meta', { property: 'og:description', content: description }],
   ],
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },
   },
   themeConfig: {
-    logo: { src: '/logo.png', alt: '' },
+    logo: { src: '/logo.webp', alt: '' },
     nav: [
       { text: 'Guide', link: '/guide/', activeMatch: '^/guide/(?!status|example)' },
       { text: 'Example', link: '/guide/example' },
@@ -32,9 +33,11 @@ export default defineConfig({
       {
         text: 'Start',
         items: [
-          { text: 'What Typewing is', link: '/guide/' },
+          { text: 'What Mavis Compiler is', link: '/guide/' },
           { text: 'Quick start', link: '/guide/quick-start' },
+          { text: 'Editor support', link: '/guide/editor' },
           { text: 'Native app projects', link: '/guide/app' },
+          { text: 'Project layout', link: '/guide/project-layout' },
           { text: 'Jetpack Compose and Desktop', link: '/guide/compose' },
           { text: 'The example app', link: '/guide/example' },
           { text: 'Reading list example', link: '/guide/reading-list' },
@@ -101,7 +104,7 @@ export default defineConfig({
     editLink: { pattern: `${repository}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
     footer: {
       message: 'Released under the MIT License.',
-      copyright: 'Typewing is an experiment. This site moves with Jolt.',
+      copyright: 'Mavis Compiler is an experiment. This site moves with Jolt.',
     },
   },
 })

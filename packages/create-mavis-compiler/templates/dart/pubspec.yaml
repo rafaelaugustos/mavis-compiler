@@ -1,0 +1,7 @@
+name: mavis_app
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  mavis_compiler:
+    path: node_modules/@rafaelaugusto/mavis-compiler-dart

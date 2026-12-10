@@ -8,7 +8,7 @@ import Phone from './Phone.vue'
 
 const part = ref<Part>('bar')
 const stage = ref<HTMLElement>()
-const bird = ref<HTMLElement>()
+const mavis = ref<HTMLElement>()
 const thread = ref<SVGPathElement>()
 
 useMotion((motion) => {
@@ -19,14 +19,14 @@ useMotion((motion) => {
   )
   motion.drawPath(thread.value!, { progress: 0 }).animate(1, { duration: 1100, delay: 700 })
   const flight = motion.animate(
-    bird.value!,
+    mavis.value!,
     { path: 'M -230 150 C -170 -40 -70 -70 0 0', opacity: [0, 1, 1], scale: [0.7, 1] },
     { duration: 1300, ease: 'easeOut', delay: 500 },
   )
   flight.finished.then((landed) => {
     if (!landed) return
     motion.animate(
-      bird.value!,
+      mavis.value!,
       { y: [0, -9], rotate: [0, -3] },
       { duration: 1700, ease: 'easeInOut', repeat: Infinity, repeatType: 'reverse' },
     )
@@ -43,9 +43,9 @@ useMotion((motion) => {
     </svg>
     <div class="stage-device">
       <img
-        ref="bird"
-        class="stage-bird"
-        :src="withBase('/logo.png')"
+        ref="mavis"
+        class="stage-mavis"
+        :src="withBase('/logo.webp')"
         alt=""
         width="132"
         height="132"

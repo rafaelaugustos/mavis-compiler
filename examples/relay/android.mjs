@@ -1,4 +1,4 @@
-// Generate the normal Typewing host, then install Relay's original Android launch artwork.
+// Generate the normal Mavis Compiler host, then install Relay's original Android launch artwork.
 import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,7 +19,7 @@ execFileSync(
     '--app',
     'Relay',
     '--id',
-    'dev.typewing.relay',
+    'dev.mavis.relay',
     '--out',
     out,
   ],
@@ -46,6 +46,6 @@ writeFileSync(path, manifest)
 
 // This host supplies the optional native frame gauge and the same system insets as Relay.
 cpSync(
-  join(example, 'android/TypewingActivity.kt'),
-  join(main, 'kotlin/typewing/generated/TypewingActivity.kt'),
+  join(example, 'android/MainActivity.kt'),
+  join(main, 'kotlin/dev/mavis/relay/MainActivity.kt'),
 )

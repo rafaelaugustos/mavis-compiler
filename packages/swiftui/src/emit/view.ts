@@ -1,11 +1,12 @@
 import { http } from './http.js'
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { at, binding, refuse, type Site } from '../site.js'
-import { escaped, handlerName, identifier, local, typeName } from '../swift.js'
-import type { Writer } from '@rafaelaugusto/typewing-ir'
+import { escaped, handlerName, identifier, local, owned, typeName } from '../swift.js'
+import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { branches } from './branch.js'
-import { expression, primary, range } from './expression.js'
+import { expression, range } from './expression.js'
 import { projected } from './place.js'
+import { slotHolder, slotMember } from './slot.js'
 import { statements } from './statement.js'
 import { alone, color, isBoxed, modifiers } from './style.js'
 
@@ -84,7 +85,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     case 'datePicker': {
       const { inner, outer } = modifiers(node, site)
       out.line(
-        `TwCivilDatePicker(value: ${control(node.value, site)}, label: ${expression(node.label, site)})`,
+        `MvCivilDatePicker(value: ${control(node.value, site)}, label: ${expression(node.label, site)})`,
       )
       modified([...inner, ...outer], true)
       break
@@ -107,7 +108,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
             ? `.asset([${node.source.choices.map((c) => `${quoted(c.path)}: ${quoted(site.assets?.get(c)?.path ?? '')}`).join(', ')}][${expression(node.source.value, site)}] ?? "")`
             : `.asset(${quoted(asset?.path ?? '')})`
       out.line(
-        `TwPicture(source: ${src}, alt: ${expression(node.alt, site)}, fill: ${node.fit === 'cover'})`,
+        `MvPicture(source: ${src}, alt: ${expression(node.alt, site)}, fill: ${node.fit === 'cover'})`,
       )
       modified([...inner, ...outer, '.clipped()'], true)
       break
@@ -123,7 +124,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       const model = pathType.element.kind === 'object'
       const path = control(route.path, site)
       const type = typeName(pathType.element)
-      const entryType = model ? `_TypewingRoute<${type}>` : type
+      const entryType = model ? `_MavisRoute<${type}>` : type
       const item = local(route.item, site)
       if (model) site.needs.add('routePath')
       out.block(`NavigationStack(path: ${model ? `${entryType}.path(${path})` : path}) {`, () => {
@@ -168,8 +169,9 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
         const rows = node.rows,
           key = identityOf(rows, site)!
         const indexed = rows.index !== undefined
+        if (indexed) site.needs.add('indexed')
         const data = indexed
-          ? `Array(${primary(rows.items, site)}.enumerated())`
+          ? `MvIndexed(${expression(rows.items, site)})`
           : expression(rows.items, site)
         const path = indexed ? (key === 'self' ? 'element' : 'element.' + key) : key
         let target = node.scrollTo ? expression(node.scrollTo, site) : 'nil'
@@ -181,9 +183,14 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
           .join(', ')
         const align = { start: 'top', center: 'center', end: 'bottom' }[node.scrollAlign ?? 'start']
         out.block(
-          `TwAnchoredList(items: ${data}, id: \\.${path}, initialEnd: ${node.initialAnchor === 'end'}, followEnd: ${!!node.followEnd}, target: ${target}, alignment: .${align}, trigger: ${node.scrollTrigger ? `Double(${expression(node.scrollTrigger, site)})` : '0'}) { ${args} in`,
+          `MvAnchoredList(items: ${data}, id: \\.${path}, initialEnd: ${node.initialAnchor === 'end'}, followEnd: ${!!node.followEnd}, target: ${target}, alignment: .${align}, trigger: ${node.scrollTrigger ? `Double(${expression(node.scrollTrigger, site)})` : '0'}) { ${args} in`,
           () =>
-            views(rows.children, binding({ ...site, within: 'vertical' }, [rows.item, rows.index])),
+            row(
+              rows.items,
+              rows.children,
+              out,
+              binding({ ...site, within: 'vertical' }, [rows.item, rows.index]),
+            ),
         )
         modified([...inner, ...outer], false)
         break
@@ -237,7 +244,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       })
       modified(
         [
-          '.buttonStyle(TwPressStyle())',
+          '.buttonStyle(MvPressStyle())',
           `.accessibilityLabel(${text(node.label, site)})`,
           ...(node.disabled ? [`.disabled(${expression(node.disabled, site)})`] : []),
           ...outer,
@@ -269,7 +276,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       const focus = () => {
         if (!node.focused && !node.focus && !node.blur) return
         out.line(
-          `.modifier(TwFieldFocus(requested: ${node.focused ? expression(node.focused, site) : 'nil'}, onFocus: {`,
+          `.modifier(MvFieldFocus(requested: ${node.focused ? expression(node.focused, site) : 'nil'}, onFocus: {`,
         )
         out.indent(() => statements(node.focus ?? [], out, site))
         out.line('}, onBlur: {')
@@ -285,7 +292,7 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
           focus()
         } else
           out.block(
-            `TwTextArea(value: ${expression(ir.controlRead(node.text), site)}, hint: ${expression(node.hint, site)}) {`,
+            `MvTextArea(value: ${expression(ir.controlRead(node.text), site)}, hint: ${expression(node.hint, site)}) {`,
             () => {
               out.line(`TextEditor(text: ${control(node.text, site)})`)
               focus()
@@ -343,6 +350,20 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
     case 'instance':
       instance(node, out, site, !!barVisibility)
       break
+    case 'slot': {
+      const name = slotMember(node.name)
+      const kept = owned(name, site)
+      if (node.fallback.length === 0) {
+        out.line(kept)
+        break
+      }
+      out.line(`if let ${name}${kept === name ? '' : ` = ${kept}`} {`)
+      out.indent(() => out.line(name))
+      out.line('} else {')
+      out.indent(() => views(node.fallback))
+      out.line('}')
+      break
+    }
     case 'when':
       branches(
         node,
@@ -356,10 +377,24 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       break
     case 'each':
       out.block(repetition(node, site), () =>
-        views(node.children, binding(site, [node.item, node.index])),
+        row(node.items, node.children, out, binding(site, [node.item, node.index])),
       )
       break
   }
+}
+
+/**
+ * The views of one element of an array of objects, drawn in a view of their own: SwiftUI then
+ * draws again only the row of an object whose field changed, rather than the view of the whole
+ * array. A component shown for each element is already a view of its own.
+ */
+function row(items: ir.Expression, children: ir.View[], out: Writer, site: Site): void {
+  const [only, ...others] = children
+  const isOwn = only?.kind === 'instance' && others.length === 0
+  const views = () => children.forEach((child) => view(child, out, site))
+  if (isOwn || items.type.kind !== 'array' || items.type.element.kind !== 'object') return views()
+  site.needs.add('row')
+  out.block('MvRow {', views)
 }
 
 /**
@@ -372,7 +407,7 @@ function onDesktop(site: Site, modifier: string): string[] {
 
 /** Whether a view ends on a line that a modifier is indented under, not on what closes it. */
 export function endsOpen(node: ir.View): boolean {
-  if (node.kind === 'instance') return node.handlers.length === 0
+  if (node.kind === 'instance') return node.handlers.length === 0 && !node.slots?.length
   if (node.kind === 'screen') return endsOpen(node.content)
   if (isBoxed(node) && node.style.glassSpacing !== undefined) return false
   return node.kind === 'text' || node.kind === 'toggle' || node.kind === 'image'
@@ -520,14 +555,16 @@ export function pushedParameter(component: ir.Component): string {
     ),
   )
   for (const state of component.state) used.add(`_${state.name}`)
-  let parameter = '__twPushed'
+  let parameter = '__mvPushed'
   while (used.has(parameter)) parameter += '_'
   return parameter
 }
 
 /**
  * The view of another component, given its props and its handlers in the order that view declares
- * them. With handlers it takes one line for each thing it is given.
+ * them. With handlers it takes one line for each thing it is given. What it is given for its slots
+ * are closures that build views, the default one trailing as the content of SwiftUI's own
+ * containers is, and each laid out as what holds the slot lays out its children.
  */
 function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): void {
   const shown = site.components.get(node.component)
@@ -536,7 +573,9 @@ function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): 
     return
   }
   const name = identifier(shown.name)
-  const props = shown.props.flatMap(({ name }) => {
+  const props = shown.props.flatMap(({ name, bound }) => {
+    const place = bound && node.bound?.find((argument) => argument.name === name)?.place
+    if (place) return [`${identifier(name)}: ${projected(place, site)}`]
     const given = node.props.find((prop) => prop.name === name)
     return given ? [`${identifier(name)}: ${expression(given.value, site)}`] : []
   })
@@ -546,13 +585,31 @@ function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): 
     const handler = node.handlers.find((candidate) => candidate.event === event.name)
     return handler ? [{ event, handler }] : []
   })
-  if (handlers.length === 0) {
-    out.line(`${name}(${props.join(', ')})`)
+  const order = (slot: string) =>
+    slot === ir.DEFAULT_SLOT ? -1 : (shown.slots ?? []).findIndex(({ name }) => name === slot)
+  const given = (node.slots ?? []).toSorted((one, other) => order(one.slot) - order(other.slot))
+  const content = (filled: ir.SlotContent) => () => {
+    const inside = { ...site, within: slotHolder(shown.name, filled.slot, site) }
+    for (const child of filled.children) view(child, out, inside)
+  }
+  const [first] = given
+  const trailing = first?.slot === ir.DEFAULT_SLOT ? given : []
+  const labeled = trailing.length > 0 ? [] : given
+  const closures = (call: string) => {
+    trailing.forEach((filled, position) => {
+      out.line(position === 0 ? `${call} {` : `} ${slotMember(filled.slot)}: {`)
+      out.indent(content(filled))
+    })
+    out.line(trailing.length > 0 ? '}' : call)
+  }
+  if (handlers.length + labeled.length === 0) {
+    closures(props.length > 0 || trailing.length === 0 ? `${name}(${props.join(', ')})` : name)
     return
   }
   out.line(`${name}(`)
   out.indent(() => {
     for (const prop of props) out.line(`${prop},`)
+    const count = handlers.length + labeled.length
     handlers.forEach(({ event, handler }, position) => {
       const named = event.parameters.map((_, at) => {
         const parameter = handler.parameters[at]
@@ -560,10 +617,15 @@ function instance(node: ir.Instance, out: Writer, site: Site, pushed: boolean): 
       })
       out.line(`${handlerName(event.name)}: {${named.length > 0 ? ` ${named.join(', ')} in` : ''}`)
       out.indent(() => statements(handler.body, out, binding(site, handler.parameters)))
-      out.line(position === handlers.length - 1 ? '}' : '},')
+      out.line(position === count - 1 ? '}' : '},')
+    })
+    labeled.forEach((filled, position) => {
+      out.line(`${slotMember(filled.slot)}: {`)
+      out.indent(content(filled))
+      out.line(handlers.length + position === count - 1 ? '}' : '},')
     })
   })
-  out.line(')')
+  closures(')')
 }
 
 function quoted(written: string): string {
@@ -576,8 +638,8 @@ function text(content: ir.Expression, site: Site): string {
 }
 
 /**
- * Positions come from `enumerated`, whose pairs hold each element by value: an index into the
- * array could outlive the element it pointed at.
+ * Positions come with the elements, from the array as it was when the view was made: an index
+ * into the array could outlive the element it pointed at. The pairs are made as they are read.
  */
 function repetition(node: ir.Each, site: Site): string {
   const item = local(node.item, site)
@@ -588,7 +650,8 @@ function repetition(node: ir.Each, site: Site): string {
     const items = counted ?? expression(node.items, site)
     return `ForEach(${items}, id: \\.${key ?? 'self'}) { ${item} in`
   }
-  const pairs = `Array(${counted ? `(${counted})` : primary(node.items, site)}.enumerated())`
+  site.needs.add('indexed')
+  const pairs = `MvIndexed(${counted ?? expression(node.items, site)})`
   const identity = key === undefined ? 'offset' : key === 'self' ? 'element' : `element.${key}`
   return `ForEach(${pairs}, id: \\.${identity}) { ${index ?? '_'}, ${item} in`
 }

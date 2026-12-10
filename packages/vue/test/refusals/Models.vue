@@ -17,6 +17,7 @@ const names = ref(['Ana'])
     <Input v-model="shout" />
     <Input v-for="item in names" v-model="item" />
     <Input v-model="name" text="Twice" />
+    <Input v-model:text="name" />
     <Text v-show="count" text="Not a boolean" />
   </Stack>
 </template>

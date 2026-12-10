@@ -1,19 +1,26 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
-import type { Bindings, Emission, Held, Signature } from '@rafaelaugusto/typewing-typescript'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { Bindings, Emission, Held, Signature } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import type { TemplateScope } from './scope.js'
 
 type Names = ReadonlyMap<ts.Symbol, string>
 
 /**
- * A ref or a computed value is `name.value` in the script and `name` in the template. A prop is
- * `props.name` wherever the script's name for its props is in reach, and `name` in the template.
+ * A ref, a computed value or a model is `name.value` in the script and `name` in the template, and
+ * a reactive object is `name` in both. A prop is `props.name` wherever the script's name for its
+ * props is in reach, `name` where the script destructured it, and `name` in the template.
  */
 export class ComponentBindings implements Bindings {
   private readonly held = new Map<string, Held>()
   private readonly functions = new Map<string, Signature>()
   private readonly events = new Map<string, ir.Event>()
   private readonly declared = new Map<ts.Symbol, string>()
+  /** The props that the script destructured, by the name of each. */
+  private readonly destructured = new Map<ts.Symbol, string>()
+  /** The props that the component assigns, which are its models. */
+  private readonly models = new Set<string>()
+  /** The script's names for reactive objects, which are read without `.value`. */
+  private readonly reactive = new Set<string>()
   /** What the script calls its props, and what it calls to raise an event. */
   private given: string | undefined
   private raising: string | undefined
@@ -38,9 +45,28 @@ export class ComponentBindings implements Bindings {
     this.declare(name)
   }
 
-  declareProps(name: ts.Identifier | undefined, props: ir.Prop[]): void {
-    for (const prop of props) this.held.set(prop.name, { kind: 'prop', ...prop })
+  declareReactive(name: ts.Identifier, type: ir.Type): void {
+    this.declareState(name, type)
+    this.reactive.add(name.text)
+  }
+
+  declareProps(
+    name: ts.Identifier | undefined,
+    props: ir.Prop[],
+    destructured: readonly ts.Identifier[] = [],
+  ): void {
+    for (const prop of props) this.held.set(prop.name, reference(prop))
+    for (const prop of destructured) {
+      const symbol = this.checker.getSymbolAtLocation(prop)
+      if (symbol) this.destructured.set(symbol, prop.text)
+    }
     this.given = name && this.declare(name)
+  }
+
+  declareModel(name: ts.Identifier, prop: ir.Prop): void {
+    this.held.set(name.text, reference(prop))
+    this.models.add(prop.name)
+    this.declare(name)
   }
 
   declareEvents(name: ts.Identifier | undefined, events: ir.Event[]): void {
@@ -50,20 +76,32 @@ export class ComponentBindings implements Bindings {
 
   read(node: ts.Node): Held | undefined {
     if (ts.isIdentifier(node)) {
-      return this.holding(this.named(this.scope.props, node) ?? this.named(this.scope.names, node))
+      const declared = this.named(this.declared, node)
+      return this.holding(
+        this.named(this.scope.props, node) ??
+          this.named(this.scope.names, node) ??
+          this.named(this.destructured, node) ??
+          (declared !== undefined && this.reactive.has(declared) ? declared : undefined),
+      )
     }
     if (!ts.isPropertyAccessExpression(node)) return undefined
     if (this.given !== undefined && this.top(node.expression) === this.given) {
       const prop = this.held.get(node.name.text)
       return prop?.kind === 'prop' ? prop : undefined
     }
-    return node.name.text === 'value' ? this.ref(node.expression) : undefined
+    const isRef = node.name.text === 'value' && !this.reactive.has(this.top(node.expression) ?? '')
+    return isRef ? this.ref(node.expression) : undefined
   }
 
-  /** A ref or a computed value named as itself in the script, the way `watch` takes one. */
+  bound(node: ts.Node): ir.PropReference | undefined {
+    const held = this.read(node)
+    return held?.kind === 'prop' && this.models.has(held.name) ? held : undefined
+  }
+
+  /** A ref, a computed value or a model named as itself in the script, the way `watch` takes one. */
   ref(node: ts.Node): Held | undefined {
     const held = this.holding(this.named(this.declared, node))
-    return held?.kind === 'prop' ? undefined : held
+    return held?.kind === 'prop' && !this.models.has(held.name) ? undefined : held
   }
 
   function(node: ts.Node): Signature | undefined {
@@ -99,4 +137,10 @@ export class ComponentBindings implements Bindings {
       : this.checker.getSymbolAtLocation(node)
     return symbol && names.get(symbol)
   }
+}
+
+/** What reads a prop. */
+function reference({ name, type, span }: ir.Prop): Held {
+  const read = { kind: 'prop' as const, name, type, span }
+  return read
 }

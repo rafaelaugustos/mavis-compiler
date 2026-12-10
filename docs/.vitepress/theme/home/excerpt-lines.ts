@@ -35,44 +35,45 @@ export function through(file: string, start: string, ending: string): string {
 
 export function nativeExcerpts(swift: string, kotlin: string) {
   const s = (start: string, count = 1) => lines(swift, start, count)
+  const computed = (name: string) =>
+    swift.includes(`private var ${name}Cache`)
+      ? s(`private var ${name}Cache`, 4)
+      : s(`private var ${name}:`, 3)
   const k = (start: string, count = 1) => lines(kotlin, start, count)
   return {
     swift: {
       bar: block(swift, '.navigationTitle(Text(verbatim: "Expenses"))', '.toolbar {'),
       list: block(swift, 'ForEach(shown'),
       filter: [
-        s('private var shown', 3),
+        computed('shown'),
         s('Toggle(isOn:', swift.includes('Toggle(isOn: Binding') ? 4 : 2),
       ].join('\n\n'),
       form: [
         s('TextField(text:', swift.includes('TextField(text: Binding') ? 11 : 7),
         s('.glass(cornerRadius: 26)'),
       ].join('\n\n'),
-      totals: [
-        s('private var total', 3),
-        s('total.fixed(2)'),
-        s('`open`.fixed(2)'),
-        s('.glass()'),
-      ].join('\n\n'),
+      totals: [computed('total'), s('total.fixed(2)'), s('`open`.fixed(2)'), s('.glass()')].join(
+        '\n\n',
+      ),
     },
     kotlin: {
       bar: block(kotlin, 'Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)'),
-      list: block(kotlin, '__twState.shown.forEach'),
+      list: block(kotlin, '__mvState.shown.forEach'),
       filter: [
         k('val shown: List'),
         k(
-          'TwToggle(__twState.onlyOpen',
-          kotlin.includes('TwToggle(__twState.onlyOpen, twEdit') ? 3 : 1,
+          'MvToggle(__mvState.onlyOpen',
+          kotlin.includes('MvToggle(__mvState.onlyOpen, mvEdit') ? 3 : 1,
         ),
       ].join('\n\n'),
       form: k(
-        'TwInput(__twState.title',
-        kotlin.includes('TwInput(__twState.title, twEdit') ? 6 : 2,
+        'MvInput(__mvState.title',
+        kotlin.includes('MvInput(__mvState.title, mvEdit') ? 6 : 2,
       ),
       totals: [
         k('val total: Double'),
-        k('BasicText((twFixed(__twState.total'),
-        k('BasicText((twFixed(__twState.open'),
+        k('BasicText((mvFixed(__mvState.total'),
+        k('BasicText((mvFixed(__mvState.open'),
       ].join('\n\n'),
     },
   } satisfies Record<'swift' | 'kotlin', Record<Part, string>>

@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type { ElementReader } from './reader.js'
 import { SCREEN } from './room.js'
 import { isSymbol } from './image.js'
@@ -28,7 +28,7 @@ export function tabs(element: ElementReader): ir.Tabs {
       tab.refuse('unsupported-page', 'Each Tab needs a unique nonempty literal id')
     if (id) ids.add(id)
     if (icon !== undefined && !isSymbol(icon))
-      tab.refuse('unsupported-value', 'Use a Typewing symbol for the tab icon')
+      tab.refuse('unsupported-value', 'Use a Mavis Compiler symbol for the tab icon')
     const [entry, ...rest] = tab.nodes()
     if (
       entry &&

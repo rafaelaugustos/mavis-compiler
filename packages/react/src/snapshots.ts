@@ -1,6 +1,6 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import type { Imported } from '@rafaelaugusto/typewing-frontend'
-import { changingReads, type Held } from '@rafaelaugusto/typewing-typescript'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import type { Imported } from '@rafaelaugusto/mavis-compiler-frontend'
+import { changingReads, type Held } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import type { ReactBindings } from './bindings.js'
 import { trackArrayIdentity } from './identity.js'
@@ -78,7 +78,8 @@ export function snapshotHandlers(
         if (s.kind === 'call') calls.push(s)
         if (
           (s.kind === 'assign' && s.target.kind === 'member') ||
-          ((s.kind === 'append' || s.kind === 'remove') && s.target.kind !== 'local')
+          ((s.kind === 'append' || s.kind === 'remove' || s.kind === 'sort') &&
+            s.target.kind !== 'local')
         ) {
           diagnostics.push({
             code: 'unsupported-state',

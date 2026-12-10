@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { expr, name, quote, statements, type Context } from './kotlin.js'
 import { codec } from './storage.js'
 
@@ -7,7 +7,7 @@ export function http(r: ir.HttpRequest | ir.HttpCall, out: ir.Writer, ctx: Conte
   out.line(
     call
       ? `${ctx.owner}.${ir.httpSlot(r.span)}.send(`
-      : `${r.refreshable ? 'val __twRefresh = ' : ''}TwRequest(`,
+      : `${r.refreshable ? 'val __mvRefresh = ' : ''}MvRequest(`,
   )
   out.indent(() => {
     out.line(
@@ -27,8 +27,8 @@ export function http(r: ir.HttpRequest | ir.HttpCall, out: ir.Writer, ctx: Conte
         : control?.kind === 'binding'
           ? control.parameter
           : undefined
-      const raw = parameter === '__twJSON' ? '__twBody' : '__twJSON'
-      out.line(`receive = twReceive@{ ${raw} ->`)
+      const raw = parameter === '__mvJSON' ? '__mvBody' : '__mvJSON'
+      out.line(`receive = mvReceive@{ ${raw} ->`)
       out.indent(() => {
         const decoded = `${codec(result, ctx)}.decode(kotlinx.serialization.json.Json.parseToJsonElement(${raw}), true)`
         if (parameter) {
@@ -37,7 +37,7 @@ export function http(r: ir.HttpRequest | ir.HttpCall, out: ir.Writer, ctx: Conte
             data ? data.body : control?.kind === 'binding' ? control.body : [],
             out,
             ctx,
-            'twReceive',
+            'mvReceive',
           )
         } else if (control && control.kind !== 'binding')
           out.line(`${expr(control, ctx)} = ${decoded}`)
@@ -54,8 +54,8 @@ export function http(r: ir.HttpRequest | ir.HttpCall, out: ir.Writer, ctx: Conte
       const args = Array.from({ length: count }, (_, i) =>
         handler?.parameters[i] ? name(handler.parameters[i]!) : '_',
       )
-      out.line(`${event} = twEvent@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`)
-      if (handler) out.indent(() => statements(handler.body, out, ctx, 'twEvent'))
+      out.line(`${event} = mvEvent@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`)
+      if (handler) out.indent(() => statements(handler.body, out, ctx, 'mvEvent'))
       out.line('},')
     }
   })

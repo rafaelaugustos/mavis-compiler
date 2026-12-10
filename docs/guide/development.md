@@ -21,7 +21,7 @@ fixtures/counter/
   react/Counter.tsx              React source
   dart/counter.dart              Dart source
   ir.json                        what the frontend makes of it
-  swiftui/Counter.swift          what the backend writes
+  swiftui/Views/Counter.swift    what the backend writes
 ```
 
 The frontend is tested from the source to `ir.json`, the backend from `ir.json` to Swift, and the compiler from end to end. Refusals have their own cases under `packages/*/test/refusals/`: a source file next to the report it must produce. After an intended change, `npx vitest run -u` rewrites the expected files.
@@ -41,7 +41,7 @@ examples/expenses/
 
 The suite regenerates all four projects and compares them. The React and Dart suites compare all 16 layouts with their Vue fixtures. The Compose workflow builds the Android APK from each frontend and exercises the three desktop expense flows with a [Compose UI test](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-desktop-ui-testing.html). On a Mac with Xcode it also type-checks the sources of each app together, for iOS and for macOS, and each manifest against the one Xcode reads packages with.
 
-The guide is at [typewing.rafaelaugusto.dev](https://typewing.rafaelaugusto.dev). It is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
+The guide is at [mavis-compiler.rafaelaugusto.dev](https://mavis-compiler.rafaelaugusto.dev). It is a [VitePress](https://vitepress.dev) site in `docs/`, and what moves on it is [Jolt](https://github.com/rafaelaugustos/jolt). Its home page quotes `examples/expenses` from the files themselves, so its build fails when a line it quotes is gone.
 
 ```sh
 npm run docs:dev     # the site, served while it is written
@@ -54,6 +54,6 @@ Versioning also updates the Dart pubspec and lockfile and requires the Dart SDK 
 node scripts/release.ts version 0.2.0
 ```
 
-Once that is on `main`, publishing a GitHub release whose tag is the version, as `v0.2.0`, runs [`.github/workflows/release.yml`](https://github.com/rafaelaugustos/typewing/blob/main/.github/workflows/release.yml). It checks that the tag is on `main` and that every package is at its version, runs the build, the type checks, the formatting and the suite, and publishes each package after the ones it depends on, with provenance and the `NPM_TOKEN` secret. A version that is on npm already is skipped, so a release that stopped halfway is finished by running the workflow again from its tag. A version with a dash, as `0.2.0-rc.1`, goes out under `next`.
+Once that is on `main`, publishing a GitHub release whose tag is the version, as `v0.2.0`, runs [`.github/workflows/release.yml`](https://github.com/rafaelaugustos/mavis-compiler/blob/main/.github/workflows/release.yml). It checks that the tag is on `main` and that every package is at its version, runs the build, the type checks, the formatting and the suite, and publishes each package after the ones it depends on, with provenance. npm takes the workflow itself as the publisher through [trusted publishing](https://docs.npmjs.com/trusted-publishers), once each package names `release.yml` of this repository on npmjs.com; until then, or as a fallback, it publishes with the `NPM_TOKEN` secret. A version that is on npm already is skipped, so a release that stopped halfway is finished by running the workflow again from its tag. A version with a dash, as `0.2.0-rc.1`, goes out under `next`.
 
-The packages are public, in the `@rafaelaugusto` scope on npm: the compiler is `@rafaelaugusto/typewing`, the parts it is made of are `@rafaelaugusto/typewing-*`, and `@rafaelaugusto/create-typewing` is the starter that `pnpm create @rafaelaugusto/typewing` runs. The token's account has to be able to publish to that scope: npm answers `404 Not Found` to a package of a scope that the account cannot publish to, and to a token it does not know.
+The packages are public, in the `@rafaelaugusto` scope on npm: the compiler is `@rafaelaugusto/mavis-compiler`, the parts it is made of are `@rafaelaugusto/mavis-compiler-*`, and `@rafaelaugusto/create-mavis-compiler` is the starter that `pnpm create @rafaelaugusto/mavis-compiler` runs. The token's account has to be able to publish to that scope: npm answers `404 Not Found` to a package of a scope that the account cannot publish to, and to a token it does not know.

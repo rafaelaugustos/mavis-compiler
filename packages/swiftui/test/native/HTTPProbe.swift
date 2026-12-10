@@ -9,14 +9,14 @@ struct HTTPProbe {
         var errors: [String] = [], fields: [String] = []
         var starts = 0, successes = 0
         func request(_ path: String, _ method: String = "GET", _ decode: Bool = true,
-                     query: String? = nil) -> TwRequest.Operation {
-            TwRequest.Operation(method: method, url: base + path, query: query,
+                     query: String? = nil) -> MvRequest.Operation {
+            MvRequest.Operation(method: method, url: base + path, query: query,
                       bodyData: { ["POST", "PATCH"].contains(method) ? try JSONEncoder().encode(Catalog.Draft(title: "Kindred")) : nil },
                       receive: { data in if decode { books = try JSONDecoder().decode([Catalog.Book].self, from: data) } },
                       start: { starts += 1 }, success: { successes += 1 },
                       fieldError: { fields.append($0 + ":" + $1) }, error: { errors.append($0) })
         }
-        let owner = TwRequest.Owner()
+        let owner = MvRequest.Owner()
         let slow = owner.run(request("/slow"))
         _ = try await URLSession.shared.data(from: URL(string: base + "/barrier")!)
         await owner.run(request("/books", query: "A+B & café"))?.value

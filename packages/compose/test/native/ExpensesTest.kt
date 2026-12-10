@@ -6,9 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import typewing.generated.Expenses
-import typewing.generated.TwAction
-import typewing.generated.TwNavigation
+import com.example.expenses.designsystem.MvAction
+import com.example.expenses.designsystem.MvNavigation
+import com.example.expenses.ui.Expenses
 
 class ExpensesTest {
     @get:Rule val ui = createComposeRule()
@@ -71,14 +71,14 @@ class ExpensesTest {
     @Test fun repeatedIdsKeepSeparateStateUntilPopped() = with(ui) {
         setContent {
             var path by remember { mutableStateOf(emptyList<String>()) }
-            TwNavigation(path, { path = it }, Modifier, root = {
-                TwAction("Open", null) { path = listOf("item") }
+            MvNavigation(path, { path = it }, Modifier, root = {
+                MvAction("Open", null) { path = listOf("item") }
             }) { id, back ->
                 var edits by remember { mutableIntStateOf(0) }
                 Column {
-                    TwAction("Edits $edits", null) { edits++ }
-                    TwAction("Push again", null) { path = path + id }
-                    TwAction("Go back", null, back)
+                    MvAction("Edits $edits", null) { edits++ }
+                    MvAction("Push again", null) { path = path + id }
+                    MvAction("Go back", null, back)
                 }
             }
         }

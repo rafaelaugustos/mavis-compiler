@@ -4,7 +4,7 @@
 9:27 unknown-attribute: flat is not supported on Toolbar yet
 10:7 unsupported-page: Navigation provides the Back button for a destination Screen
 11:15 unsupported-value: action must be written as done or cancel or edit or save or add or compose or reply or share or organize or bookmarks or search or refresh or stop or camera or trash or play or pause or rewind or fastForward or undo or redo or close
-12:7 unsupported-page: Unknown Typewing icon: res://plus
+12:7 unsupported-page: Unknown Mavis Compiler icon: res://plus
 13:7 unsupported-page: An Action needs text, an icon or a standard action
 14:27 unknown-attribute: android.position is not supported on Action yet
 15:7 unsupported-page: A Toolbar accepts Action children and a title attribute

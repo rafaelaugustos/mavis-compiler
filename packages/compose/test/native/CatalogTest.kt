@@ -1,4 +1,6 @@
-package typewing.generated
+package com.example.catalog
+
+import com.example.catalog.ui.*
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule

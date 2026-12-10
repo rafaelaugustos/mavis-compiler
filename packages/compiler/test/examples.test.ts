@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Platform } from '@rafaelaugusto/typewing-ir'
+import type { Platform } from '@rafaelaugusto/mavis-compiler-ir'
 import { describe, expect, it } from 'vitest'
 import {
   hasManifestAPI,
@@ -32,7 +32,7 @@ describe.each<Platform>(['mobile', 'desktop'])('expenses for %s', (platform) => 
 
   /** The app as it is written to a folder, with the paths of its Swift sources and its manifest. */
   const written = () => {
-    const directory = mkdtempSync(join(tmpdir(), 'typewing-'))
+    const directory = mkdtempSync(join(tmpdir(), 'mavis-'))
     const paths = build().files.map((file) => {
       const path = join(directory, file.path)
       mkdirSync(dirname(path), { recursive: true })
@@ -52,13 +52,14 @@ describe.each<Platform>(['mobile', 'desktop'])('expenses for %s', (platform) => 
     expect(diagnostics).toEqual([])
     expect(files.map(({ path }) => path)).toEqual([
       `${app}/Package.swift`,
-      `${app}/Sources/ExpensesApp.swift`,
-      `${app}/Sources/Expense.swift`,
-      `${app}/Sources/ExpenseRoute.swift`,
-      `${app}/Sources/Expenses.swift`,
-      `${app}/Sources/ExpenseRow.swift`,
-      `${app}/Sources/ExpenseDetail.swift`,
-      `${app}/Sources/ExpenseEditor.swift`,
+      `${app}/Sources/App/ExpensesApp.swift`,
+      `${app}/Sources/Models/Expense.swift`,
+      `${app}/Sources/Models/ExpenseRoute.swift`,
+      `${app}/Sources/Views/Expenses.swift`,
+      `${app}/Sources/Views/ExpenseRow.swift`,
+      `${app}/Sources/Views/ExpenseDetail.swift`,
+      `${app}/Sources/Views/ExpenseEditor.swift`,
+      `${app}/Sources/Support/MvComputed.swift`,
     ])
     for (const file of files) {
       await expect(file.contents).toMatchFileSnapshot(join(example, folder, file.path))

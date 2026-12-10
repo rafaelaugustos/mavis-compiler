@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type { Element, Node } from '../element.js'
 import type { ElementReader } from './reader.js'
 import { request } from './request.js'
@@ -177,7 +177,7 @@ function actionItem(element: ElementReader): ir.BarItem | undefined {
   const standard = element.constant('action', ACTIONS)
   const symbol = element.written('icon')
   const action = element.event('click') ?? []
-  if (symbol && !isSymbol(symbol)) element.refuse(CODE, `Unknown Typewing icon: ${symbol}`)
+  if (symbol && !isSymbol(symbol)) element.refuse(CODE, `Unknown Mavis Compiler icon: ${symbol}`)
   if (standard && symbol) element.refuse(CODE, 'An Action takes either action or icon')
   const icon: ir.Icon | undefined = standard
     ? { kind: 'standard', action: standard }

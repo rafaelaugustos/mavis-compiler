@@ -4,7 +4,7 @@ import type { Statement } from './statement.js'
 import type { Type } from './type.js'
 import type { View } from './view.js'
 
-export const IR_VERSION = 20
+export const IR_VERSION = 21
 
 export interface Module {
   version: typeof IR_VERSION
@@ -21,6 +21,8 @@ export interface Component {
   name: string
   props: Prop[]
   events: Event[]
+  /** The slots that its view shows, in the order they are first written. */
+  slots?: SlotDeclaration[]
   /** The kinds of object that only this component knows. None is named like one of the module. */
   models: Model[]
   state: State[]
@@ -34,12 +36,30 @@ export interface Component {
   span: Span
 }
 
-/** A value that whoever shows the component gives it, and that the component only reads. */
+/**
+ * A value that whoever shows the component gives it. The component only reads it, unless it is
+ * bound: then whoever shows it gives a place, and assigning the prop assigns that place.
+ */
 export interface Prop {
   /** A companion argument for an array whose reference identity is observed. */
   identityOf?: string
   name: string
   type: Type
+  /** A constant that the prop holds when whoever shows the component gives none. */
+  default?: Expression
+  /**
+   * Whether the component assigns it. It is never read after it is assigned in one run of
+   * statements, so a target may show the new value at once or once the place has it.
+   */
+  bound?: true
+  span: Span
+}
+
+/** Views that whoever shows a component may give it, for each `slot` of that name in its view. */
+export interface SlotDeclaration {
+  name: string
+  /** Whether a `slot` of that name has views of its own for when it is given nothing. */
+  fallback: boolean
   span: Span
 }
 

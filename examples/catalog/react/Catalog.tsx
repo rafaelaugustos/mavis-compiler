@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { request } from '@rafaelaugusto/typewing/http'
+import { request } from '@rafaelaugusto/mavis-compiler/http'
 import {
   Navigation,
   Screen,
@@ -13,7 +13,7 @@ import {
   Input,
   Text,
   Button,
-} from '@rafaelaugusto/typewing-react/ui'
+} from '@rafaelaugusto/mavis-compiler-react/ui'
 
 interface Book {
   id: string

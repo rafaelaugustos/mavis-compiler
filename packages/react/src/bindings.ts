@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   conform,
   inlineFunction,
@@ -9,10 +9,10 @@ import {
   type Context,
   type Held,
   type Signature,
-} from '@rafaelaugusto/typewing-typescript'
+} from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 
-export const UI = '@rafaelaugusto/typewing-react/ui'
+export const UI = '@rafaelaugusto/mavis-compiler-react/ui'
 
 /** Resolve the import declaration so aliases work and local functions with hook names stay local. */
 export function imported(

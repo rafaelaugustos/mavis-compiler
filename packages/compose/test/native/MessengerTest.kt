@@ -1,4 +1,7 @@
-package typewing.generated
+package com.example.messenger
+
+import com.example.messenger.designsystem.*
+import com.example.messenger.ui.*
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
@@ -73,7 +76,7 @@ class MessengerTest {
         var revision by mutableIntStateOf(0)
         var height by mutableIntStateOf(180)
         setContent {
-            TwAnchoredList(items, { it }, Modifier.width(280.dp).height(height.dp), true, true, jump, "center", revision.toDouble()) { _, id ->
+            MvAnchoredList(items, { it }, Modifier.width(280.dp).height(height.dp), true, true, jump, "center", revision.toDouble()) { _, id ->
                 Box(Modifier.height(if (id.endsWith("0")) 66.dp else 31.dp)) { BasicText(id) }
             }
         }
@@ -101,8 +104,8 @@ class MessengerTest {
     @Test fun relativeWidthCapsLongContentAndLetsShortContentHug(): Unit = with(ui) {
         setContent {
             Column(Modifier.width(200.dp)) {
-                Box(Modifier.twMaxWidth(0.5f).width(180.dp).height(12.dp).testTag("long"))
-                Box(Modifier.twMaxWidth(0.5f).width(35.dp).height(12.dp).testTag("short"))
+                Box(Modifier.mvMaxWidth(0.5f).width(180.dp).height(12.dp).testTag("long"))
+                Box(Modifier.mvMaxWidth(0.5f).width(35.dp).height(12.dp).testTag("short"))
             }
         }
         onNodeWithTag("long").assertWidthIsEqualTo(100.dp)

@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
 const INTEGER = { kind: 'integer' } as const
 
@@ -157,6 +157,8 @@ interface Scope {
   variables: ReadonlyMap<string, ir.Let>
   /** What a `return` here gives its value to. */
   result: string | undefined
+  /** The locals in reach that are never below zero. */
+  nonNegative?: ReadonlySet<string>
 }
 
 /** Rewrites a component for one guess of which names hold integers, noting the names it refutes. */
@@ -179,7 +181,11 @@ class Narrowing {
       ...(node.captures && {
         captures: node.captures.map((c) => ({ ...c, value: this.retype(c.value) })),
       }),
-      props: node.props.map((prop) => ({ ...prop, type: this.held(prop.name, prop.type) })),
+      props: node.props.map((prop) => ({
+        ...prop,
+        type: this.held(prop.name, prop.type),
+        ...(prop.default && { default: this.given(prop.name, prop.default) }),
+      })),
       events: node.events.map((event) => ({
         ...event,
         parameters: event.parameters.map((parameter) => ({
@@ -245,13 +251,22 @@ class Narrowing {
   private within(bound: Bound[], result = this.scope.result): Narrowing {
     const locals = new Map(this.scope.locals)
     const variables = new Map(this.scope.variables)
+    const nonNegative = new Set(this.scope.nonNegative)
     for (const [name, whole, declared] of bound) {
       if (name === undefined) continue
       locals.set(name, whole)
+      nonNegative.delete(name)
       if (declared) variables.set(name, declared)
       else variables.delete(name)
     }
-    const scope = { locals, variables, result }
+    const scope = { locals, variables, result, nonNegative }
+    return new Narrowing(this.whole, this.module, this.integers, this.refuted, scope)
+  }
+
+  /** The same scope, knowing that a local in it is never below zero. */
+  private knowing(name: string): Narrowing {
+    const nonNegative = new Set(this.scope.nonNegative).add(name)
+    const scope = { ...this.scope, nonNegative }
     return new Narrowing(this.whole, this.module, this.integers, this.refuted, scope)
   }
 
@@ -286,7 +301,7 @@ class Narrowing {
 
   /** What a place gives its values to. */
   private holder(place: ir.Place): Holder | undefined {
-    if (place.kind === 'state') return place.name
+    if (place.kind === 'state' || place.kind === 'prop') return place.name
     return place.kind === 'local' ? this.scope.variables.get(place.name) : owner(place)
   }
 
@@ -319,12 +334,24 @@ class Narrowing {
     })
   }
 
-  /** A prop is a holder of the component shown, and so are the values its events hand over. */
+  /**
+   * A prop is a holder of the component shown, and so are the values its events hand over. A
+   * bound prop and its place give each other their values.
+   */
   private instance(node: ir.Instance): ir.Instance {
     const shown = this.module.components.get(node.component)
     const handed = (event: string, position: number) => {
       const parameter = shown?.events.find(({ name }) => name === event)?.parameters[position]
       return parameter !== undefined && this.holds(valueOf(event, parameter.name), shown?.name)
+    }
+    const bound = (name: string, place: ir.Place): ir.Place => {
+      if (!shown) return this.place(place)
+      this.given(name, place, shown.name)
+      const holder = this.holder(place)
+      if (holder !== undefined && this.holds(holder) && !this.holds(name, shown.name)) {
+        this.refuted.add(this.named(holder))
+      }
+      return this.place(place)
     }
     return {
       ...node,
@@ -332,17 +359,31 @@ class Narrowing {
         ...prop,
         value: shown ? this.given(prop.name, prop.value, shown.name) : this.retype(prop.value),
       })),
+      ...(node.bound && {
+        bound: node.bound.map((argument) => ({
+          ...argument,
+          place: bound(argument.name, argument.place),
+        })),
+      }),
       handlers: node.handlers.map((handler) => ({
         ...handler,
         body: this.within(
           handler.parameters.map((name, position) => bind(name, handed(handler.event, position))),
         ).statements(handler.body),
       })),
+      ...(node.slots && {
+        slots: node.slots.map((content) => ({
+          ...content,
+          children: this.views(content.children),
+        })),
+      }),
     }
   }
 
   private place(node: ir.Place): ir.Place {
-    if (node.kind === 'state') return { ...node, type: this.held(node.name, node.type) }
+    if (node.kind === 'state' || node.kind === 'prop') {
+      return { ...node, type: this.held(node.name, node.type) }
+    }
     if (node.kind === 'member') {
       return { ...node, of: this.retype(node.of), type: this.held(owner(node), node.type) }
     }
@@ -532,6 +573,8 @@ class Narrowing {
         return { ...node, on: this.control(node.on) }
       case 'instance':
         return this.instance(node)
+      case 'slot':
+        return { ...node, fallback: this.views(node.fallback) }
       case 'when':
         return {
           ...node,
@@ -575,7 +618,11 @@ class Narrowing {
     let inside: Narrowing = this
     return body.map((node) => {
       const narrowed = inside.statement(node)
-      if (node.kind === 'let') inside = inside.declaring(node)
+      if (node.kind === 'let') {
+        const isNonNegative = !node.mutable && inside.isNonNegative(node.value)
+        inside = inside.declaring(node)
+        if (isNonNegative) inside = inside.knowing(node.name)
+      }
       return narrowed
     })
   }
@@ -611,6 +658,19 @@ class Narrowing {
           start: this.retype(node.start),
           count: this.retype(node.count),
         }
+      case 'sort':
+        return {
+          ...node,
+          target: this.place(node.target),
+          compare: node.compare && this.compared(node.target, node.compare),
+        }
+      case 'iterate': {
+        const inside = this.within([
+          bind(node.item, this.isIntegral(node.of)),
+          bind(node.index, true),
+        ])
+        return { ...node, of: this.retype(node.of), body: inside.statements(node.body) }
+      }
       case 'http':
         return {
           ...node,
@@ -627,7 +687,9 @@ class Narrowing {
       case 'emit':
         return { ...node, arguments: this.raised(node.event, node.arguments) }
       case 'loop': {
-        const inside = this.declaring(node.variable)
+        const counted = this.isNonNegative(node.variable.value) && counts(node)
+        const declared = this.declaring(node.variable)
+        const inside = counted ? declared.knowing(node.variable.name) : declared
         return {
           ...node,
           variable: this.statement(node.variable) as ir.Let,
@@ -670,12 +732,8 @@ class Narrowing {
       case 'invoke':
         return this.holds(resultOf(node.function))
       case 'arithmetic':
-        return (
-          node.operator !== '/' &&
-          node.operator !== '%' &&
-          this.isIntegral(node.left) &&
-          this.isIntegral(node.right)
-        )
+        if (node.operator === '%' && !this.isRemainderWhole(node)) return false
+        return node.operator !== '/' && this.isIntegral(node.left) && this.isIntegral(node.right)
       case 'negation':
         return this.isIntegral(node.operand)
       case 'conditional':
@@ -702,6 +760,14 @@ class Narrowing {
       case 'round':
       case 'abs':
         return this.isIntegral(node.operand)
+      case 'find':
+        return this.isIntegral(node.of) && this.isIntegral(node.fallback)
+      case 'slice':
+      case 'sorted':
+        return this.isIntegral(node.of)
+      case 'extremum':
+        return node.operands.every((operand) => this.isIntegral(operand))
+      case 'split':
       case 'object':
       case 'comparison':
       case 'logical':
@@ -713,6 +779,45 @@ class Narrowing {
       case 'parse':
       case 'fixed':
       case 'isNaN':
+        return false
+    }
+  }
+
+  /**
+   * A remainder of integers is an integer when it can neither be NaN, as it is for a divisor of
+   * zero, nor -0, as it is for a dividend below zero that the divisor divides.
+   */
+  private isRemainderWhole(node: ir.Arithmetic): boolean {
+    const { right } = node
+    const divisor =
+      right.kind === 'negation' && right.operand.kind === 'literal' ? right.operand : right
+    return (
+      divisor.kind === 'literal' &&
+      typeof divisor.value === 'number' &&
+      divisor.value !== 0 &&
+      this.isNonNegative(node.left)
+    )
+  }
+
+  /** Whether an integer is never below zero, nor -0. */
+  private isNonNegative(node: ir.Expression): boolean {
+    switch (node.kind) {
+      case 'literal':
+        return typeof node.value === 'number' && node.value >= 0 && !Object.is(node.value, -0)
+      case 'length':
+        return true
+      case 'local':
+        return this.scope.nonNegative?.has(node.name) === true
+      case 'arithmetic':
+        if (node.operator === '%') return this.isNonNegative(node.left)
+        return (
+          (node.operator === '+' || node.operator === '*') &&
+          this.isNonNegative(node.left) &&
+          this.isNonNegative(node.right)
+        )
+      case 'conditional':
+        return this.isNonNegative(node.then) && this.isNonNegative(node.else)
+      default:
         return false
     }
   }
@@ -801,6 +906,20 @@ class Narrowing {
       case 'round':
       case 'abs':
         return { ...node, operand: this.widen(node.operand) }
+      case 'find':
+        return this.found(node)
+      case 'slice':
+        return this.sliced(node, node.type)
+      case 'split':
+        return { ...node, of: this.retype(node.of) }
+      case 'extremum':
+        return { ...node, operands: node.operands.map((operand) => this.widen(operand)) }
+      case 'sorted':
+        return {
+          ...node,
+          of: this.retype(node.of),
+          compare: node.compare && this.compared(node.of, node.compare),
+        }
     }
   }
 
@@ -872,6 +991,24 @@ class Narrowing {
         return this.asInteger(node.operand)
       case 'abs':
         return { ...node, operand: this.asInteger(node.operand), type: INTEGER }
+      case 'find':
+        return this.found(node)
+      case 'slice':
+        return this.sliced(node, type)
+      case 'extremum':
+        return {
+          ...node,
+          operands: node.operands.map((operand) => this.asInteger(operand)),
+          type: INTEGER,
+        }
+      case 'sorted':
+        return {
+          ...node,
+          of: this.retype(node.of),
+          compare: node.compare && this.compared(node.of, node.compare),
+          type: arrayOf(node.type, 'integer'),
+        }
+      case 'split':
       case 'object':
       case 'comparison':
       case 'logical':
@@ -908,6 +1045,36 @@ class Narrowing {
     }
   }
 
+  /** A found element is an integer when the array holds integers and the fallback is one. */
+  private found(node: ir.Find): ir.Find {
+    const whole = this.isIntegral(node)
+    const inside = this.within([bind(node.item, whole), bind(node.index, true)])
+    return {
+      ...node,
+      of: whole || !this.isIntegral(node.of) ? this.retype(node.of) : this.widen(node.of),
+      body: inside.retype(node.body),
+      fallback: whole ? this.asInteger(node.fallback) : this.widen(node.fallback),
+      type: whole ? withNumbers(node.type, 'integer') : node.type,
+    }
+  }
+
+  private sliced(node: ir.Slice, type: ir.Type): ir.Slice {
+    return {
+      ...node,
+      of: this.retype(node.of),
+      start: this.retype(node.start),
+      end: node.end && this.retype(node.end),
+      type,
+    }
+  }
+
+  /** Both elements that a comparator is given follow the array. */
+  private compared(of: ir.Expression, compare: ir.Comparator): ir.Comparator {
+    const whole = this.isIntegral(of)
+    const inside = this.within([bind(compare.first, whole), bind(compare.second, whole)])
+    return { ...compare, body: inside.retype(compare.body) }
+  }
+
   /** A value is looked for among numbers of its own kind. */
   private searched(node: ir.Search): ir.Search {
     const whole = this.isIntegral(node.of) && this.isIntegral(node.value)
@@ -935,4 +1102,32 @@ class Narrowing {
     }
     return { kind: 'convert', value: this.asInteger(node), type: withNumbers(node.type, 'double') }
   }
+}
+
+/**
+ * Whether a counted loop only ever adds to its variable: it steps by adding what is never below
+ * zero and its body never gives the variable another value.
+ */
+function counts(node: ir.CountedLoop): boolean {
+  const { name } = node.variable
+  const { step } = node
+  const isLiteral = (value: ir.Expression) =>
+    value.kind === 'literal' && typeof value.value === 'number' && value.value >= 0
+  if (
+    step.target.kind !== 'local' ||
+    step.target.name !== name ||
+    step.operator !== '+=' ||
+    !isLiteral(step.value)
+  )
+    return false
+  let changed = false
+  ir.visitStatements(node.body, {
+    write(target) {
+      if (target.kind === 'local' && target.name === name) changed = true
+    },
+    statement(inner) {
+      if (inner.kind === 'let' && inner.name === name) changed = true
+    },
+  })
+  return !changed
 }

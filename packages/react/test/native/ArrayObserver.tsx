@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Text } from '@rafaelaugusto/typewing-react/ui'
+import { Text } from '@rafaelaugusto/mavis-compiler-react/ui'
 
 interface Props {
   items: string[]

@@ -1,7 +1,7 @@
 {
-  "name": "@rafaelaugusto/typewing-ui",
-  "version": "0.2.0",
-  "description": "The Typewing component vocabulary and layout shared by source frontends.",
+  "name": "@rafaelaugusto/mavis-compiler-ui",
+  "version": "0.3.0",
+  "description": "The Mavis Compiler component vocabulary and layout shared by source frontends.",
   "type": "module",
   "exports": {
     ".": {
@@ -19,15 +19,15 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.2.0",
+    "@rafaelaugusto/mavis-compiler-ir": "0.3.0",
     "postcss": "^8.5.34"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
     "directory": "packages/ui"
   },
-  "homepage": "https://typewing.rafaelaugusto.dev",
+  "homepage": "https://mavis-compiler.rafaelaugusto.dev",
   "publishConfig": {
     "access": "public"
   },

@@ -1,4 +1,4 @@
-import type { BarEntry, Expression, View } from '@rafaelaugusto/typewing-ir'
+import type { BarEntry, Expression, View } from '@rafaelaugusto/mavis-compiler-ir'
 
 const literal = (value?: Expression) => (value?.kind === 'literal' ? value.value : undefined)
 function bar(entry: BarEntry): unknown {
@@ -50,7 +50,13 @@ export function layout(view: View): unknown {
       return [view.kind, identity, view.children.map(layout)]
     }
     case 'instance':
-      return [view.kind, view.component]
+      return [
+        view.kind,
+        view.component,
+        ...(view.slots ?? []).map(({ slot, children }) => [slot, children.map(layout)]),
+      ]
+    case 'slot':
+      return [view.kind, view.name, view.fallback.map(layout)]
     case 'image':
       return [view.kind, view.source, view.style]
     case 'text':

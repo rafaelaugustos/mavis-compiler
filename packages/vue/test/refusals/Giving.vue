@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import Field from './parts/Field.vue'
 import Row from './parts/Row.vue'
 import type { Lost } from './parts/lost'
 
@@ -19,5 +20,6 @@ function rename(next: string) {
     <Row label="A" :count="count" :tags="tags" @change="label = $event" />
     <Row label="A" :count="count" :tags="tags" @change="(next: string) => (label = next)" />
     <Row label="A" :count="count" :tags="tags" @change="rename" />
+    <Field v-model="count" v-model:size="label" label="A" />
   </Stack>
 </template>

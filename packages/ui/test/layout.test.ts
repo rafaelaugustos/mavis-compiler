@@ -1,5 +1,5 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import { AuthoredFile } from '@rafaelaugusto/typewing-typescript'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import { AuthoredFile } from '@rafaelaugusto/mavis-compiler-typescript'
 import { describe, expect, it } from 'vitest'
 import { assign, literal, show, span, state } from '../../../test/support/ir.js'
 import type { Element, Node } from '../src/element.js'
@@ -36,14 +36,18 @@ const label = (attributes: Record<string, string> = {}) => element('Text', attri
 function resolve(node: Node, room: Room = SCREEN, css = '') {
   const diagnostics: ir.Diagnostic[] = []
   const shown: [string, Room][] = []
+  const given: [string, string, ir.View[]][] = []
+  const slots: [string, Room][] = []
   const view = resolveView(node, {
     diagnostics,
     sheet: readSheet([{ text: css, offset: 0 }], new AuthoredFile('Card.vue', css), diagnostics),
     room,
     isRoot: true,
     shows: ({ component }, at) => shown.push([component, at]),
+    gives: (component, { slot }, into) => given.push([component, slot, into]),
+    places: ({ name }, at) => slots.push([name, at]),
   })
-  return { view, shown, refused: diagnostics.map(({ code }) => code) }
+  return { view, shown, given, slots, refused: diagnostics.map(({ code }) => code) }
 }
 
 /** The styles of the children of a layout, which is laid out as a screen. */
@@ -231,6 +235,13 @@ describe('a grid', () => {
     const { shown, refused } = resolve(element('Grid', { columns: '*, auto' }, label(), badge))
     expect(refused).toEqual([])
     expect(shown).toEqual([['Badge', { width: 'content', height: 'room' }]])
+  })
+
+  it('refuses a slot among tracks', () => {
+    const slot: Node = { kind: 'slot', name: ir.DEFAULT_SLOT, fallback: [], span }
+    const { slots, refused } = resolve(element('Grid', { columns: '*, auto' }, slot))
+    expect(refused).toEqual(['unsupported-grid'])
+    expect(slots).toEqual([])
   })
 
   it('refuses a * column where the grid is only as wide as what it holds', () => {
@@ -640,5 +651,50 @@ describe('a page', () => {
       resolve(element('Stack', {}, element('Navigation', {}, element('Screen', {}, label()))))
         .refused,
     ).toEqual(['unsupported-page'])
+  })
+})
+
+describe('a slot', () => {
+  const slot = (name: string, ...fallback: Node[]): Node => ({ kind: 'slot', name, fallback, span })
+
+  it('has the room that what holds it gives its children', () => {
+    const { view, slots, refused } = resolve(
+      element('Stack', {}, element('Stack', { axis: 'horizontal' }, slot('footer', label()))),
+    )
+    expect(refused).toEqual([])
+    expect(slots).toEqual([['footer', { width: 'content', height: 'room' }]])
+    expect(view).toMatchObject({
+      children: [{ children: [{ kind: 'slot', name: 'footer', fallback: [{ kind: 'text' }] }] }],
+    })
+  })
+
+  it('is placed under a condition and a loop as the views beside it are', () => {
+    const condition: Node = {
+      kind: 'when',
+      condition: literal(true, 'boolean'),
+      then: [slot(ir.DEFAULT_SLOT)],
+      else: [],
+      span,
+    }
+    const { slots, refused } = resolve(element('Stack', {}, condition))
+    expect(refused).toEqual([])
+    expect(slots).toEqual([[ir.DEFAULT_SLOT, { width: 'room', height: 'content' }]])
+  })
+
+  it('leaves what a component is given to be laid out where its slot is', () => {
+    const card: Node = {
+      kind: 'instance',
+      shown: show('Card'),
+      attributes: [],
+      slots: [{ slot: 'footer', children: [label()], span }],
+      span,
+    }
+    const { view, shown, given, refused } = resolve(element('Stack', {}, card))
+    expect(refused).toEqual([])
+    expect(shown).toEqual([['Card', { width: 'room', height: 'content' }]])
+    expect(given).toEqual([['Card', 'footer', []]])
+    expect(view).toMatchObject({
+      children: [{ kind: 'instance', slots: [{ slot: 'footer', children: [] }] }],
+    })
   })
 })

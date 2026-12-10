@@ -48,10 +48,16 @@ jobs:
 
       - run: node scripts/release.ts check "$TAG"
 
-      - name: Say whose token publishes
+      - name: Use an npm that publishes through trusted publishing
+        run: npm install --global npm@11.21.3
+
+      - name: Say whose token publishes, if a token is set
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm whoami
+        run: |
+          if [ -n "$NODE_AUTH_TOKEN" ]; then npm whoami
+          else echo "No NPM_TOKEN: npm publishes as this workflow, through trusted publishing."
+          fi
 
       - run: npm ci --no-audit --no-fund
       - run: npm run build

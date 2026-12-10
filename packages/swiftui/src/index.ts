@@ -1,17 +1,20 @@
 import { readFileSync } from 'node:fs'
 import {
+  holdsObjects,
   visitViews,
   byPosition,
   destinationComponents,
   serializationPlan,
+  writtenModelFields,
   type Backend,
   type Diagnostic,
   type OutputFile,
-} from '@rafaelaugusto/typewing-ir'
+} from '@rafaelaugusto/mavis-compiler-ir'
 import { storageSource } from './emit/storage.js'
 import { packaged } from './emit/app.js'
 import { component } from './emit/component.js'
 import { sharedModel } from './emit/model.js'
+import { isCached } from './emit/computed.js'
 import type { Whole } from './site.js'
 
 export const swiftui: Backend = {
@@ -25,10 +28,10 @@ export const swiftui: Backend = {
         ...module.models,
         ...module.components.flatMap((c) => c.models),
       ]) {
-        if (node.name === 'TypewingStorage')
+        if (node.name === 'MavisStorage')
           diagnostics.push({
             code: 'reserved-name',
-            message: 'TypewingStorage is the generated persistence helper',
+            message: 'MavisStorage is the generated persistence helper',
             span: node.span,
           })
       }
@@ -39,22 +42,31 @@ export const swiftui: Backend = {
       diagnostics,
       platform,
       storedModels: storage.models,
+      writtenFields: app ? writtenModelFields(module) : undefined,
       assets,
     }
     const pushed = destinationComponents(module)
     const sources: OutputFile[] = [
       ...module.models.map((node) => ({
-        path: `${node.name}.swift`,
+        path: `Models/${node.name}.swift`,
         contents: sharedModel(node, whole),
       })),
       ...module.components.map((node) => ({
-        path: `${node.name}.swift`,
+        path: `Views/${node.name}.swift`,
         contents: component(node, whole, pushed.has(node.name)),
       })),
     ]
     const native = new Set<string>()
-    if (storage.models.size) native.add('TwJSONField')
-    if (storage.http) native.add('TwRequest')
+    if (
+      module.components.some(
+        (c) =>
+          c.computed.some((computed) => isCached(computed, c)) ||
+          c.state.some((state) => state.storageKey && holdsObjects(state.type)),
+      )
+    )
+      native.add('MvComputed')
+    if (storage.models.size) native.add('MvJSONField')
+    if (storage.http) native.add('MvRequest')
     for (const c of module.components)
       visitViews([c.view], {
         view(node) {
@@ -63,20 +75,24 @@ export const swiftui: Backend = {
             ('style' in node && node.style.maxWidth !== undefined) ||
             (node.kind === 'input' && (node.focused || node.focus || node.blur))
           )
-            native.add('TwInteraction')
+            native.add('MvInteraction')
           if (node.kind === 'list' && (node.initialAnchor || node.followEnd || node.scrollTo))
-            native.add('TwAnchoredList')
-          if (node.kind === 'picture') native.add('TwPicture')
-          if (node.kind === 'datePicker') native.add('TwCivilDatePicker')
+            native.add('MvAnchoredList')
+          if (node.kind === 'picture') native.add('MvPicture')
+          if (node.kind === 'datePicker') native.add('MvCivilDatePicker')
           if (node.kind === 'input' && node.multiline && !node.minLines && !node.maxLines)
-            native.add('TwTextArea')
+            native.add('MvTextArea')
         },
       })
     for (const helper of native) {
       const names =
-        helper === 'TwInteraction'
-          ? [helper, 'TwPressStyle', 'TwFieldFocus', 'TwMaxWidth']
-          : [helper]
+        helper === 'MvInteraction'
+          ? [helper, 'MvPressStyle', 'MvFieldFocus', 'MvMaxWidth']
+          : helper === 'MvComputed'
+            ? [helper, 'MvSame']
+            : helper === 'MvPicture'
+              ? [helper, 'MvPictureCache', 'MvDecodedPicture']
+              : [helper]
       for (const c of [
         ...module.components,
         ...module.models,
@@ -94,7 +110,7 @@ export const swiftui: Backend = {
         'utf8',
       )
       sources.push({
-        path: helper + '.swift',
+        path: `Support/${helper}.swift`,
         contents: contents.replace(
           '/* asset bundle */',
           app && assets?.size ? 'Bundle.module' : 'Bundle.main',
@@ -107,7 +123,7 @@ export const swiftui: Backend = {
     }
     if (storage.enabled)
       sources.push({
-        path: 'TypewingStorage.swift',
+        path: 'Support/MavisStorage.swift',
         contents: storageSource(app?.identifier),
       })
     const root = app && whole.components.get(app.root)

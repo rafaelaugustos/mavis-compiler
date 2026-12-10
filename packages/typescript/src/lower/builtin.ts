@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { refuse, type Context } from './context.js'
 import { lowerExpression } from './expression.js'
@@ -108,6 +108,23 @@ function lowerGlobal(name: string, node: ts.CallExpression, context: Context): i
     return { kind: 'isNaN', operand: number(), type: BOOLEAN }
   }
   if (name === 'Math.abs') return { kind: 'abs', operand: number(), type: DOUBLE }
+  if (name === 'Math.max' || name === 'Math.min') {
+    const values = node.arguments
+    if (values.length < 2 || values.some(ts.isSpreadElement)) {
+      throw unsupported(`${name} takes two numbers or more, written one by one, for now`)
+    }
+    const operands = values.map((value) => {
+      const operand = lowerExpression(value, context)
+      if (ir.isNumeric(operand.type)) return operand
+      throw refuse(
+        context,
+        value,
+        'unsupported-expression',
+        `${name} takes numbers, and this is ${describeType(operand.type)}`,
+      )
+    })
+    return { kind: 'extremum', method: method as ir.Extremum['method'], operands, type: DOUBLE }
+  }
   if (name.startsWith('Math.') && method !== undefined && ROUNDINGS.has(method)) {
     return { kind: 'round', method: method as ir.RoundingMethod, operand: number(), type: DOUBLE }
   }
@@ -136,6 +153,8 @@ function lowerStringMethod(
     given(node, 0, method, context)
     return of
   }
+  if (method === 'slice') return lowerSlice(of, node, context)
+  if (method === 'split') return lowerSplit(of, node, context)
   throw refuse(
     context,
     name,
@@ -175,4 +194,71 @@ function lowerNumberMethod(
     'unsupported-expression',
     `${method} is not supported on a number yet`,
   )
+}
+
+/** The elements of an array or the code units of a string, between two positions. */
+export function lowerSlice(of: ir.Expression, node: ts.CallExpression, context: Context): ir.Slice {
+  const [first, second, extra] = node.arguments
+  if (extra) {
+    throw refuse(
+      context,
+      extra,
+      'unsupported-expression',
+      'slice takes where to start and where to end, and nothing else',
+    )
+  }
+  const position = (written: ts.Expression) => {
+    const value = ts.isSpreadElement(written) ? undefined : lowerExpression(written, context)
+    if (value && ir.isNumeric(value.type)) return value
+    throw refuse(
+      context,
+      written,
+      'unsupported-expression',
+      'slice takes where to start and where to end, each a number written as it is',
+    )
+  }
+  return {
+    kind: 'slice',
+    of,
+    start: first ? position(first) : { kind: 'literal', value: 0, type: DOUBLE },
+    end: second && position(second),
+    type: of.type,
+  }
+}
+
+/**
+ * JavaScript cuts a string into its UTF-16 code units at an empty separator, which can leave half
+ * of a character, so the separator is a string written here that is not empty.
+ */
+function lowerSplit(of: ir.Expression, node: ts.CallExpression, context: Context): ir.Split {
+  const [written, limit] = node.arguments
+  if (limit) {
+    throw refuse(
+      context,
+      limit,
+      'unsupported-expression',
+      'split takes the separator alone, for now: a limit is not supported yet',
+    )
+  }
+  const separator =
+    written && (ts.isStringLiteral(written) || ts.isNoSubstitutionTemplateLiteral(written))
+      ? written.text
+      : undefined
+  if (separator === '') {
+    throw refuse(
+      context,
+      written ?? node,
+      'unsupported-expression',
+      "split('') cuts a string into UTF-16 code units, which can leave half of a character: it is not supported",
+    )
+  }
+  if (separator === undefined) {
+    throw refuse(
+      context,
+      written ?? node,
+      'unsupported-expression',
+      'split takes a separator written here as a string, for now',
+    )
+  }
+  return { kind: 'split', of, separator, type: { kind: 'array', element: STRING } }
 }

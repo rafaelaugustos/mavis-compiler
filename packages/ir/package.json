@@ -1,7 +1,7 @@
 {
-  "name": "@rafaelaugusto/typewing-ir",
-  "version": "0.2.0",
-  "description": "The intermediate representation of Typewing: what a frontend hands to a backend.",
+  "name": "@rafaelaugusto/mavis-compiler-ir",
+  "version": "0.3.0",
+  "description": "The intermediate representation of Mavis Compiler: what a frontend hands to a backend.",
   "type": "module",
   "exports": {
     ".": {
@@ -20,10 +20,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
     "directory": "packages/ir"
   },
-  "homepage": "https://typewing.rafaelaugusto.dev",
+  "homepage": "https://mavis-compiler.rafaelaugusto.dev",
   "publishConfig": {
     "access": "public"
   },

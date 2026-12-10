@@ -1,10 +1,36 @@
-import type { Expression, Place } from './expression.js'
+import type { Comparator, Expression, Place } from './expression.js'
 import type { Span } from './span.js'
 import type { Handler, HttpRequest } from './view.js'
 import type { Type } from './type.js'
 
 export type Statement =
-  Let | Assignment | Append | Remove | Call | Emit | If | Return | HttpCall | CountedLoop
+  | Let
+  | Assignment
+  | Append
+  | Remove
+  | Sort
+  | Call
+  | Emit
+  | If
+  | Return
+  | HttpCall
+  | CountedLoop
+  | Iteration
+
+/**
+ * Runs `body` once for each element of an array, in order, as JavaScript's `for…of` does. The
+ * elements are the ones the array has when the loop starts: nothing in the body changes it.
+ */
+export interface Iteration {
+  kind: 'iterate'
+  of: Expression
+  /** The local that holds the element. */
+  item: string
+  /** The local that holds the element's position, counted from 0. */
+  index: string | undefined
+  body: Statement[]
+  span: Span
+}
 
 export interface CountedLoop {
   kind: 'loop'
@@ -52,6 +78,14 @@ export interface Remove {
   target: Place
   start: Expression
   count: Expression
+  span: Span
+}
+
+/** Puts the elements of an array in order in place, as JavaScript's `sort` does. */
+export interface Sort {
+  kind: 'sort'
+  target: Place
+  compare: Comparator | undefined
   span: Span
 }
 

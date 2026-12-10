@@ -7,7 +7,7 @@ import {
   type Picture,
   type OutputFile,
   type Diagnostic,
-} from '@rafaelaugusto/typewing-ir'
+} from '@rafaelaugusto/mavis-compiler-ir'
 
 /** Resolve assets from the declaring file, even when two child components use the same basename. */
 export function imageAssets(module: Module, root: string) {

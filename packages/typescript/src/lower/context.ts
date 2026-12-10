@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type ts from 'typescript'
 import { Refusal } from '../refusal.js'
 import type { Models } from './models.js'
@@ -16,6 +16,8 @@ export interface Emission {
 /** How the authoring framework spells what a component holds in TypeScript. */
 export interface Bindings {
   read(node: ts.Node): Held | undefined
+  /** The bound prop that assigning the node assigns, when it names one. */
+  bound?(node: ts.Node): ir.PropReference | undefined
   function(node: ts.Node): Signature | undefined
   emission(node: ts.CallExpression): Emission | undefined
   setter?(node: ts.Expression): ir.StateReference | undefined

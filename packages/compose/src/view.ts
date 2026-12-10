@@ -1,13 +1,24 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { http } from './http.js'
-import { reject, eventName, expr, name, quote, statements, type Context } from './kotlin.js'
+import {
+  assigned,
+  changeName,
+  reject,
+  eventName,
+  expr,
+  name,
+  quote,
+  statements,
+  type Context,
+} from './kotlin.js'
+import { slotParameter, slotParent } from './slots.js'
 
-type Parent = 'box' | 'column' | 'row' | undefined
+export type Parent = 'box' | 'column' | 'row' | undefined
 function control(value: ir.ControlValue, ctx: Context): string {
-  if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${expr(value, ctx)} = it }`
+  if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${assigned(value, 'it', ctx)} }`
   const body = new ir.Writer()
-  body.indent(() => statements(value.body, body, ctx, 'twEdit'))
-  return `${expr(value.value, ctx)}, twEdit@{ ${name(value.parameter)} ->\n${body.toString()}}`
+  body.indent(() => statements(value.body, body, ctx, 'mvEdit'))
+  return `${expr(value.value, ctx)}, mvEdit@{ ${name(value.parameter)} ->\n${body.toString()}}`
 }
 const horizontal = { start: 'Start', center: 'CenterHorizontally', end: 'End' }
 const vertical = { start: 'Top', center: 'CenterVertically', end: 'Bottom' }
@@ -43,20 +54,50 @@ function inParent(s: ir.Style, parent: Parent): string {
   return ''
 }
 
-function modifier(s: ir.Style, parent: Parent, base: string): string {
+/**
+ * A value that does not change, made once for the file rather than on every composition, as
+ * Compose's guidance on allocations in composition has it.
+ */
+function constant(ctx: Context, kind: string, code: string): string {
+  const made = ctx.constants
+  if (!made) return code
+  let named = made.get(code)
+  if (!named) {
+    named = `mv${kind}${[...made.values()].filter((n) => n.startsWith(`mv${kind}`)).length}`
+    made.set(code, named)
+  }
+  return named
+}
+
+/**
+ * Whether a view looks different stretched across a row than standing in its middle, where the
+ * row puts it anyway: a container, or what has something drawn behind it, as SwiftUI has it.
+ */
+function shows(node: ir.View): boolean {
+  if (node.kind === 'stack' || node.kind === 'layers' || node.kind === 'scroll') return true
+  return 'style' in node && (node.style.background !== undefined || node.style.glass !== undefined)
+}
+
+function modifier(
+  s: ir.Style,
+  parent: Parent,
+  base: string,
+  ctx: Context,
+  stretches = true,
+): string {
   let m = base + inParent(s, parent)
   if (s.margin) m += pad(s.margin)
-  if (s.maxWidth !== undefined) m += `.twMaxWidth(${s.maxWidth}f)`
+  if (s.maxWidth !== undefined) m += `.mvMaxWidth(${s.maxWidth}f)`
   if (s.width === 'fill') m += '.fillMaxWidth()'
   else if (typeof s.width === 'number') m += `.width(${dp(s.width)})`
-  if (s.height === 'fill') m += '.fillMaxHeight()'
+  if (s.height === 'fill' && stretches) m += '.fillMaxHeight()'
   else if (typeof s.height === 'number') m += `.height(${dp(s.height)})`
   if (s.opacity !== undefined) m += `.alpha(${s.opacity}f)`
   if (s.glass) {
     const shape =
       s.glass.cornerRadius === undefined
         ? 'CircleShape'
-        : `RoundedCornerShape(${dp(s.glass.cornerRadius)})`
+        : constant(ctx, 'Shape', `RoundedCornerShape(${dp(s.glass.cornerRadius)})`)
     const surface = s.glass.tint
       ? color(s.glass.tint)
       : s.glass.variant === 'clear'
@@ -64,13 +105,14 @@ function modifier(s: ir.Style, parent: Parent, base: string): string {
         : 'Color.White.copy(alpha = 0.90f)'
     m += `.clip(${shape}).background(${surface})`
   } else {
-    if (s.cornerRadius !== undefined) m += `.clip(RoundedCornerShape(${dp(s.cornerRadius)}))`
+    if (s.cornerRadius !== undefined)
+      m += `.clip(${constant(ctx, 'Shape', `RoundedCornerShape(${dp(s.cornerRadius)})`)})`
     if (s.background) m += `.background(${color(s.background)})`
   }
   if (s.padding) m += pad(s.padding)
   return m
 }
-function textStyle(s: ir.Style, alignment?: ir.Placement): string {
+function textStyle(s: ir.Style, ctx: Context, alignment?: ir.Placement): string {
   const props: string[] = []
   if (s.color) props.push(`color = ${color(s.color)}`)
   if (s.fontSize !== undefined) props.push(`fontSize = ${s.fontSize}.sp`)
@@ -80,27 +122,58 @@ function textStyle(s: ir.Style, alignment?: ir.Placement): string {
       `textAlign = TextAlign.${{ start: 'Start', center: 'Center', end: 'End' }[alignment]}`,
     )
   return props.length
-    ? `TwTextStyle.current.merge(TextStyle(${props.join(', ')}))`
-    : 'TwTextStyle.current'
+    ? `MvTextStyle.current.merge(${constant(ctx, 'TextStyle', `TextStyle(${props.join(', ')})`)})`
+    : 'MvTextStyle.current'
 }
 
 interface Scope extends Context {
   components: Map<string, ir.Component>
 }
+/**
+ * Whether views laid out in a layout use its scope: a weight or an alignment of their own there.
+ * What a slot is given runs in that scope when any of it does.
+ */
+export function scoped(views: ir.View[], parent: Parent, components: Scope['components']): boolean {
+  return views.some((child): boolean => {
+    if ('style' in child) return inParent(child.style, parent) !== ''
+    if (child.kind === 'when') return scoped([...child.then, ...child.else], parent, components)
+    if (child.kind === 'each') return scoped(child.children, parent, components)
+    if (child.kind === 'instance') {
+      const root = components.get(child.component)?.view
+      return !!root && 'style' in root && inParent(root.style, parent) !== ''
+    }
+    return false
+  })
+}
+
 /** A wrapping container constrains filling children to the space its content actually needs. */
-function intrinsic(node: ir.Stack | ir.Layers, components: Scope['components']): string {
-  const fills = (child: ir.View, extent: 'width' | 'height'): boolean => {
-    if ('style' in child) return child.style[extent] === 'fill'
-    if (child.kind === 'when') return [...child.then, ...child.else].some((v) => fills(v, extent))
-    if (child.kind === 'each') return child.children.some((v) => fills(v, extent))
+function intrinsic(node: ir.Stack | ir.Layers, ctx: Scope): string {
+  const { components } = ctx
+  const row = node.kind === 'stack' && node.axis === 'horizontal'
+  const fills = (child: ir.View, extent: 'width' | 'height', placed = true): boolean => {
+    const across = placed && row && extent === 'height'
+    if ('style' in child) return child.style[extent] === 'fill' && (!across || shows(child))
+    if (child.kind === 'when')
+      return [...child.then, ...child.else].some((v) => fills(v, extent, placed))
+    if (child.kind === 'each') return child.children.some((v) => fills(v, extent, placed))
     if (child.kind === 'instance') {
       const shown = components.get(child.component)
-      return !!shown && fills(shown.view, extent)
+      return !!shown && fills(shown.view, extent, false)
     }
     return false
   }
-  const wrap = (extent: 'width' | 'height') =>
-    node.style[extent] === undefined && node.children.some((c) => fills(c, extent))
+  const wrap = (extent: 'width' | 'height') => {
+    if (node.style[extent] !== undefined) return false
+    const test = (views: ir.View[]) => views.some((c) => fills(c, extent))
+    const answers = ir.viewAnswers(components, ctx.component.name, node.children, test)
+    if (answers.size > 1)
+      reject(
+        ctx,
+        'unsupported-slot',
+        `This is only as ${extent === 'width' ? 'wide' : 'tall'} as what it holds, and only some of what its slots are given fills it, which is not supported yet`,
+      )
+    return answers.has(true)
+  }
   let size = ''
   if ((node.kind === 'layers' || node.axis === 'horizontal') && wrap('height'))
     size += '.height(IntrinsicSize.Min)'
@@ -125,27 +198,29 @@ export function view(
   const read = (e: ir.Expression) => expr(e, ctx)
   const children = (list: ir.View[], inside: Parent, backAction?: BackAction) =>
     list.forEach((child) => view(child, out, ctx, inside, 'Modifier', backAction))
-  const natural =
-    node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx.components) : ''
-  const m = 'style' in node ? modifier(node.style, parent, base) + natural : base
+  const natural = node.kind === 'stack' || node.kind === 'layers' ? intrinsic(node, ctx) : ''
+  const m =
+    'style' in node
+      ? modifier(node.style, parent, base, ctx, parent !== 'row' || shows(node)) + natural
+      : base
   switch (node.kind) {
     case 'progress':
-      out.line(`TwProgress(${read(node.label)}, ${m})`)
+      out.line(`MvProgress(${read(node.label)}, ${m})`)
       break
     case 'form':
     case 'section': {
       const open =
-        node.kind === 'form' ? `TwForm(${m}) {` : `TwSection(${read(node.title)}, ${m}) {`
+        node.kind === 'form' ? `MvForm(${m}) {` : `MvSection(${read(node.title)}, ${m}) {`
       out.block(open, () => children(node.children, 'column'))
       break
     }
     case 'tabs': {
       const tabs = node.items.map(
-        (t) => `TwTab(${quote(t.id)}, ${read(t.title)}, ${t.icon ? quote(t.icon) : 'null'})`,
+        (t) => `MvTab(${quote(t.id)}, ${read(t.title)}, ${t.icon ? quote(t.icon) : 'null'})`,
       )
       const selection = node.selection ? control(node.selection, ctx) : 'null, null'
-      out.block(`TwTabs(listOf(${tabs.join(', ')}), ${selection}, ${base}) { __twTab ->`, () => {
-        out.block('when (__twTab) {', () => {
+      out.block(`MvTabs(listOf(${tabs.join(', ')}), ${selection}, ${base}) { __mvTab ->`, () => {
+        out.block('when (__mvTab) {', () => {
           for (const tab of node.items)
             out.block(`${quote(tab.id)} -> {`, () => view(tab.content, out, ctx))
           out.line('else -> Unit')
@@ -170,20 +245,20 @@ export function view(
             ? `when (${read(node.source.value)}) { ${node.source.choices.map((c) => `${quote(c.path)} -> ${quote(ctx.assets?.get(c)?.path ?? '')}`).join('; ')}; else -> "" }`
             : read(node.source.value)
       out.line(
-        `TwPicture(${src}, ${node.source.kind !== 'uri'}, ${read(node.alt)}, ${node.fit === 'cover'}, ${m})`,
+        `MvPicture(${src}, ${node.source.kind !== 'uri'}, ${read(node.alt)}, ${node.fit === 'cover'}, ${m})`,
       )
       break
     }
     case 'datePicker':
-      out.line(`TwDatePicker(${control(node.value, ctx)}, ${read(node.label)}, ${m})`)
+      out.line(`MvDatePicker(${control(node.value, ctx)}, ${read(node.label)}, ${m})`)
       break
     case 'navigation': {
       const route = node.destination
       if (!route) view(node.root, out, ctx, parent, base)
       else {
-        out.line(`TwNavigation(${control(route.path, ctx)}, ${base}, root = {`)
+        out.line(`MvNavigation(${control(route.path, ctx)}, ${base}, root = {`)
         out.indent(() => view(node.root, out, ctx))
-        const backName = route.item === '__twBack' ? '__twGoBack' : '__twBack'
+        const backName = route.item === '__mvBack' ? '__mvGoBack' : '__mvBack'
         out.block(`}) { ${name(route.item)}, ${backName} ->`, () =>
           view(route.screen, out, ctx, undefined, 'Modifier', { name: backName }),
         )
@@ -202,14 +277,14 @@ export function view(
               if (back && !node.backButtonHidden)
                 out.line(
                   back.optional
-                    ? `${back.name}?.let { TwAction("Back", null, it) }`
-                    : `TwAction("Back", null, ${back.name})`,
+                    ? `${back.name}?.let { MvAction("Back", null, it) }`
+                    : `MvAction("Back", null, ${back.name})`,
                 )
               if (!bar) return
               barItems(bar.items, 'leading', out, ctx)
               if (!bar.isLarge)
                 out.line(
-                  `BasicText(${read(bar.title)}, Modifier.weight(1f), style = TwTextStyle.current.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))`,
+                  `BasicText(${read(bar.title)}, Modifier.weight(1f), style = MvTextStyle.current.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold))`,
                 )
               else out.line('Spacer(Modifier.weight(1f))')
               barItems(bar.items, 'trailing', out, ctx)
@@ -217,27 +292,27 @@ export function view(
           )
           if (bar?.isLarge)
             out.line(
-              `BasicText(${read(bar.title)}, Modifier.padding(16.dp), style = TwTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))`,
+              `BasicText(${read(bar.title)}, Modifier.padding(16.dp), style = MvTextStyle.current.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))`,
             )
         }
         if (node.search)
-          out.line(`TwSearch(${control(node.search.text, ctx)}, ${read(node.search.hint)})`)
+          out.line(`MvSearch(${control(node.search.text, ctx)}, ${read(node.search.hint)})`)
         const content = () =>
           out.block('Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {', () =>
             view(node.content, out, ctx, 'box'),
           )
         if (node.requests?.some((r) => r.refreshable))
-          out.block('TwRefresh(__twRefresh) {', content)
+          out.block('MvRefresh(__mvRefresh) {', content)
         else content()
       })
       for (const modal of node.presentations ?? []) {
         const open = control(modal.open, ctx)
         if (modal.kind === 'sheet')
-          out.block(`TwSheet(${open}) {`, () => view(modal.content, out, ctx))
+          out.block(`MvSheet(${open}) {`, () => view(modal.content, out, ctx))
         else
           out.block(
-            `TwAlert(${open}, ${read(modal.title)}, ${read(modal.message)}, ${read(modal.confirmText)}, ${read(modal.cancelText)}) twConfirm@{`,
-            () => statements(modal.confirm, out, ctx, 'twConfirm'),
+            `MvAlert(${open}, ${read(modal.title)}, ${read(modal.message)}, ${read(modal.confirmText)}, ${read(modal.cancelText)}) mvConfirm@{`,
+            () => statements(modal.confirm, out, ctx, 'mvConfirm'),
           )
       }
       break
@@ -255,9 +330,9 @@ export function view(
               : `(${target}).toDouble()`
         }
         out.block(
-          `TwAnchoredList(${read(rows.items)}, { ${item} -> ${read(key)} }, ${m}, ${node.initialAnchor === 'end'}, ${!!node.followEnd}, ${target}, ${quote(node.scrollAlign ?? 'start')}, ${node.scrollTrigger ? `(${read(node.scrollTrigger)}).toDouble()` : '0.0'}) { ${rows.index ? '__twIndex' : '_'}, ${item} ->`,
+          `MvAnchoredList(${read(rows.items)}, { ${item} -> ${read(key)} }, ${m}, ${node.initialAnchor === 'end'}, ${!!node.followEnd}, ${target}, ${quote(node.scrollAlign ?? 'start')}, ${node.scrollTrigger ? `(${read(node.scrollTrigger)}).toDouble()` : '0.0'}) { ${rows.index ? '__mvIndex' : '_'}, ${item} ->`,
           () => {
-            if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+            if (rows.index) out.line(`val ${name(rows.index)} = __mvIndex.toLong()`)
             children(rows.children, undefined)
           },
         )
@@ -265,15 +340,15 @@ export function view(
       }
       out.block(`androidx.compose.foundation.lazy.LazyColumn(${m}) {`, () => {
         const items = read(rows.items)
-        out.line(`val __twRows = ${items}`)
-        out.block(`items(count = __twRows.size, key = { __twIndex ->`, () => {
-          out.line(`val ${item} = __twRows[__twIndex]`)
-          if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+        out.line(`val __mvRows = ${items}`)
+        out.block(`items(count = __mvRows.size, key = { __mvIndex ->`, () => {
+          out.line(`val ${item} = __mvRows[__mvIndex]`)
+          if (rows.index) out.line(`val ${name(rows.index)} = __mvIndex.toLong()`)
           out.line(read(rows.key!))
         })
-        out.block(') { __twIndex ->', () => {
-          out.line(`val ${item} = __twRows[__twIndex]`)
-          if (rows.index) out.line(`val ${name(rows.index)} = __twIndex.toLong()`)
+        out.block(') { __mvIndex ->', () => {
+          out.line(`val ${item} = __mvRows[__mvIndex]`)
+          if (rows.index) out.line(`val ${name(rows.index)} = __mvIndex.toLong()`)
           children(rows.children, undefined)
         })
       })
@@ -281,7 +356,7 @@ export function view(
     }
     case 'picker':
       out.line(
-        `TwPicker(${control(node.selection, ctx)}, ${read(node.options)}, ${read(node.label)}, ${m})`,
+        `MvPicker(${control(node.selection, ctx)}, ${read(node.options)}, ${read(node.label)}, ${m})`,
       )
       break
     case 'layers':
@@ -311,33 +386,36 @@ export function view(
         }
       }
       if (node.style.color || node.style.fontWeight || node.style.fontSize)
-        out.block(`CompositionLocalProvider(TwTextStyle provides ${textStyle(node.style)}) {`, body)
+        out.block(
+          `CompositionLocalProvider(MvTextStyle provides ${textStyle(node.style, ctx)}) {`,
+          body,
+        )
       else body()
       break
     }
     case 'text':
       out.line(
-        `BasicText(${read(node.content)}, modifier = ${m}, style = ${textStyle(node.style, node.alignment)}, maxLines = ${node.wraps ? 'Int.MAX_VALUE' : '1'}, overflow = TextOverflow.Ellipsis)`,
+        `BasicText(${read(node.content)}, modifier = ${m}, style = ${textStyle(node.style, ctx, node.alignment)}, maxLines = ${node.wraps ? 'Int.MAX_VALUE' : '1'}, overflow = TextOverflow.Ellipsis)`,
       )
       break
     case 'image':
       out.line(
-        `TwIcon(${quote(node.source.name)}, ${m}, ${node.tint ? color(node.tint) : 'TwAccent'}, ${quote(node.source.name)})`,
+        `MvIcon(${quote(node.source.name)}, ${m}, ${node.tint ? color(node.tint) : 'MvAccent'}, ${quote(node.source.name)})`,
       )
       break
     case 'pressable': {
       const { padding, ...style } = node.style
       out.line(
-        `TwPressable(${modifier(style, parent, base)}, ${read(node.label)}, ${node.disabled ? `!(${read(node.disabled)})` : 'true'}, Modifier${padding ? pad(padding) : ''}, twClick@{`,
+        `MvPressable(${modifier(style, parent, base, ctx, parent !== 'row' || shows(node))}, ${read(node.label)}, ${node.disabled ? `!(${read(node.disabled)})` : 'true'}, Modifier${padding ? pad(padding) : ''}, mvClick@{`,
       )
-      out.indent(() => statements(node.action, out, ctx, 'twClick'))
+      out.indent(() => statements(node.action, out, ctx, 'mvClick'))
       out.block('}) {', () => children(node.children, 'column'))
       break
     }
     case 'button':
       out.block(
-        `TwButton(${read(node.label)}, ${m}, ${textStyle(node.style)}${node.disabled ? `, enabled = !(${read(node.disabled)})` : ''}) twClick@{`,
-        () => statements(node.action, out, ctx, 'twClick'),
+        `MvButton(${read(node.label)}, ${m}, ${textStyle(node.style, ctx)}${node.disabled ? `, enabled = !(${read(node.disabled)})` : ''}) mvClick@{`,
+        () => statements(node.action, out, ctx, 'mvClick'),
       )
       break
     case 'input': {
@@ -348,31 +426,41 @@ export function view(
           statements(body, w, ctx, label)
           return `${label}@{\n${w.toString()}}`
         }
-        fieldModifier += `.twFocus(${node.focused ? read(node.focused) : 'null'}, ${callback(node.focus ?? [], 'twFocus')}, ${callback(node.blur ?? [], 'twBlur')})`
+        fieldModifier += `.mvFocus(${node.focused ? read(node.focused) : 'null'}, ${callback(node.focus ?? [], 'mvFocus')}, ${callback(node.blur ?? [], 'mvBlur')})`
       }
       if (node.secure || node.keyboard || node.submit || node.submitLabel || node.error) {
         const keyboard = { text: 'Text', email: 'Email', number: 'Number', decimal: 'Decimal' }[
           node.keyboard ?? 'text'
         ]
         const ime = node.submitLabel ?? 'done'
-        const submit = node.submit ? 'twSubmit@{' : 'null)'
+        const submit = node.submit ? 'mvSubmit@{' : 'null)'
         out.line(
-          `TwFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
+          `MvFormInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style, ctx)}, ${!!node.secure}, androidx.compose.ui.text.input.KeyboardType.${node.secure && keyboard === 'Text' ? 'Password' : node.secure && keyboard === 'Number' ? 'NumberPassword' : keyboard}, androidx.compose.ui.text.input.ImeAction.${ime[0]!.toUpperCase() + ime.slice(1)}, ${node.error ? read(node.error) : '""'}, ${submit}`,
         )
         if (node.submit) {
-          out.indent(() => statements(node.submit!, out, ctx, 'twSubmit'))
+          out.indent(() => statements(node.submit!, out, ctx, 'mvSubmit'))
           out.line('})')
         }
         break
       }
       out.line(
-        `TwInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style)}${node.multiline ? ', multiline = true' : ''}${node.minLines || node.maxLines ? `, minLines = ${node.minLines ?? 1}, maxLines = ${node.maxLines ?? 'Int.MAX_VALUE'}` : ''})`,
+        `MvInput(${control(node.text, ctx)}, ${read(node.hint)}, ${fieldModifier}, ${textStyle(node.style, ctx)}${node.multiline ? ', multiline = true' : ''}${node.minLines || node.maxLines ? `, minLines = ${node.minLines ?? 1}, maxLines = ${node.maxLines ?? 'Int.MAX_VALUE'}` : ''})`,
       )
       break
     }
     case 'toggle':
-      out.line(`TwToggle(${control(node.on, ctx)}, ${m})`)
+      out.line(`MvToggle(${control(node.on, ctx)}, ${m})`)
       break
+    case 'slot': {
+      const slot = slotParameter(node.name)
+      const declared = ctx.component.slots?.find((each) => each.name === node.name)
+      if (node.fallback.length > 0) {
+        out.block(`if (${slot} != null) {`, () => out.line(`${slot}()`))
+        out.block('else {', () => children(node.fallback, parent))
+      } else if (declared?.fallback) out.line(`if (${slot} != null) ${slot}()`)
+      else out.line(`${slot}()`)
+      break
+    }
     case 'when':
       out.block(`if (${read(node.condition)}) {`, () => children(node.then, parent, back))
       if (node.else.length) out.block('else {', () => children(node.else, parent, back))
@@ -380,10 +468,10 @@ export function view(
     case 'each': {
       const indexed = node.index !== undefined
       const lambda = indexed
-        ? `forEachIndexed { __twIndex, ${name(node.item)} ->`
+        ? `forEachIndexed { __mvIndex, ${name(node.item)} ->`
         : `forEach { ${name(node.item)} ->`
       out.block(`${read(node.items)}.${lambda}`, () => {
-        if (indexed) out.line(`val ${name(node.index!)} = __twIndex.toLong()`)
+        if (indexed) out.line(`val ${name(node.index!)} = __mvIndex.toLong()`)
         if (node.key) out.block(`key(${read(node.key)}) {`, () => children(node.children, parent))
         else children(node.children, parent)
       })
@@ -393,24 +481,38 @@ export function view(
       const target = scope.components.get(node.component)!
       const root = target.view
       const parentModifier = 'style' in root ? base + inParent(root.style, parent) : base
+      const content = (filled: ir.SlotContent) =>
+        children(filled.children, slotParent(scope.components, node.component, filled.slot, ctx))
       out.line(`${name(node.component)}(`)
       out.indent(() => {
-        out.line(`__twModifier = ${parentModifier},`)
-        if (back) out.line(`__twBack = ${back.name},`)
+        out.line(`__mvModifier = ${parentModifier},`)
+        if (back) out.line(`__mvBack = ${back.name},`)
         for (const arg of node.props) out.line(`${name(arg.name)} = ${read(arg.value)},`)
+        for (const arg of node.bound ?? []) {
+          out.line(`${name(arg.name)} = ${read(arg.place)},`)
+          out.line(`${name(changeName(arg.name))} = { ${assigned(arg.place, 'it', ctx)} },`)
+        }
         for (const handler of node.handlers) {
           const event = target.events.find((e) => e.name === handler.event)!
           const args = event.parameters.map((_, i) =>
             handler.parameters[i] ? name(handler.parameters[i]!) : '_',
           )
           out.line(
-            `${name(eventName(handler.event))} = twHandler@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`,
+            `${name(eventName(handler.event))} = mvHandler@{${args.length ? ' ' + args.join(', ') + ' ->' : ''}`,
           )
-          out.indent(() => statements(handler.body, out, ctx, 'twHandler'))
+          out.indent(() => statements(handler.body, out, ctx, 'mvHandler'))
+          out.line('},')
+        }
+        for (const filled of node.slots ?? []) {
+          if (filled.slot === ir.DEFAULT_SLOT) continue
+          out.line(`${slotParameter(filled.slot)} = {`)
+          out.indent(() => content(filled))
           out.line('},')
         }
       })
-      out.line(')')
+      const trailing = node.slots?.find((filled) => filled.slot === ir.DEFAULT_SLOT)
+      if (trailing) out.block(') {', () => content(trailing))
+      else out.line(')')
       break
     }
   }
@@ -434,8 +536,8 @@ function barItems(
       ? expr(item.label, ctx)
       : quote(icon ? icon[0]!.toUpperCase() + icon.slice(1) : '')
     out.block(
-      `TwAction(${label}, ${icon ? quote(icon) : 'null'}${item.disabled ? `, enabled = !(${expr(item.disabled, ctx)})` : ''}) twClick@{`,
-      () => statements(item.action, out, ctx, 'twClick'),
+      `MvAction(${label}, ${icon ? quote(icon) : 'null'}${item.disabled ? `, enabled = !(${expr(item.disabled, ctx)})` : ''}) mvClick@{`,
+      () => statements(item.action, out, ctx, 'mvClick'),
     )
   }
 }

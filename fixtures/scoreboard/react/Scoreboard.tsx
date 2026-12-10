@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Stack, Text } from '@rafaelaugusto/typewing-react/ui'
+import { Button, Stack, Text } from '@rafaelaugusto/mavis-compiler-react/ui'
 
 export default function Scoreboard() {
   const title = 'Scoreboard'

@@ -1,4 +1,4 @@
-import type * as ir from '@rafaelaugusto/typewing-ir'
+import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import {
   AuthoredFile,
@@ -15,7 +15,7 @@ import {
   type Signature,
 } from '../../src/index.js'
 
-const PATH = '/typewing/module.ts'
+const PATH = '/mavis-compiler/module.ts'
 
 export interface Lowered {
   models: ir.Model[]

@@ -7,12 +7,12 @@ import type {
   Frontend,
   OutputFile,
   Platform,
-} from '@rafaelaugusto/typewing-ir'
-import { vueFrontend } from '@rafaelaugusto/typewing-vue'
-import { reactFrontend } from '@rafaelaugusto/typewing-react'
-import { dartFrontend } from '@rafaelaugusto/typewing-dart'
-import { compose } from '@rafaelaugusto/typewing-compose'
-import { swiftui } from '@rafaelaugusto/typewing-swiftui'
+} from '@rafaelaugusto/mavis-compiler-ir'
+import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
+import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
+import { dartFrontend } from '@rafaelaugusto/mavis-compiler-dart'
+import { compose } from '@rafaelaugusto/mavis-compiler-compose'
+import { swiftui } from '@rafaelaugusto/mavis-compiler-swiftui'
 
 const frontends = new Map([
   ['.vue', vueFrontend],

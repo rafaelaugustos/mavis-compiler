@@ -1,28 +1,26 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { dartFrontend } from '@rafaelaugusto/typewing-dart'
-import { reactFrontend } from '@rafaelaugusto/typewing-react'
-import { vueFrontend } from '@rafaelaugusto/typewing-vue'
+import { dartFrontend } from '@rafaelaugusto/mavis-compiler-dart'
+import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
+import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
+import { hasDart } from '../../../test/support/dart.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
 import { imageAssets } from '../src/assets.js'
 import { compile, describeApp, targets } from '../src/compile.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const example = join(root, 'examples/messenger')
-const haveDart =
-  existsSync(join(root, '.dart_tool/package_config.json')) &&
-  spawnSync('dart', ['--version']).status === 0
 
 for (const [frontend, entry] of [
   [vueFrontend, 'vue/Messenger.vue'],
   [reactFrontend, 'react/Messenger.tsx'],
   [dartFrontend, 'dart/messenger.dart'],
 ] as const) {
-  it.skipIf(frontend === dartFrontend && !haveDart)(
+  it.skipIf(frontend === dartFrontend && !hasDart)(
     `builds native Messenger and its two bundled avatars from ${entry}`,
     { timeout: 120000 },
     () => {
@@ -33,20 +31,20 @@ for (const [frontend, entry] of [
       expect(diagnostics).toEqual([])
       const images = imageAssets(module, example)
       expect(images.diagnostics).toEqual([])
-      const dir = mkdtempSync(join(tmpdir(), 'typewing-messenger-'))
+      const dir = mkdtempSync(join(tmpdir(), 'mavis-messenger-'))
       try {
         for (const platform of ['mobile', 'desktop'] as const) {
           const swift = targets.swiftui.emit(module, { platform, assets: images.assets })
           expect(swift.diagnostics).toEqual([])
           expect(swift.files.filter((f) => f.path.endsWith('.png'))).toHaveLength(2)
-          const source = swift.files.find((f) => f.path === 'Messenger.swift')!.contents
+          const source = swift.files.find((f) => f.path === 'Views/Messenger.swift')!.contents
           for (const s of [
-            'TwAnchoredList(',
-            'TwPressStyle()',
-            'TwFieldFocus(',
+            'MvAnchoredList(',
+            'MvPressStyle()',
+            'MvFieldFocus(',
             '.lineLimit(1...4)',
-            'TwMaxWidth(fraction: 0.83)',
-            '.run(TwRequest.Operation(',
+            'MvMaxWidth(fraction: 0.83)',
+            '.run(MvRequest.Operation(',
             '.decode([Message].self',
           ])
             expect(source).toContain(s)
@@ -70,13 +68,13 @@ for (const [frontend, entry] of [
           expect(kt.files.filter((f) => f.path.endsWith('.png'))).toHaveLength(2)
           const code = kt.files.find((f) => basename(f.path) === 'Messenger.kt')!.contents
           for (const s of [
-            'TwPressable(',
-            'TwAnchoredList(',
-            '.twFocus(',
-            '.twMaxWidth(0.83f)',
+            'MvPressable(',
+            'MvAnchoredList(',
+            '.mvFocus(',
+            '.mvMaxWidth(0.83f)',
             'maxLines = 4',
             '.send(',
-            'TwCodecs.list(',
+            'MvCodecs.list(',
           ])
             expect(code).toContain(s)
           if (platform === 'mobile') {
@@ -108,7 +106,7 @@ it.each([
   ['<Image :src="draft" :assets="rows"/>', 'literal list'],
   ['<Image :src="draft" :assets="[\'./missing.png\']"/>', 'Cannot package ./missing.png'],
 ])('diagnoses %s at its source', { timeout: 30000 }, (part, message) => {
-  const dir = mkdtempSync(join(root, 'node_modules/.typewing-interaction-')),
+  const dir = mkdtempSync(join(root, 'node_modules/.mavis-interaction-')),
     entry = join(dir, 'Invalid.vue')
   try {
     writeFileSync(
@@ -132,14 +130,14 @@ it(
   'runs GET, POST, PATCH and DELETE from component methods, independent of a Screen',
   { timeout: 60000 },
   () => {
-    const dir = mkdtempSync(join(root, 'node_modules/.typewing-http-call-')),
+    const dir = mkdtempSync(join(root, 'node_modules/.mavis-http-call-')),
       entry = join(dir, 'Editor.tsx')
     try {
       writeFileSync(
         entry,
         `import {useState} from 'react'
-import {request as send} from '@rafaelaugusto/typewing/http'
-import {Button} from '@rafaelaugusto/typewing-react/ui'
+import {request as send} from '@rafaelaugusto/mavis-compiler/http'
+import {Button} from '@rafaelaugusto/mavis-compiler-react/ui'
 interface Draft { amount: number }
 export default function Editor() {
   const [draft,setDraft]=useState<Draft>({amount:0})
@@ -158,9 +156,9 @@ export default function Editor() {
       const a = targets.swiftui.emit(module),
         k = targets.compose.emit(module)
       expect([...a.diagnostics, ...k.diagnostics]).toEqual([])
-      const sw = a.files.find((f) => f.path === 'Editor.swift')!.contents,
-        kt = k.files.find((f) => f.path === 'Editor.kt')!.contents
-      expect(sw.match(/\.run\(TwRequest\.Operation\(/g)).toHaveLength(4)
+      const sw = a.files.find((f) => f.path === 'Views/Editor.swift')!.contents,
+        kt = k.files.find((f) => f.path === 'ui/Editor.kt')!.contents
+      expect(sw.match(/\.run\(MvRequest\.Operation\(/g)).toHaveLength(4)
       expect(kt.match(/\.send\(/g)).toHaveLength(4)
       expect(sw).toContain('amount: Double')
       if (hasSwift) {
@@ -168,6 +166,7 @@ export default function Editor() {
           .filter((f) => f.path.endsWith('.swift'))
           .map((f) => {
             const path = join(dir, f.path)
+            mkdirSync(dirname(path), { recursive: true })
             writeFileSync(path, f.contents)
             return path
           })
@@ -184,13 +183,13 @@ it(
   'keeps the explicitly requested wire model when a TypeScript callback accepts fewer fields',
   { timeout: 30000 },
   () => {
-    const dir = mkdtempSync(join(root, 'node_modules/.typewing-wire-model-')),
+    const dir = mkdtempSync(join(root, 'node_modules/.mavis-wire-model-')),
       entry = join(dir, 'Wire.vue')
     try {
       writeFileSync(
         entry,
         `<script setup lang="ts">
-import * as net from '@rafaelaugusto/typewing/http'
+import * as net from '@rafaelaugusto/mavis-compiler/http'
 interface Summary { title: string }
 interface Book { title: string; price: number }
 function read(value: Summary) {}

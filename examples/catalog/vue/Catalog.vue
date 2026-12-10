@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { request } from '@rafaelaugusto/typewing/http'
+import { request } from '@rafaelaugusto/mavis-compiler/http'
 
 interface Book {
   id: string

@@ -1,4 +1,4 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   conform,
   declareLocal,
@@ -20,7 +20,7 @@ import {
   type Context,
   type PendingModel,
   type Signature,
-} from '@rafaelaugusto/typewing-typescript'
+} from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 import type { ComponentBindings } from './bindings.js'
 import { importedFromVue, isVueModule } from './imports.js'
@@ -56,8 +56,20 @@ interface PendingFunction {
 }
 
 const TOP_LEVEL =
-  'Only imports, types, props, events, refs, computed values, watchers and functions are supported at the top of a script'
+  'Only imports, types, props, events, models, refs, reactive objects, computed values, watchers and functions are supported at the top of a script'
+const DEFAULT = 'A default is a literal or an array of literals, for now'
 const IMPORTS = 'Only vue, components in .vue files and types can be imported for now'
+const SLOTS =
+  'useSlots and defineSlots are not supported yet: a component has the slots that its template shows'
+
+function readsSlots(node: ts.Node | undefined): boolean {
+  return (
+    node !== undefined &&
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    ['useSlots', 'defineSlots'].includes(node.expression.text)
+  )
+}
 
 export function lowerScript(
   statements: readonly ts.Statement[],
@@ -140,25 +152,88 @@ export function lowerScript(
     functions.push({ signature, node, body: node.body, declaration })
   }
 
-  /** What a component is given, one prop for each property of the type `defineProps` names. */
-  const declareProps = (call: ts.CallExpression, name: ts.Identifier | undefined) => {
+  /**
+   * A default is worked out again for every component that is shown, so it is a constant.
+   * `withDefaults` takes a function that gives it, which is how Vue wants an array written there.
+   */
+  const constant = (written: ts.Expression, type: ir.Type, isMade: boolean): ir.Expression => {
+    const value =
+      isMade && ts.isArrowFunction(written) && written.parameters.length === 0
+        ? written.body
+        : written
+    if (ts.isBlock(value) || !isConstant(value)) {
+      throw refuse(context, written, 'unsupported-default', DEFAULT)
+    }
+    return conform(lowerExpression(value, context), type, value, context)
+  }
+
+  /**
+   * What a component is given, one prop for each property of the type `defineProps` names. One
+   * that may be missing has a default, written in `withDefaults` or where it is destructured.
+   */
+  const declareProps = (
+    call: ts.CallExpression,
+    name: ts.BindingName | undefined,
+    defaults: ReadonlyMap<string, ts.Expression>,
+    isMade: boolean,
+  ) => {
     const [written] = call.typeArguments ?? []
     if (!written) return
+    const declared: ir.Prop[] = []
     for (const property of checker.getPropertiesOfType(checker.getTypeFromTypeNode(written))) {
       const declaration = property.declarations?.[0] ?? written
       const unsupported = (message: string) =>
         refuse(context, declaration, 'unsupported-props', message)
       recover(context.diagnostics, () => {
-        if (property.flags & ts.SymbolFlags.Optional) {
-          throw unsupported('A prop that may be missing is not supported yet')
+        const fallback = defaults.get(property.name)
+        const isOptional = (property.flags & ts.SymbolFlags.Optional) !== 0
+        if (isOptional && !fallback) {
+          throw unsupported(
+            'A prop that may be missing needs a default, as in const { size = 12 } = defineProps<{ size?: number }>(), for now',
+          )
         }
-        const type = lowerType(checker.getTypeOfSymbol(property), declaration, context)
+        const typeNode =
+          isOptional && ts.isPropertySignature(declaration) ? declaration.type : undefined
+        const typed = typeNode
+          ? checker.getTypeFromTypeNode(typeNode)
+          : checker.getTypeOfSymbol(property)
+        const type = lowerType(typed, declaration, context)
         const kept = handedOver(type, 'a prop')
         if (kept) throw unsupported(kept)
-        props.push({ name: property.name, type, span: context.span(declaration) })
+        declared.push({
+          name: property.name,
+          type,
+          ...(fallback && { default: constant(fallback, type, isMade) }),
+          span: context.span(declaration),
+        })
       })
     }
-    bindings.declareProps(name, props)
+    props.push(...declared)
+    const elements = name && ts.isObjectBindingPattern(name) ? name.elements : []
+    const names = elements.flatMap((element) =>
+      ts.isIdentifier(element.name) ? [element.name] : [],
+    )
+    bindings.declareProps(name && ts.isIdentifier(name) ? name : undefined, declared, names)
+  }
+
+  /** `defineModel<number>('count')`, a prop that the component assigns, `modelValue` unnamed. */
+  const declareModelProp = (call: ts.CallExpression, name: ts.BindingName | undefined) => {
+    const [written] = call.typeArguments ?? []
+    const [first] = call.arguments
+    if (!written || !name || !ts.isIdentifier(name)) return
+    recover(context.diagnostics, () => {
+      const type = lowerType(checker.getTypeFromTypeNode(written), written, context)
+      const kept = handedOver(type, 'a model')
+      if (kept) throw refuse(context, written, 'unsupported-model', kept)
+      const model: ir.Prop = {
+        name: first && ts.isStringLiteral(first) ? first.text : 'modelValue',
+        type,
+        bound: true,
+        span: context.span(call),
+      }
+      props.push(model)
+      bindings.declareModel(name, model)
+    })
   }
 
   /** `change: [value: number]` is an event that hands over one value, a number. */
@@ -202,7 +277,14 @@ export function lowerScript(
     const found = declaring.find((candidate) => candidate.call === call)
     if (!found) return false
     const name = found.name && ts.isIdentifier(found.name) ? found.name : undefined
-    if (found.macro === 'defineProps') declareProps(call, name)
+    if (found.macro === 'defineProps') {
+      declareProps(call, found.name, destructured(found.name), false)
+    }
+    if (found.macro === 'withDefaults') {
+      const [inner, defaults] = call.arguments
+      if (inner && ts.isCallExpression(inner)) declareProps(inner, name, given(defaults), true)
+    }
+    if (found.macro === 'defineModel') declareModelProp(call, found.name)
     if (found.macro === 'defineEmits') declareEvents(call, name)
     return true
   }
@@ -210,6 +292,7 @@ export function lowerScript(
   const declareVariable = (declaration: ts.VariableDeclaration) => {
     const { name, initializer } = declaration
     if (initializer && ts.isCallExpression(initializer) && declareMacro(initializer)) return
+    if (readsSlots(initializer)) throw refuse(context, declaration, 'unsupported-slot', SLOTS)
     if (!ts.isIdentifier(name) || !initializer) {
       throw refuse(context, declaration, 'unsupported-declaration', TOP_LEVEL)
     }
@@ -219,9 +302,13 @@ export function lowerScript(
     const called = ts.isCallExpression(initializer)
       ? importedFromVue(initializer.expression, checker)
       : undefined
-    if (!ts.isCallExpression(initializer) || (called !== 'ref' && called !== 'computed')) {
+    if (
+      !ts.isCallExpression(initializer) ||
+      (called !== 'ref' && called !== 'computed' && called !== 'reactive')
+    ) {
       throw refuse(context, declaration, 'unsupported-declaration', TOP_LEVEL)
     }
+    if (called === 'reactive') return declareReactive(name, initializer, declaration)
     if (called === 'ref' && initializer.arguments.length !== 1) {
       throw refuse(context, initializer, 'unsupported-state', 'A ref needs one initial value')
     }
@@ -238,9 +325,37 @@ export function lowerScript(
     }
   }
 
+  /**
+   * `reactive({ … })` is state that holds one object for good: its fields change, and Vue's deep
+   * reactivity is what the observable objects of a target already have.
+   */
+  const declareReactive = (name: ts.Identifier, call: ts.CallExpression, declaration: ts.Node) => {
+    const [value, extra] = call.arguments
+    const given = value && checker.getTypeAtLocation(value)
+    const isObject =
+      given &&
+      given.flags & ts.TypeFlags.Object &&
+      !checker.isArrayType(given) &&
+      !checker.isTupleType(given)
+    if (!isObject || extra) {
+      throw refuse(
+        context,
+        call,
+        'unsupported-state',
+        'reactive holds one object, for now: keep any other value in a ref',
+      )
+    }
+    const held = checker.getTypeAtLocation(name)
+    if (!supportedType(held, context)) declareShape(name, call, held)
+    const type = lowerType(held, name, context)
+    bindings.declareReactive(name, type)
+    states.push({ name, type, call, declaration })
+  }
+
   const declareEffect = (statement: ts.ExpressionStatement) => {
     const call = statement.expression
     if (ts.isCallExpression(call) && declareMacro(call)) return
+    if (readsSlots(call)) throw refuse(context, statement, 'unsupported-slot', SLOTS)
     const called = ts.isCallExpression(call) ? importedFromVue(call.expression, checker) : undefined
     const calls = called === 'watch' ? watchers : called === 'watchEffect' ? effects : undefined
     if (!calls || !ts.isCallExpression(call)) {
@@ -275,8 +390,10 @@ export function lowerScript(
 
   /** The type that says what the props or the events are is not a kind of object. */
   const described = new Set(
-    declaring.flatMap(({ call }) => {
-      const [written] = call.typeArguments ?? []
+    declaring.flatMap(({ macro, call }) => {
+      const [inner] = macro === 'withDefaults' ? call.arguments : [call]
+      const isDescribed = macro !== 'defineModel' && inner && ts.isCallExpression(inner)
+      const [written] = (isDescribed && inner.typeArguments) || []
       const named = written && ts.isTypeReferenceNode(written) ? written.typeName : undefined
       return (named && checker.getSymbolAtLocation(named)?.declarations) ?? []
     }),
@@ -385,6 +502,49 @@ export function lowerScript(
         recover(context.diagnostics, () => [lowerWatchEffect(call, bindings, context)]) ?? [],
     ),
   }
+}
+
+/** The defaults that destructured props are written with, by the name of each prop. */
+function destructured(name: ts.BindingName | undefined): Map<string, ts.Expression> {
+  const elements = name && ts.isObjectBindingPattern(name) ? name.elements : []
+  return new Map(
+    elements.flatMap((element) =>
+      ts.isIdentifier(element.name) && element.initializer
+        ? [[element.name.text, element.initializer] as const]
+        : [],
+    ),
+  )
+}
+
+/** The defaults that `withDefaults` is given, by the name of each prop. */
+function given(defaults: ts.Expression | undefined): Map<string, ts.Expression> {
+  const properties = defaults && ts.isObjectLiteralExpression(defaults) ? defaults.properties : []
+  return new Map(
+    properties.flatMap((property) =>
+      ts.isPropertyAssignment(property) &&
+      (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+        ? [[property.name.text, property.initializer] as const]
+        : [],
+    ),
+  )
+}
+
+/** A literal, or an array of literals, which reads nothing. */
+function isConstant(node: ts.Expression): boolean {
+  if (ts.isParenthesizedExpression(node)) return isConstant(node.expression)
+  if (ts.isArrayLiteralExpression(node)) return node.elements.every(isConstant)
+  if (ts.isPrefixUnaryExpression(node)) {
+    const isSign =
+      node.operator === ts.SyntaxKind.MinusToken || node.operator === ts.SyntaxKind.PlusToken
+    return isSign && ts.isNumericLiteral(node.operand)
+  }
+  return (
+    ts.isNumericLiteral(node) ||
+    ts.isStringLiteral(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node) ||
+    node.kind === ts.SyntaxKind.TrueKeyword ||
+    node.kind === ts.SyntaxKind.FalseKeyword
+  )
 }
 
 /** `import Row from './Row.vue'`, which the template shows by that name. */

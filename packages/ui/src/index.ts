@@ -1,4 +1,5 @@
 export type * from './element.js'
+export type * from './vocabulary.js'
 export { acceptsTextChildren, requestParameters } from './element.js'
 export { resolveView, type Placing } from './elements/index.js'
 export { SCREEN, sameRoom, type Room } from './elements/room.js'

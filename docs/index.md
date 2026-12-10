@@ -1,6 +1,6 @@
 ---
 layout: home
-title: Typewing
+title: Mavis Compiler
 titleTemplate: Vue, React and Dart to SwiftUI and Compose
 markdownStyles: false
 ---

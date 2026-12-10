@@ -1,4 +1,4 @@
-import type { Range } from '@rafaelaugusto/typewing-typescript'
+import type { Range } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 
 /** A `v-for` as the virtual module's loop: what it goes over and the names it binds. */
@@ -111,10 +111,21 @@ function blockAt(wrapper: ts.ArrowFunction, written: Range): ts.Block | undefine
   return inside ? wrapper.body : undefined
 }
 
-/** What a statement of the module holds: an expression in parentheses, or a call that types one. */
+/**
+ * What a statement of the module holds: an expression in parentheses, a call that types one, or
+ * the place that a model given to a component is assigned to.
+ */
 function unwrap(statement: ts.Statement | undefined): ts.Expression | undefined {
   if (!statement || !ts.isExpressionStatement(statement)) return undefined
   const { expression } = statement
   if (ts.isCallExpression(expression)) return expression
+  if (
+    ts.isBinaryExpression(expression) &&
+    expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isArrayLiteralExpression(expression.left)
+  ) {
+    const [place, ...more] = expression.left.elements
+    return more.length === 0 ? place : undefined
+  }
   return ts.isParenthesizedExpression(expression) ? expression.expression : undefined
 }

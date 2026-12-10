@@ -1,4 +1,4 @@
-import { componentFrontend } from '@rafaelaugusto/typewing-frontend'
+import { componentFrontend } from '@rafaelaugusto/mavis-compiler-frontend'
 import { lowerSource, virtualPath } from './vue/component.js'
 import { readSource } from './vue/source.js'
 import { UNREADABLE } from './vue/virtual.js'
@@ -17,8 +17,9 @@ export const vueFrontend = componentFrontend({
       draft(name, project, models, imported, diagnostics) {
         const lowered = lowerSource(source, project, models, imported, diagnostics)
         if (!lowered) return undefined
-        const { root, ...script } = lowered
-        return { declared: { name, ...script, span: file.span(0, file.text.length) }, root }
+        const { root, slots, ...script } = lowered
+        const span = file.span(0, file.text.length)
+        return { declared: { name, ...script, ...(slots.length && { slots }), span }, root }
       },
     }
   },

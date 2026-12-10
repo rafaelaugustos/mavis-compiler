@@ -5,7 +5,7 @@ description: 'What cannot be translated is named, with its file, line and column
 
 # Refusals
 
-When Typewing meets code it does not translate yet, the build stops there:
+When Mavis Compiler meets code it does not translate yet, the build stops there:
 
 ```vue
 <script setup lang="ts">
@@ -31,4 +31,4 @@ src/Profile.vue:7:18: error: Math.min is not supported yet [unsupported-expressi
 src/Profile.vue:13:39: error: letterSpacing is not supported on Text yet [unknown-attribute]
 ```
 
-One build reports every refusal of a component, and no file is written for it. An attribute Typewing does not know is refused like any other code. It is never dropped, because a view that silently loses its letter spacing is a different view.
+One build reports every refusal of a component, and no file is written for it. An attribute Mavis Compiler does not know is refused like any other code. It is never dropped, because a view that silently loses its letter spacing is a different view.

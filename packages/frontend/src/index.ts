@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   AuthoredFile,
   createProject,
@@ -8,6 +8,7 @@ import {
   narrowIntegers,
   reached,
   sharedArrays,
+  staleReads,
   Refusal,
   declareShared,
   Models,
@@ -15,18 +16,21 @@ import {
   type Project,
   type SharedModel,
   type Typing,
-} from '@rafaelaugusto/typewing-typescript'
+} from '@rafaelaugusto/mavis-compiler-typescript'
 import type ts from 'typescript'
 import {
   resolveView,
   sameRoom,
   SCREEN,
+  type Given,
+  type Placing,
   type Room,
   type Node,
   type Sheet,
-} from '@rafaelaugusto/typewing-ui'
+} from '@rafaelaugusto/mavis-compiler-ui'
+import { componentsIn, misplacedSlots } from './slots.js'
 
-export type Shown = Pick<ir.Component, 'name' | 'props' | 'events'>
+export type Shown = Pick<ir.Component, 'name' | 'props' | 'events' | 'slots'>
 export type Imported = ReadonlyMap<string, Shown | undefined>
 
 export interface Draft {
@@ -248,37 +252,82 @@ interface Placement {
   diagnostics: ir.Diagnostic[]
 }
 
+/** What a component that is shown is given for a slot, until the room of the slot is known. */
+interface Waiting<T> {
+  owner: T
+  component: string
+  given: Given
+  into: ir.View[]
+}
+
 /**
  * Gives the tags of every component their meaning, after those of the components that show it:
  * its views are laid out for the room they have there. A component that nothing shows is a
- * screen.
+ * screen. What a component is given for a slot is laid out in the room that the slot has, once
+ * that is known, so a component shown in it is placed after that.
  */
 export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.Component> {
+  const byName = new Map(drafts.map((draft) => [draft.declared.name, draft]))
   const shown = new Map<string, Placement[]>()
   const views = new Map<T, ir.Component>()
-  for (const each of drafts.toReversed()) {
-    const { diagnostics } = each
+  const placed = new Set<T>()
+  const waiting: Waiting<T>[] = []
+  const slotRooms = new Map<string, Map<string, { room: Room; span: ir.Span }>>()
+
+  const fill = ({ owner, given, into }: Waiting<T>, room: Room) => {
+    for (const child of given.children) {
+      const view = resolveView(child, placing(owner, room, false))
+      if (view) into.push(view)
+    }
+  }
+
+  const placing = (owner: T, room: Room, isRoot: boolean): Placing => ({
+    diagnostics: owner.diagnostics,
+    sheet: owner.sheet,
+    room,
+    isRoot,
+    shows({ component, span }, room, screenSlot) {
+      shown.set(component, [
+        ...(shown.get(component) ?? []),
+        { room, span, diagnostics: owner.diagnostics, screenSlot },
+      ])
+    },
+    gives(component, given, into) {
+      const known = slotRooms.get(component)?.get(given.slot)
+      const next = { owner, component, given, into }
+      if (known) fill(next, known.room)
+      else waiting.push(next)
+    },
+    places(slot, room) {
+      const name = owner.declared.name
+      const rooms = slotRooms.get(name) ?? new Map<string, { room: Room; span: ir.Span }>()
+      slotRooms.set(name, rooms)
+      const first = rooms.get(slot.name)
+      if (first) {
+        if (!sameRoom(first.room, room)) owner.diagnostics.push(slotElsewhere(slot, first.span))
+        return
+      }
+      rooms.set(slot.name, { room, span: slot.span })
+      const ready = waiting.filter(
+        (each) => each.component === name && each.given.slot === slot.name,
+      )
+      for (const each of ready) waiting.splice(waiting.indexOf(each), 1)
+      for (const each of ready) fill(each, room)
+    },
+  })
+
+  const place = (each: T) => {
+    placed.add(each)
     const [first, ...others] = shown.get(each.declared.name) ?? []
     for (const other of others) {
       if (first && !sameRoom(first.room, other.room))
         other.diagnostics.push(elsewhere(each, first, other))
     }
-    const view = resolveView(each.root, {
-      diagnostics,
-      sheet: each.sheet,
-      room: first?.room ?? SCREEN,
-      isRoot: true,
-      shows({ component, span }, room, screenSlot) {
-        shown.set(component, [
-          ...(shown.get(component) ?? []),
-          { room, span, diagnostics, screenSlot },
-        ])
-      },
-    })
+    const view = resolveView(each.root, placing(each, first?.room ?? SCREEN, true))
     const component = view && { ...each.declared, view }
     if (component) views.set(each, component)
     const kind = component?.view.kind
-    if (!kind) continue
+    if (!kind) return
     for (const inside of first ? [first, ...others] : []) {
       if (inside.screenSlot === 'tab') {
         if (kind !== 'navigation' && kind !== 'screen')
@@ -306,7 +355,60 @@ export function placeComponents<T extends LayoutDraft>(drafts: T[]): Map<T, ir.C
       })
     }
   }
+
+  const showers = new Map<T, T[]>()
+  for (const draft of drafts) {
+    for (const name of new Set(componentsIn([draft.root]))) {
+      const other = byName.get(name)
+      if (other && other !== draft) showers.set(other, [...(showers.get(other) ?? []), draft])
+    }
+  }
+  const isReady = (draft: T) =>
+    (showers.get(draft) ?? []).every((other) => placed.has(other)) &&
+    !waiting.some(({ given }) => componentsIn(given.children).includes(draft.declared.name))
+  const queue = drafts.toReversed()
+  for (let next = queue.find(isReady); next; next = queue.find(isReady)) {
+    queue.splice(queue.indexOf(next), 1)
+    place(next)
+  }
+  const reaches = (names: string[], target: string, seen = new Set<string>()): boolean =>
+    names.some((name) => {
+      if (name === target) return true
+      if (seen.has(name)) return false
+      seen.add(name)
+      const draft = byName.get(name)
+      return draft !== undefined && reaches(componentsIn([draft.root]), target, seen)
+    })
+  const circular = waiting.filter(({ component, given }) =>
+    reaches(componentsIn(given.children), component),
+  )
+  for (const { owner, component, given } of circular) {
+    owner.diagnostics.push({
+      code: 'unsupported-slot',
+      message: `What is given to ${component} here shows ${component} again, which is not supported yet`,
+      span: given.span,
+    })
+  }
+  for (const each of queue) place(each)
+  for (const { owner, component, given } of waiting) {
+    if (circular.some((each) => each.given === given)) continue
+    if (byName.get(component)?.diagnostics.length) continue
+    owner.diagnostics.push({
+      code: 'unsupported-slot',
+      message: `${component} has no ${given.slot} slot where what is given to it can be laid out`,
+      span: given.span,
+    })
+  }
+  for (const [each, component] of views) misplacedSlots(component, each.diagnostics)
   return views
+}
+
+function slotElsewhere({ name, span }: ir.Slot, first: ir.Span): ir.Diagnostic {
+  return {
+    code: 'unsupported-slot',
+    message: `The ${name} slot is laid out for the room it has at ${first.file}:${first.start.line}:${first.start.column}, and it has another here: a slot is shown in one kind of place for now`,
+    span,
+  }
 }
 
 function elsewhere({ declared }: LayoutDraft, first: Placement, other: Placement): ir.Diagnostic {
@@ -365,7 +467,10 @@ export function componentFrontend(adapter: Adapter): ir.Frontend {
       const { components: lowered, shared } = lowerApp(root, units, adapter)
       const all = lowered.map(({ component }) => component)
       const used = reached(shared, all)
-      const found = [...sharedArrays(all), ...all.flatMap((component) => changingReads(component))]
+      const found = [
+        ...sharedArrays(all),
+        ...all.flatMap((component) => [...changingReads(component), ...staleReads(component)]),
+      ]
       const diagnostics = [
         ...units.flatMap((unit) =>
           [...unit.diagnostics, ...found.filter(({ span }) => span.file === unit.file.path)].sort(

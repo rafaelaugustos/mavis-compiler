@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import * as ir from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import {
   abs,
   append,
@@ -8,14 +8,18 @@ import {
   assign,
   call,
   choose,
+  comparator,
   compare,
   concat,
   double,
+  extremum,
+  find,
   fixed,
   fold,
   giveBack,
   invoke,
   isNaN,
+  iterate,
   lengthOf,
   list,
   literal,
@@ -33,7 +37,11 @@ import {
   rewrite,
   round,
   search,
+  slice,
+  sort,
+  sorted,
   span,
+  split,
   state,
   traverse,
   variable,
@@ -203,7 +211,7 @@ describe('expressions', () => {
 
 describe('refusals', () => {
   it('names the construct it cannot translate, where it is', () => {
-    expect(refusals('let count = 0\nfunction run() {\n  count = Math.max(count, 1)\n}')).toEqual([
+    expect(refusals('let count = 0\nfunction run() {\n  count = Math.sign(count)\n}')).toEqual([
       '3:11 unsupported-expression',
     ])
   })
@@ -458,7 +466,7 @@ function run() {
 let rows = [[1]]
 function big(size: number) { return size > 1 }
 function run() {
-  const sum = sizes.slice(1)
+  const sum = sizes.join(',')
   const named = sizes.filter(big)
   const long = sizes.map((size) => { const twice = size * 2; return twice })
   const spread = sizes.map((...all) => all.length)
@@ -697,7 +705,7 @@ let made = isNaN(size)`
   it('refuses what it does not have yet, and a call that asks for more than it gives', () => {
     const source = `${declared}function run() {
   const padded = name.padStart(4)
-  const parts = name.split(' ')
+  const parts = name.split('')
   const from = name.includes('a', 1)
   const digits = size.toFixed(size)
   const many = size.toFixed(101)
@@ -705,12 +713,12 @@ let made = isNaN(size)`
   const precise = size.toPrecision(2)
   const float = parseFloat(name)
   const flag = Number(true)
-  const most = Math.max(size, 1)
+  const most = Math.max(size)
   const maybe = name?.trim()
 }`
     expect(refusals(source)).toEqual([
       '4:23 unsupported-expression',
-      '5:22 unsupported-expression',
+      '5:28 unsupported-expression',
       '6:16 unsupported-expression',
       '7:31 unsupported-expression',
       '8:29 unsupported-expression',
@@ -770,5 +778,187 @@ describe('counted loops and positions', () => {
         },
       ],
     })
+  })
+})
+
+describe('for…of', () => {
+  const sizes = state('sizes', arrayOf('double'))
+  const total = local('total')
+
+  it('goes over the elements of an array, and their positions through entries()', () => {
+    const source = `let sizes = [1, 2]
+function run() {
+  let total = 0
+  for (const size of sizes) total += size
+  for (const [at, size] of sizes.entries()) {
+    total += at * size
+  }
+}`
+    expect(body(source).slice(1)).toEqual(
+      withoutSpans([
+        iterate(sizes, 'size', [assign(total, '+=', local('size'))]),
+        iterate(
+          sizes,
+          'size',
+          [assign(total, '+=', arithmetic(local('at', 'integer'), '*', local('size')))],
+          'at',
+        ),
+      ]),
+    )
+  })
+
+  it('refuses what it cannot go over, and a loop it would have to stop or skip', () => {
+    const source = `let sizes = [1, 2]
+let rows = [[1, 2]]
+let name = 'Ana'
+function run() {
+  for (const letter of name) {}
+  for (const [first, second] of rows) {}
+  for (const size in sizes) {}
+  for (const size of sizes) { if (size > 1) break }
+  for (const size of sizes) { if (size > 1) continue }
+  let size = 0
+  for (size of sizes) {}
+}`
+    expect(refusals(source)).toEqual([
+      '5:24 unsupported-loop',
+      '6:8 unsupported-loop',
+      '7:3 unsupported-statement',
+      '8:45 unsupported-statement',
+      '9:45 unsupported-statement',
+      '11:8 unsupported-loop',
+    ])
+  })
+})
+
+describe('destructuring', () => {
+  const PLACES = `interface Place { city: string }
+interface Task { title: string; done: boolean; place: Place }
+let task: Task = { title: '', done: false, place: { city: '' } }
+`
+  const task = state('task', objectOf('Task'))
+
+  it('reads each field into a variable of its own, renamed or nested', () => {
+    const source = `${PLACES}function run() { const { title, done: finished, place: { city } } = task }`
+    expect(body(source)).toEqual(
+      withoutSpans([
+        variable('title', member(task, 'title', 'string')),
+        variable('finished', member(task, 'done', 'boolean')),
+        variable('city', member(member(task, 'place', objectOf('Place')), 'city', 'string')),
+      ]),
+    )
+  })
+
+  it('lets a variable it declares be given another value', () => {
+    const source = `${PLACES}function run() { let { title } = task; title = 'Done' }`
+    expect(body(source)).toEqual(
+      withoutSpans([
+        variable('title', member(task, 'title', 'string'), true),
+        assign(local('title', 'string'), '=', literal('Done', 'string')),
+      ]),
+    )
+  })
+
+  it('refuses a rest, a default, an array and a value that is not read by name', () => {
+    const source = `${PLACES}let sizes = [1]
+function make(): Task { return task }
+function run() {
+  const { title, ...others } = task
+  const { done = true } = task
+  const [first] = sizes
+  const { length } = sizes
+  const { city } = make().place
+}`
+    expect(refusals(source)).toEqual([
+      '7:18 unsupported-statement',
+      '8:18 unsupported-statement',
+      '9:9 unsupported-statement',
+      '10:9 unsupported-statement',
+      '11:20 unsupported-statement',
+    ])
+  })
+})
+
+describe('finding, slicing, splitting, the largest and sorting', () => {
+  const sizes = state('sizes', arrayOf('double'))
+  const name = state('name', 'string')
+  const size = local('size')
+  const declared = "let sizes = [1, 2]\nlet name = 'Ana'\n"
+  const value = (written: string) => initial(`${declared}let made = ${written}`)
+
+  it('finds the first or the last element accepted, or the fallback written after ??', () => {
+    expect(value('sizes.find((size) => size > 1) ?? 0')).toEqual(
+      find('find', {
+        of: sizes,
+        item: 'size',
+        body: compare(size, '>', double(1)),
+        fallback: double(0),
+      }),
+    )
+    expect(value('sizes.findLast((size, at) => at > 0) ?? -1')).toEqual(
+      find('findLast', {
+        of: sizes,
+        item: 'size',
+        index: 'at',
+        body: compare(local('at', 'integer'), '>', double(0)),
+        fallback: double(-1),
+      }),
+    )
+  })
+
+  it('slices an array or a string from a start, and to an end when it is given', () => {
+    expect(value('sizes.slice()')).toEqual(slice(sizes, double(0)))
+    expect(value('sizes.slice(1, -1)')).toEqual(slice(sizes, double(1), double(-1)))
+    expect(value('name.slice(-2)')).toEqual(slice(name, double(-2)))
+  })
+
+  it('splits a string where a separator written here is', () => {
+    expect(value("name.split(', ')")).toEqual(split(name, ', '))
+  })
+
+  it('takes the largest or the smallest of two numbers or more', () => {
+    expect(value('Math.max(sizes.length, 2.5, 1)')).toEqual(
+      extremum('max', [lengthOf(sizes), double(2.5), double(1)]),
+    )
+    expect(value('Math.min(1, 2)')).toEqual(extremum('min', [double(1), double(2)]))
+  })
+
+  it('sorts with a function that compares two elements, and strings without one', () => {
+    const [a, b] = [local('a'), local('b')]
+    expect(value('sizes.toSorted((a, b) => b - a)')).toEqual(
+      sorted(sizes, comparator('a', 'b', arithmetic(b, '-', a))),
+    )
+    expect(initial("let names = ['b', 'a']\nlet made = names.toSorted()")).toEqual(
+      sorted(state('names', arrayOf('string'))),
+    )
+    expect(body(`${declared}function run() { sizes.sort((a, b) => a - b) }`)).toEqual([
+      withoutSpans(sort(sizes, comparator('a', 'b', arithmetic(a, '-', b)))),
+    ])
+  })
+
+  it('refuses a find with nothing to fall back on, and what it cannot match', () => {
+    const source = `${declared}function run() {
+  const big = sizes.find((size) => size > 1)
+  const ordered = sizes.toSorted()
+  const same = sizes.sort((a, b) => a - b)
+  const named = sizes.toSorted(compare)
+  const letters = name.split('')
+  const few = name.split(',', 2)
+  const parts = name.split(name)
+  const one = Math.min(1)
+  const many = Math.max(...sizes)
+}
+function compare(a: number, b: number) { return a - b }`
+    expect(refusals(source)).toEqual([
+      '4:21 unsupported-expression',
+      '5:19 unsupported-expression',
+      '6:22 unsupported-expression',
+      '7:32 unsupported-expression',
+      '8:30 unsupported-expression',
+      '9:31 unsupported-expression',
+      '10:28 unsupported-expression',
+      '11:15 unsupported-expression',
+      '12:16 unsupported-expression',
+    ])
   })
 })

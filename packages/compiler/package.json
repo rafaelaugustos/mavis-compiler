@@ -1,7 +1,7 @@
 {
-  "name": "@rafaelaugusto/typewing",
-  "version": "0.2.0",
-  "description": "Compile Vue, React and Dart components to SwiftUI and Kotlin Compose for Apple, Android and desktop.",
+  "name": "@rafaelaugusto/mavis-compiler",
+  "version": "0.3.0",
+  "description": "An experimental UI compiler that turns components written in Vue, React, or Dart into native SwiftUI and Jetpack Compose code.",
   "type": "module",
   "exports": {
     "./http": {
@@ -12,13 +12,16 @@
       "types": "./dist/storage.d.ts",
       "default": "./dist/storage.js"
     },
+    "./vue": {
+      "types": "./dist/vue.d.ts"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
   },
   "bin": {
-    "typewing": "bin/typewing.js"
+    "mavis-compiler": "bin/mavis-compiler.js"
   },
   "files": [
     "bin",
@@ -31,19 +34,28 @@
     "prepack": "tsc -b"
   },
   "dependencies": {
-    "@rafaelaugusto/typewing-ir": "0.2.0",
-    "@rafaelaugusto/typewing-vue": "0.2.0",
-    "@rafaelaugusto/typewing-swiftui": "0.2.0",
-    "@rafaelaugusto/typewing-compose": "0.2.0",
-    "@rafaelaugusto/typewing-react": "0.2.0",
-    "@rafaelaugusto/typewing-dart": "0.2.0"
+    "@rafaelaugusto/mavis-compiler-ir": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-ui": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-vue": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-swiftui": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-compose": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-react": "0.3.0",
+    "@rafaelaugusto/mavis-compiler-dart": "0.3.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rafaelaugustos/typewing.git",
+    "url": "git+https://github.com/rafaelaugustos/mavis-compiler.git",
     "directory": "packages/compiler"
   },
-  "homepage": "https://typewing.rafaelaugusto.dev",
+  "homepage": "https://mavis-compiler.rafaelaugusto.dev",
   "publishConfig": {
     "access": "public"
   },

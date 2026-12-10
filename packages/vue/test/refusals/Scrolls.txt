@@ -2,7 +2,7 @@
 6:26 unsupported-value: axis must be written as vertical or horizontal
 8:7 unexpected-children: A Scroll holds one element: put these in a layout
 11:7 unsupported-layout: A Scroll needs a width of its own where it is, since what it holds has none to give it: make it what a Screen holds, put it in a * column or give it a width
-15:5 unsupported-image: An Icon needs a Typewing name: add, close, check-circle, circle, bookmark, edit, star
+15:5 unsupported-image: An Icon needs a Mavis Compiler name: add, close, check-circle, circle, bookmark, edit, star
 15:11 unknown-attribute: src is not supported on Icon yet
 16:5 unsupported-image: An Icon needs a width and a height
-17:5 unsupported-image: An Icon needs a Typewing name: add, close, check-circle, circle, bookmark, edit, star
+17:5 unsupported-image: An Icon needs a Mavis Compiler name: add, close, check-circle, circle, bookmark, edit, star

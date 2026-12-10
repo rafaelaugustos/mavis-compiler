@@ -1,12 +1,19 @@
 name: Compose
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   expenses:
     name: Expenses (${{ matrix.framework }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - framework: Vue
@@ -28,19 +35,21 @@ jobs:
             catalog: dart/catalog.dart
             messenger: dart/messenger.dart
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - uses: dart-lang/setup-dart@v1
         if: matrix.framework == 'Dart'
         with:
@@ -50,7 +59,7 @@ jobs:
         if: matrix.framework == 'Dart'
         run: |
           dart pub get --enforce-lockfile
-          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart examples/reading-list/dart examples/library/dart examples/catalog/dart examples/messenger/dart packages/create-typewing/templates/dart/lib
+          dart format --output=none --set-exit-if-changed packages/dart/bin packages/dart/lib fixtures/*/dart examples/expenses/dart examples/reading-list/dart examples/library/dart examples/catalog/dart examples/messenger/dart packages/create-mavis-compiler/templates/dart/lib
           dart analyze packages/dart/bin
           dart analyze packages/dart/lib
           dart analyze fixtures
@@ -73,14 +82,16 @@ jobs:
         if: matrix.framework == 'React'
         run: |
           node packages/compiler/dist/cli.js build packages/react/test/native/StateProbe.tsx --target compose --out "$RUNNER_TEMP/probe"
-          cp "$RUNNER_TEMP/probe/StateProbe.kt" "$RUNNER_TEMP/probe/ArrayObserver.kt" "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
+          mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/mavis/generated"
+          cp -R "$RUNNER_TEMP/probe/." "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/mavis/generated/"
           mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin"
           cp packages/react/test/native/StateProbeTest.kt "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin/"
       - name: Generate the Dart watcher test screen
         if: matrix.framework == 'Dart'
         run: |
           node packages/compiler/dist/cli.js build fixtures/tally/dart/tally.dart --target compose --out "$RUNNER_TEMP/probe"
-          cp "$RUNNER_TEMP/probe/Tally.kt" "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/typewing/generated/"
+          mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/mavis/generated"
+          cp -R "$RUNNER_TEMP/probe/." "$RUNNER_TEMP/desktop/Expenses/src/main/kotlin/mavis/generated/"
           mkdir -p "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin"
           cp packages/dart/test/native/TallyTest.kt "$RUNNER_TEMP/desktop/Expenses/src/test/kotlin/"
       - name: Assemble the Android debug APK
@@ -128,12 +139,31 @@ jobs:
           build_example library "$LIBRARY" Library
           build_example catalog "$CATALOG" Catalog
           build_example messenger "$MESSENGER" Messenger
+      - name: Build and exercise slots and models given to components
+        if: matrix.framework == 'Vue'
+        run: |
+          exercise() (
+            set -e
+            node packages/compiler/dist/cli.js build "packages/compiler/test/$1" --target compose --platform desktop --app "$2" --out "$RUNNER_TEMP/desktop"
+            cd "$RUNNER_TEMP/desktop/$2"
+            mkdir -p src/test/kotlin
+            cp "$GITHUB_WORKSPACE/packages/compose/test/native/$3" src/test/kotlin
+            cat >> build.gradle.kts <<'GRADLE'
+          dependencies {
+              testImplementation(compose.desktop.uiTestJUnit4)
+              testImplementation("junit:junit:4.13.2")
+          }
+          GRADLE
+            xvfb-run -a ./gradlew test
+          )
+          exercise booking/Booking.vue Booking BookingTest.kt
+          exercise slots/Board.vue Board SlotsTest.kt
   apple:
-    name: Native component examples (SwiftUI)
-    runs-on: macos-15
+    name: Every test, with Swift compiled and run (SwiftUI)
+    runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -141,4 +171,4 @@ jobs:
         with:
           sdk: '3.10.8'
       - run: npm ci && npm run build && dart pub get --enforce-lockfile
-      - run: npx vitest run packages/compiler/test/reading-list.test.ts packages/compiler/test/library.test.ts packages/compiler/test/catalog.test.ts packages/compiler/test/messenger.test.ts
+      - run: npm test

@@ -1,5 +1,5 @@
-import * as ir from '@rafaelaugusto/typewing-ir'
-import { describeType } from '@rafaelaugusto/typewing-ir'
+import * as ir from '@rafaelaugusto/mavis-compiler-ir'
+import { describeType } from '@rafaelaugusto/mavis-compiler-ir'
 import type { Attribute, Element, Event, Model, Node } from '../element.js'
 import { cascade } from '../style/cascade.js'
 import { propertyOf, type Alignment, type Declared } from '../style/declared.js'

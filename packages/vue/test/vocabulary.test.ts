@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { vueFrontend } from '../src/index.js'
 
 function read(template: string, runtime = 'vue') {
-  const root = mkdtempSync(join(tmpdir(), 'typewing-vue-'))
+  const root = mkdtempSync(join(tmpdir(), 'mavis-vue-'))
   const file = join(root, 'Example.vue')
   try {
     symlinkSync(
@@ -28,7 +28,7 @@ function read(template: string, runtime = 'vue') {
   }
 }
 
-it('reads Vue text, typed interpolation and click handlers over Typewing components', () => {
+it('reads Vue text, typed interpolation and click handlers over Mavis Compiler components', () => {
   const { module, diagnostics } = read(
     '<Column><Row><Text>Count {{ value }}!</Text></Row><Button @click="value++">Add one</Button></Column>',
   )
@@ -69,12 +69,12 @@ it('points to the Vue source when an interpolated name is unknown', () => {
   )
 })
 
-it('reports ambiguous labels, retired tags and imports', () => {
+it("reports ambiguous labels, unknown tags and imports other than Vue's", () => {
   expect(read('<Text text="a">b</Text>').diagnostics.map((d) => d.code)).toContain(
     'invalid-template',
   )
-  expect(read('<StackLayout />').diagnostics.map((d) => d.code)).toContain('unknown-element')
-  expect(read('<Text />', 'nativescript-vue').diagnostics.length).toBeGreaterThan(0)
+  expect(read('<VerticalBox />').diagnostics.map((d) => d.code)).toContain('unknown-element')
+  expect(read('<Text />', '@vue/reactivity').diagnostics.length).toBeGreaterThan(0)
 })
 
 it('accepts kebab-case component props and shorthand Vue booleans', () => {

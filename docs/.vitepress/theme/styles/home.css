@@ -1,8 +1,8 @@
 .home {
-  --card: #141b2e;
+  --card: #24162a;
   --card-line: rgba(255, 255, 255, 0.08);
-  --card-text: #e8ecf5;
-  --card-dim: #8b95ad;
+  --card-text: #f6ecf0;
+  --card-dim: #a993a6;
   max-width: 1180px;
   margin: 0 auto;
   padding: 0 24px 96px;
@@ -12,7 +12,7 @@
   overflow-x: clip;
 }
 .dark .home {
-  --card: #0b1210;
+  --card: #110a13;
   --card-line: rgba(255, 255, 255, 0.1);
 }
 .home a {
@@ -45,21 +45,21 @@
   opacity: 0.34;
   pointer-events: none;
 }
-.hero-glow.green {
+.hero-glow.gold {
   top: -60px;
   left: 6%;
-  background: var(--tw-green);
+  background: var(--mv-gold);
 }
-.hero-glow.amber {
+.hero-glow.rose {
   top: 40px;
   right: 4%;
-  background: var(--tw-amber);
+  background: var(--mv-rose);
 }
-.hero-glow.blue {
+.hero-glow.violet {
   top: 300px;
   left: 38%;
-  background: var(--tw-blue);
-  opacity: 0.2;
+  background: var(--mv-violet);
+  opacity: 0.22;
 }
 .dark .hero-glow {
   opacity: 0.2;
@@ -87,12 +87,12 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--tw-coral);
-  box-shadow: 0 0 0 4px rgba(232, 96, 76, 0.18);
+  background: var(--mv-rose);
+  box-shadow: 0 0 0 4px rgba(216, 105, 104, 0.2);
 }
 .hero h1 {
   margin: 26px 0 0;
-  font-family: var(--tw-display);
+  font-family: var(--mv-display);
   font-size: clamp(44px, 8.4vw, 104px);
   font-weight: 700;
   line-height: 0.98;
@@ -186,7 +186,7 @@
   border-radius: 22px;
   background: var(--card);
   color: var(--card-text);
-  box-shadow: 0 30px 60px -28px rgba(20, 27, 46, 0.55);
+  box-shadow: 0 30px 60px -28px rgba(43, 20, 36, 0.5);
 }
 .code-tabs {
   display: flex;
@@ -208,7 +208,7 @@
 }
 .code-card button:focus-visible,
 .code-pane pre:focus-visible {
-  outline: 2px solid var(--tw-amber);
+  outline: 2px solid var(--mv-gold);
   outline-offset: 1px;
 }
 .code-note {
@@ -265,7 +265,7 @@
   border-radius: 50%;
 }
 .file-dot.vue {
-  background: var(--tw-green);
+  background: var(--mv-green);
 }
 .file-dot.react {
   background: #80deea;
@@ -277,7 +277,7 @@
   background: #bc9cff;
 }
 .file-dot.swift {
-  background: var(--tw-coral);
+  background: var(--mv-rose);
 }
 .code-body pre {
   margin: 0;
@@ -295,19 +295,19 @@
   white-space: pre;
 }
 .home .keyword {
-  color: #ff9d8a;
+  color: #ff9aa8;
 }
 .home .string {
-  color: #f5c870;
+  color: #f5cd6b;
 }
 .home .name {
-  color: #7fd6c9;
+  color: #8fd9a8;
 }
 .home .type {
-  color: #9bbcff;
+  color: #c9a3f0;
 }
 .home .number {
-  color: #f5c870;
+  color: #f5cd6b;
 }
 .home .punctuation {
   color: var(--card-dim);
@@ -332,7 +332,7 @@
   flex-direction: column;
   align-items: center;
 }
-.stage-bird {
+.stage-mavis {
   position: absolute;
   z-index: 2;
   top: -98px;
@@ -340,7 +340,7 @@
   width: 132px;
   height: 132px;
   pointer-events: none;
-  filter: drop-shadow(0 14px 18px rgba(20, 27, 46, 0.25));
+  filter: drop-shadow(0 14px 18px rgba(83, 26, 45, 0.22));
 }
 .stage-hint {
   margin: 18px 0 0;
@@ -359,9 +359,9 @@
   width: 312px;
   padding: 10px;
   border-radius: 52px;
-  background: linear-gradient(160deg, #2b3350, #10162a);
+  background: linear-gradient(160deg, #3d2b44, #170f1b);
   box-shadow:
-    0 40px 70px -30px rgba(20, 27, 46, 0.7),
+    0 40px 70px -30px rgba(43, 20, 36, 0.62),
     inset 0 0 0 1.5px rgba(255, 255, 255, 0.18);
   color: #1c1c1e;
   font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif;
@@ -643,7 +643,7 @@
 }
 .band h2 {
   margin: 12px 0 0;
-  font-family: var(--tw-display);
+  font-family: var(--mv-display);
   font-size: clamp(32px, 4.6vw, 52px);
   font-weight: 700;
   line-height: 1.06;
@@ -700,7 +700,7 @@
   width: 40px;
 }
 .pair-arrow path {
-  stroke: var(--tw-amber);
+  stroke: var(--mv-gold);
 }
 
 .refusal {
@@ -732,7 +732,7 @@
   display: inline-block;
   background: none;
   color: #ff9d8a;
-  text-decoration: underline wavy var(--tw-coral);
+  text-decoration: underline wavy var(--mv-rose);
   text-underline-offset: 5px;
 }
 .refusal-terminal {
@@ -767,7 +767,7 @@
 }
 .pipe-name {
   margin: 0;
-  font-family: var(--tw-display);
+  font-family: var(--mv-display);
   font-size: 22px;
   font-weight: 700;
 }
@@ -876,7 +876,7 @@
     width: 28px;
     rotate: 90deg;
   }
-  .stage-bird {
+  .stage-mavis {
     left: -30px;
   }
 }

@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Module, Platform } from '@rafaelaugusto/typewing-ir'
+import { dirname, join } from 'node:path'
+import type { Module, Platform } from '@rafaelaugusto/mavis-compiler-ir'
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../../../test/support/fixtures.js'
 import { hasSwift, typecheck } from '../../../test/support/swift.js'
@@ -15,9 +15,10 @@ describe.each(fixtures)('$name', (fixture) => {
 
   /** Whether what is written for a platform is Swift that its system takes. */
   const checked = (platform: Platform) => {
-    const directory = mkdtempSync(join(tmpdir(), 'typewing-'))
+    const directory = mkdtempSync(join(tmpdir(), 'mavis-'))
     const paths = emit(platform).files.map((file) => {
       const path = join(directory, file.path)
+      mkdirSync(dirname(path), { recursive: true })
       writeFileSync(path, file.contents)
       return path
     })

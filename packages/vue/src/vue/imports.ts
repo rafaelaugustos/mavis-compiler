@@ -1,4 +1,4 @@
-import { isInstalled } from '@rafaelaugusto/typewing-typescript'
+import { isInstalled } from '@rafaelaugusto/mavis-compiler-typescript'
 import ts from 'typescript'
 
 /**

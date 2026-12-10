@@ -1,12 +1,13 @@
 import type {
   Axis,
   ImageAssets,
+  Field,
   Component,
   Diagnostic,
   Model,
   Platform,
   Span,
-} from '@rafaelaugusto/typewing-ir'
+} from '@rafaelaugusto/mavis-compiler-ir'
 import type { Helper } from './emit/support.js'
 
 /** What holds a view: a stack, by its axis, or layers. */
@@ -21,6 +22,7 @@ export interface Site {
   /** The models of the module, each of which is a class of its own next to the views. */
   models: ReadonlyMap<string, Model>
   assets?: ImageAssets
+  writtenFields?: ReadonlySet<Field>
   storedModels?: ReadonlySet<Model>
   /** Where the views are to run: an iPhone and an iPad, or a Mac. */
   platform: Platform
@@ -33,12 +35,14 @@ export interface Site {
   needs: Set<Helper>
   /** What holds the view being written, for what it already does with its children. */
   within: Holder | undefined
+  /** The component whose file is being written, which a `slot` is a slot of. */
+  component?: string
 }
 
 /** What every file of a module is written against. */
 export type Whole = Pick<
   Site,
-  'components' | 'models' | 'diagnostics' | 'platform' | 'storedModels' | 'assets'
+  'components' | 'models' | 'diagnostics' | 'platform' | 'storedModels' | 'writtenFields' | 'assets'
 >
 
 /** Where a file starts, with nothing bound yet. */

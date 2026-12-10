@@ -22,20 +22,20 @@
   white-space: nowrap;
 }
 .nav-status.new {
-  color: #0f5a2f;
-  background: #d9f0e0;
+  color: #1c6b3c;
+  background: #e3f3e6;
 }
 .nav-status.updated {
-  color: #1d4a9a;
-  background: #dfe8f9;
+  color: #6a3596;
+  background: #efe4f8;
 }
 .dark .nav-status.new {
-  color: #a5ecc0;
-  background: #17382a;
+  color: #a5e6bb;
+  background: #173324;
 }
 .dark .nav-status.updated {
-  color: #b3cbf8;
-  background: #1b2c4c;
+  color: #d9bff5;
+  background: #33224a;
 }
 @media (forced-colors: active) {
   .nav-status {
