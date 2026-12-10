@@ -51,6 +51,7 @@ export const Button = primitive('Button')
 export const Icon = primitive('Icon')
 export const Input = primitive('Input')
 export const Toggle = primitive('Toggle')
+export const Transition = primitive<'Transition', Elements['Transition'] & Holding>('Transition')
 
 /** The one-based numeric range used by the native list layouts. */
 export function range(count: number): number[] {

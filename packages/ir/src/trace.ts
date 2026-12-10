@@ -157,10 +157,25 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           reads(node.start)
           reads(node.count)
           break
+        case 'put':
+          reads(node.target)
+          change(node.target, inside, isWatched)
+          reads(node.key)
+          reads(node.value)
+          break
+        case 'delete':
+          reads(node.target)
+          change(node.target, inside, isWatched)
+          reads(node.key)
+          break
+        case 'together':
+          run(node.tasks, inside, isWatched)
+          break
         case 'http':
           reads(node.url)
           if (node.query) reads(node.query)
           if (node.body) reads(node.body)
+          if (node.headers) reads(node.headers)
           for (const h of node.handlers) run(h.body, inside, h.event === 'start' && isWatched)
           break
         case 'call':
@@ -199,6 +214,7 @@ export function trace(body: ir.Statement[], component: ir.Component): Trace {
           reads(node.url)
           if (node.query) reads(node.query)
           if (node.body) reads(node.body)
+          if (node.headers) reads(node.headers)
           break
         case 'loop': {
           reads(node.variable.value)

@@ -79,6 +79,17 @@ export function requestPermission(permission: Permission, reason: string): Promi
   return Promise.resolve(false)
 }
 
+/**
+ * Asks the person to allow notifications, and gives the token that a server sends push
+ * notifications to: on iOS the device token of APNs, as 64 hexadecimal digits, and on Android the
+ * registration token of Firebase Cloud Messaging. It gives null when the person does not allow
+ * them, when the device cannot be registered, and on a desktop. A notification that is opened
+ * with a link in its data, as `"link": "shop://item/42"`, opens it through `onLink`.
+ */
+export function requestPushToken(): Promise<string | null> {
+  return Promise.resolve(null)
+}
+
 /** Declares what the natives of this file need: `requirements({ permissions: { camera: '…' } })`. */
 export function requirements(needed: Requirements): void {
   void needed

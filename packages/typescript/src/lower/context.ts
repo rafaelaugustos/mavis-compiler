@@ -35,6 +35,8 @@ export interface Context {
   bindings: Bindings
   models: Models
   locals: Map<ts.Symbol, ir.LocalReference>
+  /** Names that stand for a read of something else, as the value of each key of a record. */
+  aliases?: Map<ts.Symbol, ir.Expression>
   /** The statement that declared each variable among the locals. */
   variables: Map<ts.Symbol, ir.Let>
   /** The type of what the function being lowered gives back, when it gives anything. */

@@ -1,4 +1,4 @@
-import type { ArrayType, ObjectType, OptionalType, Type } from './type.js'
+import type { ArrayType, MapType, ObjectType, OptionalType, Type } from './type.js'
 
 export type Expression =
   | Literal
@@ -47,6 +47,128 @@ export type Expression =
   | TextEdit
   | Formatted
   | Fetch
+  | RecordLiteral
+  | Lookup
+  | HasKey
+  | RecordPart
+  | ElementAt
+  | MakeDate
+  | DatePart
+  | DateText
+  | DateWith
+
+/**
+ * A `Date`: the milliseconds since 1970 in UTC, as JavaScript keeps it, which are not a number
+ * for an invalid date. `parts` are the year, the month from 0 and the day, hours, minutes,
+ * seconds and milliseconds that follow, in local time unless `utc`.
+ */
+export interface MakeDate {
+  kind: 'makeDate'
+  from:
+    | { kind: 'now' }
+    | { kind: 'time'; time: Expression }
+    | { kind: 'text'; text: Expression }
+    | { kind: 'parts'; parts: Expression[]; utc: boolean }
+  type: { kind: 'date' }
+}
+
+export type DatePartName =
+  | 'time'
+  | 'year'
+  | 'month'
+  | 'day'
+  | 'weekday'
+  | 'hours'
+  | 'minutes'
+  | 'seconds'
+  | 'milliseconds'
+  | 'offset'
+
+/** A part of a date, in local time unless `utc`: `getTime()`, `getFullYear()` and the others. */
+export interface DatePart {
+  kind: 'datePart'
+  of: Expression
+  part: DatePartName
+  utc: boolean
+  type: { kind: 'double' }
+}
+
+export type DateStyle = 'full' | 'long' | 'medium' | 'short'
+
+/**
+ * A date as text: `toISOString()`, or as a locale writes it, by a style or by the fields that
+ * a skeleton of Unicode date symbols asks for, as `Intl.DateTimeFormat` builds one.
+ */
+export interface DateText {
+  kind: 'dateText'
+  of: Expression
+  format:
+    | { kind: 'iso' }
+    | {
+        kind: 'locale'
+        locale?: string
+        skeleton?: string
+        dateStyle?: DateStyle
+        timeStyle?: DateStyle
+        timeZone?: string
+      }
+  type: { kind: 'string' }
+}
+
+/** The date with one part given another value, as a setter gives it: `setDate`, `setHours`. */
+export interface DateWith {
+  kind: 'dateWith'
+  of: Expression
+  part: Exclude<DatePartName, 'weekday' | 'offset'>
+  value: Expression
+  utc: boolean
+  type: { kind: 'date' }
+}
+
+/** A record written out, as `{}` or `{ tea: 4 }` where a `Record<string, T>` is expected. */
+export interface RecordLiteral {
+  kind: 'record'
+  entries: RecordEntry[]
+  type: MapType
+}
+
+/** A key and its value, or every key of another record, `...other`, in its order. */
+export type RecordEntry = { key: Expression; value: Expression } | { spread: Expression }
+
+/** The value of a key of a record, missing when the record has no such key: `record[key]`. */
+export interface Lookup {
+  kind: 'lookup'
+  of: Expression
+  key: Expression
+  type: OptionalType
+}
+
+/** Whether a record has a key: `key in record`. */
+export interface HasKey {
+  kind: 'hasKey'
+  of: Expression
+  key: Expression
+  type: { kind: 'boolean' }
+}
+
+/** The keys or the values of a record, in the order of its keys: `Object.keys`, `Object.values`. */
+export interface RecordPart {
+  kind: 'recordPart'
+  part: 'keys' | 'values'
+  of: Expression
+  type: ArrayType
+}
+
+/**
+ * An element of an array counted from its start, or from its end when the index is below zero,
+ * and missing when it falls outside: `at`.
+ */
+export interface ElementAt {
+  kind: 'at'
+  of: Expression
+  index: Expression
+  type: OptionalType
+}
 
 /** The elements of an array written one after another, as JavaScript's `join` writes them. */
 export interface Join {
@@ -516,5 +638,9 @@ export interface Fetch {
   url: Expression
   query?: Expression
   body?: Expression
+  /** A record of texts, as `{ Authorization: \`Bearer ${token}\` }`. */
+  headers?: Expression
+  /** Answers with the last answer kept for the request when the network fails. */
+  offline?: true
   type: Type
 }

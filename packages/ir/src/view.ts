@@ -50,6 +50,7 @@ export interface HttpRequest {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   url: Expression
   query?: Expression
+  headers?: Expression
   trigger?: Expression
   body?: Expression
   response?: ControlValue
@@ -403,8 +404,13 @@ export interface When {
   condition: Expression
   then: View[]
   else: View[]
+  /** How the views of its branches come and go, when they are animated. */
+  transition?: Transition
   span: Span
 }
+
+/** Views that fade, that slide in from the leading edge and out to the trailing one, or that grow. */
+export type Transition = 'fade' | 'slide' | 'scale'
 
 /** Its children once for every element of `items`, which is an array. */
 export interface Each {

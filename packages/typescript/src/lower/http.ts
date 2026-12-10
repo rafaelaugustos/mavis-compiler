@@ -43,8 +43,8 @@ export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | unde
       !ts.isIdentifier(p.name)
     )
       return fail(p, 'Write each option by name')
-    if (!['method', 'query', 'body'].includes(p.name.text))
-      return fail(p, 'fetchJson takes method, query and body')
+    if (!['method', 'query', 'body', 'headers', 'offline'].includes(p.name.text))
+      return fail(p, 'fetchJson takes method, query, body, headers and offline')
     values.set(p.name.text, ts.isShorthandPropertyAssignment(p) ? p.name : p.initializer)
   }
   const method = values.get('method')
@@ -56,6 +56,16 @@ export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | unde
     (verb !== 'GET' && values.has('query'))
   )
     return fail(call, 'Only GET takes query, and POST and PATCH need body')
+  const offline = values.get('offline')
+  if (
+    offline &&
+    offline.kind !== ts.SyntaxKind.TrueKeyword &&
+    offline.kind !== ts.SyntaxKind.FalseKeyword
+  )
+    return fail(offline, 'Write offline: true, so that the source shows which requests are kept')
+  const kept = offline?.kind === ts.SyntaxKind.TrueKeyword
+  if (kept && verb !== 'GET')
+    return fail(offline!, 'Only a GET answers from what it kept when the network fails')
   const resolved = c.checker.getResolvedSignature(call)
   const returned = resolved && c.checker.getAwaitedType(resolved.getReturnType())
   const answer =
@@ -63,14 +73,32 @@ export function lowerFetch(call: ts.CallExpression, c: Context): Fetching | unde
       ? undefined
       : lowerType(returned, call, c)
   const query = values.get('query'),
-    body = values.get('body')
+    body = values.get('body'),
+    headers = values.get('headers')
   return {
     method: verb,
     url: conform(lowerExpression(url, c), { kind: 'string' }, url, c),
     ...(query && { query: conform(lowerExpression(query, c), { kind: 'string' }, query, c) }),
     ...(body && { body: lowerExpression(body, c) }),
+    ...(headers && { headers: lowerHeaders(headers, c) }),
+    ...(kept && { offline: true as const }),
     type: answer,
   }
+}
+
+const HEADERS: ir.MapType = { kind: 'map', value: { kind: 'string' } }
+
+/** The headers of a request, a record of texts, as `{ Authorization: \`Bearer ${token}\` }`. */
+function lowerHeaders(node: ts.Expression, c: Context): ir.Expression {
+  const value = lowerExpression(node, c)
+  if (!ir.sameType(value.type, HEADERS))
+    throw refuse(
+      c,
+      node,
+      'invalid-request',
+      'headers is a record of texts, as { Authorization: `Bearer ${token}` }',
+    )
+  return value
 }
 
 export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall | undefined {
@@ -118,7 +146,7 @@ export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall |
     ['onFieldError', 'fieldError'],
   ])
   for (const [key, value] of values) {
-    if (['method', 'body', 'query'].includes(key)) continue
+    if (['method', 'body', 'query', 'headers'].includes(key)) continue
     const event = events.get(key)
     if (!event) return fail(value, 'Unknown request option ' + key)
     const setter = c.bindings.setter?.(value)
@@ -192,13 +220,15 @@ export function lowerRequest(call: ts.CallExpression, c: Context): ir.HttpCall |
     }
   }
   const query = values.get('query'),
-    body = values.get('body')
+    body = values.get('body'),
+    headers = values.get('headers')
   return {
     kind: 'http',
     method: verb,
     url: lowerExpression(url, c),
     ...(query && { query: lowerExpression(query, c) }),
     ...(body && { body: lowerExpression(body, c) }),
+    ...(headers && { headers: lowerHeaders(headers, c) }),
     ...(result && { result }),
     handlers,
     span: c.span(call),

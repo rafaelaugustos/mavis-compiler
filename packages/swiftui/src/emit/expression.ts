@@ -164,7 +164,82 @@ export function expression(node: ir.Expression, site: Site): string {
     case 'sorted':
       site.needs.add('sort')
       return `${primary(node.of, site)}.${comparing('mvSorted', node.compare, site)}`
+    case 'makeDate':
+      return madeDate(node, site)
+    case 'datePart': {
+      const of = primary(node.of, site)
+      if (node.part === 'time') return `${of}.time`
+      return `${of}.part(.${node.part}${node.utc ? ', utc: true' : ''})`
+    }
+    case 'dateText':
+      return dateText(node, site)
+    case 'dateWith':
+      return `${primary(node.of, site)}.with(.${node.part}, ${double(node.value, site)}${node.utc ? ', utc: true' : ''})`
+    case 'record':
+      return record(node, site)
+    case 'lookup':
+      return `${primary(node.of, site)}[${expression(node.key, site)}]`
+    case 'hasKey':
+      return `${primary(node.of, site)}.has(${expression(node.key, site)})`
+    case 'recordPart':
+      return `${primary(node.of, site)}.${node.part}`
+    case 'at': {
+      site.needs.add('elementAt')
+      const index = expression(node.index, site)
+      const position = node.index.type.kind === 'integer' ? `Double(${index})` : index
+      return `${primary(node.of, site)}.mvElement(at: ${position})`
+    }
   }
+}
+
+function double(node: ir.Expression, site: Site): string {
+  const value = expression(node, site)
+  return node.type.kind === 'integer' ? `Double(${value})` : value
+}
+
+function madeDate({ from }: ir.MakeDate, site: Site): string {
+  switch (from.kind) {
+    case 'now':
+      return 'MvDate.now()'
+    case 'time':
+      return `MvDate(time: ${double(from.time, site)})`
+    case 'text':
+      return `MvDate(parsing: ${expression(from.text, site)})`
+    case 'parts':
+      return `MvDate(parts: [${from.parts.map((part) => double(part, site)).join(', ')}], utc: ${from.utc})`
+  }
+}
+
+function dateText({ of, format }: ir.DateText, site: Site): string {
+  if (format.kind === 'iso') return `${primary(of, site)}.iso`
+  const options = [
+    format.locale !== undefined && `locale: "${escaped(format.locale)}"`,
+    format.skeleton !== undefined && `skeleton: "${escaped(format.skeleton)}"`,
+    format.dateStyle && `date: .${format.dateStyle}`,
+    format.timeStyle && `time: .${format.timeStyle}`,
+    format.timeZone !== undefined && `timeZone: "${escaped(format.timeZone)}"`,
+  ].filter(Boolean)
+  return `${primary(of, site)}.text(${options.join(', ')})`
+}
+
+/** A record written out: its keys in order, each spread record merged in where it is written. */
+function record(node: ir.RecordLiteral, site: Site): string {
+  const fresh = `${typeName(node.type)}()`
+  const pairs = node.entries.flatMap((entry) =>
+    'spread' in entry ? [] : [`(${expression(entry.key, site)}, ${expression(entry.value, site)})`],
+  )
+  if (pairs.length === node.entries.length) {
+    return pairs.length ? `${typeName(node.type)}([${pairs.join(', ')}])` : fresh
+  }
+  const [first, ...rest] = node.entries
+  const spreadFirst = first !== undefined && 'spread' in first
+  const start = spreadFirst ? primary(first.spread, site) : fresh
+  const steps = (spreadFirst ? rest : node.entries).map((entry) =>
+    'spread' in entry
+      ? `.merging(${expression(entry.spread, site)})`
+      : `.with(${expression(entry.key, site)}, ${expression(entry.value, site)})`,
+  )
+  return start + steps.join('')
 }
 
 /**
@@ -492,6 +567,15 @@ function isPrimary(node: ir.Expression): boolean {
     case 'split':
     case 'extremum':
     case 'sorted':
+    case 'makeDate':
+    case 'datePart':
+    case 'dateText':
+    case 'dateWith':
+    case 'record':
+    case 'lookup':
+    case 'hasKey':
+    case 'recordPart':
+    case 'at':
       return true
     case 'concat':
       return node.parts.length === 1
@@ -564,5 +648,7 @@ export function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, site: Site): stri
     ? `try Foundation.JSONEncoder().encode(${expression(node.body, site)})`
     : 'nil'
   const query = node.query ? expression(node.query, site) : 'nil'
-  return `method: "${node.method}", url: ${expression(node.url, site)}, query: ${query}, body: ${body}`
+  const headers = node.headers ? `, headers: ${primary(node.headers, site)}.entries` : ''
+  const offline = node.offline ? ', offline: true' : ''
+  return `method: "${node.method}", url: ${expression(node.url, site)}, query: ${query}, body: ${body}${headers}${offline}`
 }

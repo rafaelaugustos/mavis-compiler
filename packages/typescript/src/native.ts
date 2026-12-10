@@ -11,6 +11,21 @@ import { recover } from './refusal.js'
 export const NATIVE_MODULE = '@rafaelaugusto/mavis-compiler/native'
 const REQUEST_PERMISSION = 'requestPermission'
 
+/**
+ * The firebase-messaging that requestPushToken registers with on Android: the newest that asks for
+ * no Google Play services newer than the emulators' images have, which 25.1 and later do.
+ */
+export const FIREBASE_MESSAGING = 'com.google.firebase:firebase-messaging:25.0.2'
+
+/** What the compiler writes for every target, by name, as each is declared. */
+const BUILT_INS: Readonly<Record<string, Pick<ir.NativeFunction, 'parameters' | 'result'>>> = {
+  [REQUEST_PERMISSION]: {
+    parameters: [{ name: 'permission', type: { kind: 'string' } }],
+    result: { kind: 'boolean' },
+  },
+  [ir.PUSH_TOKEN]: { parameters: [], result: ir.optional({ kind: 'string' }) },
+}
+
 const MAKERS: Readonly<Record<string, ir.Native['kind']>> = {
   nativeView: 'view',
   nativeFunction: 'function',
@@ -74,7 +89,9 @@ export class Natives {
 
   /** What a name stands for: a native, null for a native that is refused, or undefined. */
   of(node: ts.Node): ir.Native | null | undefined {
-    if (importedName(node, this.checker) === 'requestPermission') return this.builtIn(node)
+    const imported = importedName(node, this.checker)
+    if (imported !== undefined && Object.hasOwn(BUILT_INS, imported))
+      return this.builtIn(imported, node)
     const found = declared(node, this.checker)
     if (!found) return undefined
     if (!this.read.has(found.declaration)) {
@@ -95,20 +112,32 @@ export class Natives {
     return [...[...this.needs.values()].flat(), ...this.asked]
   }
 
-  /** requestPermission, which the compiler writes for every target. */
-  private builtIn(node: ts.Node): ir.Native {
-    const known = this.named.get(REQUEST_PERMISSION)
+  /**
+   * A native that the compiler writes for every target. requestPushToken registers with Firebase
+   * on Android, and shows notifications there from Android 13 once the person allows it.
+   */
+  private builtIn(name: string, node: ts.Node): ir.Native {
+    const known = this.named.get(name)
     if (known) return known
     const native: ir.NativeFunction = {
       kind: 'function',
-      name: REQUEST_PERMISSION,
+      name,
       builtIn: true,
       async: true,
-      parameters: [{ name: 'permission', type: { kind: 'string' } }],
-      result: { kind: 'boolean' },
+      ...BUILT_INS[name]!,
       span: this.typing(node.getSourceFile()).span(node),
     }
-    this.named.set(REQUEST_PERMISSION, native)
+    this.named.set(name, native)
+    if (name === ir.PUSH_TOKEN)
+      this.asked.push({
+        permissions: [],
+        swiftPackages: [],
+        dependencies: { android: [FIREBASE_MESSAGING], desktop: [] },
+        repositories: [],
+        androidPermissions: ['android.permission.POST_NOTIFICATIONS'],
+        androidMetadata: [],
+        span: native.span,
+      })
     return native
   }
 
@@ -347,7 +376,7 @@ export function nativeAwaited(
   if (!context.async) {
     throw refuse(context, node, 'unsupported-expression', 'await is written in an async function')
   }
-  if (native.builtIn)
+  if (native.builtIn && native.name === REQUEST_PERMISSION)
     return { call, native, permission: context.natives!.permission(call, context) }
   return { call, native }
 }

@@ -49,6 +49,7 @@ Use these elements in a Vue template, import them from `@rafaelaugusto/mavis-com
 | `DatePicker` | Select a calendar day.                                                                   | Graphical `DatePicker`                        | Material date picker dialog                              |
 | `Image`      | Load a bundled bitmap, a per-item asset choice or a URI.                                 | ImageIO and SwiftUI `Image`                   | Decoded bitmap and Compose `Image`                       |
 | `Toggle`     | Bind a switch to a Boolean.                                                              | `Toggle`                                      | A toggleable control with switch semantics               |
+| `Transition` | Animate the views of a condition as they come and go, as they fade, slide or grow.       | `.transition` with `.animation(_:value:)`     | `AnimatedVisibility`, or `AnimatedContent` with an else  |
 | `Icon`       | Draw a symbol such as `add`, `edit` or `bookmark`.                                       | `Image(systemName:)` using SF Symbols         | Semantic vector drawn on a `Canvas`                      |
 | `Picker`     | Select one string from a labeled set of choices.                                         | `Picker`                                      | A single-choice dialog with radio buttons                |
 

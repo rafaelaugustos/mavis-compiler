@@ -1,8 +1,9 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import ts from 'typescript'
 import { refuse, type Context } from './context.js'
+import { isDateFormat, lowerDateFormat, lowerDateGlobal, lowerDateMethod } from './dates.js'
 import { caughtError, lowerExpression } from './expression.js'
-import { describeType } from './type.js'
+import { describeType, isDateType } from './type.js'
 
 const BOOLEAN = { kind: 'boolean' } as const
 const DOUBLE = { kind: 'double' } as const
@@ -58,6 +59,9 @@ export function lowerBuiltin(node: ts.CallExpression, context: Context): ir.Expr
   if (ts.isIdentifier(owner) && isGlobal(owner, context)) {
     return lowerGlobal(`${owner.text}.${callee.name.text}`, node, context)
   }
+  if (isDateFormat(owner, context) && callee.name.text === 'format') {
+    return lowerDateFormat(owner, node, context)
+  }
   if (isNumberFormat(owner, context) && callee.name.text === 'format') {
     const [value] = given(node, 1, 'format', context)
     if (!value || !ir.isNumeric(value.type)) {
@@ -65,18 +69,21 @@ export function lowerBuiltin(node: ts.CallExpression, context: Context): ir.Expr
     }
     return formatting(value, owner.arguments ?? ts.factory.createNodeArray(), context)
   }
-  const { flags } = context.checker.getTypeAtLocation(owner)
-  if (!(flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike))) return undefined
+  const ownerType = context.checker.getTypeAtLocation(owner)
+  const isDate = isDateType(ownerType)
+  if (!isDate && !(ownerType.flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike)))
+    return undefined
   const optional = callee.questionDotToken ?? node.questionDotToken
   if (optional) throw refuse(context, optional, 'unsupported-operator', '?. is not supported yet')
   const of = lowerExpression(owner, context)
+  if (isDate) return lowerDateMethod(of, callee, node, context)
   return of.type.kind === 'string'
     ? lowerStringMethod(of, callee.name, node, context)
     : lowerNumberMethod(of, callee.name, node, context)
 }
 
 /** Whether a name is the one that JavaScript gives, and not something an app declared under it. */
-function isGlobal(name: ts.Identifier, { program, checker }: Context): boolean {
+export function isGlobal(name: ts.Identifier, { program, checker }: Context): boolean {
   const declarations = checker.getSymbolAtLocation(name)?.declarations ?? []
   return (
     declarations.length > 0 &&
@@ -212,6 +219,7 @@ function lowerGlobal(name: string, node: ts.CallExpression, context: Context): i
     throw unsupported(`${name} takes a number, and this is ${describeType(operand.type)}`)
   }
   const [, method] = name.split('.')
+  if (name.startsWith('Date.') && method) return lowerDateGlobal(method, node, context)
   if (name === 'String') {
     const [written] = node.arguments
     const error = written && caughtError(written, context)
@@ -242,6 +250,19 @@ function lowerGlobal(name: string, node: ts.CallExpression, context: Context): i
   }
   if (name === 'isNaN' || name === 'Number.isNaN') {
     return { kind: 'isNaN', operand: number(), type: BOOLEAN }
+  }
+  if (name === 'Object.keys' || name === 'Object.values') {
+    const of = one()
+    if (of.type.kind !== 'map')
+      throw unsupported(`${name} takes a record, and this is ${describeType(of.type)}`)
+    const part = method as ir.RecordPart['part']
+    const element = part === 'keys' ? ({ kind: 'string' } as const) : of.type.value
+    return { kind: 'recordPart', part, of, type: { kind: 'array', element } }
+  }
+  if (name === 'Object.entries') {
+    throw unsupported(
+      'Object.entries goes in a for…of, as in for (const [key, value] of Object.entries(record)), for now',
+    )
   }
   if (name === 'Math.abs') return { kind: 'abs', operand: number(), type: DOUBLE }
   if (name === 'Math.max' || name === 'Math.min') {

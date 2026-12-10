@@ -47,7 +47,7 @@ export class SharedFunctions {
    */
   of(node: ts.Node): Signature | null | undefined {
     const declaration = this.declarationOf(node)
-    if (!declaration) return undefined
+    if (!declaration || isComposable(declaration)) return undefined
     if (!this.read.has(declaration)) this.lower(declaration)
     const found = this.read.get(declaration)
     return found && !found.isRefused ? found.signature : null
@@ -96,6 +96,15 @@ export class SharedFunctions {
     }
     this.adopted.set(declaration.name, declaration)
     return undefined
+  }
+
+  /**
+   * A function of a `.ts` file named `use…`, a Vue composable or a React hook, which holds state of
+   * its own for each component that calls it: each call is written out where it is made.
+   */
+  composable(node: ts.Node): ts.FunctionDeclaration | undefined {
+    const declaration = this.declarationOf(node)
+    return declaration && isComposable(declaration) ? declaration : undefined
   }
 
   /** A function declared in a `.ts` file of the app, which is not a component or a native. */
@@ -204,6 +213,10 @@ export class SharedFunctions {
         : lowerType(returned, name, context)
     return { name: name.text, parameters, result }
   }
+}
+
+function isComposable(declaration: ts.FunctionDeclaration): boolean {
+  return /^use[A-Z0-9]/.test(declaration.name?.text ?? '')
 }
 
 /** What an async function gives back once it finishes, when it gives anything. */

@@ -21,6 +21,8 @@ export class ComponentBindings implements Bindings {
   private readonly models = new Set<string>()
   /** The script's names for reactive objects, which are read without `.value`. */
   private readonly reactive = new Set<string>()
+  /** The names of one call of a composable, while what it declares is read. */
+  private call: Names | undefined
   /** What the script calls its props, and what it calls to raise an event. */
   private given: string | undefined
   private raising: string | undefined
@@ -30,14 +32,30 @@ export class ComponentBindings implements Bindings {
     private readonly scope: TemplateScope,
   ) {}
 
-  declareState(name: ts.Identifier, type: ir.Type): void {
-    this.held.set(name.text, { kind: 'state', name: name.text, type })
-    this.declare(name)
+  declareState(name: ts.Identifier, type: ir.Type, as = name.text): void {
+    this.held.set(as, { kind: 'state', name: as, type })
+    this.declare(name, as)
   }
 
-  declareComputed(name: ts.Identifier, type: ir.Type): void {
-    this.held.set(name.text, { kind: 'computed', name: name.text, type })
-    this.declare(name)
+  declareComputed(name: ts.Identifier, type: ir.Type, as = name.text): void {
+    this.held.set(as, { kind: 'computed', name: as, type })
+    this.declare(name, as)
+  }
+
+  /** A name that the script destructures from a composable, for what the composable declared. */
+  alias(name: ts.Identifier, as: string): void {
+    this.declare(name, as)
+  }
+
+  /** Reads what one call of a composable declared under the names that call gave it. */
+  within<T>(scope: Names, run: () => T): T {
+    const before = this.call
+    this.call = scope
+    try {
+      return run()
+    } finally {
+      this.call = before
+    }
   }
 
   /** A ref or a computed value of a store, which the script imports and reads as its own. */
@@ -47,13 +65,13 @@ export class ComponentBindings implements Bindings {
   }
 
   declareFunction(name: ts.Identifier, signature: Signature): void {
-    this.functions.set(name.text, signature)
-    this.declare(name)
+    this.functions.set(signature.name, signature)
+    this.declare(name, signature.name)
   }
 
-  declareReactive(name: ts.Identifier, type: ir.Type): void {
-    this.declareState(name, type)
-    this.reactive.add(name.text)
+  declareReactive(name: ts.Identifier, type: ir.Type, as = name.text): void {
+    this.declareState(name, type, as)
+    this.reactive.add(as)
   }
 
   declareProps(
@@ -122,10 +140,10 @@ export class ComponentBindings implements Bindings {
     return event && { event, values }
   }
 
-  private declare(name: ts.Identifier): string {
+  private declare(name: ts.Identifier, as = name.text): string {
     const symbol = this.checker.getSymbolAtLocation(name)
-    if (symbol) this.declared.set(symbol, name.text)
-    return name.text
+    if (symbol) this.declared.set(symbol, as)
+    return as
   }
 
   private holding(name: string | undefined): Held | undefined {
@@ -141,7 +159,8 @@ export class ComponentBindings implements Bindings {
     const symbol = ts.isShorthandPropertyAssignment(node.parent)
       ? this.checker.getShorthandAssignmentValueSymbol(node.parent)
       : this.checker.getSymbolAtLocation(node)
-    return symbol && names.get(symbol)
+    if (!symbol) return undefined
+    return (names === this.declared ? this.call?.get(symbol) : undefined) ?? names.get(symbol)
   }
 }
 

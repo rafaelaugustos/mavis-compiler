@@ -11,6 +11,7 @@ import {
   lowerType,
   recover,
   refuse,
+  storedInitial,
   type Context,
   type Signature,
 } from '@rafaelaugusto/mavis-compiler-typescript'
@@ -262,8 +263,16 @@ function lowerProvider(context: ts.VariableDeclaration, outer: Context): Provide
           if (writes) bindings.setters.set(writes, held)
           pending.push(() => {
             const initially = { ...c, bindings: new ReactBindings(checker) }
-            const initial = conform(lowerExpression(given, initially, type), type, given, c)
-            store.state.push({ name: held.name, type, initial, span: span(value) })
+            const { value: seed, storageKey, secure } = storedInitial(given, c)
+            const initial = conform(lowerExpression(seed, initially, type), type, seed, c)
+            store.state.push({
+              ...(storageKey && { storageKey }),
+              ...(secure && { secure }),
+              name: held.name,
+              type,
+              initial,
+              span: span(value),
+            })
           })
           continue
         }

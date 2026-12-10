@@ -14,6 +14,23 @@ import {
 import { slotParameter, slotParent } from './slots.js'
 
 export type Parent = 'box' | 'column' | 'row' | undefined
+
+const TRANSITIONS: Record<ir.Transition, [enter: string, exit: string]> = {
+  fade: ['fadeIn()', 'fadeOut()'],
+  slide: ['slideInHorizontally { -it } + fadeIn()', 'slideOutHorizontally { it } + fadeOut()'],
+  scale: ['scaleIn() + fadeIn()', 'scaleOut() + fadeOut()'],
+}
+
+/** Whether views read a value that a condition narrowed, which is unsafe once it no longer holds. */
+function unwraps(views: ir.View[]): boolean {
+  let found = false
+  ir.visitViews(views, {
+    expression(e) {
+      if (e.kind === 'unwrap') found = true
+    },
+  })
+  return found
+}
 function control(value: ir.ControlValue, ctx: Context): string {
   if (value.kind !== 'binding') return `${expr(value, ctx)}, { ${assigned(value, 'it', ctx)} }`
   const body = new ir.Writer()
@@ -198,6 +215,63 @@ export function view(
   const read = (e: ir.Expression) => expr(e, ctx)
   const children = (list: ir.View[], inside: Parent, backAction?: BackAction) =>
     list.forEach((child) => view(child, out, ctx, inside, 'Modifier', backAction))
+  /**
+   * The views of a branch that comes and goes animated, laid out as they would be without it. The
+   * views of a branch that is leaving are drawn until it has left, so what was narrowed for them is
+   * checked again.
+   */
+  const shown = (list: ir.View[], guard: ir.Expression | undefined) => {
+    const draw = () => {
+      if (list.length > 1 && (parent === 'row' || parent === 'column'))
+        out.block(`${parent === 'row' ? 'Row' : 'Column'} {`, () => children(list, parent, back))
+      else children(list, parent, back)
+    }
+    if (guard && unwraps(list)) out.block(`if (${read(guard)}) {`, draw)
+    else draw()
+  }
+  /** `<Transition>` around a condition: AnimatedVisibility, or AnimatedContent with an else. */
+  const animated = (node: ir.When, transition: ir.Transition) => {
+    const [enter, exit] = TRANSITIONS[transition]
+    if (!node.else.length) {
+      const axis = parent === 'row' ? 'Horizontally' : parent === 'column' ? 'Vertically' : ''
+      const [appear, leave] = axis
+        ? [`${enter} + expand${axis}()`, `${exit} + shrink${axis}()`]
+        : [enter, exit]
+      out.block(
+        `AnimatedVisibility(visible = ${read(node.condition)}, enter = ${appear}, exit = ${leave}) {`,
+        () => shown(node.then, node.condition),
+      )
+      return
+    }
+    const branches: { condition?: ir.Expression; views: ir.View[] }[] = []
+    for (let branch: ir.When | undefined = node; branch;) {
+      branches.push({ condition: branch.condition, views: branch.then })
+      const only: ir.View | undefined = branch.else[0]
+      const next: ir.When | undefined =
+        only?.kind === 'when' && branch.else.length === 1 ? only : undefined
+      if (!next) branches.push({ views: branch.else })
+      branch = next
+    }
+    out.line('AnimatedContent(')
+    out.indent(() => {
+      out.line('targetState = when {')
+      out.indent(() =>
+        branches.forEach(({ condition }, index) =>
+          out.line(`${condition ? read(condition) : 'else'} -> ${index}`),
+        ),
+      )
+      out.line('},')
+      out.line(`transitionSpec = { (${enter}) togetherWith (${exit}) },`)
+      out.line('label = "when",')
+    })
+    out.block(') { __mvShown ->', () =>
+      out.block('when (__mvShown) {', () =>
+        branches.forEach(({ condition, views }, index) =>
+          out.block(`${condition ? index : 'else'} -> {`, () => shown(views, condition)),
+        ),
+      ),
+    )
+  }
   /** A native composable takes a modifier, as a composable should, after what it is given. */
   const nativeView = (node: ir.Instance, native: ir.NativeView, modifier: string) => {
     out.line(`${name(native.name)}(`)
@@ -496,6 +570,10 @@ export function view(
       break
     }
     case 'when':
+      if (node.transition) {
+        animated(node, node.transition)
+        break
+      }
       out.block(`if (${read(node.condition)}) {`, () => children(node.then, parent, back))
       if (node.else.length) out.block('else {', () => children(node.else, parent, back))
       break

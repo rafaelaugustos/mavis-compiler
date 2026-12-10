@@ -17,6 +17,7 @@ import { stackLayout } from './stack-layout.js'
 import { switchElement } from './switch.js'
 import { form, progress } from './form.js'
 import { textField } from './text-field.js'
+import { transition } from './transition.js'
 
 type Definition = (element: ElementReader) => ir.View | undefined
 
@@ -48,6 +49,7 @@ const definitions = new Map<string, Definition>([
   ['Pressable', pressable],
   ['Input', textField],
   ['Toggle', switchElement],
+  ['Transition', transition],
 ])
 
 /** What giving a meaning to the tags of a component goes by. */

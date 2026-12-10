@@ -5,6 +5,13 @@ internal fun <T> List<T>.mvAt(index: Double): T? {
     return this[index.toInt()]
 }
 
+internal fun <T> List<T>.mvElementAt(index: Double): T? {
+    val whole = if (index.isNaN()) 0.0 else kotlin.math.truncate(index)
+    val position = if (whole < 0) size + whole else whole
+    if (position < 0 || position >= size) return null
+    return this[position.toInt()]
+}
+
 private fun mvPosition(value: Double, size: Int): Int {
     val whole = if (value.isNaN()) 0.0 else kotlin.math.truncate(value)
     return (if (whole < 0) kotlin.math.max(size + whole, 0.0) else kotlin.math.min(whole, size.toDouble())).toInt()

@@ -10,6 +10,7 @@ import {
 } from '@rafaelaugusto/mavis-compiler-ir'
 import { name, quote } from './kotlin.js'
 import { folder } from './layout.js'
+import { firebaseValues, PUSH_CHANNEL } from './push.js'
 
 const wrapper = [
   'gradlew',
@@ -221,6 +222,26 @@ export function packaged(
     .join('')
   const src = `src/main/kotlin/${folder(base)}/`
   const asks = android && has('platform/MavisPermissions.kt')
+  const keeps = has('data/StoragePlatform.kt')
+  const caches = has('data/Http.kt')
+  const opens = has('designsystem/Links.kt')
+  const pushes = android && has('platform/MavisPush.kt')
+  const firebase = pushes && app.push?.firebase && firebaseValues(app.push.firebase, app.identifier)
+  const opened = (intent: string) =>
+    `MvLinks.open(${intent}.data?.toString()${pushes ? ` ?: ${intent}.getStringExtra("link")` : ''})`
+  const messaging = pushes
+    ? `
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="${PUSH_CHANNEL}" />
+        <service android:name=".platform.MvMessagingService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>`
+    : ''
+  const places = [
+    ...(keeps ? [`import ${base}.data.MvFiles`] : []),
+    ...(caches ? [`import ${base}.data.MvOffline`, `import ${base}.data.mvUserCache`] : []),
+  ]
   const root = `import ${base}.ui.${name(app.root)}${asks ? `\nimport ${base}.platform.MvPermissions` : ''}`
   const hosts: OutputFile[] = android
     ? [
@@ -232,12 +253,12 @@ export function packaged(
           path: 'src/main/AndroidManifest.xml',
           contents: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">${declared}
     <application android:label="${app.name}"${app.icon ? ' android:icon="@mipmap/ic_launcher"' : ''} android:theme="${app.splash ? '@style/MavisTheme' : '@android:style/Theme.Material.Light.NoActionBar'}">${metadata}
-        <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''} android:exported="true">
+        <activity android:name=".MainActivity" android:configChanges="${CONFIGURATION_CHANGES}"${has('designsystem/Interaction.kt') ? ' android:windowSoftInputMode="adjustResize"' : ''}${opens ? ' android:launchMode="singleTask"' : ''} android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            </intent-filter>${opens ? linkFilters(app) : ''}
+        </activity>${messaging}
     </application>
 </manifest>
 `,
@@ -247,22 +268,35 @@ export function packaged(
           contents: baselineProfile(base),
         },
         ...storeResources(app),
+        ...(firebase ? [{ path: 'src/main/res/values/firebase.xml', contents: firebase }] : []),
         {
           path: src + 'MainActivity.kt',
           contents: `package ${base}
 
-import android.os.Bundle
+${opens ? 'import android.content.Intent\n' : ''}import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
-${root}
+${root}${opens ? `\nimport ${base}.designsystem.MvLinks` : ''}${places
+            .filter((line) => !line.endsWith('mvUserCache'))
+            .map((line) => '\n' + line)
+            .join('')}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}
+        super.onCreate(savedInstanceState)${asks ? '\n        MvPermissions.activity = this' : ''}${keeps ? '\n        MvFiles.directory = filesDir' : ''}${caches ? '\n        MvOffline.directory = java.io.File(cacheDir, "mavis-http")' : ''}${opens ? `\n        if (savedInstanceState == null) ${opened('intent?')}` : ''}
         setContent { Box(Modifier.safeDrawingPadding()) { ${name(app.root)}() } }
+    }${
+      opens
+        ? `
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        ${opened('intent')}
+    }`
+        : ''
     }${
       asks
         ? `
@@ -284,10 +318,22 @@ class MainActivity : ComponentActivity() {
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-${root}
+${root}${places
+            .filter((line) => !line.endsWith('MvFiles'))
+            .map((line) => '\n' + line)
+            .join('')}
 
-fun main() = application {
+${
+  caches
+    ? `fun main() {
+    MvOffline.directory = mvUserCache(${quote(app.identifier)})
+    application {
+        Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
+    }
+}`
+    : `fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = ${quote(app.name)}) { ${name(app.root)}() }
+}`
 }
 `,
         },
@@ -410,4 +456,26 @@ function storeResources(app: App): OutputFile[] {
     })
   }
   return files
+}
+
+/** The links an app opens: its own scheme, and https links of its domains, which Android checks. */
+function linkFilters(app: App): string {
+  const filter = (data: string[], verified: boolean) => `
+            <intent-filter${verified ? ' android:autoVerify="true"' : ''}>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />${data.map((line) => `\n                <data ${line} />`).join('')}
+            </intent-filter>`
+  const { scheme, domains = [] } = app.links ?? {}
+  return [
+    ...(scheme ? [filter([`android:scheme="${scheme}"`], false)] : []),
+    ...(domains.length
+      ? [
+          filter(
+            ['android:scheme="https"', ...domains.map((domain) => `android:host="${domain}"`)],
+            true,
+          ),
+        ]
+      : []),
+  ].join('')
 }

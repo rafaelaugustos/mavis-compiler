@@ -114,6 +114,52 @@ suspend fun refresh() {
 
 An async function that is never awaited and gives nothing back keeps the shape it had: it starts a `Task` in Swift and launches a coroutine in Kotlin, in the scope of the composable.
 
+## Answering offline
+
+`offline: true` keeps the last answer of a GET, and answers with it when the network fails, as when the device has no connection or the server cannot be reached. An answer with an error status is not kept and does not fall back:
+
+```ts
+const found = await fetchJson<Article[]>('https://api.example.com/articles', { offline: true })
+```
+
+Each answer is kept in a file named after the request, its headers included, so that a request made with one session's token never answers with another's. Apple apps keep them in the Caches folder, Android apps in the app's cache folder, and desktop apps in the user's cache folder under the app identifier. The system may clear these folders when it needs room, so keep in a [stored state](/guide/storage) what must outlive them. `offline: true` is written as it is, and it is refused on anything but a GET.
+
+## Waiting for several at once
+
+`await Promise.all([…])` starts the calls together and waits until each has finished. Its results are taken apart into a variable each:
+
+```ts
+async function refresh() {
+  const [profile, orders] = await Promise.all([loadProfile(), loadOrders()])
+  name.value = profile.name
+  count.value = orders.length
+}
+```
+
+```swift
+let mvTask3_3_0 = Task { [self] in
+    return try await loadProfile()
+}
+let mvTask3_3_1 = Task { [self] in
+    return try await loadOrders()
+}
+let profile: Profile = try await mvTask3_3_0.value
+let orders: [Order] = try await mvTask3_3_1.value
+```
+
+```kotlin
+var mvTask3_3_0: Profile? = null
+var mvTask3_3_1: List<Order>? = null
+kotlinx.coroutines.coroutineScope {
+    launch { mvTask3_3_0 = this@ShopState.loadProfile() }
+    launch { mvTask3_3_1 = this@ShopState.loadOrders() }
+}
+val profile: Profile = mvTask3_3_0 as Profile
+val orders: List<Order> = mvTask3_3_1 as List<Order>
+```
+
+Each call is a request or an async function of the app, written in the array. When one fails, the whole fails, with the error of that call. In Kotlin the others are cancelled then. In Swift they finish on their own, as JavaScript leaves them running.
+
 ## What is refused
 
-`throw` outside an async function is written inside a `try` that catches, as the function would otherwise fail where nothing awaits it. An async function, and `fetchJson`, are awaited where a value is read: `const books = loadBooks()` is refused. `Promise.all`, `then` and `catch` on a promise, and async arrow functions given to other functions are not supported yet.
+`throw` outside an async function is written inside a `try` that catches, as the function would otherwise fail where nothing awaits it. An async function, and `fetchJson`, are awaited where a value is read: `const books = loadBooks()` is refused. `Promise.all` over a native or over anything but calls written in an array, `then` and `catch` on a promise, and async arrow functions given to other functions are not supported yet.

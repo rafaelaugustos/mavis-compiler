@@ -3,7 +3,7 @@ import type { NativeRequirements } from './requirements.js'
 import type { Span } from './span.js'
 import type { Statement } from './statement.js'
 import type { Type } from './type.js'
-import type { View } from './view.js'
+import type { Handler, View } from './view.js'
 
 export const IR_VERSION = 21
 
@@ -50,6 +50,8 @@ export interface Component {
   effects: Effect[]
   /** Values captured by callbacks when the component renders. */
   captures?: { name: string; value: Expression }[]
+  /** What it does with a link that opens the app, given the whole URL: in the root alone. */
+  links?: Handler
   view: View
   span: Span
 }
@@ -108,6 +110,8 @@ export interface Field {
 export interface State {
   /** Stable app-scoped key used to restore and persist this state. */
   storageKey?: string
+  /** Kept in the Keychain, or sealed with a key of the Android Keystore, rather than in a plain file. */
+  secure?: true
   name: string
   type: Type
   initial: Expression
@@ -171,6 +175,15 @@ export interface NativeFunction {
   result: Type | undefined
   span: Span
 }
+
+/** The built-in that asks for a token of push notifications, which the compiler writes. */
+export const PUSH_TOKEN = 'requestPushToken'
+
+/** Whether a module asks for a token of push notifications. */
+export const asksForPush = (natives: readonly Native[] | undefined): boolean =>
+  natives?.some(
+    (native) => native.kind === 'function' && native.builtIn && native.name === PUSH_TOKEN,
+  ) ?? false
 
 /** The natives of each file that declares some, which one file of a target implements. */
 export function nativesByFile(natives: readonly Native[]): Map<string, Native[]> {

@@ -1,15 +1,26 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { App, AppImage, Diagnostic, PlistValue } from '@rafaelaugusto/mavis-compiler-ir'
+import type {
+  App,
+  AppImage,
+  Diagnostic,
+  FirebaseProject,
+  PlistValue,
+} from '@rafaelaugusto/mavis-compiler-ir'
 
 export const CONFIG = 'mavis.json'
 
 /** What `mavis.json` adds to an app: what the stores show of it, and how it is signed. */
-export type AppConfig = Pick<App, 'version' | 'build' | 'icon' | 'splash' | 'apple'> & {
+export type AppConfig = Pick<
+  App,
+  'version' | 'build' | 'icon' | 'splash' | 'apple' | 'links' | 'push'
+> & {
   identifier?: string
 }
 
-const KEYS = new Set(['identifier', 'version', 'build', 'icon', 'splash', 'ios'])
+const KEYS = new Set(['identifier', 'version', 'build', 'icon', 'splash', 'ios', 'links', 'push'])
+const SCHEME = /^[a-z][a-z0-9+.-]*$/
+const DOMAIN = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -19,6 +30,51 @@ function isPlist(value: unknown): value is PlistValue {
   if (typeof value === 'number') return Number.isInteger(value)
   if (Array.isArray(value)) return value.every(isPlist)
   return isObject(value) && Object.values(value).every(isPlist)
+}
+
+/** The project and the Android apps that a google-services.json describes, or why it does not. */
+export function firebaseProject(text: string): FirebaseProject | string {
+  let read: unknown
+  try {
+    read = JSON.parse(text)
+  } catch {
+    return 'is not JSON'
+  }
+  const info = isObject(read) ? read.project_info : undefined
+  const clients = isObject(read) ? read.client : undefined
+  if (
+    !isObject(info) ||
+    typeof info.project_id !== 'string' ||
+    typeof info.project_number !== 'string' ||
+    !Array.isArray(clients)
+  )
+    return 'is not the google-services.json that Firebase gives for an Android app'
+  const apps: FirebaseProject['apps'] = []
+  for (const client of clients) {
+    const about = isObject(client) ? client.client_info : undefined
+    const android = isObject(about) ? about.android_client_info : undefined
+    const keys = isObject(client) && Array.isArray(client.api_key) ? client.api_key : []
+    const key = keys.find((each) => isObject(each) && typeof each.current_key === 'string')
+    if (
+      isObject(about) &&
+      typeof about.mobilesdk_app_id === 'string' &&
+      isObject(android) &&
+      typeof android.package_name === 'string' &&
+      isObject(key)
+    )
+      apps.push({
+        packageName: android.package_name,
+        appId: about.mobilesdk_app_id,
+        apiKey: key.current_key as string,
+      })
+  }
+  if (!apps.length) return 'has no Android app'
+  return {
+    projectId: info.project_id,
+    projectNumber: info.project_number,
+    ...(typeof info.storage_bucket === 'string' && { storageBucket: info.storage_bucket }),
+    apps,
+  }
 }
 
 /** Width, height and whether it has an alpha channel, from the header of a PNG. */
@@ -76,7 +132,7 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
       fail(key, `${key} is not a setting of ${CONFIG}: it takes ${[...KEYS].join(', ')}`)
   }
   const config: AppConfig = {}
-  const { identifier, version, build, icon, splash, ios } = read
+  const { identifier, version, build, icon, splash, ios, links, push } = read
   if (identifier !== undefined) {
     if (typeof identifier === 'string') config.identifier = identifier
     else fail('identifier', 'identifier is a string, as in com.example.shop')
@@ -172,6 +228,69 @@ export function readConfig(root: string): { config?: AppConfig; diagnostics: Dia
         }
       }
       config.apple = apple
+    }
+  }
+  if (links !== undefined) {
+    if (!isObject(links))
+      fail(
+        'links',
+        'links is an object, as in { "scheme": "shop", "domains": ["shop.example.com"] }',
+      )
+    else {
+      const opened: NonNullable<AppConfig['links']> = {}
+      for (const key of Object.keys(links)) {
+        if (key !== 'scheme' && key !== 'domains')
+          fail(key, `links takes a scheme and domains, and not ${key}`)
+      }
+      const { scheme, domains } = links
+      if (scheme !== undefined) {
+        if (typeof scheme === 'string' && SCHEME.test(scheme) && !/^https?$/.test(scheme))
+          opened.scheme = scheme
+        else
+          fail(
+            'scheme',
+            'scheme is the app\'s own, in lowercase letters, digits, +, - and ., as in "shop"',
+          )
+      }
+      if (domains !== undefined) {
+        if (
+          Array.isArray(domains) &&
+          domains.length &&
+          domains.every((d) => typeof d === 'string' && DOMAIN.test(d))
+        )
+          opened.domains = domains as string[]
+        else fail('domains', 'domains is a list of host names, as in ["shop.example.com"]')
+      }
+      config.links = opened
+    }
+  }
+  if (push !== undefined) {
+    if (!isObject(push))
+      fail('push', 'push is an object, as in { "firebase": "google-services.json" }')
+    else {
+      for (const key of Object.keys(push)) {
+        if (key !== 'firebase') fail(key, `push takes firebase, and not ${key}`)
+      }
+      const notified: NonNullable<AppConfig['push']> = {}
+      if (push.firebase !== undefined) {
+        if (typeof push.firebase !== 'string')
+          fail(
+            'firebase',
+            'firebase is the path of the google-services.json of the Firebase project, from the root of the project',
+          )
+        else {
+          let text: string | undefined
+          try {
+            text = readFileSync(resolve(root, push.firebase), 'utf8')
+          } catch {
+            fail('firebase', `${push.firebase} cannot be read`)
+          }
+          const project = text === undefined ? undefined : firebaseProject(text)
+          if (typeof project === 'string') fail('firebase', `${push.firebase} ${project}`)
+          else if (project) notified.firebase = project
+        }
+      }
+      config.push = notified
     }
   }
   return diagnostics.length ? { diagnostics } : { config, diagnostics }

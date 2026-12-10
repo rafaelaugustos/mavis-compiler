@@ -10,6 +10,17 @@ interface Branch<Node> {
   span: ir.Span
 }
 
+/** What a condition with a transition is animated by: its condition, or those of its chain. */
+export function shownBy(node: ir.When, site: Site): string {
+  const conditions: string[] = []
+  for (let branch: ir.When | undefined = node; branch;) {
+    conditions.push(expression(branch.condition, at(site, branch.span)))
+    const only: ir.View | undefined = branch.else[0]
+    branch = only?.kind === 'when' && branch.else.length === 1 ? only : undefined
+  }
+  return conditions.length === 1 ? conditions[0]! : `[${conditions.join(', ')}]`
+}
+
 /** Writes `if`, with an `else` that holds nothing but another branch as `else if`. */
 export function branches<Node>(
   first: Branch<Node>,

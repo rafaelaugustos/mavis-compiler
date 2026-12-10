@@ -2,7 +2,7 @@ import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { binding, type Site } from '../site.js'
 import { local, typeName } from '../swift.js'
-import { expression } from './expression.js'
+import { expression, primary } from './expression.js'
 import { projected } from './place.js'
 import { statements } from './statement.js'
 
@@ -13,6 +13,7 @@ export function http(r: ir.HttpRequest | ir.HttpCall, out: Writer, site: Site): 
     out.line(
       `method: "${r.method}", url: ${expression(r.url, site)}, query: ${r.query ? expression(r.query, site) : 'nil'},`,
     )
+    if (r.headers) out.line(`headers: ${primary(r.headers, site)}.entries,`)
     if (!call)
       out.line(
         `trigger: ${r.trigger ? `Double(${expression(r.trigger, site)})` : '0'}, refreshable: ${r.refreshable},`,

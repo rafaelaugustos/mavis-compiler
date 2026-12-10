@@ -35,6 +35,9 @@ export function imported(
   return undefined
 }
 
+/** The tables of one call of a hook, by the table of the component each one stands in for. */
+export type Tables = Map<Map<ts.Symbol, unknown>, Map<ts.Symbol, unknown>>
+
 export class ReactBindings implements Bindings {
   readonly captured = new WeakSet<ir.Expression>()
   readonly held = new Map<ts.Symbol, Held>()
@@ -49,6 +52,8 @@ export class ReactBindings implements Bindings {
   readonly provided = new Map<ts.Symbol, Provided>()
   propsObject?: ts.Symbol
   private readonly pending = new Map<ts.Symbol, ir.StateReference>()
+  /** What one call of a hook declared, by the table it belongs to, while that call is read. */
+  private call: Tables | undefined
 
   constructor(readonly checker: ts.TypeChecker) {}
 
@@ -59,7 +64,19 @@ export class ReactBindings implements Bindings {
   }
   lookup<T>(table: Map<ts.Symbol, T>, node: ts.Node): T | undefined {
     const symbol = this.symbol(node)
-    return symbol && table.get(symbol)
+    if (!symbol) return undefined
+    const own = this.call?.get(table) as Map<ts.Symbol, T> | undefined
+    return own?.get(symbol) ?? table.get(symbol)
+  }
+  /** Reads what one call of a hook declared under the names that call gave it. */
+  within<T>(tables: Tables, run: () => T): T {
+    const before = this.call
+    this.call = tables
+    try {
+      return run()
+    } finally {
+      this.call = before
+    }
   }
   /** A member of a context that the component read whole, as in `cart.items`. */
   private member(node: ts.Node): Member | undefined {
@@ -162,6 +179,11 @@ export class ReactBindings implements Bindings {
     }
     if (!ts.isObjectLiteralExpression(node) || !node.properties.some(ts.isSpreadAssignment))
       return undefined
+    const written = context.checker.getTypeAtLocation(node)
+    const isRecord =
+      context.checker.getIndexInfosOfType(written).length > 0 &&
+      context.checker.getPropertiesOfType(written).length === 0
+    if (isRecord) return undefined
     const [spread, ...overrides] = node.properties
     if (
       !spread ||

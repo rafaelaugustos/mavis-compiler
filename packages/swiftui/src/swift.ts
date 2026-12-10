@@ -133,6 +133,10 @@ export function typeName(type: Type): string {
       return `[${typeName(type.element)}]`
     case 'object':
       return identifier(type.name)
+    case 'map':
+      return `MvMap<${typeName(type.value)}>`
+    case 'date':
+      return 'MvDate'
     case 'optional':
       return `${typeName(type.of)}?`
   }

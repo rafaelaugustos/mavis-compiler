@@ -1,6 +1,6 @@
 import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 
-type Kind = Exclude<ir.Type['kind'], 'array' | 'object' | 'optional'>
+type Kind = Exclude<ir.Type['kind'], 'array' | 'object' | 'optional' | 'map'>
 
 export const span: ir.Span = {
   file: 'test',

@@ -72,7 +72,24 @@ let title = book.title
 let count = book.pages
 ```
 
-An object inside it can be taken apart too, as in `const { author: { name } } = book`. The object is a state, a variable, a parameter or a field of one of them. Give any other value a name first. A field is always there, so a default for a missing field is refused. So are `...rest` and taking an array apart: read its elements as in `names[index] ?? fallback`.
+An object inside it can be taken apart too, as in `const { author: { name } } = book`. The object is a state, a variable, a parameter or a field of one of them. Give any other value a name first. A field is always there, so a default for a missing field is refused, and so is `...rest`.
+
+## Elements of an array
+
+An array is taken apart by position. JavaScript gives `undefined` past its end, so each name is given a value for then:
+
+```ts
+const [hours = '0', minutes = '0'] = time.value.split(':')
+const [first = 'none', , third = 'none'] = names.value
+```
+
+```swift
+let hoursAndMinutesParts = time.mvSplit(":")
+let hours = (hoursAndMinutesParts.mvAt(Double(0)) ?? "0")
+let minutes = (hoursAndMinutesParts.mvAt(Double(1)) ?? "0")
+```
+
+A position may be left out, as `third` skips the second. `...rest` and arrays inside arrays are refused, and so is a name without a value for when the array is shorter. `const [profile, orders] = await Promise.all([…])` is how [several calls are awaited at once](/guide/async-and-errors#waiting-for-several-at-once).
 
 ## Going over an array
 
@@ -221,6 +238,8 @@ Without a function, JavaScript orders the elements as text, by their UTF-16 code
 ## Taking elements out
 
 `splice(start, count)` takes elements out as JavaScript does: a start below zero counts from the end, and a start or a count past the end takes out what there is. Swift's own `remove(at:)` stops the app there, so a file that uses `splice` ends with a small extension of `Array`, private to that file, where `remove(from:count:)` comes from.
+
+`pop()` takes out the last element and `shift()` the first, each as a statement of its own, and nothing when the array is empty. To keep the element, read it first with `at`: `items.at(-1)` is the last one, `items.at(0)` the first, and a position below zero counts from the end. What `at` gives may be missing, so it is read with a fallback, as in `items.at(-1) ?? 'none'`.
 
 ## An array is shared
 

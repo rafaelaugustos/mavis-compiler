@@ -8,6 +8,10 @@
       "types": "./dist/http.d.ts",
       "default": "./dist/http.js"
     },
+    "./links": {
+      "types": "./dist/links.d.ts",
+      "default": "./dist/links.js"
+    },
     "./native": {
       "types": "./dist/native.d.ts",
       "default": "./dist/native.js"

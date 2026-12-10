@@ -5,7 +5,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import okhttp3.Call
@@ -36,17 +38,66 @@ private suspend fun exchange(request: Request): Reply = suspendCancellableCorout
     })
 }
 
-internal suspend fun mvFetch(method: String, url: String, query: String?, body: String?): String {
+/**
+ * The last answers of offline requests, each in a file named after the request, headers included,
+ * so that one session never answers with another's. MainActivity, or main on a desktop, says where.
+ */
+internal object MvOffline {
+    @Volatile var directory: File? = null
+
+    private fun file(request: Request): File? {
+        val folder = directory ?: return null
+        val name = (listOf(request.url.toString()) + request.headers.map { (key, value) -> "$key: $value" }.sorted())
+            .joinToString("\n")
+        val digest = MessageDigest.getInstance("SHA-256").digest(name.toByteArray(Charsets.UTF_8))
+        return File(folder, digest.joinToString("") { "%02x".format(it) } + ".json")
+    }
+
+    internal fun keep(request: Request, text: String) {
+        val file = file(request) ?: return
+        try {
+            file.parentFile?.mkdirs()
+            val temp = File(file.parentFile, file.name + ".tmp")
+            temp.writeText(text, Charsets.UTF_8)
+            if (!temp.renameTo(file)) temp.delete()
+        } catch (_: IOException) {}
+    }
+
+    internal fun kept(request: Request): String? =
+        try { file(request)?.takeIf { it.isFile }?.readText(Charsets.UTF_8) } catch (_: IOException) { null }
+}
+
+/** The user's folder for caches: Library/Caches on a Mac, local app data on Windows, XDG_CACHE_HOME elsewhere. */
+internal fun mvUserCache(app: String): File {
+    val home = File(System.getProperty("user.home"))
+    val os = System.getProperty("os.name")
+    val base = when {
+        os.startsWith("Mac") -> File(home, "Library/Caches")
+        os.startsWith("Windows") -> System.getenv("LOCALAPPDATA")?.let(::File) ?: File(home, "AppData/Local")
+        else -> System.getenv("XDG_CACHE_HOME")?.let(::File) ?: File(home, ".cache")
+    }
+    return File(File(base, app), "Mavis HTTP")
+}
+
+internal suspend fun mvFetch(method: String, url: String, query: String?, body: String?,
+                             headers: Map<String, String> = emptyMap(), offline: Boolean = false): String {
     val endpoint = url.toHttpUrl()
     val target = if (query == null) endpoint else endpoint.newBuilder().setQueryParameter("q", query).build()
     val request = Request.Builder().url(target).header("Accept", "application/json")
+        .apply { headers.forEach { (name, value) -> header(name, value) } }
         .method(method, body?.toRequestBody(media)).build()
-    val reply = exchange(request)
+    val reply = try {
+        exchange(request)
+    } catch (failure: IOException) {
+        if (offline) withContext(Dispatchers.IO) { MvOffline.kept(request) }?.let { return it }
+        throw failure
+    }
     if (reply.status !in 200..299) {
         val problem = runCatching { Json.parseToJsonElement(reply.text) as? JsonObject }.getOrNull()
         val message = (problem?.get("message") as? JsonPrimitive)?.takeIf { it.isString }?.content
         throw Exception(message ?: "HTTP ${reply.status}")
     }
+    if (offline) withContext(Dispatchers.IO) { MvOffline.keep(request, reply.text) }
     return reply.text
 }
 
@@ -65,9 +116,10 @@ internal class MvRequestOwner(private val scope: CoroutineScope) {
 
     fun observe(method: String, url: String, query: String?, trigger: Double, body: () -> String?,
                 receive: (String) -> Unit, start: () -> Unit, success: () -> Unit,
-                fieldError: (String, String) -> Unit, error: (String) -> Unit) {
+                fieldError: (String, String) -> Unit, error: (String) -> Unit,
+                headers: Map<String, String> = emptyMap()) {
         val next = Triple(if (method == "GET") url else null, query, trigger)
-        val launch = { send(method, url, query, body, receive, start, success, fieldError, error) }
+        val launch = { send(method, url, query, body, receive, start, success, fieldError, error, headers) }
         refresh = launch
         if (key != next) {
             val initial = key == null
@@ -78,7 +130,8 @@ internal class MvRequestOwner(private val scope: CoroutineScope) {
 
     fun send(method: String, url: String, query: String?, body: () -> String?,
              receive: (String) -> Unit, start: () -> Unit, success: () -> Unit,
-             fieldError: (String, String) -> Unit, error: (String) -> Unit) {
+             fieldError: (String, String) -> Unit, error: (String) -> Unit,
+             headers: Map<String, String> = emptyMap()) {
         val issued = ++generation
         job?.cancel()
         busy = true
@@ -90,6 +143,7 @@ internal class MvRequestOwner(private val scope: CoroutineScope) {
                 val endpoint = url.toHttpUrl()
                 val target = if (query == null) endpoint else endpoint.newBuilder().setQueryParameter("q", query).build()
                 val request = Request.Builder().url(target).header("Accept", "application/json")
+                    .apply { headers.forEach { (name, value) -> header(name, value) } }
                     .method(method, payload).build()
                 val reply = exchange(request)
                 if (generation != issued) return@launch
@@ -119,10 +173,11 @@ internal class MvRequestOwner(private val scope: CoroutineScope) {
 @Composable
 internal fun MvRequest(method: String, url: String, query: String?, trigger: Double, body: () -> String?,
                        receive: (String) -> Unit, start: () -> Unit, success: () -> Unit,
-                       fieldError: (String, String) -> Unit, error: (String) -> Unit): MvRequestOwner {
+                       fieldError: (String, String) -> Unit, error: (String) -> Unit,
+                       headers: Map<String, String> = emptyMap()): MvRequestOwner {
     val scope = rememberCoroutineScope()
     val owner = remember { MvRequestOwner(scope) }
-    SideEffect { owner.observe(method, url, query, trigger, body, receive, start, success, fieldError, error) }
+    SideEffect { owner.observe(method, url, query, trigger, body, receive, start, success, fieldError, error, headers) }
     return owner
 }
 

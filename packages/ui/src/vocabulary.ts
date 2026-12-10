@@ -136,4 +136,5 @@ export interface Elements {
   Progress: Layout & { label?: string }
   Form: Layout
   Section: Layout & { title: string }
+  Transition: { name?: 'fade' | 'slide' | 'scale' }
 }

@@ -65,7 +65,7 @@ export function component(node: ir.Component, whole: Whole, pushed = false): str
       const name = member(state.name, declared)
       const initial = expression(state.initial, declared)
       const seed = state.storageKey
-        ? `MavisStorage.read("${escaped(state.storageKey)}", default: ${initial})`
+        ? `MavisStorage.read("${escaped(state.storageKey)}", ${state.secure ? 'secure: true, ' : ''}default: ${initial})`
         : initial
       out.line(`@State private var ${name}: ${typeName(state.type)} = ${seed}`)
     }
@@ -230,6 +230,21 @@ function body(
     }
     for (const watched of node.watchers) watcher(watched, out, site)
     for (const ran of node.effects) effect(ran, node, out, site)
+    if (node.links) {
+      const { parameters, body: action } = node.links
+      const [url] = parameters
+      out.block('.onOpenURL { __mvURL in', () => {
+        if (url) out.line(`let ${local(url, site)} = __mvURL.absoluteString`)
+        statements(action, out, binding(site, parameters))
+      })
+      if (site.natives && ir.asksForPush([...site.natives.values()]))
+        out.block('.onAppear {', () =>
+          out.block('MvPush.opens { __mvLink in', () => {
+            if (url) out.line(`let ${local(url, site)} = __mvLink`)
+            statements(action, out, binding(site, parameters))
+          }),
+        )
+    }
   }
   if (endsOpen(root)) out.indent(modifiers)
   else modifiers()

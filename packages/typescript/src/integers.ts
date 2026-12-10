@@ -704,6 +704,7 @@ class Narrowing {
           url: this.retype(node.url),
           ...(node.query && { query: this.retype(node.query) }),
           ...(node.body && { body: this.retype(node.body) }),
+          ...(node.headers && { headers: this.retype(node.headers) }),
           handlers: node.handlers.map((h) => ({
             ...h,
             body: this.within(h.parameters.map((name) => bind(name, false))).statements(h.body),
@@ -729,12 +730,24 @@ class Narrowing {
       }
       case 'throw':
         return { ...node, message: this.retype(node.message) }
+      case 'put':
+        return {
+          ...node,
+          target: this.place(node.target),
+          key: this.retype(node.key),
+          value: this.widen(node.value),
+        }
+      case 'delete':
+        return { ...node, target: this.place(node.target), key: this.retype(node.key) }
+      case 'together':
+        return { ...node, tasks: this.statements(node.tasks) as ir.Together['tasks'] }
       case 'send':
         return {
           ...node,
           url: this.retype(node.url),
           ...(node.query && { query: this.retype(node.query) }),
           ...(node.body && { body: this.retype(node.body) }),
+          ...(node.headers && { headers: this.retype(node.headers) }),
         }
       case 'loop': {
         const counted = this.isNonNegative(node.variable.value) && counts(node)
@@ -775,6 +788,15 @@ class Narrowing {
       case 'unwrap':
       case 'present':
       case 'fetch':
+      case 'record':
+      case 'lookup':
+      case 'hasKey':
+      case 'recordPart':
+      case 'at':
+      case 'makeDate':
+      case 'datePart':
+      case 'dateText':
+      case 'dateWith':
         return false
       case 'literal':
         return typeof node.value === 'number' && Number.isSafeInteger(node.value)
@@ -927,6 +949,7 @@ class Narrowing {
           url: this.retype(node.url),
           ...(node.query && { query: this.retype(node.query) }),
           ...(node.body && { body: this.retype(node.body) }),
+          ...(node.headers && { headers: this.retype(node.headers) }),
         }
       case 'coalesce':
         return { ...node, value: this.retype(node.value), fallback: this.widen(node.fallback) }
@@ -1006,6 +1029,41 @@ class Narrowing {
           of: this.retype(node.of),
           compare: node.compare && this.compared(node.of, node.compare),
         }
+      case 'record':
+        return {
+          ...node,
+          entries: node.entries.map((entry) =>
+            'spread' in entry
+              ? { spread: this.retype(entry.spread) }
+              : { key: this.retype(entry.key), value: this.widen(entry.value) },
+          ),
+        }
+      case 'lookup':
+      case 'hasKey':
+        return { ...node, of: this.retype(node.of), key: this.retype(node.key) }
+      case 'recordPart':
+        return { ...node, of: this.retype(node.of) }
+      case 'makeDate': {
+        const { from } = node
+        if (from.kind === 'time') return { ...node, from: { ...from, time: this.widen(from.time) } }
+        if (from.kind === 'text')
+          return { ...node, from: { ...from, text: this.retype(from.text) } }
+        if (from.kind === 'parts') {
+          return { ...node, from: { ...from, parts: from.parts.map((part) => this.widen(part)) } }
+        }
+        return node
+      }
+      case 'datePart':
+      case 'dateText':
+        return { ...node, of: this.retype(node.of) }
+      case 'dateWith':
+        return { ...node, of: this.retype(node.of), value: this.widen(node.value) }
+      case 'at': {
+        const of = this.retype(node.of)
+        const type: ir.OptionalType =
+          of.type.kind === 'array' ? { kind: 'optional', of: of.type.element } : node.type
+        return { ...node, of, index: this.retype(node.index), type }
+      }
     }
   }
 
@@ -1023,6 +1081,15 @@ class Narrowing {
       case 'clockPart':
       case 'freshIdentity':
       case 'fetch':
+      case 'record':
+      case 'lookup':
+      case 'hasKey':
+      case 'recordPart':
+      case 'at':
+      case 'makeDate':
+      case 'datePart':
+      case 'dateText':
+      case 'dateWith':
         return node
       case 'literal':
       case 'state':

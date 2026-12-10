@@ -31,6 +31,7 @@ export type Helper =
   | 'collections'
   | 'lists'
   | 'strings'
+  | 'dates'
 
 export function reject(ctx: Context, code: string, message: string): void {
   ctx.diagnostics.push({ code, message, span: ctx.span })
@@ -71,6 +72,11 @@ export function type(t: ir.Type, ctx: Context): string {
       )
     case 'optional':
       return `${type(t.of, ctx)}?`
+    case 'map':
+      return `Map<String, ${type(t.value, ctx)}>`
+    case 'date':
+      ctx.helpers.add('dates')
+      return 'MvDate'
   }
 }
 
@@ -334,7 +340,75 @@ export function expr(e: ir.Expression, ctx: Context): string {
       return `kotlin.comparisons.${e.method}Of(${e.operands.map(read).join(', ')})`
     case 'sorted':
       return needed(ctx, 'collections', `${read(e.of)}.mvSorted ${comparator(e.compare, ctx)}`)
+    case 'makeDate':
+      ctx.helpers.add('dates')
+      return madeDate(e, ctx)
+    case 'datePart':
+      if (e.part === 'time') return `${read(e.of)}.time`
+      return `${read(e.of)}.part(MvDate.Part.${e.part.toUpperCase()}${e.utc ? ', true' : ''})`
+    case 'dateText': {
+      const { format } = e
+      if (format.kind === 'iso') return `${read(e.of)}.iso`
+      const styles = ['full', 'long', 'medium', 'short']
+      const options = [
+        format.locale !== undefined && `locale = ${quote(format.locale)}`,
+        format.skeleton !== undefined && `skeleton = ${quote(format.skeleton)}`,
+        format.dateStyle && `dateStyle = ${styles.indexOf(format.dateStyle)}`,
+        format.timeStyle && `timeStyle = ${styles.indexOf(format.timeStyle)}`,
+        format.timeZone !== undefined && `timeZone = ${quote(format.timeZone)}`,
+      ].filter(Boolean)
+      return `${read(e.of)}.text(${options.join(', ')})`
+    }
+    case 'dateWith':
+      return `${read(e.of)}.with(MvDate.Part.${e.part.toUpperCase()}, ${double(e.value)}${e.utc ? ', true' : ''})`
+    case 'record':
+      return record(e, ctx)
+    case 'lookup':
+      return `${read(e.of)}[${read(e.key)}]`
+    case 'hasKey':
+      return `${read(e.of)}.containsKey(${read(e.key)})`
+    case 'recordPart':
+      return `${read(e.of)}.${e.part}.toList()`
+    case 'at':
+      return needed(ctx, 'collections', `${read(e.of)}.mvElementAt(${double(e.index)})`)
   }
+}
+
+function madeDate({ from }: ir.MakeDate, ctx: Context): string {
+  const read = (value: ir.Expression) => expr(value, ctx)
+  const double = (v: ir.Expression) =>
+    v.type.kind === 'integer' ? `${read(v)}.toDouble()` : read(v)
+  switch (from.kind) {
+    case 'now':
+      return 'MvDate.now()'
+    case 'time':
+      return `MvDate(${double(from.time)})`
+    case 'text':
+      return `MvDate.parse(${read(from.text)})`
+    case 'parts':
+      return `MvDate.parts(listOf(${from.parts.map(double).join(', ')}), ${from.utc})`
+  }
+}
+
+/** A record written out: a map that keeps its keys in order, as `mapOf` and `+` do. */
+function record(e: ir.RecordLiteral, ctx: Context): string {
+  const read = (value: ir.Expression) => expr(value, ctx)
+  const made = `mapOf<String, ${type(e.type.value, ctx)}>`
+  const parts: string[] = []
+  let pairs: string[] = []
+  const close = () => {
+    if (pairs.length) parts.push(`${made}(${pairs.join(', ')})`)
+    pairs = []
+  }
+  for (const entry of e.entries) {
+    if ('spread' in entry) {
+      close()
+      parts.push(read(entry.spread))
+    } else pairs.push(`${read(entry.key)} to ${read(entry.value)}`)
+  }
+  close()
+  if (!parts.length) return `${made}()`
+  return parts.length === 1 ? parts[0]! : `(${parts.join(' + ')})`
 }
 
 /** Whether the first of two elements goes after the second; strings by their UTF-16 code units. */
@@ -417,6 +491,40 @@ export function statements(nodes: ir.Statement[], out: ir.Writer, ctx: Context, 
             : `${read(node.target)} = ${read(node.target)}.mvAppend(${read(node.value)})`,
         )
         break
+      case 'put':
+        out.line(
+          assigned(
+            node.target,
+            `${read(node.target)} + (${read(node.key)} to ${read(node.value)})`,
+            here,
+          ),
+        )
+        break
+      case 'delete':
+        out.line(assigned(node.target, `${read(node.target)} - ${read(node.key)}`, here))
+        break
+      case 'together': {
+        const { line, column } = node.span.start
+        const task = (position: number) => `mvTask${line}_${column}_${position}`
+        node.tasks.forEach((work, position) => {
+          if (work.kind === 'let')
+            out.line(`var ${task(position)}: ${type(work.type, ctx)}? = null`)
+        })
+        out.block('kotlinx.coroutines.coroutineScope {', () =>
+          node.tasks.forEach((work, position) =>
+            out.block('launch {', () => {
+              if (work.kind === 'let') out.line(`${task(position)} = ${read(work.value)}`)
+              else statements([work], out, here, label)
+            }),
+          ),
+        )
+        node.tasks.forEach((work, position) => {
+          if (work.kind !== 'let') return
+          const declared = `${work.mutable ? 'var' : 'val'} ${name(work.name)}: ${type(work.type, ctx)}`
+          out.line(`${declared} = ${task(position)} as ${type(work.type, ctx)}`)
+        })
+        break
+      }
       case 'remove':
         if (node.start.type.kind !== 'integer' || node.count.type.kind !== 'integer')
           reject(here, 'unsupported-position', 'Array positions and counts must be whole numbers')
@@ -541,5 +649,7 @@ function fetched(node: Omit<ir.Fetch, 'kind' | 'type'>, ctx: Context): string {
     ? `${codec(node.body.type, ctx)}.encode(${expr(node.body, ctx)}, true).toString()`
     : 'null'
   const query = node.query ? expr(node.query, ctx) : 'null'
-  return `${quote(node.method)}, ${expr(node.url, ctx)}, ${query}, ${body}`
+  const headers = node.headers ? `, headers = ${expr(node.headers, ctx)}` : ''
+  const offline = node.offline ? ', offline = true' : ''
+  return `${quote(node.method)}, ${expr(node.url, ctx)}, ${query}, ${body}${headers}${offline}`
 }

@@ -1,0 +1,13 @@
+{
+  "name": "Pay an expense from its details",
+  "steps": [
+    { "see": "131.40 to pay" },
+    { "tap": "Groceries" },
+    { "see": "Expense details" },
+    { "tap": "Mark as paid" },
+    { "see": "Paid" },
+    { "absent": "Mark as paid" },
+    { "back": true },
+    { "see": "49.00 to pay" }
+  ]
+}

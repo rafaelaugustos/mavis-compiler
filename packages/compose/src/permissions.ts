@@ -56,13 +56,17 @@ object MvPermissions {
 
 /** Asks the person for a permission, once, and gives whether it is granted. */
 suspend fun requestPermission(permission: String): Boolean {
-    val activity = MvPermissions.activity ?: return false
     val wanted: Array<String> = when (permission) {
 ${cases.join('\n')}
         else -> return false
     }
+    return mvAsk(wanted) { given -> if (permission == "location") given.any { it } else given.all { it } }
+}
+
+/** Asks for the Android permissions that are not granted yet, and gives whether enough are. */
+internal suspend fun mvAsk(wanted: Array<String>, enough: (Collection<Boolean>) -> Boolean): Boolean {
+    val activity = MvPermissions.activity ?: return false
     val granted = { name: String -> activity.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED }
-    val enough = { given: Collection<Boolean> -> if (permission == "location") given.any { it } else given.all { it } }
     if (wanted.isEmpty() || enough(wanted.map(granted))) return true
     return suspendCancellableCoroutine { continuation ->
         var launcher: ActivityResultLauncher<Array<String>>? = null

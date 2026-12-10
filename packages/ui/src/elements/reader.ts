@@ -84,6 +84,11 @@ export class ElementReader {
     return this.reading.isRoot
   }
 
+  /** The room that the element has, which an element that adds no layout gives its child. */
+  get room(): Room {
+    return this.reading.room
+  }
+
   /** A reader for an element that this one gives a meaning to itself, such as the items of a bar. */
   part(child: Element, room = this.reading.room): ElementReader {
     return new ElementReader(child, { ...this.reading, room })

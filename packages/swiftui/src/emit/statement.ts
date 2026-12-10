@@ -13,7 +13,12 @@ export function statements(body: ir.Statement[], out: Writer, site: Site): void 
     statement(node, out, at(inside, node.span))
     if (node.kind === 'return') return
     if (node.kind === 'let') inside = binding(inside, [node.name])
+    if (node.kind === 'together') inside = binding(inside, results(node))
   }
+}
+
+function results(node: ir.Together): string[] {
+  return node.tasks.flatMap((task) => (task.kind === 'let' ? [task.name] : []))
 }
 
 function statement(node: ir.Statement, out: Writer, site: Site): void {
@@ -31,6 +36,17 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
     }
     case 'append':
       out.line(`${expression(node.target, site)}.append(${expression(node.value, site)})`)
+      break
+    case 'put':
+      out.line(
+        `${expression(node.target, site)}[${expression(node.key, site)}] = ${expression(node.value, site)}`,
+      )
+      break
+    case 'delete':
+      out.line(`${expression(node.target, site)}[${expression(node.key, site)}] = nil`)
+      break
+    case 'together':
+      together(node, out, site)
       break
     case 'remove': {
       if (node.start.type.kind !== 'integer' || node.count.type.kind !== 'integer') {
@@ -139,6 +155,27 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
       out.line(node.value ? `return ${expression(node.value, site)}` : 'return')
       break
   }
+}
+
+/**
+ * Each call starts in a task of its own on the main actor, which the others run beside while it
+ * waits, and the results are waited for in order.
+ */
+function together(node: ir.Together, out: Writer, site: Site): void {
+  const { line, column } = node.span.start
+  const task = (position: number) => `mvTask${line}_${column}_${position}`
+  node.tasks.forEach((work, position) =>
+    out.block(`let ${task(position)} = Task { [self] in`, () => {
+      if (work.kind === 'let') out.line(`return ${expression(work.value, site)}`)
+      else statement(work, out, site)
+    }),
+  )
+  node.tasks.forEach((work, position) => {
+    const value = `${ir.mayFail([work]) ? 'try ' : ''}await ${task(position)}.value`
+    if (work.kind !== 'let') return out.line(value)
+    const declared = `${work.mutable ? 'var' : 'let'} ${local(work.name, site)}`
+    out.line(`${declared}: ${typeName(work.type)} = ${value}`)
+  })
 }
 
 /** Whether Swift cannot tell the type of a value from how it is written: an array of nothing. */

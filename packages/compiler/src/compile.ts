@@ -6,9 +6,11 @@ import type {
   Backend,
   Diagnostic,
   Frontend,
+  Module,
   OutputFile,
   Platform,
 } from '@rafaelaugusto/mavis-compiler-ir'
+import { asksForPush, PUSH_TOKEN } from '@rafaelaugusto/mavis-compiler-ir'
 import { vueFrontend } from '@rafaelaugusto/mavis-compiler-vue'
 import { reactFrontend } from '@rafaelaugusto/mavis-compiler-react'
 import { dartFrontend } from '@rafaelaugusto/mavis-compiler-dart'
@@ -86,7 +88,58 @@ export function compile({
     ({ span }) => resolve(root, span.file) === resolve(root, first),
   )
   if (!opened) throw new Error(`The app has no component to open on in ${first}`)
-  return backend.emit(lowered.module, { ...options, app: { ...app, root: opened.name } })
+  const misplaced = [
+    ...linkDiagnostics(lowered.module, opened, app),
+    ...(target === 'compose' && platform !== 'desktop' ? pushDiagnostics(lowered.module, app) : []),
+  ]
+  if (misplaced.length) return { files: [], diagnostics: misplaced }
+  const { push, ...rest } = app
+  const notified = asksForPush(lowered.module.natives) ? { push: push ?? {} } : {}
+  return backend.emit(lowered.module, {
+    ...options,
+    app: { ...rest, ...notified, root: opened.name },
+  })
+}
+
+/** An Android app that asks for a push token is one of the apps of the Firebase project it names. */
+function pushDiagnostics(module: Module, app: Omit<App, 'root'>): Diagnostic[] {
+  const asked = module.natives?.find(
+    (native) => native.kind === 'function' && native.builtIn && native.name === PUSH_TOKEN,
+  )
+  if (!asked) return []
+  const firebase = app.push?.firebase
+  const message = !firebase
+    ? 'requestPushToken registers with Firebase on Android: give the google-services.json of the Firebase project in mavis.json, as "push": { "firebase": "google-services.json" }'
+    : !firebase.apps.some(({ packageName }) => packageName === app.identifier)
+      ? `The Firebase project ${firebase.projectId} has no Android app ${app.identifier}: add it in the Firebase console, and download its google-services.json again`
+      : undefined
+  return message ? [{ code: 'unsupported-push', message, span: asked.span }] : []
+}
+
+/** onLink is in the component the app opens on, which lasts as long as the app, and has links. */
+function linkDiagnostics(
+  module: Module,
+  opened: Module['components'][number],
+  app: Omit<App, 'root'>,
+): Diagnostic[] {
+  const elsewhere = module.components.filter((each) => each.links && each !== opened)
+  return [
+    ...elsewhere.map((each) => ({
+      code: 'unsupported-link',
+      message: `onLink is called in ${opened.name}, the component the app opens on, and not in ${each.name}`,
+      span: each.span,
+    })),
+    ...(opened.links && !app.links?.scheme && !app.links?.domains?.length
+      ? [
+          {
+            code: 'unsupported-link',
+            message:
+              'Name the links that open the app in mavis.json, as "links": { "scheme": "shop" }',
+            span: opened.span,
+          },
+        ]
+      : []),
+  ]
 }
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/

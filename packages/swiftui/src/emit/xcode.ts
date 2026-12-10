@@ -58,6 +58,29 @@ export function launchEntries(app: ir.App): string | undefined {
   return `<key>UILaunchScreen</key><dict>${entries.join('')}</dict>`
 }
 
+/** The scheme of the links that open the app, as an entry of its Info.plist. */
+export function linkEntries(app: ir.App): string | undefined {
+  const scheme = app.links?.scheme
+  if (!scheme) return undefined
+  return `<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>${app.identifier}</string><key>CFBundleURLSchemes</key><array><string>${scheme}</string></array></dict></array>`
+}
+
+/**
+ * What the app is signed with: the domains whose https links it opens, which iOS checks, and the
+ * APNs environment of push notifications, which Xcode makes production's when the app is exported
+ * for the App Store.
+ */
+function entitlements(app: ir.App): Readonly<Record<string, ir.PlistValue>> {
+  const domains = app.links?.domains ?? []
+  return {
+    ...(app.push && { 'aps-environment': 'development' }),
+    ...app.apple?.entitlements,
+    ...(domains.length && {
+      'com.apple.developer.associated-domains': domains.map((domain) => `applinks:${domain}`),
+    }),
+  }
+}
+
 const escaped = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -96,7 +119,10 @@ export const plistFile = (value: ir.PlistValue): string =>
 
 /** Whether the app is an Xcode project: one with entitlements, which a Swift package cannot sign. */
 export const isXcodeProject = (app: ir.App | undefined, platform: ir.Platform): boolean =>
-  platform === 'mobile' && app?.apple?.entitlements !== undefined
+  platform === 'mobile' &&
+  (app?.apple?.entitlements !== undefined ||
+    Boolean(app?.links?.domains?.length) ||
+    app?.push !== undefined)
 
 /** An identifier of the project file that stays the same from one build to the next. */
 const id = (app: ir.App, name: string) =>
@@ -323,7 +349,7 @@ ${section(
     { path: `${name}.xcodeproj/project.pbxproj`, contents: pbxproj },
     { path: `${name}.xcodeproj/xcshareddata/xcschemes/${name}.xcscheme`, contents: scheme },
     { path: 'Info.plist', contents: info },
-    { path: `${name}.entitlements`, contents: plistFile(app.apple?.entitlements ?? {}) },
+    { path: `${name}.entitlements`, contents: plistFile(entitlements(app)) },
     ...sources.map((file) => ({ ...file, path: `Sources/${file.path}` })),
   ].map((file) => ({ ...file, path: `${name}/${file.path}` }))
 }

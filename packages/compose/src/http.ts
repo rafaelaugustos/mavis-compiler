@@ -13,6 +13,7 @@ export function http(r: ir.HttpRequest | ir.HttpCall, out: ir.Writer, ctx: Conte
     out.line(
       `${quote(r.method)}, ${expr(r.url, ctx)}, ${r.query ? expr(r.query, ctx) : 'null'},${call ? '' : ` ${r.trigger ? `(${expr(r.trigger, ctx)}).toDouble()` : '0.0'},`}`,
     )
+    if (r.headers) out.line(`headers = ${expr(r.headers, ctx)},`)
     const encoded =
       r.body && `${codec(r.body.type, ctx)}.encode(${expr(r.body, ctx)}, true).toString()`
     if (call && encoded)

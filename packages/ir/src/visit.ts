@@ -1,4 +1,4 @@
-import type { Expression, Place } from './expression.js'
+import type { Expression, MakeDate, Place } from './expression.js'
 import type { Component, Field, Module, Store } from './module.js'
 import type { Span } from './span.js'
 import type { CountedLoop, Statement } from './statement.js'
@@ -67,6 +67,12 @@ export function mayFail(body: Statement[]): boolean {
         return reads(node.target, node.value)
       case 'remove':
         return reads(node.target, node.start, node.count)
+      case 'put':
+        return reads(node.target, node.key, node.value)
+      case 'delete':
+        return reads(node.target, node.key)
+      case 'together':
+        return true
       case 'sort':
         return reads(node.target)
       case 'return':
@@ -183,7 +189,12 @@ export function operands(node: Expression): Expression[] {
     case 'invoke':
       return node.arguments
     case 'fetch':
-      return [node.url, ...(node.query ? [node.query] : []), ...(node.body ? [node.body] : [])]
+      return [
+        node.url,
+        ...(node.query ? [node.query] : []),
+        ...(node.body ? [node.body] : []),
+        ...(node.headers ? [node.headers] : []),
+      ]
     case 'interpolation':
       return node.parts
     case 'convert':
@@ -209,7 +220,31 @@ export function operands(node: Expression): Expression[] {
       return node.operands
     case 'sorted':
       return [node.of, ...(node.compare ? [node.compare.body] : [])]
+    case 'record':
+      return node.entries.flatMap((entry) =>
+        'spread' in entry ? [entry.spread] : [entry.key, entry.value],
+      )
+    case 'lookup':
+    case 'hasKey':
+      return [node.of, node.key]
+    case 'recordPart':
+      return [node.of]
+    case 'at':
+      return [node.of, node.index]
+    case 'makeDate':
+      return madeFrom(node)
+    case 'datePart':
+    case 'dateText':
+      return [node.of]
+    case 'dateWith':
+      return [node.of, node.value]
   }
+}
+
+function madeFrom({ from }: MakeDate): Expression[] {
+  if (from.kind === 'time') return [from.time]
+  if (from.kind === 'text') return [from.text]
+  return from.kind === 'parts' ? from.parts : []
 }
 
 export interface Visitor {
@@ -361,6 +396,7 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.url)
         if (node.query) read(node.query)
         if (node.body) read(node.body)
+        if (node.headers) read(node.headers)
         for (const h of node.handlers) visitStatements(h.body, visitor)
         break
       case 'loop':
@@ -389,6 +425,7 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.url)
         if (node.query) read(node.query)
         if (node.body) read(node.body)
+        if (node.headers) read(node.headers)
         break
       case 'sort':
         read(node.target)
@@ -408,6 +445,20 @@ export function visitStatements(body: Statement[], visitor: Visitor): void {
         read(node.target)
         read(node.start)
         read(node.count)
+        break
+      case 'put':
+        visitor.write?.(node.target)
+        read(node.target)
+        read(node.key)
+        read(node.value)
+        break
+      case 'delete':
+        visitor.write?.(node.target)
+        read(node.target)
+        read(node.key)
+        break
+      case 'together':
+        visitStatements(node.tasks, visitor)
         break
       case 'call':
       case 'emit':

@@ -1,7 +1,7 @@
 import type * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { Writer } from '@rafaelaugusto/mavis-compiler-ir'
 import { at, start, type Whole } from '../site.js'
-import { identifier, typeName } from '../swift.js'
+import { escaped, identifier, typeName } from '../swift.js'
 import { expression } from './expression.js'
 import { support } from './support.js'
 
@@ -20,8 +20,21 @@ export function store(node: ir.Store, whole: Whole): string {
     out.line(`static let shared = ${node.name}()`)
     for (const state of node.state) {
       const initial = expression(state.initial, at(site, state.span))
+      const seed = state.storageKey
+        ? `MavisStorage.read("${escaped(state.storageKey)}", ${state.secure ? 'secure: true, ' : ''}default: ${initial})`
+        : initial
       out.line()
-      out.line(`var ${identifier(state.name)}: ${typeName(state.type)} = ${initial}`)
+      out.line(`var ${identifier(state.name)}: ${typeName(state.type)} = ${seed}`)
+    }
+    const stored = node.state.filter((state) => state.storageKey)
+    if (stored.length) {
+      out.line()
+      out.block('private init() {', () => {
+        for (const state of stored)
+          out.line(
+            `MavisStorage.track("${escaped(state.storageKey!)}") { [unowned self] in self.${identifier(state.name)} }`,
+          )
+      })
     }
     for (const computed of node.computed) {
       out.line()

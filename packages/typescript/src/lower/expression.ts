@@ -7,7 +7,15 @@ import { storeRead } from '../stores.js'
 import { lowerBuiltin, lowerSlice } from './builtin.js'
 import { declareLocal, refuse, type Context, type Signature } from './context.js'
 import { inlineFunction, soleResult } from './getter.js'
-import { commonType, conform, describeType, mayBeMissing, supportedType } from './type.js'
+import { lowerNewDate } from './dates.js'
+import {
+  commonType,
+  conform,
+  describeType,
+  isStandard,
+  mayBeMissing,
+  supportedType,
+} from './type.js'
 
 type Combine = (left: ir.Expression, right: ir.Expression) => ir.Expression | undefined
 
@@ -24,7 +32,7 @@ const TRAVERSALS: ReadonlySet<string> = new Set<ir.TraversalMethod>([
 ])
 
 /** The array methods that change the array they are called on. */
-export const IN_PLACE: ReadonlySet<string> = new Set(['push', 'splice', 'sort'])
+export const IN_PLACE: ReadonlySet<string> = new Set(['push', 'splice', 'sort', 'pop', 'shift'])
 
 const FINDS: ReadonlySet<string> = new Set<ir.Find['method']>(['find', 'findLast'])
 
@@ -36,6 +44,7 @@ const arithmetic =
       : undefined
 
 const sum: Combine = (left, right) => {
+  if (left.type.kind === 'date' || right.type.kind === 'date') return undefined
   const joins = left.type.kind === 'string' || right.type.kind === 'string'
   return arithmetic('+')(left, right) ?? (joins ? ir.interpolate([left, right]) : undefined)
 }
@@ -97,6 +106,8 @@ export function lowerExpression(
 ): ir.Expression {
   const lowered = lowerUnnarrowed(node, context, expected)
   if (lowered.type.kind !== 'optional' || lowered.kind === 'nothing') return lowered
+  if (lowered.kind === 'lookup' && !context.program.getCompilerOptions().noUncheckedIndexedAccess)
+    return lowered
   if (mayBeMissing(context.checker.getTypeAtLocation(node))) return lowered
   return { kind: 'unwrap', value: lowered, type: lowered.type.of }
 }
@@ -149,10 +160,19 @@ function lowerUnnarrowed(node: ts.Expression, context: Context, expected?: ir.Ty
   if (ts.isArrayLiteralExpression(node))
     return lowerArray(node, context, wanted?.kind === 'array' ? wanted : undefined)
   if (ts.isObjectLiteralExpression(node))
-    return lowerObject(node, context, wanted?.kind === 'object' ? wanted : undefined)
+    return wanted?.kind === 'map'
+      ? lowerRecord(node, context, wanted)
+      : lowerObject(node, context, wanted?.kind === 'object' ? wanted : undefined)
   if (ts.isPropertyAccessExpression(node)) return lowerMember(node, context)
   if (ts.isAwaitExpression(node)) return lowerAwaited(node, context)
   if (ts.isCallExpression(node)) return lowerCall(node, context)
+  if (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'Date' &&
+    isStandard(context.checker.getSymbolAtLocation(node.expression))
+  )
+    return lowerNewDate(node, context)
   if (ts.isIdentifier(node)) {
     throw refuse(
       context,
@@ -175,9 +195,10 @@ function subscript(
   node: ts.ElementAccessExpression,
   context: Context,
   otherwise?: ts.Expression,
-): ir.Subscript {
+): ir.Expression {
   const of = lowerExpression(node.expression, context)
   const at = node.argumentExpression
+  if (of.type.kind === 'map') return lookup(of, of.type, node, context, otherwise)
   const index = lowerExpression(at, context)
   if (of.type.kind !== 'array' || !ir.isNumeric(index.type))
     throw refuse(context, node, 'unsupported-position', 'Use a numeric position to read an array')
@@ -218,6 +239,81 @@ function subscript(
       context,
     )
   return { kind: 'subscript', of, index, ...(fallback && { fallback }), type: of.type.element }
+}
+
+/**
+ * A record may not have the key, so its value is missing then, as JavaScript gives undefined:
+ * `record[key] ?? fallback` says what to take instead.
+ */
+function lookup(
+  of: ir.Expression,
+  type: ir.MapType,
+  node: ts.ElementAccessExpression,
+  context: Context,
+  otherwise?: ts.Expression,
+): ir.Expression {
+  if (node.questionDotToken)
+    throw refuse(context, node, 'unsupported-operator', '?. is not supported yet')
+  const key = recordKey(node.argumentExpression, context)
+  const found: ir.Lookup = { kind: 'lookup', of, key, type: { kind: 'optional', of: type.value } }
+  if (!otherwise) return found
+  const fallback = conform(
+    lowerExpression(otherwise, context, type.value),
+    type.value,
+    otherwise,
+    context,
+  )
+  return { kind: 'coalesce', value: found, fallback, type: type.value }
+}
+
+export function recordKey(node: ts.Expression, context: Context): ir.Expression {
+  const key = lowerExpression(node, context)
+  if (key.type.kind === 'string') return key
+  throw refuse(
+    context,
+    node,
+    'unsupported-position',
+    `A record is read by a string key, and this is ${describeType(key.type)}`,
+  )
+}
+
+/** `{}` or `{ ...record, [key]: value }` where a record is expected, its keys in the order written. */
+function lowerRecord(
+  node: ts.ObjectLiteralExpression,
+  context: Context,
+  type: ir.MapType,
+): ir.RecordLiteral {
+  const entries = node.properties.map((property): ir.RecordEntry => {
+    if (ts.isSpreadAssignment(property)) {
+      const spread = lowerExpression(property.expression, context, type)
+      return { spread: conform(spread, type, property.expression, context) }
+    }
+    const name = property.name
+    const key =
+      name && (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name))
+        ? ir.text(name.text)
+        : name && ts.isComputedPropertyName(name)
+          ? recordKey(name.expression, context)
+          : undefined
+    const written = ts.isPropertyAssignment(property)
+      ? property.initializer
+      : ts.isShorthandPropertyAssignment(property)
+        ? property.name
+        : undefined
+    if (!key || !written) {
+      throw refuse(
+        context,
+        property,
+        'unsupported-expression',
+        'A record is written with a value for each key, as in { tea: 4, [name]: 2 }, for now',
+      )
+    }
+    const value = ts.isShorthandPropertyAssignment(property)
+      ? shorthand(property, context)
+      : lowerExpression(written, context, type.value)
+    return { key, value: conform(value, type.value, written, context) }
+  })
+  return { kind: 'record', entries, type }
 }
 
 /** A fresh, function-local literal whose only uses read its length or its elements. */
@@ -370,27 +466,55 @@ function lowerPresence(node: ts.BinaryExpression, context: Context): ir.Expressi
   return equal ? { kind: 'not', operand: present, type: BOOLEAN } : present
 }
 
-function local(node: ts.Expression, context: Context): ir.LocalReference | undefined {
+function local(node: ts.Expression, context: Context): ir.Expression | undefined {
   if (!ts.isIdentifier(node)) return undefined
   const symbol = ts.isShorthandPropertyAssignment(node.parent)
     ? context.checker.getShorthandAssignmentValueSymbol(node.parent)
     : context.checker.getSymbolAtLocation(node)
-  return symbol && context.locals.get(symbol)
+  return symbol && (context.locals.get(symbol) ?? context.aliases?.get(symbol))
 }
 
 function lowerTemplate(node: ts.TemplateExpression, context: Context): ir.Expression {
   return ir.interpolate([
     ir.text(node.head.text),
-    ...node.templateSpans.flatMap((span) => [
-      lowerExpression(span.expression, context),
-      ir.text(span.literal.text),
-    ]),
+    ...node.templateSpans.flatMap((span) => {
+      const value = lowerExpression(span.expression, context)
+      if (value.type.kind === 'date') {
+        throw refuse(
+          context,
+          span.expression,
+          'unsupported-expression',
+          'A date is written as each JavaScript engine writes it: use toISOString or toLocaleDateString',
+        )
+      }
+      if (value.type.kind === 'map') {
+        throw refuse(
+          context,
+          span.expression,
+          'unsupported-expression',
+          'JavaScript writes a record as [object Object]: write its keys or its values',
+        )
+      }
+      return [value, ir.text(span.literal.text)]
+    }),
   ])
 }
 
 function lowerBinary(node: ts.BinaryExpression, context: Context): ir.Expression {
   const presence = lowerPresence(node, context)
   if (presence) return presence
+  if (node.operatorToken.kind === ts.SyntaxKind.InKeyword) {
+    const of = lowerExpression(node.right, context)
+    if (of.type.kind !== 'map') {
+      throw refuse(
+        context,
+        node.operatorToken,
+        'unsupported-operator',
+        `in looks for a key of a record, and this is ${describeType(of.type)}`,
+      )
+    }
+    return { kind: 'hasKey', of, key: recordKey(node.left, context), type: BOOLEAN }
+  }
   if (isErrorCheck(node, context))
     return { kind: 'literal', value: true, type: { kind: 'boolean' } }
   const token = node.operatorToken
@@ -414,6 +538,30 @@ function lowerBinary(node: ts.BinaryExpression, context: Context): ir.Expression
   }
   const left = operand(node.left)
   const right = operand(node.right)
+  if (left.type.kind === 'date' && right.type.kind === 'date') {
+    if (
+      token.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+      token.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
+    ) {
+      throw refuse(
+        context,
+        token,
+        'unsupported-operands',
+        `${token.getText()} asks whether both are one Date object: compare their times, as in a.getTime() ${token.getText()} b.getTime()`,
+      )
+    }
+    if (token.kind !== ts.SyntaxKind.PlusToken) {
+      const time = (of: ir.Expression): ir.DatePart => ({
+        kind: 'datePart',
+        of,
+        part: 'time',
+        utc: false,
+        type: DOUBLE,
+      })
+      const times = combine(time(left), time(right))
+      if (times) return times
+    }
+  }
   const combined = combine(left, right)
   if (combined) return combined
   throw refuse(
@@ -529,6 +677,13 @@ function lowerObject(
 ): ir.Expression {
   const { checker, models } = context
   const written = checker.getTypeAtLocation(node)
+  const record = expected
+    ? undefined
+    : [checker.getContextualType(node), written]
+        .map((candidate) => candidate && supportedType(candidate, context))
+        .map((candidate) => candidate && ir.present(candidate))
+        .find((candidate) => candidate?.kind === 'map' || candidate?.kind === 'object')
+  if (record?.kind === 'map') return lowerRecord(node, context, record)
   const type =
     expected ??
     [checker.getContextualType(node), written]
@@ -672,6 +827,17 @@ function lowerArrayMethod(
     return { kind: 'sorted', of, compare, type: of.type }
   }
   if (FINDS.has(method)) return lowerFind(node, context)
+  if (method === 'at') {
+    const [written, extra] = node.arguments
+    if (!written || extra || ts.isSpreadElement(written))
+      throw unsupported('at takes the position of one element')
+    const index = lowerExpression(written, context)
+    if (!ir.isNumeric(index.type)) throw unsupported('at takes a numeric position')
+    const element = of.type.element
+    if (element.kind === 'optional')
+      throw unsupported('at on an array whose elements may be missing is not supported yet')
+    return { kind: 'at', of, index, type: { kind: 'optional', of: element } }
+  }
   if (method === 'join') {
     const [written, extra] = node.arguments
     if (extra || (written && ts.isSpreadElement(written))) {
@@ -683,9 +849,11 @@ function lowerArrayMethod(
     return { kind: 'join', of, separator, type: { kind: 'string' } }
   }
   throw unsupported(
-    IN_PLACE.has(method)
-      ? `${method} changes the array, so it is a statement of its own and gives nothing back, for now`
-      : `${method} is not supported on an array yet`,
+    method === 'pop' || method === 'shift'
+      ? `${method} takes an element out as a statement of its own, for now: read the element first, as in items.at(${method === 'pop' ? '-1' : '0'})`
+      : IN_PLACE.has(method)
+        ? `${method} changes the array, so it is a statement of its own and gives nothing back, for now`
+        : `${method} is not supported on an array yet`,
   )
 }
 

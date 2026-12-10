@@ -7,7 +7,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.*
 
 @Composable
-internal fun mvStore(): MvStore = remember {
+internal fun mvStore(): MvStore = remember { mvAppStore() }
+
+internal fun mvAppStore(): MvStore {
     val home = File(System.getProperty("user.home"))
     val os = System.getProperty("os.name")
     val base = System.getProperty("mavis.storage.dir")?.let(::File) ?: when {
@@ -16,8 +18,13 @@ internal fun mvStore(): MvStore = remember {
         else -> System.getenv("XDG_DATA_HOME")?.let(::File) ?: File(home, ".local/share")
     }
     val appId = /* app id */
-    MvStore.at(File(File(base, appId), "Mavis"))
+    return MvStore.at(File(File(base, appId), "Mavis"))
 }
+
+/** The desktop has no keystore that Compose reaches, so a secure value is a file only its user can read. */
+internal fun mvSeal(text: String) = text
+
+internal fun mvOpen(sealed: String) = sealed
 
 internal fun mvReadEntry(file: File) = file.readText(Charsets.UTF_8)
 

@@ -10,12 +10,14 @@ import {
   type Diagnostic,
   type OutputFile,
   mergeRequirements,
+  asksForPush,
 } from '@rafaelaugusto/mavis-compiler-ir'
 import { nativeFiles } from './emit/native.js'
 import { storageSource } from './emit/storage.js'
 import { packaged } from './emit/app.js'
 import { isXcodeProject } from './emit/xcode.js'
 import { permissionsSource } from './emit/permissions.js'
+import { pushSource } from './emit/push.js'
 import { component } from './emit/component.js'
 import { sharedModel } from './emit/model.js'
 import { store } from './emit/store.js'
@@ -78,6 +80,8 @@ export const swiftui: Backend = {
     )
       native.add('MvComputed')
     if (storage.models.size) native.add('MvJSONField')
+    if (sources.some((source) => /\bMvMap\b/.test(source.contents))) native.add('MvMap')
+    if (sources.some((source) => /\bMvDate\b/.test(source.contents))) native.add('MvDate')
     if (storage.http) native.add('MvRequest')
     for (const c of module.components)
       visitViews([c.view], {
@@ -140,6 +144,8 @@ export const swiftui: Backend = {
         path: 'Support/MavisPermissions.swift',
         contents: permissionsSource(whole.requirements?.permissions ?? []),
       })
+    if (asksForPush(module.natives))
+      sources.push({ path: 'Support/MavisPush.swift', contents: pushSource() })
     if (storage.enabled)
       sources.push({
         path: 'Support/MavisStorage.swift',

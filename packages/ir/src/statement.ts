@@ -21,6 +21,37 @@ export type Statement =
   | Attempt
   | Throw
   | Send
+  | Put
+  | Delete
+  | Together
+
+/** Gives a key of a record a value, adding the key at the end when it is new: `record[key] = value`. */
+export interface Put {
+  kind: 'put'
+  target: Place
+  key: Expression
+  value: Expression
+  span: Span
+}
+
+/** Takes a key out of a record: `delete record[key]`. */
+export interface Delete {
+  kind: 'delete'
+  target: Place
+  key: Expression
+  span: Span
+}
+
+/**
+ * Starts async calls at once and waits until each has finished, as `Promise.all` does: a `let`
+ * keeps what its call gives back, a `call` or a `send` gives nothing. When one fails, the
+ * whole fails.
+ */
+export interface Together {
+  kind: 'together'
+  tasks: (Let | Call | Send)[]
+  span: Span
+}
 
 /** `while`, or `do…while`: runs `body` for as long as `condition` holds. */
 export interface WhileLoop {
@@ -59,6 +90,8 @@ export interface Send {
   url: Expression
   query?: Expression
   body?: Expression
+  headers?: Expression
+  offline?: true
   span: Span
 }
 
@@ -111,6 +144,8 @@ export interface Assignment {
   target: Place
   operator: AssignmentOperator
   value: Expression
+  /** A `Date` that a setter changes, which every holder of it would see in JavaScript. */
+  inPlace?: true
   span: Span
 }
 
@@ -188,6 +223,7 @@ export interface HttpCall {
   url: Expression
   query?: Expression
   body?: Expression
+  headers?: Expression
   result?: Type
   handlers: Handler[]
   span: Span

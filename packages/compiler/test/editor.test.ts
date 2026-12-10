@@ -104,11 +104,19 @@ const draft = ref('')
     }
   })
 
-  it('cover every element the compiler knows, and no other', { timeout: 60_000 }, () => {
-    const vue = components([])
-    const typed = components([TYPES]).filter((name) => !vue.includes(name))
-    expect(typed.sort()).toEqual(elements().sort())
-  })
+  it(
+    'cover every element the compiler knows that Vue does not, and no other',
+    { timeout: 60_000 },
+    () => {
+      const vue = components([])
+      const typed = components([TYPES]).filter((name) => !vue.includes(name))
+      expect(typed.sort()).toEqual(
+        elements()
+          .filter((name) => !vue.includes(name))
+          .sort(),
+      )
+    },
+  )
 })
 
 /** The names of the components a project knows, with the given types. */

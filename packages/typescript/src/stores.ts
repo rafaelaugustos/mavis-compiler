@@ -4,6 +4,7 @@ import ts from 'typescript'
 import type { SharedFunctions } from './functions.js'
 import { AuthoredFile } from './origin.js'
 import { recover } from './refusal.js'
+import { storedInitial } from './storage.js'
 import { declaredSymbol } from './symbols.js'
 import { refuse, type Context } from './lower/context.js'
 import { lowerExpression } from './lower/expression.js'
@@ -188,9 +189,10 @@ export class Stores {
       recover(context.diagnostics, () => {
         const span = context.span(declaration.name)
         if (kept.kind === 'state') {
-          const [given, ...more] = call.arguments
-          if (!given || more.length > 0)
+          const [written, ...more] = call.arguments
+          if (!written || more.length > 0)
             throw refuse(context, call, 'unsupported-store', 'A ref needs one initial value')
+          const { value: given, storageKey, secure } = storedInitial(written, context)
           const initially = { ...context, stores: undefined }
           const initial = conform(
             lowerExpression(given, initially, kept.type),
@@ -198,7 +200,14 @@ export class Stores {
             given,
             context,
           )
-          store.state.push({ name: kept.name, type: kept.type, initial, span })
+          store.state.push({
+            ...(storageKey && { storageKey }),
+            ...(secure && { secure }),
+            name: kept.name,
+            type: kept.type,
+            initial,
+            span,
+          })
           return
         }
         const result = getterResult(call.arguments[0])

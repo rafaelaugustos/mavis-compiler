@@ -1,0 +1,13 @@
+{
+  "name": "Add an expense",
+  "steps": [
+    { "see": "Expenses" },
+    { "tap": "Add" },
+    { "type": "Coffee", "into": "What was it for?" },
+    { "type": "4.5", "into": "How much?" },
+    { "tap": "Save" },
+    { "see": "Coffee" },
+    { "see": "4.50" },
+    { "see": "1085.90 in all" }
+  ]
+}

@@ -9,7 +9,6 @@
 30:57 unsupported-handler: An event is answered with statements, a function written here or a function of the script, for now
 31:57 unsupported-handler: A handler cannot be async yet
 32:64 unsupported-handler: A handler names the values of item-removed one by one, for now
-33:86 unsupported-expression: pop is not supported on an array yet
 34:5 missing-prop: Field needs v-model:size
 35:48 unsupported-model: label is a prop of Field that it does not assign, so it is given as :label
 36:12 unsupported-model: modelValue is a model of Field, which is given with v-model
