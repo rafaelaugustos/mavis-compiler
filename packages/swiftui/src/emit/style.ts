@@ -1,5 +1,6 @@
 import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { refuse, type Holder, type Site } from '../site.js'
+import { shownBy } from './branch.js'
 
 /** What is written after a view to size it, place it and draw it, one modifier to a line. */
 export interface Modifiers {
@@ -60,6 +61,7 @@ export function modifiers(node: ir.Boxed, site: Site): Modifiers {
     ...(style.cornerRadius ? [`.clipShape(.rect(cornerRadius: ${style.cornerRadius}))`] : []),
   ]
   const outer = [
+    ...animations(node, site),
     ...(style.maxWidth === undefined ? [] : [`.modifier(MvMaxWidth(fraction: ${style.maxWidth}))`]),
     ...(style.opacity === undefined ? [] : [`.opacity(${style.opacity})`]),
     ...padding(style.margin),
@@ -82,6 +84,17 @@ function fills(node: ir.Boxed, axis: ir.Axis, within: Holder | undefined): boole
 /** A text field is as wide as it is let be, and a scroll view as large, with no frame. */
 function fillsAlone(node: ir.Boxed, axis: ir.Axis): boolean {
   return node.kind === 'scroll' || (node.kind === 'input' && axis === 'horizontal')
+}
+
+/** What holds a condition with a transition animates how its other views move as it changes. */
+function animations(node: ir.Boxed, site: Site): string[] {
+  const held =
+    'children' in node && Array.isArray(node.children) ? (node.children as ir.View[]) : []
+  return held.flatMap((child) =>
+    child.kind === 'when' && child.transition
+      ? [`.animation(.default, value: ${shownBy(child, site)})`]
+      : [],
+  )
 }
 
 /** Where a view is told to stand, unless what holds it puts it there: in the middle. */

@@ -71,6 +71,7 @@ export default defineConfig({
           { text: 'Storage', link: '/guide/storage' },
           { text: 'Views and state', link: '/guide/views' },
           { text: 'Conditions and lists', link: '/guide/conditions-and-lists' },
+          { text: 'Transitions', link: '/guide/transitions' },
           { text: 'Objects and functions', link: '/guide/objects-and-functions' },
           { text: 'Values that may be missing', link: '/guide/optionals' },
           { text: 'Async functions and errors', link: '/guide/async-and-errors' },

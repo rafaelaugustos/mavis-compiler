@@ -21,7 +21,7 @@
 
 ## Opening a detail screen
 
-Bind `Navigation` to a list. The first child is the starting screen. Appending a value pushes a screen. Back removes the last entry and reveals the previous screen with its local state and scroll position. For a single kind of detail, the path can be a list of string or numeric IDs.
+Bind `Navigation` to a list. The first child is the starting screen. Appending a value pushes a screen, which [slides in](/guide/transitions#screens). Back removes the last entry and reveals the previous screen with its local state and scroll position. For a single kind of detail, the path can be a list of string or numeric IDs.
 
 ::: code-group
 

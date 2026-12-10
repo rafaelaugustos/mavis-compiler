@@ -3,7 +3,7 @@ import * as ir from '@rafaelaugusto/mavis-compiler-ir'
 import { at, binding, refuse, type Site } from '../site.js'
 import { escaped, handlerName, identifier, local, owned, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/mavis-compiler-ir'
-import { branches } from './branch.js'
+import { branches, shownBy } from './branch.js'
 import { expression, range } from './expression.js'
 import { projected } from './place.js'
 import { slotHolder, slotMember } from './slot.js'
@@ -365,6 +365,10 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       break
     }
     case 'when':
+      if (node.transition) {
+        animated(node, out, site, barVisibility)
+        break
+      }
       branches(
         node,
         out,
@@ -381,6 +385,32 @@ export function view(node: ir.View, out: Writer, parent: Site, barVisibility?: s
       )
       break
   }
+}
+
+const TRANSITIONS: Record<ir.Transition, string> = {
+  fade: '.opacity',
+  slide: '.slide.combined(with: .opacity)',
+  scale: '.scale.combined(with: .opacity)',
+}
+
+/** A condition whose views come and go with a transition, animated as the condition changes. */
+function animated(node: ir.When, out: Writer, site: Site, barVisibility?: string): void {
+  const transition = TRANSITIONS[node.transition!]
+  out.block('Group {', () =>
+    branches(
+      node,
+      out,
+      site,
+      (nested) => (nested.kind === 'when' ? nested : undefined),
+      (nodes) => {
+        out.block('Group {', () => {
+          for (const child of nodes) view(child, out, site, barVisibility)
+        })
+        out.line(`.transition(${transition})`)
+      },
+    ),
+  )
+  out.line(`.animation(.default, value: ${shownBy(node, site)})`)
 }
 
 /**
