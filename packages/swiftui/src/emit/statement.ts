@@ -1,10 +1,10 @@
 import { http } from './http.js'
 import * as ir from '@rafaelaugusto/typewing-ir'
-import { at, binding, refuse, type Site } from '../site.js'
+import { at, before, binding, refuse, type Site } from '../site.js'
 import { handlerName, local, owned, typeName } from '../swift.js'
 import type { Writer } from '@rafaelaugusto/typewing-ir'
 import { branches } from './branch.js'
-import { expression, invocation } from './expression.js'
+import { comparing, expression, invocation, primary } from './expression.js'
 
 /** Stops at a `return`: Swift would read a statement on the next line as what is returned. */
 export function statements(body: ir.Statement[], out: Writer, site: Site): void {
@@ -44,6 +44,22 @@ function statement(node: ir.Statement, out: Writer, site: Site): void {
       const count = expression(node.count, site)
       site.needs.add('splice')
       out.line(`${expression(node.target, site)}.remove(from: ${from}, count: ${count})`)
+      break
+    }
+    case 'sort':
+      site.needs.add('sort')
+      out.line(`${expression(node.target, site)}.${comparing('twSort', node.compare, site)}`)
+      break
+    case 'iterate': {
+      const item = local(node.item, site)
+      const names = node.index === undefined ? item : `(${local(node.index, site)}, ${item})`
+      const condition = before(site, true)
+      const elements =
+        node.index === undefined
+          ? expression(node.of, condition)
+          : `${primary(node.of, condition)}.enumerated()`
+      const inside = binding(site, [node.item, node.index])
+      out.block(`for ${names} in ${elements} {`, () => statements(node.body, out, inside))
       break
     }
     case 'http':

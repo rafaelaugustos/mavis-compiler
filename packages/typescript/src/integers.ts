@@ -626,6 +626,19 @@ class Narrowing {
           start: this.retype(node.start),
           count: this.retype(node.count),
         }
+      case 'sort':
+        return {
+          ...node,
+          target: this.place(node.target),
+          compare: node.compare && this.compared(node.target, node.compare),
+        }
+      case 'iterate': {
+        const inside = this.within([
+          bind(node.item, this.isIntegral(node.of)),
+          bind(node.index, true),
+        ])
+        return { ...node, of: this.retype(node.of), body: inside.statements(node.body) }
+      }
       case 'http':
         return {
           ...node,
@@ -715,6 +728,14 @@ class Narrowing {
       case 'round':
       case 'abs':
         return this.isIntegral(node.operand)
+      case 'find':
+        return this.isIntegral(node.of) && this.isIntegral(node.fallback)
+      case 'slice':
+      case 'sorted':
+        return this.isIntegral(node.of)
+      case 'extremum':
+        return node.operands.every((operand) => this.isIntegral(operand))
+      case 'split':
       case 'object':
       case 'comparison':
       case 'logical':
@@ -853,6 +874,20 @@ class Narrowing {
       case 'round':
       case 'abs':
         return { ...node, operand: this.widen(node.operand) }
+      case 'find':
+        return this.found(node)
+      case 'slice':
+        return this.sliced(node, node.type)
+      case 'split':
+        return { ...node, of: this.retype(node.of) }
+      case 'extremum':
+        return { ...node, operands: node.operands.map((operand) => this.widen(operand)) }
+      case 'sorted':
+        return {
+          ...node,
+          of: this.retype(node.of),
+          compare: node.compare && this.compared(node.of, node.compare),
+        }
     }
   }
 
@@ -924,6 +959,24 @@ class Narrowing {
         return this.asInteger(node.operand)
       case 'abs':
         return { ...node, operand: this.asInteger(node.operand), type: INTEGER }
+      case 'find':
+        return this.found(node)
+      case 'slice':
+        return this.sliced(node, type)
+      case 'extremum':
+        return {
+          ...node,
+          operands: node.operands.map((operand) => this.asInteger(operand)),
+          type: INTEGER,
+        }
+      case 'sorted':
+        return {
+          ...node,
+          of: this.retype(node.of),
+          compare: node.compare && this.compared(node.of, node.compare),
+          type: arrayOf(node.type, 'integer'),
+        }
+      case 'split':
       case 'object':
       case 'comparison':
       case 'logical':
@@ -958,6 +1011,36 @@ class Narrowing {
       body: whole ? inside.asInteger(node.body) : inside.widen(node.body),
       type: whole ? INTEGER : node.type,
     }
+  }
+
+  /** A found element is an integer when the array holds integers and the fallback is one. */
+  private found(node: ir.Find): ir.Find {
+    const whole = this.isIntegral(node)
+    const inside = this.within([bind(node.item, whole), bind(node.index, true)])
+    return {
+      ...node,
+      of: whole || !this.isIntegral(node.of) ? this.retype(node.of) : this.widen(node.of),
+      body: inside.retype(node.body),
+      fallback: whole ? this.asInteger(node.fallback) : this.widen(node.fallback),
+      type: whole ? withNumbers(node.type, 'integer') : node.type,
+    }
+  }
+
+  private sliced(node: ir.Slice, type: ir.Type): ir.Slice {
+    return {
+      ...node,
+      of: this.retype(node.of),
+      start: this.retype(node.start),
+      end: node.end && this.retype(node.end),
+      type,
+    }
+  }
+
+  /** Both elements that a comparator is given follow the array. */
+  private compared(of: ir.Expression, compare: ir.Comparator): ir.Comparator {
+    const whole = this.isIntegral(of)
+    const inside = this.within([bind(compare.first, whole), bind(compare.second, whole)])
+    return { ...compare, body: inside.retype(compare.body) }
   }
 
   /** A value is looked for among numbers of its own kind. */

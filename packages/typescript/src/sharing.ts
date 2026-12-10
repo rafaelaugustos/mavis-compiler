@@ -3,6 +3,9 @@ import * as ir from '@rafaelaugusto/typewing-ir'
 const MESSAGE =
   'An array that is already held somewhere else would be shared by both, which is not supported yet: write a new one, as in [...array]'
 
+const ITERATED =
+  'This loop could change the array it goes over, and JavaScript would go over the elements as they change: go over a copy, as in for (const item of [...items])'
+
 type Storing = ir.Let | ir.Assignment | ir.Append
 
 /**
@@ -15,16 +18,26 @@ export function sharedArrays(components: ir.Component[]): ir.Diagnostic[] {
   let changesInPlace = false
   for (const component of components) {
     ir.visit(component, {
-      statement({ kind }) {
-        changesInPlace ||= kind === 'append' || kind === 'remove'
+      statement(node) {
+        changesInPlace ||= changes(node) !== undefined
       },
     })
   }
-  return changesInPlace ? components.flatMap(stored) : []
+  if (!changesInPlace) return []
+  return components.flatMap((component) => {
+    const isNew = fresh(component)
+    return [...stored(component, isNew), ...iterated(component, isNew)]
+  })
 }
 
-/** Where a component stores an array that was not made there. */
-function stored(component: ir.Component): ir.Diagnostic[] {
+/** The array that a statement changes in place, when it changes one. */
+function changes(node: ir.Statement): ir.Place | undefined {
+  const inPlace = node.kind === 'append' || node.kind === 'remove' || node.kind === 'sort'
+  return inPlace ? node.target : undefined
+}
+
+/** Whether an array was made where it is written, so that nothing else holds it. */
+function fresh(component: ir.Component): (node: ir.Expression) => boolean {
   const made = new Map<string, boolean>()
 
   /** Whether an array was made where it is written, so that nothing else holds it. */
@@ -33,6 +46,9 @@ function stored(component: ir.Component): ir.Diagnostic[] {
       case 'array':
       case 'concat':
       case 'sequence':
+      case 'slice':
+      case 'sorted':
+      case 'split':
         return true
       case 'traverse':
         return node.method === 'filter' || node.method === 'map'
@@ -65,6 +81,11 @@ function stored(component: ir.Component): ir.Diagnostic[] {
     return answer
   }
 
+  return isNew
+}
+
+/** Where a component stores an array that was not made there. */
+function stored(component: ir.Component, isNew: (node: ir.Expression) => boolean): ir.Diagnostic[] {
   const handed = new Set(ir.bodies(component).flatMap((body) => handedOn(body, isNew)))
   const shared = new Set<ir.Span>()
   const store = (value: ir.Expression, span: ir.Span) => {
@@ -81,6 +102,140 @@ function stored(component: ir.Component): ir.Diagnostic[] {
     },
   })
   return [...shared].map((span) => ({ code: 'unsupported-sharing', message: MESSAGE, span }))
+}
+
+/**
+ * What a change in place may reach: a variable of the body, a state, a field of every object of
+ * a model, or, for an event, whatever the component that shows this one holds.
+ */
+type Reach = `local ${string}` | `state ${string}` | `field ${string}` | 'event'
+
+function reach(place: ir.Place): Reach {
+  if (place.kind === 'local') return `local ${place.name}`
+  if (place.kind === 'state') return `state ${place.name}`
+  return `field ${place.of.type.kind === 'object' ? place.of.type.name : ''}.${place.name}`
+}
+
+/** What each function may change in place, itself or through the functions it calls. */
+function reachedByFunctions(component: ir.Component): Map<string, Set<Reach>> {
+  const reached = new Map<string, Set<Reach>>()
+  const calls = new Map<string, Set<string>>()
+  for (const { name, body } of component.functions) {
+    const own = new Set<Reach>()
+    const called = new Set<string>()
+    ir.visitStatements(body, {
+      statement(node) {
+        const target = changes(node)
+        if (target && target.kind !== 'local') own.add(reach(target))
+        if (node.kind === 'emit') own.add('event')
+        if (node.kind === 'call') called.add(node.function)
+      },
+      expression(node) {
+        if (node.kind === 'invoke') called.add(node.function)
+      },
+    })
+    reached.set(name, own)
+    calls.set(name, called)
+  }
+  for (let grew = true; grew;) {
+    grew = false
+    for (const [name, called] of calls) {
+      const own = reached.get(name)!
+      for (const other of called) {
+        for (const found of reached.get(other) ?? []) {
+          if (own.has(found)) continue
+          own.add(found)
+          grew = true
+        }
+      }
+    }
+  }
+  return reached
+}
+
+/**
+ * A `for…of` of the IR goes over the elements its array has when it starts, and JavaScript reads
+ * the array as it goes. The two differ once the body changes that array in place. Since no two
+ * holders share an array, a variable of the body is only changed by name, a state by its own
+ * name, and a field on any object of its model, or by whoever handles an event. An array that
+ * the loop made, or that is held where nothing tells, may be changed by any of them.
+ */
+function iterated(
+  component: ir.Component,
+  isNew: (node: ir.Expression) => boolean,
+): ir.Diagnostic[] {
+  const byFunctions = reachedByFunctions(component)
+  const found: ir.Diagnostic[] = []
+
+  const mayChange = (of: ir.Expression, variables: ReadonlySet<string>) => {
+    if (of.kind === 'local' && variables.has(of.name)) {
+      return (found: Reach) => found === `local ${of.name}`
+    }
+    if (of.kind === 'state') return (found: Reach) => found === `state ${of.name}`
+    if (of.kind === 'member') {
+      const own = reach(of)
+      return (found: Reach) => found === own || found === 'event'
+    }
+    return (found: Reach) => !found.startsWith('local ') || found === `local ${localName(of)}`
+  }
+
+  const check = (node: ir.Iteration, variables: ReadonlySet<string>) => {
+    if (isNew(node.of)) return
+    const reached = new Set<Reach>()
+    ir.visitStatements(node.body, {
+      statement(inner) {
+        const target = changes(inner)
+        if (target) reached.add(reach(target))
+        if (inner.kind === 'emit') reached.add('event')
+        if (inner.kind === 'call') byFunctions.get(inner.function)?.forEach((r) => reached.add(r))
+      },
+      expression(inner) {
+        if (inner.kind === 'invoke') byFunctions.get(inner.function)?.forEach((r) => reached.add(r))
+      },
+    })
+    const changing = mayChange(node.of, variables)
+    if ([...reached].some(changing)) {
+      found.push({ code: 'unsupported-loop', message: ITERATED, span: node.span })
+    }
+  }
+
+  const walk = (body: ir.Statement[], outer: ReadonlySet<string>) => {
+    let variables = outer
+    for (const node of body) {
+      switch (node.kind) {
+        case 'let':
+          variables = new Set([...variables, node.name])
+          break
+        case 'if':
+          walk(node.then, variables)
+          walk(node.else, variables)
+          break
+        case 'loop':
+          walk([node.variable, ...node.body, node.step], variables)
+          break
+        case 'http':
+          for (const handler of node.handlers)
+            walk(handler.body, without(variables, handler.parameters))
+          break
+        case 'iterate':
+          check(node, variables)
+          walk(node.body, without(variables, [node.item, node.index]))
+          break
+      }
+    }
+  }
+  for (const body of ir.bodies(component)) walk(body, new Set())
+  return found
+}
+
+function localName(node: ir.Expression): string | undefined {
+  return node.kind === 'local' ? node.name : undefined
+}
+
+function without(names: ReadonlySet<string>, hidden: (string | undefined)[]): Set<string> {
+  const kept = new Set(names)
+  for (const name of hidden) if (name !== undefined) kept.delete(name)
+  return kept
 }
 
 function stores(node: ir.Statement): node is Storing {
